@@ -71,7 +71,7 @@ public class FightSearchTest
 	private FightPlanner.Result plan(FightSearch.Job job) throws Exception
 	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
-		search.start(job, listener(done));
+		search.start(job, gen -> listener(done));
 		return done.get(60, TimeUnit.SECONDS);
 	}
 
@@ -149,10 +149,10 @@ public class FightSearchTest
 	{
 		hold = new CountDownLatch(1);
 		CompletableFuture<FightPlanner.Result> cancelled = new CompletableFuture<>();
-		search.start(job(queen, FEW).build(), listener(cancelled));
+		search.start(job(queen, FEW).build(), gen -> listener(cancelled));
 		assertTrue(entered.await(60, TimeUnit.SECONDS));
 		CompletableFuture<FightPlanner.Result> latest = new CompletableFuture<>();
-		search.start(job(queen, FEW).maxSwitches(1).build(), listener(latest));
+		search.start(job(queen, FEW).maxSwitches(1).build(), gen -> listener(latest));
 		hold.countDown();
 		hold = null;
 

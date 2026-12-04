@@ -187,7 +187,7 @@ final class Panels
 	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
 		search.start(FightSearch.Job.builder().data(data).account(account).fight(Fights.get(fight)).build(),
-			new FightSearch.Listener()
+			gen -> new FightSearch.Listener()
 			{
 				@Override
 				public void progress(double fraction)

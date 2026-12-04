@@ -1,6 +1,5 @@
 package com.bestgearsetupfights;
 
-import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.SearchMode;
 import java.util.*;
 import java.util.function.Supplier;
@@ -44,7 +43,8 @@ public class BgsBridge
 	@Value
 	public static class Shared
 	{
-		OwnedItems.Snapshot owned;
+		/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
+		Map<Integer, Long> owned;
 		SearchMode mode;
 		long budget;
 		String locks;
@@ -162,7 +162,7 @@ public class BgsBridge
 		}
 		try
 		{
-			return new Shared(OwnedItems.Snapshot.of(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
+			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
 				(String) locks, Collections.unmodifiableSet(ids));
 		}
 		catch (IllegalArgumentException e)

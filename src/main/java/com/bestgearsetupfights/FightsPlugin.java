@@ -208,10 +208,9 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 				return;
 			}
 			Account account = account(game);
-			int[] generation = new int[1];
-			generation[0] = searching.start(FightSearch.Job.builder().data(game).account(account).fight(fight)
+			searching.start(FightSearch.Job.builder().data(game).account(account).fight(fight)
 				.party(config.partySize()).switchSlots(config.switchSlots()).maxSwitches(config.maxSwitches())
-				.choices(choices).build(), new FightSearch.Listener()
+				.choices(choices).build(), generation -> new FightSearch.Listener()
 			{
 				@Override
 				public void progress(double fraction)
@@ -235,19 +234,22 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 	}
 
 	/** Swing thread, later, while that plan is the latest. */
-	private void onView(int[] generation, Runnable action)
+	private void onView(int generation, Runnable action)
 	{
 		FightSearch searching = search;
 		SwingUtilities.invokeLater(() ->
 		{
-			if (searching != null && searching == search && searching.isCurrent(generation[0]))
+			if (searching != null && searching == search && searching.isCurrent(generation))
 			{
 				action.run();
 			}
 		});
 	}
 
-	/** Client thread: levels, and Best Gear Setup's items and settings while hosted, else this plugin's own. */
+	/**
+	 * Client thread, once the data and ownership rules have loaded: levels, and Best Gear Setup's items and settings
+	 * while hosted, else this plugin's own.
+	 */
 	Account account(Game game)
 	{
 		Levels levels = levels();
@@ -257,7 +259,7 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		if (shared != null)
 		{
 			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(shared.getOwned());
+				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(shared.getOwned()));
 		}
 		else
 		{

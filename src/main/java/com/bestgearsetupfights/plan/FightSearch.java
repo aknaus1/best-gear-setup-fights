@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import lombok.Builder;
 import lombok.Value;
@@ -95,12 +96,12 @@ public class FightSearch
 		});
 	}
 
-	/** Start a plan, cancelling the running one. Returns its generation. */
-	public int start(Job job, Listener listener)
+	/** Start a plan, cancelling the running one; its listener is made for its generation. */
+	public void start(Job job, IntFunction<Listener> listener)
 	{
 		int gen = generation.incrementAndGet();
-		executor.submit(() -> run(gen, job, listener));
-		return gen;
+		Listener told = listener.apply(gen);
+		executor.submit(() -> run(gen, job, told));
 	}
 
 	/** Run work on the search thread, after any plan queued before it. */
@@ -177,7 +178,13 @@ public class FightSearch
 				int i = todo.get(n);
 				double step = n;
 				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), targets.get(i).getStyles(), account,
-					limits, cancelled, f -> listener.progress((step + f) / todo.size()));
+					limits, cancelled, f ->
+					{
+						if (!cancelled.getAsBoolean())
+						{
+							listener.progress((step + f) / todo.size());
+						}
+					});
 				if (cancelled.getAsBoolean())
 				{
 					return;

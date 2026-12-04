@@ -57,6 +57,8 @@ public class OwnedItems
 	/** Something moved since the totals were combined, and whether they are still unpublished. */
 	private boolean moved;
 	private boolean unsettled;
+	/** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
+	private volatile boolean ready;
 
 	/** Reload the saved containers of the current profile and publish them. */
 	public synchronized void load()
@@ -64,6 +66,7 @@ public class OwnedItems
 		containers.clear();
 		KEYS.forEach((id, key) -> containers.put(id, parse(configManager.getRSProfileConfiguration(FightsConfig.GROUP, key))));
 		publish();
+		ready = true;
 	}
 
 	/** Publish the current totals without waiting for them to settle. */
@@ -106,7 +109,7 @@ public class OwnedItems
 	/** Client thread, once per game tick: publish totals unchanged since the last tick. Returns whether any were. */
 	public synchronized boolean settle()
 	{
-		if (!moved && !unsettled)
+		if (!ready || !moved && !unsettled)
 		{
 			return false;
 		}
