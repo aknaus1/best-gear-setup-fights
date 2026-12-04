@@ -56,9 +56,11 @@ final class ResultView
 				+ result.getRows().get(spec.getRow()).getLabel() + (spec.isDrain() ? "; its stat drain is counted." : "."),
 				ColorScheme.TEXT_COLOR));
 		}
-		if (!result.getSpecs().isEmpty())
+		// Below a full bar, the specials are paid only from what one kill regenerates.
+		if (!result.getSpecs().isEmpty() && result.getEnergy() < 100)
 		{
-			view.add(Ui.text("Special attack energy at the start: " + Math.round(result.getEnergy()) + "%.", ColorScheme.LIGHT_GRAY_COLOR));
+			view.add(Ui.text("Special attacks planned from " + Math.round(result.getEnergy()) + "% energy, what one kill"
+				+ " regenerates.", ColorScheme.LIGHT_GRAY_COLOR));
 		}
 		String note = result.getFight().getNote();
 		for (String line : result.getNotes())
