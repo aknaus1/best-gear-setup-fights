@@ -1,0 +1,386 @@
+package com.bestgearsetupfights.ui;
+
+import com.bestgearsetupfights.FightsConfig;
+import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.data.Combat;
+import com.bestgearsetupfights.plan.*;
+import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.util.*;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import lombok.Getter;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
+
+/**
+ * The panel's content: the fight and its settings, the plan button and the planned fight. The same component is
+ * shown in this plugin's own side panel or, while Best Gear Setup hosts it, inside that plugin's panel, where its
+ * Mode and Budget apply and the recommendation to install it is hidden. Swing thread only.
+ */
+public class FightsView extends JPanel
+{
+	/** What the panel asks of the plugin. */
+	public interface Actions
+	{
+		/** Plan the fight with the saved settings and these choices. */
+		void plan(Fights.Fight fight, FightChoices choices);
+
+		/** Save a setting of this plugin's config group. */
+		void save(String key, String value);
+	}
+
+	private static final Combat[] STYLES = {null, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
+	private static final int STYLE_WIDTH = 64;
+	private static final int MAX_WIDTH = 44;
+	/** The content's width alone (the side panel inside its padding) and inside Best Gear Setup's padded view. */
+	private static final int WIDTH = 213;
+	private static final int HOSTED_WIDTH = 196;
+
+	private final FightsConfig config;
+	private final ItemManager items;
+	private final Actions actions;
+	private final List<Fights.Fight> fights = new ArrayList<>(Fights.all());
+	private final JLabel status = Ui.text("", ColorScheme.LIGHT_GRAY_COLOR);
+	private final JPanel result = Ui.column(null);
+	/** The fights a plan was asked for: changing their settings plans them again. */
+	private final Set<String> planned = new HashSet<>();
+	private final Map<String, Shown> results = new HashMap<>();
+	@Getter
+	private boolean hosted;
+	private boolean loaded;
+	/** The settings the controls were built from, so a change saved here doesn't rebuild them. */
+	private String built;
+
+	/** A plan's result with the account it was made for. */
+	private static final class Shown
+	{
+		final FightPlanner.Result result;
+		final Account account;
+
+		Shown(FightPlanner.Result result, Account account)
+		{
+			this.result = result;
+			this.account = account;
+		}
+	}
+
+	public FightsView(FightsConfig config, ItemManager items, Actions actions)
+	{
+		super(new BorderLayout());
+		this.config = config;
+		this.items = items;
+		this.actions = actions;
+		status.setVisible(false);
+		rebuild();
+	}
+
+	/** The bundled data is ready: plans can start. */
+	public void setLoaded()
+	{
+		loaded = true;
+		rebuild();
+	}
+
+	public void setHosted(boolean hosted)
+	{
+		this.hosted = hosted;
+		rebuild();
+	}
+
+	/** Settings saved elsewhere (the config panel): show them. */
+	public void reload()
+	{
+		if (!settings().equals(built))
+		{
+			rebuild();
+		}
+	}
+
+	public void showProgress(double fraction)
+	{
+		status(String.format(Locale.ROOT, "Searching the fight's targets: %d%%", Math.round(fraction * 100)));
+	}
+
+	public void showError(String message)
+	{
+		status("The plan failed: " + message);
+	}
+
+	public void showResult(FightPlanner.Result result, Account account)
+	{
+		results.put(result.getFight().getKey(), new Shown(result, account));
+		status("");
+		showResult();
+	}
+
+	/** Only the result is redrawn, so a control in use is left alone. */
+	private void showResult()
+	{
+		result.removeAll();
+		Shown shown = results.get(fight().getKey());
+		if (shown != null)
+		{
+			if (shown.account.isShared())
+			{
+				result.add(Ui.text("Planned with Best Gear Setup's items, mode, budget, locks and exclusions.", ColorScheme.LIGHT_GRAY_COLOR));
+			}
+			if (!shown.account.isLevelsKnown())
+			{
+				result.add(Ui.text("Levels unknown until you log in, so 99s are assumed.", ColorScheme.PROGRESS_INPROGRESS_COLOR));
+			}
+			result.add(ResultView.build(shown.result, config.switchSlots(), items));
+		}
+		revalidate();
+		repaint();
+	}
+
+	private void status(String text)
+	{
+		status.setText("<html><div style='width:" + Ui.WRAP + "px'>" + text + "</div></html>");
+		status.setVisible(!text.isEmpty());
+		revalidate();
+	}
+
+	public Fights.Fight fight()
+	{
+		Fights.Fight saved = Fights.get(config.fight());
+		return saved != null ? saved : fights.get(0);
+	}
+
+	private String settings()
+	{
+		return config.mode() + "|" + config.budget() + "|" + config.maxSwitches() + "|" + config.switchSlots() + "|"
+			+ config.partySize() + "|" + config.fight() + "|" + config.choices() + "|" + hosted + loaded;
+	}
+
+	/** Rebuild everything from the saved settings and the shown result; also restores RuneLite's colours. */
+	public void rebuild()
+	{
+		removeAll();
+		setBackground(ColorScheme.DARK_GRAY_COLOR);
+		JPanel content = Ui.column(ColorScheme.DARK_GRAY_COLOR);
+		Fights.Fight fight = fight();
+		if (!hosted)
+		{
+			content.add(Ui.label("Best Gear Setup: Fights", FontManager.getRunescapeBoldFont(), ColorScheme.BRAND_ORANGE));
+		}
+		controls(content, fight);
+		status.setFont(FontManager.getRunescapeSmallFont());
+		status.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		content.add(status);
+		content.add(result);
+		showResult();
+		if (!hosted)
+		{
+			JPanel tip = Ui.box();
+			tip.add(Ui.label("Best Gear Setup", FontManager.getRunescapeBoldFont(), ColorScheme.BRAND_ORANGE));
+			tip.add(Ui.text("The Best Gear Setup plugin adds storage tracking across your account, item locks, gear rules and"
+				+ " single-target searches. With it installed, Fights shows inside its panel and plans with its items and"
+				+ " settings. To get it, search the Plugin Hub for \"Best Gear Setup\".", ColorScheme.TEXT_COLOR));
+			content.add(tip);
+		}
+		add(content, BorderLayout.NORTH);
+		built = settings();
+		revalidate();
+		repaint();
+	}
+
+	private void controls(JPanel content, Fights.Fight fight)
+	{
+		FightChoices choices = choices(fight);
+		// Read afresh at each change: the controls stay while their choices are saved.
+		Consumer<UnaryOperator<FightChoices>> choose = change ->
+		{
+			Map<String, FightChoices> all = FightChoices.parse(config.choices());
+			all.put(fight.getKey(), change.apply(all.getOrDefault(fight.getKey(), FightChoices.NONE)));
+			save("choices", FightChoices.format(all));
+			replan(fight);
+		};
+
+		JComboBox<String> picker = Ui.combo(fights.stream().map(Fights.Fight::getName).toArray(String[]::new), 0);
+		picker.setSelectedIndex(fights.indexOf(fight));
+		picker.addActionListener(e ->
+		{
+			save("fight", fights.get(picker.getSelectedIndex()).getKey());
+			later(this::rebuild);
+		});
+		JComboBox<String> bossMax = maxCombo(config.maxSwitches(), choices.getBoss());
+		bossMax.setToolTipText("Max switches for this boss; (n) is the default");
+		bossMax.addActionListener(e ->
+		{
+			choose.accept(c -> c.withBoss(max(bossMax)));
+			// The targets' inherited Max switches change with it.
+			later(this::rebuild);
+		});
+		content.add(Ui.label("Fight, and its Max switches", FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR));
+		content.add(Ui.row(picker, bossMax));
+
+		if (fight.isPartySized())
+		{
+			JSpinner party = new JSpinner(new SpinnerNumberModel(config.partySize(), 1, 100, 1));
+			party.setPreferredSize(new Dimension(MAX_WIDTH + 14, 22));
+			party.addChangeListener(e ->
+			{
+				save("partySize", String.valueOf(party.getValue()));
+				replan(fight);
+			});
+			content.add(Ui.row(small("Party size"), party));
+		}
+		if (!hosted)
+		{
+			JComboBox<SearchMode> mode = Ui.combo(SearchMode.values(), 0);
+			mode.setSelectedItem(config.mode());
+			mode.addActionListener(e ->
+			{
+				save("mode", ((SearchMode) mode.getSelectedItem()).name());
+				later(this::rebuild);
+				replan(fight);
+			});
+			content.add(Ui.row(small("Mode"), mode));
+			if (config.mode() == SearchMode.BUDGET)
+			{
+				JTextField budget = new JTextField(config.budget(), 6);
+				Runnable commit = () ->
+				{
+					if (!budget.getText().trim().equals(config.budget()))
+					{
+						save("budget", budget.getText().trim());
+						replan(fight);
+					}
+				};
+				budget.addActionListener(e -> commit.run());
+				budget.addFocusListener(new FocusAdapter()
+				{
+					@Override
+					public void focusLost(FocusEvent e)
+					{
+						commit.run();
+					}
+				});
+				content.add(Ui.row(small("Budget (e.g. 50m)"), budget));
+			}
+		}
+		content.add(Ui.row(small("Max switches"), number("maxSwitches", config.maxSwitches(), 11, fight)));
+		content.add(Ui.row(small("Switch slots"), number("switchSlots", config.switchSlots(), 27, fight)));
+
+		JLabel styleHead = small("Style");
+		styleHead.setPreferredSize(new Dimension(STYLE_WIDTH, 16));
+		JLabel maxHead = small("Max sw.");
+		maxHead.setPreferredSize(new Dimension(MAX_WIDTH, 16));
+		content.add(Ui.row(small("Phase"), styleHead, maxHead));
+		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
+		List<Fights.Target> targets = fight.getGroups().get(0).getTargets();
+		for (int i = 0; i < targets.size(); i++)
+		{
+			Fights.Target target = targets.get(i);
+			int index = i;
+			List<Combat> allowed = new ArrayList<>();
+			for (Combat style : STYLES)
+			{
+				if (style == null || target.allows(style))
+				{
+					allowed.add(style);
+				}
+			}
+			JComboBox<String> style = Ui.combo(allowed.stream().map(s -> s == null ? "Auto" : ResultView.title(s.name()))
+				.toArray(String[]::new), STYLE_WIDTH);
+			style.setSelectedIndex(Math.max(0, allowed.indexOf(choices.getStyles().get(i))));
+			style.addActionListener(e -> choose.accept(c -> c.withStyle(index, allowed.get(style.getSelectedIndex()))));
+			JComboBox<String> max = maxCombo(fallback, choices.getMaxSwitches().get(i));
+			max.addActionListener(e -> choose.accept(c -> c.withMaxSwitches(index, max(max))));
+			JLabel name = Ui.label(target.getLabel(), FontManager.getRunescapeSmallFont(), ColorScheme.TEXT_COLOR);
+			// A long name gets a line of its own rather than being cut short.
+			if (name.getPreferredSize().width > (hosted ? HOSTED_WIDTH : WIDTH) - STYLE_WIDTH - MAX_WIDTH - 12)
+			{
+				content.add(name);
+				name = new JLabel();
+			}
+			content.add(Ui.row(name, style, max));
+		}
+
+		JButton plan = new JButton(loaded ? "Plan the fight" : "Loading game data...");
+		plan.setEnabled(loaded);
+		plan.addActionListener(e -> plan(fight));
+		content.add(plan);
+		content.setBorder(new EmptyBorder(0, 0, 4, 0));
+	}
+
+	/** A Max switches choice: the inherited value in brackets, then 0 to 11. */
+	private static JComboBox<String> maxCombo(int inherited, Integer chosen)
+	{
+		String[] values = new String[13];
+		values[0] = "(" + inherited + ")";
+		for (int i = 0; i <= 11; i++)
+		{
+			values[i + 1] = String.valueOf(i);
+		}
+		JComboBox<String> combo = Ui.combo(values, MAX_WIDTH);
+		combo.setSelectedIndex(chosen == null ? 0 : Math.min(11, Math.max(0, chosen)) + 1);
+		return combo;
+	}
+
+	private static Integer max(JComboBox<String> combo)
+	{
+		return combo.getSelectedIndex() <= 0 ? null : combo.getSelectedIndex() - 1;
+	}
+
+	private JComboBox<String> number(String key, int value, int top, Fights.Fight fight)
+	{
+		String[] values = new String[top + 1];
+		Arrays.setAll(values, String::valueOf);
+		JComboBox<String> combo = Ui.combo(values, MAX_WIDTH);
+		combo.setSelectedIndex(Math.min(top, Math.max(0, value)));
+		combo.addActionListener(e ->
+		{
+			save(key, String.valueOf(combo.getSelectedIndex()));
+			// The targets' inherited Max switches change with it.
+			later(this::rebuild);
+			replan(fight);
+		});
+		return combo;
+	}
+
+	private void save(String key, String value)
+	{
+		actions.save(key, value);
+		built = settings();
+	}
+
+	private FightChoices choices(Fights.Fight fight)
+	{
+		return FightChoices.parse(config.choices()).getOrDefault(fight.getKey(), FightChoices.NONE);
+	}
+
+	private void plan(Fights.Fight fight)
+	{
+		planned.add(fight.getKey());
+		status("Planning...");
+		actions.plan(fight, choices(fight));
+	}
+
+	/** After a fight has been planned, any change to its settings plans it again, from the searches kept where it can. */
+	private void replan(Fights.Fight fight)
+	{
+		if (loaded && planned.contains(fight.getKey()))
+		{
+			plan(fight);
+		}
+	}
+
+	private static JLabel small(String text)
+	{
+		return Ui.label(text, FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR);
+	}
+
+	private static void later(Runnable r)
+	{
+		SwingUtilities.invokeLater(r);
+	}
+}
