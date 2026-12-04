@@ -1,0 +1,115 @@
+package com.bestgearsetupfights.plan;
+
+import static org.junit.Assert.*;
+
+import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.data.*;
+import java.util.*;
+import net.runelite.http.api.RuneLiteAPI;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+/**
+ * A whole plan from the real engine, the way the plugin drives it: search each target of the Kalphite Queen per
+ * combat class with a few owned items, then plan the fight.
+ */
+public class FightPlannerTest
+{
+	/** Whip, dragon defender, rune crossbow, runite bolts, dragon warhammer, fighter torso, black d'hide body. */
+	private static final Set<Integer> OWNED = new HashSet<>(Arrays.asList(4151, 12954, 9185, 9144, 13576, 10551, 2503));
+	private static final Limits LIMITS = Limits.builder().mode(SearchMode.OWNED_ONLY).spellbooks(Collections.emptySet())
+		.killSpecials(true).build();
+	private static Game data;
+	private static Fights.Fight queen;
+	private static List<FightPlanner.Searched> searched;
+
+	@BeforeClass
+	public static void search() throws Exception
+	{
+		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		queen = Fights.get("kalphite queen");
+		searched = new ArrayList<>();
+		for (Fights.Target target : queen.getGroups().get(0).getTargets())
+		{
+			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+			monster.setPhase(target.getPhase());
+			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
+			Optimizer optimizer = Optimizers.of(data, ctx, LIMITS, OWNED::contains, Gear::getPrice);
+			Map<Combat, List<Setup>> setups = new EnumMap<>(Combat.class);
+			for (Combat cls : Combat.values())
+			{
+				setups.put(cls, optimizer.optimize(cls, () -> false, done -> { }));
+			}
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, LIMITS, optimizer), setups));
+		}
+	}
+
+	private static FightPlanner.Request.RequestBuilder request()
+	{
+		return FightPlanner.Request.builder().fight(queen).targets(searched).limits(LIMITS);
+	}
+
+	@Test
+	public void plansTheWholeFight()
+	{
+		FightPlanner.Result result = FightPlanner.plan(request().build(), () -> false);
+
+		assertNotNull(result.getWorn());
+		assertEquals(Arrays.asList("Crawling", "Airborne"), Arrays.asList(result.getRows().get(0).getLabel(),
+			result.getRows().get(1).getLabel()));
+		assertTrue(result.getSlots() <= FightPlanner.DEFAULT_SWITCH_SLOTS);
+		for (FightPlanner.Row row : result.getRows())
+		{
+			assertTrue(row.getLabel(), Double.isFinite(row.getSeconds()) && row.getSeconds() > 0);
+			assertTrue(row.getSwitchedIn().size() <= row.getMaxSwitches());
+			assertNotNull(row.getStyle());
+			assertTrue(OWNED.containsAll(itemIds(row.getOutfit())));
+		}
+		assertEquals(result.getRows().get(0).getSeconds() + result.getRows().get(1).getSeconds(), result.getTotalSeconds(), 1e-9);
+		assertTrue(result.getNotes().toString(), result.getNotes().isEmpty());
+		result.getSpecs().forEach(spec -> assertNotNull(spec.getSpecial()));
+	}
+
+	@Test
+	public void aStylePickIsHonouredOrExplained()
+	{
+		Map<Integer, Combat> picks = new HashMap<>();
+		picks.put(0, Combat.RANGED);
+		picks.put(1, Combat.MAGIC);
+		FightPlanner.Result result = FightPlanner.plan(request().styles(picks).build(), () -> false);
+
+		assertEquals(Combat.RANGED, result.getRows().get(0).getPicked());
+		assertEquals(Combat.RANGED, result.getRows().get(0).getStyle());
+		assertNull("no magic gear is owned", result.getRows().get(1).getPicked());
+		assertEquals(Collections.singletonList("Airborne: no Magic setup was found, so it is planned on Auto."),
+			result.getNotes());
+	}
+
+	@Test
+	public void zeroMaxSwitchesWearsOneSetupThroughout()
+	{
+		FightPlanner.Result result = FightPlanner.plan(request().maxSwitches(0).build(), () -> false);
+
+		result.getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
+		assertEquals(itemIds(result.getWorn()), itemIds(result.getRows().get(1).getOutfit()));
+	}
+
+	@Test
+	public void cancellingGivesNoResult()
+	{
+		assertNull(FightPlanner.plan(request().build(), () -> true));
+	}
+
+	private static List<Integer> itemIds(Outfit outfit)
+	{
+		List<Integer> ids = new ArrayList<>();
+		for (Slot slot : Slot.values())
+		{
+			if (outfit.get(slot) != null)
+			{
+				ids.add(outfit.get(slot).getId());
+			}
+		}
+		return ids;
+	}
+}
