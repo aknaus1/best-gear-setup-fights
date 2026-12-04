@@ -1,0 +1,35 @@
+package com.bestgearsetupfights.account;
+
+import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.data.Slot;
+import java.util.*;
+import lombok.Builder;
+import lombok.Value;
+
+/**
+ * What a plan reads from the account, captured on the client thread when it starts: levels, the items it may use,
+ * prices, and the mode, budget, locks and exclusions (Best Gear Setup's own when shown inside it).
+ */
+@Value
+@Builder(toBuilder = true)
+public class Account
+{
+	/** The account's base levels; 99s when not logged in. */
+	@Builder.Default
+	Levels levels = Levels.maxed();
+	boolean levelsKnown;
+	@Builder.Default
+	SearchMode mode = SearchMode.OWNED_ONLY;
+	long budget;
+	@Builder.Default
+	Map<Slot, Lock> locks = Collections.emptyMap();
+	@Builder.Default
+	Set<Integer> excluded = Collections.emptySet();
+	@Builder.Default
+	OwnedItems.Snapshot owned = OwnedItems.Snapshot.EMPTY;
+	/** GP per item id, {@code ItemCosts.UNKNOWN} when it has no price. */
+	@Builder.Default
+	Map<Integer, Long> prices = Collections.emptyMap();
+	/** Whether owned items, mode, budget, locks and exclusions came from Best Gear Setup. */
+	boolean shared;
+}
