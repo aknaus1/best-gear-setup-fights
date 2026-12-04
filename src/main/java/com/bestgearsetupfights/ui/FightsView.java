@@ -34,12 +34,20 @@ public class FightsView extends JPanel
 
 		/** Save a setting of this plugin's config group. */
 		void save(String key, String value);
+
+		/** The content changed its components, e.g. so Best Gear Setup can theme them while it hosts the content. */
+		default void redrawn()
+		{
+		}
 	}
 
 	private static final Combat[] STYLES = {null, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
 	private static final int STYLE_WIDTH = 64;
 	private static final int MAX_WIDTH = 44;
-	/** The content's width alone (the side panel inside its padding) and inside Best Gear Setup's padded view. */
+	/**
+	 * The content's width alone (the side panel inside its padding) and inside Best Gear Setup's padded view, used
+	 * while hosted until it is laid out there.
+	 */
 	private static final int WIDTH = 213;
 	private static final int HOSTED_WIDTH = 196;
 
@@ -77,7 +85,7 @@ public class FightsView extends JPanel
 		this.config = config;
 		this.items = items;
 		this.actions = actions;
-		status.setVisible(false);
+		status("");
 		rebuild();
 	}
 
@@ -92,6 +100,21 @@ public class FightsView extends JPanel
 	{
 		this.hosted = hosted;
 		rebuild();
+	}
+
+	/** Another account's profile loaded: its plans are no longer shown, nor made again on a change. */
+	public void forget()
+	{
+		results.clear();
+		planned.clear();
+		status("");
+		showResult();
+	}
+
+	/** Plan the shown fight again if it was planned, e.g. with new items. */
+	public void replan()
+	{
+		replan(fight());
 	}
 
 	/** Settings saved elsewhere (the config panel): show them. */
@@ -139,12 +162,13 @@ public class FightsView extends JPanel
 		}
 		revalidate();
 		repaint();
+		actions.redrawn();
 	}
 
+	/** Empty keeps the line's height, so nothing below it moves when a plan starts or ends. */
 	private void status(String text)
 	{
-		status.setText("<html><div style='width:" + Ui.WRAP + "px'>" + text + "</div></html>");
-		status.setVisible(!text.isEmpty());
+		status.setText("<html><div style='width:" + Ui.WRAP + "px'>" + (text.isEmpty() ? "&nbsp;" : text) + "</div></html>");
 		revalidate();
 	}
 
@@ -297,7 +321,7 @@ public class FightsView extends JPanel
 			max.addActionListener(e -> choose.accept(c -> c.withMaxSwitches(index, max(max))));
 			JLabel name = Ui.label(target.getLabel(), FontManager.getRunescapeSmallFont(), ColorScheme.TEXT_COLOR);
 			// A long name gets a line of its own rather than being cut short.
-			if (name.getPreferredSize().width > (hosted ? HOSTED_WIDTH : WIDTH) - STYLE_WIDTH - MAX_WIDTH - 12)
+			if (name.getPreferredSize().width > width() - STYLE_WIDTH - MAX_WIDTH - 12)
 			{
 				content.add(name);
 				name = new JLabel();
@@ -310,6 +334,16 @@ public class FightsView extends JPanel
 		plan.addActionListener(e -> plan(fight));
 		content.add(plan);
 		content.setBorder(new EmptyBorder(0, 0, 4, 0));
+	}
+
+	/** The width the content has: hosted, its place in Best Gear Setup's panel once laid out there. */
+	private int width()
+	{
+		if (!hosted)
+		{
+			return WIDTH;
+		}
+		return getParent() != null && getParent().getWidth() > 0 ? getParent().getWidth() : HOSTED_WIDTH;
 	}
 
 	/** A Max switches choice: the inherited value in brackets, then 0 to 11. */

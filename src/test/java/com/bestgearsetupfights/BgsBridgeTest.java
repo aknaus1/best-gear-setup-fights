@@ -17,6 +17,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.PluginChanged;
 import net.runelite.client.events.PluginMessage;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
@@ -28,13 +29,22 @@ import org.junit.Test;
 public class BgsBridgeTest
 {
 	private final List<PluginMessage> posted = new ArrayList<>();
+	/** The fights the panel asked to plan. */
+	private final List<String> plans = new ArrayList<>();
 	private FightsPlugin plugin;
 
 	@Before
 	public void start() throws Exception
 	{
 		com.bestgearsetupfights.data.OwnershipRules.init(RuneLiteAPI.GSON);
-		plugin = new FightsPlugin();
+		plugin = new FightsPlugin()
+		{
+			@Override
+			public void plan(com.bestgearsetupfights.plan.Fights.Fight fight, com.bestgearsetupfights.plan.FightChoices choices)
+			{
+				plans.add(fight.getKey());
+			}
+		};
 		plugin.client = mock(Client.class);
 		when(plugin.client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
 		plugin.clientThread = new ClientThread()
@@ -83,13 +93,54 @@ public class BgsBridgeTest
 		SwingUtilities.invokeAndWait(() -> plugin.bridge.onPluginMessage(new PluginMessage(namespace, name, data)));
 	}
 
-	/** Best Gear Setup moves the content into its own panel before it says "hosted". */
+	/** Offered, then Best Gear Setup says "hosted" and moves the content into its own panel. */
 	private JPanel host() throws Exception
 	{
+		plugin.bridge.offer();
 		JPanel host = new JPanel();
-		SwingUtilities.invokeAndWait(() -> host.add(plugin.panel.getView()));
 		receive("bestgearsetupfights", "hosted", "version", 1);
+		SwingUtilities.invokeAndWait(() -> host.add(plugin.panel.getView()));
 		return host;
+	}
+
+	private static Object[] snapshot(long budget)
+	{
+		return new Object[]{"version", 1, "owned", new HashMap<>(Map.of(4151, 1L)), "mode", "UNLIMITED", "budget", budget,
+			"locks", "", "excluded", List.of()};
+	}
+
+	/** The panel's data has loaded and its fight was planned once. */
+	private void planned() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.panel.getView().setLoaded();
+			find(plugin.panel.getView(), "Plan the fight").doClick();
+		});
+		assertEquals(1, plans.size());
+	}
+
+	private static javax.swing.JButton find(java.awt.Container root, String text)
+	{
+		for (java.awt.Component c : root.getComponents())
+		{
+			if (c instanceof javax.swing.JButton && text.equals(((javax.swing.JButton) c).getText()))
+			{
+				return (javax.swing.JButton) c;
+			}
+			javax.swing.JButton found = c instanceof java.awt.Container ? find((java.awt.Container) c, text) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** Lets the Swing work queued so far run. */
+	private static void flush() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> { });
 	}
 
 	private void assertOffered(int from)
@@ -132,9 +183,11 @@ public class BgsBridgeTest
 		assertTrue(plugin.panel.getView().isHosted());
 		assertSame(host, plugin.panel.getView().getParent());
 
-		// Best Gear Setup stops: the content arrives detached.
+		// Best Gear Setup stops: the content arrives detached. Without a version the message isn't understood.
 		SwingUtilities.invokeAndWait(() -> host.remove(plugin.panel.getView()));
 		receive("bestgearsetupfights", "unhosted");
+		assertTrue(plugin.panel.getView().isHosted());
+		receive("bestgearsetupfights", "unhosted", "version", 1);
 		verify(plugin.clientToolbar, times(2)).addNavigation(nav);
 		assertFalse(plugin.panel.getView().isHosted());
 		assertSame(plugin.panel, plugin.panel.getView().getParent());
@@ -159,8 +212,79 @@ public class BgsBridgeTest
 		assertTrue(account.getOwned().getIds().contains(4151));
 		assertFalse("logged out with nothing remembered", account.isLevelsKnown());
 
-		receive("bestgearsetupfights", "unhosted");
+		receive("bestgearsetupfights", "unhosted", "version", 1);
 		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
+	}
+
+	@Test
+	public void hostedIsHeardOnlyWhileAnOfferIsOutstanding() throws Exception
+	{
+		NavigationButton nav = plugin.navButton;
+		receive("bestgearsetupfights", "hosted", "version", 1);
+		assertFalse("never offered", plugin.panel.getView().isHosted());
+		plugin.bridge.offer();
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		receive("bestgearsetupfights", "hosted", "version", 1);
+		assertFalse("handed back since the offer", plugin.panel.getView().isHosted());
+		verify(plugin.clientToolbar, never()).removeNavigation(nav);
+
+		host();
+		assertTrue(plugin.panel.getView().isHosted());
+	}
+
+	@Test
+	public void aChangedSnapshotPlansAPlannedFightAgainWhileHosted() throws Exception
+	{
+		receive("bestgearsetupfights", "account", snapshot(1));
+		host();
+		planned();
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals("nothing changed", 1, plans.size());
+		receive("bestgearsetupfights", "account", snapshot(2));
+		flush();
+		assertEquals(2, plans.size());
+
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		receive("bestgearsetupfights", "account", snapshot(3));
+		flush();
+		assertEquals("not hosted", 2, plans.size());
+	}
+
+	@Test
+	public void anotherProfileDropsThePlansAndLoggingOutKeepsThem() throws Exception
+	{
+		host();
+		planned();
+		assertTrue(plugin.search.isCurrent(0));
+		// Logged out: no profile, and nothing is dropped.
+		plugin.onRuneScapeProfileChanged(new RuneScapeProfileChanged("a", null));
+		flush();
+		assertTrue(plugin.search.isCurrent(0));
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals(2, plans.size());
+
+		plugin.onRuneScapeProfileChanged(new RuneScapeProfileChanged(null, "b"));
+		flush();
+		assertFalse("a running plan is cancelled", plugin.search.isCurrent(0));
+		receive("bestgearsetupfights", "account", snapshot(2));
+		flush();
+		assertEquals("the fight is no longer planned", 2, plans.size());
+	}
+
+	@Test
+	public void aRedrawWhileHostedAsksToBeThemedAgain() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> plugin.panel.getView().rebuild());
+		assertTrue(posted.stream().noneMatch(m -> "restyle".equals(m.getName())));
+		host();
+		posted.clear();
+		SwingUtilities.invokeAndWait(() -> plugin.panel.getView().rebuild());
+		assertEquals(1, posted.size());
+		assertEquals("bestgearsetup", posted.get(0).getNamespace());
+		assertEquals("restyle", posted.get(0).getName());
+		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights"), posted.get(0).getData());
 	}
 
 	@Test

@@ -16,7 +16,8 @@ import net.runelite.client.events.PluginMessage;
  * This plugin's side of Best Gear Setup's extension messages (version 1; only JDK types cross the plugins'
  * classloaders). It offers the panel's content to Best Gear Setup, which shows it as one of its own views and says
  * "hosted"; "unhosted" hands it back. While hosted it subscribes to Best Gear Setup's account snapshot, so plans use
- * the same owned items, mode, budget, locks and exclusions as its searches.
+ * the same owned items, mode, budget, locks and exclusions as its searches, and after each redraw it asks Best Gear
+ * Setup to theme the content again ("restyle"), since a theme only reaches the components there when it is applied.
  */
 @RequiredArgsConstructor
 public class BgsBridge
@@ -31,11 +32,13 @@ public class BgsBridge
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
-	/** Any thread: a new account snapshot arrived. */
+	/** Any thread: an account snapshot different from the last one arrived. */
 	private final Runnable onAccount;
 
 	@Getter
 	private volatile boolean hosted;
+	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
+	private volatile boolean offered;
 	/** Best Gear Setup's latest account snapshot while hosted, else null. */
 	private volatile Shared account;
 
@@ -59,6 +62,7 @@ public class BgsBridge
 	/** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
 	public void offer()
 	{
+		offered = true;
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE,
 			"component", content.get())));
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
@@ -68,8 +72,18 @@ public class BgsBridge
 	public void withdraw()
 	{
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE)));
+		offered = false;
 		hosted = false;
 		account = null;
+	}
+
+	/** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
+	public void restyle()
+	{
+		if (hosted)
+		{
+			eventBus.post(new PluginMessage(HOST, "restyle", Map.of("version", 1, "id", ID)));
+		}
 	}
 
 	@Subscribe
@@ -77,6 +91,10 @@ public class BgsBridge
 	{
 		String name = message.getName();
 		Map<String, Object> data = message.getData();
+		if (data == null)
+		{
+			return;
+		}
 		if (HOST.equals(message.getNamespace()) && "ready".equals(name))
 		{
 			offer();
@@ -85,12 +103,20 @@ public class BgsBridge
 		{
 			return;
 		}
-		if ("hosted".equals(name) && Integer.valueOf(1).equals(data.get("version")))
+		if (!Integer.valueOf(1).equals(data.get("version")))
+		{
+			return;
+		}
+		if ("hosted".equals(name))
 		{
 			swing(() ->
 			{
-				hosted = true;
-				onHosted.run();
+				// A late answer to an offer already withdrawn or handed back is ignored.
+				if (offered)
+				{
+					hosted = true;
+					onHosted.run();
+				}
 			});
 		}
 		else if ("unhosted".equals(name))
@@ -98,6 +124,7 @@ public class BgsBridge
 			swing(() ->
 			{
 				boolean was = hosted;
+				offered = false;
 				hosted = false;
 				account = null;
 				if (was)
@@ -109,7 +136,7 @@ public class BgsBridge
 		else if ("account".equals(name))
 		{
 			Shared shared = parse(data);
-			if (shared != null)
+			if (shared != null && !shared.equals(account))
 			{
 				account = shared;
 				onAccount.run();

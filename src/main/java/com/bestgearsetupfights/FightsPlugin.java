@@ -72,6 +72,10 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 	volatile Game data;
 	/** Bumped on startup and shutdown, so loading queued by an earlier run can't publish into this one. */
 	private final AtomicInteger lifecycle = new AtomicInteger();
+	/** The RuneScape profile whose items are loaded; logged out there is none, and this one's stay in use. */
+	private volatile String profile;
+	/** Client thread: the levels last read for that profile, kept for when it can't be read logged out. */
+	private Levels remembered;
 
 	@Provides
 	FightsConfig provideConfig(ConfigManager configManager)
@@ -90,8 +94,9 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 			.panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
-		bridge = new BgsBridge(eventBus, panel::getView, this::onHosted, this::onUnhosted, () -> { });
+		bridge = new BgsBridge(eventBus, panel::getView, this::onHosted, this::onUnhosted, this::onAccount);
 		eventBus.register(bridge);
+		profile = configManager.getRSProfileKey();
 		FightSearch loading = search;
 		loading.submit(() ->
 		{
@@ -100,8 +105,7 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 				Game loaded = WikiData.get(gson).gameData(gson);
 				// Ownership rules read the catalogue; built here, off the Swing and client threads.
 				OwnershipRules.load();
-				ownedItems.load();
-				clientThread.invokeLater(this::readLiveContainers);
+				clientThread.invokeLater(this::loadOwnedItems);
 				SwingUtilities.invokeLater(() ->
 				{
 					if (life == lifecycle.get())
@@ -161,6 +165,8 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		{
 			return;
 		}
+		// Detached first, so it is built for Best Gear Setup's width rather than this panel's.
+		panel.remove(panel.getView());
 		panel.getView().setHosted(true);
 		if (navShown)
 		{
@@ -184,10 +190,31 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		}
 	}
 
+	/** Any thread: Best Gear Setup's items or settings changed; a fight already planned is planned with them. */
+	void onAccount()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null && bridge != null && bridge.isHosted())
+			{
+				panel.getView().replan();
+			}
+		});
+	}
+
 	@Override
 	public void save(String key, String value)
 	{
 		configManager.setConfiguration(FightsConfig.GROUP, key, value);
+	}
+
+	@Override
+	public void redrawn()
+	{
+		if (bridge != null)
+		{
+			bridge.restyle();
+		}
 	}
 
 	/** Swing thread: the account is read on the client thread, then the plan is made on the search thread. */
@@ -283,7 +310,10 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		return prices;
 	}
 
-	/** Client thread: the live base levels, remembered for this profile; logged out, the remembered ones or null. */
+	/**
+	 * Client thread: the live base levels, remembered for this profile; logged out, the saved ones, else the last
+	 * ones read (logged out there is no profile, so nothing saved can be read), else null.
+	 */
 	private Levels levels()
 	{
 		if (client.getGameState() == GameState.LOGGED_IN && client.getRealSkillLevel(Skill.HITPOINTS) >= 10)
@@ -291,18 +321,33 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 			int[] l = Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
 			configManager.setRSProfileConfiguration(FightsConfig.GROUP, LEVELS_KEY,
 				Arrays.toString(l).replaceAll("[\\[\\] ]", ""));
-			return new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
+			remembered = new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
+			return remembered;
 		}
 		String saved = configManager.getRSProfileConfiguration(FightsConfig.GROUP, LEVELS_KEY);
 		try
 		{
 			int[] l = Arrays.stream(saved.split(",")).mapToInt(Integer::parseInt).toArray();
-			return l.length == SKILLS.length ? new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]) : null;
+			if (l.length == SKILLS.length)
+			{
+				remembered = new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
+			}
 		}
-		catch (RuntimeException e)
+		catch (RuntimeException ignored)
 		{
-			return null;
+			// None saved or readable: the last ones read stay.
 		}
+		return remembered;
+	}
+
+	/**
+	 * Client thread, once the ownership rules have loaded: the profile's saved containers, then the live ones over
+	 * them. On this thread no container event can land between the two, so a saved one never replaces a live one.
+	 */
+	private void loadOwnedItems()
+	{
+		ownedItems.load();
+		readLiveContainers();
 	}
 
 	/** Client thread: no container event fires for what is already held when the plugin starts. */
@@ -335,16 +380,35 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		ownedItems.settle();
 	}
 
+	/**
+	 * Another account's profile: its items and levels, and none of the last one's plans, which a running plan can't
+	 * show either. Logging out leaves no profile; what was loaded stays in use until another loads.
+	 */
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
+		String key = event.getNewProfile();
+		if (key == null || key.equals(profile))
+		{
+			return;
+		}
+		profile = key;
+		remembered = null;
 		FightSearch searching = search;
 		if (searching != null)
 		{
+			searching.cancel();
 			searching.clear();
 			// After the bundled data, which the ownership rules read.
-			searching.submit(ownedItems::load);
+			searching.submit(() -> clientThread.invokeLater(this::loadOwnedItems));
 		}
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.getView().forget();
+			}
+		});
 	}
 
 	@Subscribe

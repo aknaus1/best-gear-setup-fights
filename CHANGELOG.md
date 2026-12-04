@@ -6,11 +6,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - First version: plans the gear to wear going in and the switches for each phase of 13 boss fights, with Max
-  switches (default, per boss and per phase), Switch slots, a style per phase, and the Owned items, Inventory +
-  equipped, Owned + budget and Best in slot modes.
-- Tracks the bank, inventory, worn equipment and looting bag per RuneScape profile, and remembers the account's
-  levels for plans made while logged out.
-- Shows inside Best Gear Setup's panel when that plugin runs, using its owned items, mode, budget, locks and
-  excluded items.
+  switches (default, per boss and per phase, special attack switches included), Switch slots, a style per phase,
+  and the Owned items, Inventory + equipped, Owned + budget and Best in slot modes.
+- Tracks the bank, inventory, worn equipment and looting bag per RuneScape profile; logged out, the last account's
+  items and levels stay in use, and another account's login drops the plans shown.
+- Shows inside Best Gear Setup's panel, in its theme, when that plugin runs, using its owned items, mode, budget,
+  locks and excluded items, and plans a planned fight again when they change.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the
   mirror unedited.

@@ -87,6 +87,49 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void theStatusLineKeepsItsHeightAndForgettingClearsThePlan() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		saved.put("fight", "kalphite queen");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			view.setLoaded();
+			view.showResult(queen, Account.builder().build());
+			int top = top(view, "Wear going in");
+			assertTrue(top > 0);
+			view.showError("x");
+			assertEquals("a status line doesn't move what is below it", top, top(view, "Wear going in"));
+			view.forget();
+			assertEquals("another account's plan is gone", -1, top(view, "Wear going in"));
+		});
+	}
+
+	/** Where the label with this text starts in the laid-out view, or -1 without one. */
+	private static int top(FightsView view, String text)
+	{
+		Panels.layOut(view, WIDTH);
+		return top(view, view, text);
+	}
+
+	private static int top(FightsView view, java.awt.Container in, String text)
+	{
+		for (java.awt.Component c : in.getComponents())
+		{
+			if (c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel) c).getText()))
+			{
+				return SwingUtilities.convertPoint(in, c.getLocation(), view).y;
+			}
+			int found = c instanceof java.awt.Container ? top(view, (java.awt.Container) c, text) : -1;
+			if (found >= 0)
+			{
+				return found;
+			}
+		}
+		return -1;
+	}
+
+	@Test
 	public void timesReadEasily()
 	{
 		assertEquals("42.3s", ResultView.time(42.26));

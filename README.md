@@ -26,7 +26,8 @@ a style, Max switches or Switch slots plans again straight away from the searche
 - **Mode:** *Owned items only*, *Inventory + equipped only*, *Owned + budget* with a **Budget** such as `50m`,
   or *Best in slot*.
 - **Max switches** (default 4): how many items a phase's gear may differ from the gear worn going in. 0 means
-  that phase is fought in the worn gear. A two-handed weapon replacing a weapon and shield counts as one.
+  that phase is fought in the worn gear. A two-handed weapon replacing a weapon and shield counts as one. A special
+  attack weapon switch counts too: it is only planned in phases that allow as many items as it changes.
 - **Switch slots** (default 8): the inventory slots the whole fight's switch gear may take.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare).
 - **Per phase:** a **Style** (Auto, or a combat style the phase can be attacked with) and its own **Max
@@ -48,7 +49,9 @@ button comes back.
 - Times are expected values, like Best Gear Setup's: switch timing, overkill and movement aren't modelled. Phase
   shares come from each boss's Wiki page and are listed in the fight's note.
 - Offensive prayers are the strongest your levels allow, assumed unlocked. Potions are the best you own (any
-  potion in Budget and Best in slot). Logged out, the levels last seen on the account are used, or 99s.
+  potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
+  until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
+- Special attacks come only from the spec weapons some phase's own search turned up.
 - Raids aren't planned yet.
 
 ## Data and licence
