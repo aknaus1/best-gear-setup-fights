@@ -43,7 +43,7 @@ public final class FightPlan
 		double[] seconds;
 		/** Special attacks used, by weapon and phase. */
 		List<Spec> specs;
-		/** Percent of special attack energy the fight starts with. */
+		/** Percent of special attack energy the specials are planned from: a full bar, or what one kill regenerates. */
 		@With
 		double energy;
 
@@ -119,8 +119,10 @@ public final class FightPlan
 	 * a phase uses a switch only if it changes at most that phase's Max switches items. A switch every phase uses is
 	 * planned as worn too. Ties keep the faster worn setup, after fewer slots. The fastest of those then carry up to
 	 * two spec weapons, each in the slots it needs and only when it saves a second: uses are added where they save the
-	 * most while the energy lasts, walking the phases in their listed order. Spec weapon switches don't count against
-	 * Max switches.
+	 * most while the energy lasts, walking the phases in their listed order. A spec weapon is used in a phase only if
+	 * its switch from the worn setup changes at most that phase's Max switches items, so none where it is 0 unless the
+	 * worn weapon's own. A spec weapon and the switches need room for what they take off at different times, so the
+	 * larger of the two.
 	 *
 	 * @param work hitpoints to deal in each phase
 	 * @param bar each phase's health bar, see {@link Fights.Target#getBar()}
@@ -135,7 +137,7 @@ public final class FightPlan
 	public static Plan plan(List<Outfit> candidates, double[] work, String[] bar, double[] cap, Model model, boolean fullBar,
 		int slots, int[] maxSwitches, Set<Slot> locked, Predicate<Collection<Gear>> allowed, BooleanSupplier cancelled)
 	{
-		Specs specs = new Specs(work, bar, cap, model, fullBar);
+		Specs specs = new Specs(work, bar, cap, model, fullBar, maxSwitches);
 		Map<Outfit, double[]> memo = new HashMap<>();
 		Function<Outfit, double[]> time = outfit -> memo.computeIfAbsent(outfit,
 			o -> specs.seconds(Collections.nCopies(work.length, o), Collections.emptyList()));
@@ -152,13 +154,13 @@ public final class FightPlan
 			}
 			if (allowed.test(items(outfit)))
 			{
-				Plan plan = search.best(outfit, slots, allowed);
+				Plan plan = search.best(outfit, slots, allowed, 0);
 				plans.add(plan);
 				// A switch every phase uses is better worn: no slots, and the switches planned from it.
 				Outfit all = plan.used.get(0);
 				if (!all.equals(outfit) && plan.used.stream().allMatch(all::equals))
 				{
-					plans.add(search.best(all, slots, allowed));
+					plans.add(search.best(all, slots, allowed, 0));
 				}
 			}
 		}
@@ -194,15 +196,16 @@ public final class FightPlan
 						all.addAll(taken);
 						return allowed.test(all);
 					};
-					int left = slots - extra.size() - room;
-					if (chosen.contains(weapon) || left < 0 || !both.test(items(plain.worn)) || cancelled.getAsBoolean())
+					int left = slots - extra.size();
+					if (chosen.contains(weapon) || left < room || !both.test(items(plain.worn)) || cancelled.getAsBoolean())
 					{
 						continue;
 					}
-					Plan gear = search.best(plain.worn, left, both);
+					// The switches' room covers the spec weapons' too: they are never held at once.
+					Plan gear = search.best(plain.worn, left, both, room);
 					List<Spec> uses = specs.allocate(gear, held);
 					extra.addAll(gear.carried);
-					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.slots - gear.carried.size() + extra.size() + room,
+					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.slots - gear.carried.size() + extra.size(),
 						gear.used, specs.seconds(gear.used, uses), uses, specs.energy(gear));
 					if (!uses.isEmpty() && (found == null || faster(found, plan) == plan))
 					{
@@ -252,6 +255,7 @@ public final class FightPlan
 		private final double[] cap;
 		private final Model model;
 		private final boolean fullBar;
+		private final int[] maxSwitches;
 		private final Map<List<Object>, Double> rates = new HashMap<>();
 		private final Map<List<Object>, double[]> thrown = new HashMap<>();
 
@@ -312,7 +316,7 @@ public final class FightPlan
 		/**
 		 * The uses of these spec weapons that save the plan the most seconds, added one at a time while one helps and the
 		 * energy lasts: each phase's uses are paid on entering it and, from a full bar, its seconds with those specials
-		 * then regenerate energy up to a full bar.
+		 * then regenerate energy up to a full bar. A weapon is used only in phases whose Max switches allow its switch.
 		 */
 		List<Spec> allocate(Plan plan, List<Outfit> held)
 		{
@@ -327,6 +331,10 @@ public final class FightPlan
 				{
 					for (int i = 0; i < work.length; i++)
 					{
+						if (changed(plan.worn, held.get(weapon)).size() > maxSwitches[i])
+						{
+							continue;
+						}
 						uses[weapon][i]++;
 						List<Spec> tried = new ArrayList<>();
 						for (int phase = 0; phase < work.length; phase++)
@@ -384,11 +392,15 @@ public final class FightPlan
 		private final BooleanSupplier cancelled;
 		private final Map<Outfit, List<Option>> options = new HashMap<>();
 
-		/** The faster of the plans that pick switches by seconds saved per slot and by seconds saved. */
-		Plan best(Outfit worn, int slots, Predicate<Collection<Gear>> allowed)
+		/**
+		 * The faster of the plans that pick switches by seconds saved per slot and by seconds saved.
+		 *
+		 * @param room free slots kept anyway, for what spec weapon switches take off
+		 */
+		Plan best(Outfit worn, int slots, Predicate<Collection<Gear>> allowed, int room)
 		{
 			List<Option> from = options.computeIfAbsent(worn, this::options);
-			return faster(planFrom(worn, from, slots, allowed, true), planFrom(worn, from, slots, allowed, false));
+			return faster(planFrom(worn, from, slots, allowed, true, room), planFrom(worn, from, slots, allowed, false, room));
 		}
 
 		/**
@@ -464,14 +476,14 @@ public final class FightPlan
 		}
 
 		private Plan planFrom(Outfit worn, List<Option> options, int slots, Predicate<Collection<Gear>> allowed,
-			boolean perSlot)
+			boolean perSlot, int floor)
 		{
 			double[] now = time.apply(worn).clone();
 			Outfit[] used = new Outfit[now.length];
 			Arrays.fill(used, worn);
 			Set<Gear> carried = new LinkedHashSet<>();
 			Set<Gear> taken = new LinkedHashSet<>(items(worn));
-			int room = 0;
+			int room = floor;
 			// One spellbook per plan: the worn spell's, else the first switch's.
 			Spell cast = worn.getSpell();
 			while (true)
@@ -520,7 +532,7 @@ public final class FightPlan
 				// Carry only what a phase uses: a later switch can replace an earlier one and free its slots.
 				Set<Gear> kept = new HashSet<>();
 				taken = new LinkedHashSet<>(items(worn));
-				room = 0;
+				room = floor;
 				cast = worn.getSpell();
 				for (Outfit outfit : used)
 				{

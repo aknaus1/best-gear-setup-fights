@@ -83,7 +83,7 @@ public final class FightPlanner
 		int slots;
 		List<Row> rows;
 		List<SpecUse> specs;
-		/** Percent of special attack energy the plan starts with. */
+		/** Percent of special attack energy the specials are planned from: a full bar, or what one kill regenerates. */
 		double energy;
 		/** Why a style pick was dropped, and targets nothing allowed damages. */
 		List<String> notes;
@@ -180,7 +180,7 @@ public final class FightPlanner
 			|| items.stream().mapToLong(costs::itemCost).sum() <= limits.getBudget())
 			&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
 			.count() <= Math.max(0, limits.getMaxExpensiveItems()));
-		EngineModel model = new EngineModel(targets, request.targets, honoured, limits, new ArrayList<>(candidates.values()));
+		EngineModel model = new EngineModel(targets, request.targets, honoured, limits, specials(request.targets));
 		// A pick whose target then deals no damage needs more switches than fit: planned again without it.
 		FightPlan.Plan plan;
 		while (true)
@@ -231,6 +231,18 @@ public final class FightPlanner
 			plan.getEnergy(), notes);
 	}
 
+	/**
+	 * The special attacks every target's search planned, each target's own, not only the candidates': a setup two
+	 * targets found is a candidate once, with one target's spec.
+	 */
+	static List<SpecialPlan> specials(List<Searched> targets)
+	{
+		Set<SpecialPlan> found = new LinkedHashSet<>();
+		targets.forEach(target -> target.setups.values().forEach(setups -> setups.stream().map(Setup::getSpecial)
+			.filter(Objects::nonNull).forEach(found::add)));
+		return new ArrayList<>(found);
+	}
+
 	private static String name(Combat cls)
 	{
 		return Game.titleCase(cls.name().toLowerCase(Locale.ROOT));
@@ -245,7 +257,8 @@ public final class FightPlanner
 		/** A picked target is damaged only by setups of its pick; specials stay free. */
 		private final Map<Integer, Combat> honoured;
 		private final Limits limits;
-		private final List<Setup> setups;
+		/** The special attacks the targets' searches planned. */
+		private final List<SpecialPlan> planned;
 		private final Map<Outfit, Optional<SpecialAttack>> specials = new HashMap<>();
 
 		private boolean allows(Outfit outfit, int i)
@@ -271,8 +284,8 @@ public final class FightPlanner
 		public List<Outfit> specs(Outfit worn)
 		{
 			// The worst case has every draining special miss, so none is planned.
-			return !limits.isKillSpecials() ? Collections.emptyList() : setups.stream()
-				.map(setup -> EngineAccess.specOutfit(worn, setup.getSpecial())).filter(Objects::nonNull).distinct()
+			return !limits.isKillSpecials() ? Collections.emptyList() : planned.stream()
+				.map(special -> EngineAccess.specOutfit(worn, special)).filter(Objects::nonNull).distinct()
 				.filter(held -> special(held) != null && (limits.getDrainSpecs() != DrainSpecs.ALL_MISS
 					|| special(held).getDrain() == SpecialAttack.Drain.NONE))
 				.collect(Collectors.toList());

@@ -95,6 +95,30 @@ public class FightPlannerTest
 	}
 
 	@Test
+	public void specWeaponsComeFromEveryTargetsSearchEvenForASharedSetup()
+	{
+		// Both targets found the same setup, each with its own spec weapon; candidates keep the setup once.
+		Outfit loadout = new Outfit();
+		loadout.set(Slot.WEAPON, data.getItems(Slot.WEAPON).get(0));
+		SpecialPlan claws = special(data.getItems(Slot.WEAPON).get(1));
+		SpecialPlan hammer = special(data.getItems(Slot.WEAPON).get(2));
+		List<FightPlanner.Searched> targets = Arrays.asList(searched(loadout, claws), searched(loadout, null),
+			searched(loadout, hammer));
+		assertEquals(Arrays.asList(claws, hammer), FightPlanner.specials(targets));
+	}
+
+	private static SpecialPlan special(Gear weapon)
+	{
+		return new SpecialPlan(weapon, null, null, null, null, null, null, null, null, null, 1, 0, 0);
+	}
+
+	private static FightPlanner.Searched searched(Outfit loadout, SpecialPlan special)
+	{
+		Setup setup = new Setup(Combat.MELEE, loadout, null, 0, 0, Collections.emptySet(), Collections.emptySet(), special, null);
+		return new FightPlanner.Searched(null, Collections.singletonMap(Combat.MELEE, Collections.singletonList(setup)));
+	}
+
+	@Test
 	public void cancellingGivesNoResult()
 	{
 		assertNull(FightPlanner.plan(request().build(), () -> true));

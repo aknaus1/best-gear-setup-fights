@@ -26,6 +26,8 @@ public class FightPlanSpecsTest
 	private final Map<Integer, Gear> weapons = new HashMap<>();
 	/** Spec weapon id to the ammunition loaded into it. */
 	private final Map<Integer, Gear> loaded = new HashMap<>();
+	/** Spec weapon id to another item its switch puts on, such as an off-hand. */
+	private final Map<Integer, Gear> alsoHeld = new HashMap<>();
 	private double regen = 1.0 / 3;
 	private int specCalls;
 
@@ -98,6 +100,7 @@ public class FightPlanSpecsTest
 			{
 				Outfit held = holding(worn, weapons.get(id));
 				held.setLoadedAmmo(loaded.get(id));
+				Optional.ofNullable(alsoHeld.get(id)).ifPresent(also -> held.set(also.getSlot(), also));
 				out.add(held);
 			});
 			return out;
@@ -137,6 +140,64 @@ public class FightPlanSpecsTest
 		}
 		return FightPlan.plan(Arrays.asList(candidates), work, bars, cap, fight, fullBar, slots, FightPlans.unlimited(work.length),
 			NO_LOCKS, allowed, () -> false);
+	}
+
+	/** From a full bar, each phase its own health bar, with these Max switches. */
+	private FightPlan.Plan plan(int slots, int[] maxSwitches, double[] work, Outfit... candidates)
+	{
+		String[] bars = new String[work.length];
+		Arrays.setAll(bars, i -> "own " + i);
+		return FightPlan.plan(Arrays.asList(candidates), work, bars, work, fight, true, slots, maxSwitches, NO_LOCKS, ANY,
+			() -> false);
+	}
+
+	@Test
+	public void aSpecWeaponSwitchCountsAgainstThePhasesMaxSwitches()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));
+		Gear claws = specWeapon(false, 50, 50, 1, false);
+		Outfit held = holding(worn, claws);
+		double[] work = {200, 200};
+		FightPlan.Plan none = plan(8, new int[]{0, 0}, work, worn);
+		assertTrue("no switch where none may be made", none.getSpecs().isEmpty());
+		assertTrue(none.getCarried().isEmpty());
+		assertEquals(Collections.singletonList(new FightPlan.Spec(held, 1, 2, false)),
+			plan(8, new int[]{0, 1}, work, worn).getSpecs());
+
+		// With an off-hand put on too, the switch changes two items.
+		Gear defender = gear(Slot.SHIELD, 0, 0);
+		alsoHeld.put(claws.getId(), defender);
+		assertTrue(plan(8, new int[]{1, 1}, work, worn).getSpecs().isEmpty());
+		FightPlan.Plan two = plan(8, new int[]{1, 2}, work, worn);
+		assertEquals(1, two.getSpecs().size());
+		assertEquals(1, two.getSpecs().get(0).getPhase());
+		assertEquals(defender, two.getSpecs().get(0).getHeld().get(Slot.SHIELD));
+	}
+
+	@Test
+	public void theWornWeaponsOwnSpecNeedsNoSwitch()
+	{
+		Gear own = specWeapon(false, 50, 50, 1, false);
+		power.put(own.getId(), new double[]{10, 10});
+		Outfit worn = outfit(own);
+		double[] work = {200, 200};
+		assertEquals(Collections.singletonList(new FightPlan.Spec(worn, 0, 2, false)),
+			plan(0, new int[]{0, 0}, work, worn).getSpecs());
+	}
+
+	@Test
+	public void aTwoHandedSpecAndATwoHandedSwitchShareTheRoomForTheShield()
+	{
+		// The shield helps the first phase, so the bow isn't worn there with one item switched in.
+		Outfit worn = outfit(gear(Slot.WEAPON, 10, 1), gear(Slot.SHIELD, 5, 0));
+		Gear bow = gear(Slot.WEAPON, 1, 10);
+		bow.setTwoHanded(true);
+		Gear maul = specWeapon(true, 50, 100, 1, false);
+		double[] work = {400, 200};
+		FightPlan.Plan plan = plan(3, true, ANY, work, new int[]{1, 2}, work, worn, outfit(bow));
+		assertEquals(new HashSet<>(Arrays.asList(bow, maul)), new HashSet<>(plan.getCarried()));
+		assertEquals("one free slot for the shield, whichever two-hander is held", 3, plan.getSlots());
+		assertFalse(plan.getSpecs().isEmpty());
 	}
 
 	@Test
