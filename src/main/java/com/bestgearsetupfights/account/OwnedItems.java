@@ -80,7 +80,7 @@ public class OwnedItems
 		unsettled = false;
 	}
 
-	/** Client thread: take a container's new contents; saved at once, published by {@link #settle()}. */
+	/** Client thread: take a container's new contents; saved at once if new, published by {@link #settle()}. */
 	public synchronized void onContainerChanged(int containerId, ItemContainer container)
 	{
 		String key = KEYS.get(containerId);
@@ -102,7 +102,12 @@ public class OwnedItems
 		{
 			return;
 		}
-		configManager.setRSProfileConfiguration(FightsConfig.GROUP, key, format(items));
+		// Written only when it differs from what the profile holds, e.g. not for the first read after a start.
+		String value = format(items);
+		if (!value.equals(configManager.getRSProfileConfiguration(FightsConfig.GROUP, key)))
+		{
+			configManager.setRSProfileConfiguration(FightsConfig.GROUP, key, value);
+		}
 		moved = true;
 	}
 
@@ -171,9 +176,10 @@ public class OwnedItems
 		return Collections.unmodifiableSet(all);
 	}
 
+	/** In item id order, so the same contents always give the same string. */
 	static String format(Map<Integer, Long> items)
 	{
-		return items.entrySet().stream().map(e -> e.getKey() + ":" + e.getValue()).collect(Collectors.joining(","));
+		return new TreeMap<>(items).entrySet().stream().map(e -> e.getKey() + ":" + e.getValue()).collect(Collectors.joining(","));
 	}
 
 	static Map<Integer, Long> parse(String value)

@@ -111,6 +111,30 @@ public class OwnedItemsTest
 	}
 
 	@Test
+	public void aContainerIsWrittenOnlyWhenItDiffersFromWhatTheProfileHolds()
+	{
+		ConfigManager config = mock(ConfigManager.class);
+		when(config.getRSProfileConfiguration(eq(FightsConfig.GROUP), anyString())).thenAnswer(a -> profile.get(a.<String>getArgument(1)));
+		doAnswer(a -> profile.put(a.getArgument(1), a.getArgument(2))).when(config)
+			.setRSProfileConfiguration(eq(FightsConfig.GROUP), anyString(), any());
+		ItemManager items = mock(ItemManager.class);
+		when(items.canonicalize(anyInt())).thenAnswer(a -> a.getArgument(0));
+		ItemComposition plain = mock(ItemComposition.class);
+		when(plain.getPlaceholderTemplateId()).thenReturn(-1);
+		when(items.getItemComposition(anyInt())).thenReturn(plain);
+		profile.put("ownedBank", "4151:1,12954:2");
+		OwnedItems fresh = new OwnedItems(config, items);
+
+		// Read before the saved containers load, e.g. the first event after a start: the profile already holds it.
+		fresh.onContainerChanged(InventoryID.BANK, container(DEFENDER, 2, WHIP, 1));
+		verify(config, never()).setRSProfileConfiguration(anyString(), anyString(), any());
+		fresh.onContainerChanged(InventoryID.BANK, container(WHIP, 1));
+		verify(config, times(1)).setRSProfileConfiguration(FightsConfig.GROUP, "ownedBank", "4151:1");
+		fresh.onContainerChanged(InventoryID.BANK, container(WHIP, 1));
+		verify(config, times(1)).setRSProfileConfiguration(anyString(), anyString(), any());
+	}
+
+	@Test
 	public void corruptSavedEntriesAreSkipped()
 	{
 		assertEquals(Collections.singletonMap(WHIP, 3L), OwnedItems.parse("4151:2,x:1,4151,12954:0,:"));
