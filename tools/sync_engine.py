@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Mirror Best Gear Setup's engine (the data and calc packages and the resources they load) into this repo.
+
+Usage: python tools/sync_engine.py <path-to-best-gear-setup-checkout>
+
+Copies src/main/java/com/bestgearsetup/{data,calc}, the bundled resources those classes name, and a few test
+helpers, rewriting the package com.bestgearsetup -> com.bestgearsetupfights and the resource path
+/com/bestgearsetup/ -> /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
+file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
+Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
+wrote that the source no longer has are deleted.
+"""
+
+import hashlib
+import pathlib
+import re
+import subprocess
+import sys
+
+PACKAGES = ("data", "calc")
+TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
+SOURCE_PACKAGE = re.compile(r"\bcom\.bestgearsetup\b")
+SOURCE_PATH = "/com/bestgearsetup/"
+TARGET_PATH = "/com/bestgearsetupfights/"
+RESOURCE_REF = re.compile(r'"/com/bestgearsetup/([^"]+)"')
+IMPORT = re.compile(r"^import (?:static )?com\.bestgearsetup\.(\w+)", re.MULTILINE)
+TEXT_SUFFIXES = (".java", ".json", ".md", ".txt")
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "tools" / "engine-manifest.txt"
+VERSION = ROOT / "ENGINE_VERSION"
+
+
+def git(source, *args):
+    return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def rewrite(text):
+    return SOURCE_PACKAGE.sub("com.bestgearsetupfights", text.replace(SOURCE_PATH, TARGET_PATH))
+
+
+def mirrored(source):
+    """Each mirrored file as (path in this repo, bytes), after the rewrite; stops on a dependency outside the engine."""
+    java = source / "src/main/java/com/bestgearsetup"
+    files = {}
+    resources = set()
+    for package in PACKAGES:
+        for path in sorted((java / package).glob("*.java")):
+            text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+            outside = sorted(set(IMPORT.findall(text)) - set(PACKAGES))
+            if outside:
+                sys.exit(f"{package}/{path.name} imports com.bestgearsetup.{outside[0]}: the engine must depend on "
+                    "nothing outside data and calc. Fix it in Best Gear Setup first.")
+            resources.update(RESOURCE_REF.findall(text))
+            files[f"src/main/java/com/bestgearsetupfights/{package}/{path.name}"] = rewrite(text).encode("utf-8")
+    for name in sorted(resources):
+        path = source / "src/main/resources/com/bestgearsetup" / name
+        if not path.is_file():
+            sys.exit(f"A mirrored class loads {name}, which the checkout doesn't have")
+        data = path.read_bytes()
+        if name.endswith(TEXT_SUFFIXES):
+            data = data.replace(b"\r\n", b"\n")
+        files[f"src/main/resources/com/bestgearsetupfights/{name}"] = data
+    for helper in TEST_HELPERS:
+        text = (source / "src/test/java/com/bestgearsetup" / helper).read_text(encoding="utf-8").replace("\r\n", "\n")
+        files[f"src/test/java/com/bestgearsetupfights/{helper}"] = rewrite(text).encode("utf-8")
+    return files
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    source = pathlib.Path(sys.argv[1]).resolve()
+    dirty = git(source, "status", "--porcelain", "--", "src/main/java/com/bestgearsetup/data",
+        "src/main/java/com/bestgearsetup/calc", "src/main/resources/com/bestgearsetup", *(
+            "src/test/java/com/bestgearsetup/" + helper for helper in TEST_HELPERS))
+    if dirty:
+        sys.exit("The checkout has uncommitted engine changes, so ENGINE_VERSION would be wrong:\n" + dirty)
+    commit = git(source, "rev-parse", "HEAD")
+    files = mirrored(source)
+
+    previous = []
+    if MANIFEST.is_file():
+        previous = [line.split("  ", 1)[1] for line in MANIFEST.read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")]
+    for stale in sorted(set(previous) - set(files)):
+        (ROOT / stale).unlink(missing_ok=True)
+        print("removed", stale)
+    lines = ["# SHA-256 of each file tools/sync_engine.py mirrored from Best Gear Setup; EngineMirrorTest checks them."]
+    for path, data in sorted(files.items()):
+        target = ROOT / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_file() or target.read_bytes() != data:
+            target.write_bytes(data)
+        lines.append(f"{hashlib.sha256(data).hexdigest()}  {path}")
+    MANIFEST.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    VERSION.write_text(commit + "\n", encoding="utf-8", newline="\n")
+    print(f"mirrored {len(files)} files from {commit[:8]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,336 @@
+{
+  "_about": "Lower-case item and monster names read by the calculator. A pattern is an exact name, or uses * for any text ('dragon dagger*', '*sickle*'); 'kraken (*)' matches 'kraken' alone or with a version such as 'kraken (cave)'. Lists are arrays of patterns. Tables map patterns to values and are tried in order, so the first matching pattern wins.",
+
+  "attack reach": {
+    "_about": "Base attack range in tiles by weapon subcategory, before the longrange stance's +2; unlisted weapons reach 0 (melee distance).",
+    "powered staff": {
+      "tumeken's shadow*": 10, "eye of ayak*": 6, "dawnbringer": 7, "trident of*": 7, "sanguinesti staff*": 7,
+      "holy sanguinesti staff*": 7, "warped sceptre*": 7, "bone staff*": 7, "thammaron's sceptre*": 7,
+      "accursed sceptre*": 7, "zorya's tome*": 7
+    },
+    "bow": {
+      "*longbow*": 10, "* comp bow*": 10, "dark bow*": 10, "twisted bow*": 10, "crystal bow*": 10,
+      "bow of faerdhinen*": 10, "ogre bow": 10, "3rd age bow*": 9, "craw's bow*": 9, "webweaver bow*": 9,
+      "venator bow*": 6, "eclipse atlatl*": 6, "*shortbow*": 7, "seercull": 7, "scorching bow*": 7, "comp ogre bow": 5
+    },
+    "crossbow": {
+      "crossbow": 10, "phoenix crossbow*": 5, "dorgeshuun crossbow*": 6, "ascension crossbows*": 6,
+      "karil's crossbow*": 8, "armadyl crossbow*": 8, "zaryte crossbow*": 8, "hunters'*": 8, "light ballista": 9,
+      "heavy ballista": 9, "dragon hunter crossbow*": 7, "bronze crossbow*": 7, "blurite crossbow*": 7,
+      "iron crossbow*": 7, "steel crossbow*": 7, "mithril crossbow*": 7, "adamant crossbow*": 7, "rune crossbow*": 7,
+      "dragon crossbow*": 7
+    },
+    "chinchompa": {"*": 9},
+    "thrown": {
+      "toxic blowpipe*": 5, "camphor blowpipe*": 5, "ironwood blowpipe*": 5, "rosewood blowpipe*": 5,
+      "tonalztics of ralos*uncharged*": 6, "tonalztics of ralos*": 7, "* dart*": 3, "* knife*": 4, "*thrownaxe*": 4,
+      "*throwing axe*": 4
+    }
+  },
+  "flying monsters": [
+    "kree'arra (*)", "wingman skree (*)", "flockleader geerin (*)", "flight kilisa (*)", "aviansie (*)",
+    "reanimated aviansie (*)", "dawn (*)"
+  ],
+  "metal dragons": ["bronze dragon*", "iron dragon*", "steel dragon*", "mithril dragon*", "adamant dragon*", "rune dragon*"],
+  "chromatic dragons": [
+    "green dragon*", "blue dragon*", "red dragon*", "black dragon*", "lava dragon*", "frost dragon*", "reanimated dragon*"
+  ],
+  "protective shields": ["anti-dragon shield*", "dragonfire shield*", "dragonfire ward*", "ancient wyvern shield*", "elemental shield", "mind shield"],
+
+  "demonbane melee weapons": ["silverlight*", "darklight*", "arclight*", "emberlight*", "bone claws*", "burning claws*"],
+  "abyssal weapons": ["abyssal whip*", "abyssal tentacle*", "abyssal dagger*", "abyssal bludgeon*"],
+  "vampyrebane melee weapons": ["ivandis flail*", "blisterwood sickle*", "blisterwood flail*", "hallowed flail*", "sunspear"],
+  "silver melee weapons": [
+    "silver sickle*", "*emerald sickle*", "*ruby sickle*", "blessed axe", "wolfbane", "silverlight*", "darklight*",
+    "arclight*", "ivandis flail*", "rod of ivandis*", "blisterwood*", "hallowed flail*"
+  ],
+  "broad ammunition": ["broad *", "amethyst broad *", "seeking broad *"],
+  "defence floors": {
+    "_about": "Defence level that specials cannot drain below, after the name rules in Rules.defenceFloor.",
+    "nex (*)": 250, "araxxor (*)": 90, "the hueycoatl (*)": 120, "yama (*)": 145, "doom of mokhaiotl (*)": 60
+  },
+  "tfa drain-capped bosses": ["archive guardian (*)", "bork (*)", "ezekiel (*)", "moia (*)", "xarth (*)"],
+  "vampyrebane damage percent": {
+    "_about": "Damage against vampyres, as a percentage; other weapons deal 110% against tier 1 vampyres when silver.",
+    "blisterwood flail*": 125, "hallowed flail*": 125, "blisterwood stake*": 125, "sunspear": 150,
+    "blisterwood sickle*": 115, "ivandis flail*": 120, "rod of ivandis*": 110
+  },
+  "guardian pickaxe bonus": {
+    "_about": "Pickaxe bonus in the CoX guardian damage formula; unlisted pickaxes (dragon, crystal and better) use 61.",
+    "bronze*": 1, "iron*": 1, "steel*": 6, "black*": 11, "mithril*": 21, "adamant*": 31, "rune*": 41, "gilded*": 41
+  },
+  "two-hit weapons": ["torag's hammers*", "sulphur blades", "glacial temotli", "earthbound tecpatl"],
+  "rat weapons": ["bone mace", "bone shortbow", "bone staff"],
+  "wilderness melee weapons": ["ursine chainmace*", "viggora's chainmace*"],
+  "wilderness ranged weapons": ["craw's bow*", "webweaver bow*"],
+  "wilderness magic weapons": ["thammaron's sceptre*", "accursed sceptre*"],
+
+  "salamander magic bonus": {"swamp lizard": 56, "orange salamander": 59, "red salamander": 77, "black salamander": 92, "tecu salamander": 104},
+  "powered staff magic penalty": {
+    "_about": "Powered staves whose built-in attack's max hit is floor(Magic / 3) less this, at least 1 (OSRS Wiki).",
+    "thammaron's sceptre*": 8, "accursed sceptre*": 6, "trident of the swamp*": 2, "dawnbringer": 2,
+    "trident of the seas*": 5, "eye of ayak*": 6, "zorya's tome*": 9
+  },
+  "ammo recovery capes": [
+    "ava's attractor*", "ava's accumulator*", "ava's assembler*", "assembler max cape*", "masori assembler*",
+    "dizana's quiver*", "blessed dizana's quiver*", "dizana's max cape*"
+  ],
+  "staff-bound spells": ["iban blast", "magic dart", "saradomin strike", "claws of guthix", "flames of zamorak"],
+  "hand-cast god staves": ["saradomin staff", "guthix staff", "zamorak staff"],
+  "venom helms": ["serpentine helm*", "tanzanite helm*", "magma helm*"],
+  "_poisonable": "Weapons and ammunition the weapon poison option applies to: the bundled data lists only unpoisoned items.",
+  "poisonable melee weapons": [
+    "bronze dagger", "iron dagger", "steel dagger", "black dagger", "white dagger", "mithril dagger",
+    "adamant dagger", "rune dagger", "dragon dagger", "bronze spear", "iron spear", "steel spear", "black spear",
+    "white spear", "mithril spear", "adamant spear", "rune spear", "dragon spear", "bronze hasta", "iron hasta",
+    "steel hasta", "black hasta", "white hasta", "mithril hasta", "adamant hasta", "rune hasta", "dragon hasta",
+    "abyssal dagger", "bone dagger"
+  ],
+  "poisonable ammunition": [
+    "bronze arrow", "iron arrow", "steel arrow", "black arrow", "mithril arrow", "adamant arrow", "rune arrow",
+    "amethyst arrow", "dragon arrow", "bronze arrows", "iron arrows", "steel arrows", "black arrows",
+    "mithril arrows", "adamant arrows", "rune arrows", "amethyst arrows", "dragon arrows", "bronze dart",
+    "iron dart", "steel dart", "black dart", "mithril dart", "adamant dart", "rune dart", "amethyst dart",
+    "dragon dart", "bronze knife", "iron knife", "steel knife", "black knife", "mithril knife", "adamant knife",
+    "rune knife", "amethyst knife", "dragon knife", "bronze javelin", "iron javelin", "steel javelin",
+    "black javelin", "mithril javelin", "adamant javelin", "rune javelin", "amethyst javelin", "dragon javelin",
+    "bronze bolts", "iron bolts", "steel bolts", "mithril bolts", "adamant bolts", "runite bolts", "dragon bolts",
+    "silver bolts", "blurite bolts", "bone bolts"
+  ],
+
+  "wilderness-only monsters": [
+    "mammoth", "lava dragon", "elder chaos druid", "callisto", "artio", "venenatis", "venenatis' spiderling (monster)",
+    "spindel", "spindel's spiderling", "scorpia", "scorpia's guardian", "scorpia's offspring (monster)",
+    "chaos elemental", "chaos fanatic", "crazy archaeologist", "revenant *", "vet'ion*", "calvar'ion*",
+    "*(vet'ion)", "*(calvar'ion)"
+  ],
+
+  "karuulm monsters": ["hydra (*)", "colossal hydra (*)", "alchemical hydra (*)", "drake (*)", "guardian drake (*)", "sulphur lizard (*)"],
+  "thrall-restricted fights": ["galvek (*)", "robert the strong (*)", "vanstrom klause (*)", "fragment of seren (*)", "lowerniel drakan (*)", "* (nightmare zone)*"],
+  "one-run fights": ["tz-kih", "tz-kek (*)", "tok-xil (standard)", "tok-xil (spawn point)", "yt-mejkot (*)", "ket-zek (*)", "yt-hurkot (*)", "tztok-jad (*)", "tztok-jad-rek", "jal-*", "jaltok-jad", "tzkal-zuk (*)", "sol heredit (*)", "javelin colossus", "shockwave colossus", "manticore", "minotaur (fortis colosseum)", "serpent shaman", "fremennik warband *", "jaguar warrior (*)", "crystalline *", "corrupted *"],
+  "wyrms": ["wyrm (*)", "shadow wyrm (*)"],
+  "slayer equipment": [
+    {"slot": "HEAD", "items": "a facemask or slayer helmet",
+      "monsters": ["dust devil (*)", "choke devil (*)", "smoke devil (*)", "nuclear smoke devil (*)", "thermonuclear smoke devil (*)"],
+      "gear": ["*slayer helmet*", "facemask"]},
+    {"slot": "HEAD", "items": "earmuffs or a slayer helmet",
+      "monsters": ["banshee (*)", "twisted banshee (*)", "screaming banshee (*)", "screaming twisted banshee (*)"],
+      "gear": ["*slayer helmet*", "earmuffs"]},
+    {"slot": "HEAD", "items": "a nose peg or slayer helmet",
+      "monsters": ["aberrant spectre (*)", "deviant spectre (*)", "abhorrent spectre (*)", "repugnant spectre (*)"],
+      "gear": ["*slayer helmet*", "nose peg"]},
+    {"slot": "HEAD", "items": "reinforced goggles or a slayer helmet", "monsters": ["sourhog"],
+      "gear": ["*slayer helmet*", "reinforced goggles"]},
+    {"_about": "During A Porcine of Interest Spria hands over the goggles first; slayer helmets only protect once the quest is complete.",
+      "slot": "HEAD", "items": "reinforced goggles", "monsters": ["sourhog (a porcine of interest)"], "gear": ["reinforced goggles"]},
+    {"slot": "SHIELD", "items": "a mirror shield or V's shield",
+      "monsters": ["basilisk (*)", "basilisk knight (*)", "basilisk sentinel (*)", "monstrous basilisk (*)", "cockatrice (*)", "cockathrice (*)"],
+      "gear": ["mirror shield", "v's shield"]},
+    {"_about": "The Wiki names only the mirror shield for younglings.",
+      "slot": "SHIELD", "items": "a mirror shield", "monsters": ["basilisk youngling (*)"], "gear": ["mirror shield"]},
+    {"slot": "SHIELD", "items": "a lit bug lantern", "monsters": ["harpie bug swarm (*)"], "gear": ["lit bug lantern"]},
+    {"_about": "Waived by the Elite Kourend & Kebos Diary; wyrms need the boots only when the search location is Karuulm.",
+      "slot": "FEET", "items": "boots of stone, boots of brimstone or granite boots", "karuulm": true,
+      "monsterLists": ["karuulm monsters", "wyrms"],
+      "gear": ["boots of stone", "boots of brimstone", "granite boots"]}
+  ],
+
+  "special gear": [
+    "void *", "elite void*", "slayer helmet*", "black mask*", "salve amulet*", "obsidian helmet*",
+    "obsidian platebody*", "obsidian platelegs*", "berserker necklace*", "inquisitor's*", "crystal helm*", "crystal body*",
+    "crystal legs*", "eclipse moon*", "blood moon*", "dharok's*", "verac's*", "ahrim's*",
+    "karil's*", "amulet of the damned*", "crystal blessing*", "virtus*", "tome of*", "chaos gauntlets*",
+    "brimstone ring*", "confliction gauntlets*", "amulet of avarice*", "efaritay's aid*", "elemental amulet*", "amulet of air*",
+    "amulet of water*", "amulet of earth*", "amulet of fire*", "saradomin cape*", "guthix cape*", "zamorak cape*",
+    "imbued saradomin*", "imbued guthix*", "imbued zamorak*", "serpentine helm*", "tanzanite helm*", "magma helm*",
+    "dizana's*", "blessed dizana's*"
+  ],
+  "magic-only gear": ["virtus *", "tome of *", "elemental amulet*", "amulet of air*", "amulet of water*", "amulet of earth*",
+    "amulet of fire*", "chaos gauntlets*", "confliction gauntlets*", "brimstone ring*"],
+  "optimizer sets": [
+    {"_about": "Sets whose effect needs every piece: the gear search wears each whole (or treats its pieces as plain gear) with the class's weapons matching 'weapon' (any when absent). Each piece is a slot and the names it may wear, matched as the calculator matches them (the name, or the name and a space); a way to wear a set with a stronger effect (elite void) is a set of its own.",
+      "class": "MELEE", "pieces": [["HEAD", "void melee helm"], ["HANDS", "void knight gloves"], ["BODY", "void knight top", "elite void top"], ["LEGS", "void knight robe", "elite void robe"]]},
+    {"class": "RANGED", "pieces": [["HEAD", "void ranger helm"], ["HANDS", "void knight gloves"], ["BODY", "void knight top", "elite void top"], ["LEGS", "void knight robe", "elite void robe"]]},
+    {"class": "MAGIC", "pieces": [["HEAD", "void mage helm"], ["HANDS", "void knight gloves"], ["BODY", "void knight top", "elite void top"], ["LEGS", "void knight robe", "elite void robe"]]},
+    {"class": "RANGED", "pieces": [["HEAD", "void ranger helm"], ["HANDS", "void knight gloves"], ["BODY", "elite void top"], ["LEGS", "elite void robe"]]},
+    {"class": "MAGIC", "pieces": [["HEAD", "void mage helm"], ["HANDS", "void knight gloves"], ["BODY", "elite void top"], ["LEGS", "elite void robe"]]},
+    {"class": "MELEE", "weapon": ["toktz-*", "tzhaar-ket-*"], "pieces": [["HEAD", "obsidian helmet"], ["BODY", "obsidian platebody"], ["LEGS", "obsidian platelegs"]]},
+    {"class": "MELEE", "weapon": ["dharok's greataxe*"], "pieces": [["HEAD", "dharok's helm"], ["BODY", "dharok's platebody"], ["LEGS", "dharok's platelegs"]]},
+    {"class": "MELEE", "weapon": ["verac's flail*"], "pieces": [["HEAD", "verac's helm"], ["BODY", "verac's brassard"], ["LEGS", "verac's plateskirt"]]},
+    {"class": "MELEE", "weapon": ["dual macuahuitl*"], "pieces": [["HEAD", "blood moon helm"], ["BODY", "blood moon chestplate"], ["LEGS", "blood moon tassets"]]},
+    {"class": "RANGED", "weapon": ["karil's crossbow*"], "pieces": [["HEAD", "karil's coif"], ["BODY", "karil's leathertop"], ["LEGS", "karil's leatherskirt"], ["NECK", "amulet of the damned"]]},
+    {"class": "RANGED", "weapon": ["eclipse atlatl*"], "pieces": [["HEAD", "eclipse moon helm"], ["BODY", "eclipse moon chestplate"], ["LEGS", "eclipse moon tassets"]]},
+    {"class": "MAGIC", "weapon": ["ahrim's staff*"], "pieces": [["HEAD", "ahrim's hood"], ["BODY", "ahrim's robetop"], ["LEGS", "ahrim's robeskirt"], ["NECK", "amulet of the damned"]]}
+  ],
+  "pvp repair fees": {
+    "_about": "Coins to repair an item after an unprotected PvP death, by its catalogue name; decorative armour costs 5,000.",
+    "fire cape": 150000, "fire max cape": 150000, "fighter torso": 150000, "infernal cape": 225000,
+    "infernal max cape": 225000, "ava's assembler": 240000, "assembler max cape": 240000, "masori assembler": 240000,
+    "masori assembler max cape": 240000, "dragon defender": 240000, "imbued guthix cape": 96000, "imbued saradomin cape": 96000,
+    "imbued zamorak cape": 96000, "imbued guthix max cape": 99000, "imbued saradomin max cape": 99000, "imbued zamorak max cape": 99000,
+    "bronze defender": 1000, "iron defender": 2000, "steel defender": 2500, "black defender": 5000,
+    "mithril defender": 15000, "adamant defender": 25000, "rune defender": 35000, "avernic defender": 600000,
+    "void melee helm": 160000, "void mage helm": 160000, "void ranger helm": 160000, "void knight top": 180000,
+    "void knight robe": 180000, "elite void top": 250000, "elite void robe": 250000, "void knight gloves": 120000,
+    "void knight mace": 20000, "penance skirt": 20000, "guthix halo": 25000, "saradomin halo": 25000,
+    "zamorak halo": 25000, "armadyl halo": 25000, "bandos halo": 25000, "seren halo": 25000,
+    "ancient halo": 25000, "brassica halo": 25000, "fighter hat": 45000, "ranger hat": 45000,
+    "healer hat": 45000, "runner hat": 40005, "barronite mace": 10500, "blood ancient sceptre": 200000,
+    "smoke ancient sceptre": 200000, "ice ancient sceptre": 200000, "shadow ancient sceptre": 200000, "dizana's quiver": 270000,
+    "blessed dizana's quiver": 400000, "dizana's max cape": 400000
+  },
+  "main-game deadman item ids": ["29605", "29607", "29609", "29611", "29613", "29615", "29617"],
+  "blighted deadman item ids": ["28531", "28534", "28537", "28540", "28543", "28545", "28547", "29599", "29602"],
+  "league equipment": [
+    "the dogsword (*)", "drygore blowpipe (*)", "amulet of the monarchs (*)", "emperor ring (*)", "devil's element (*)", "nature's reprisal (*)",
+    "gloves of the damned (*)", "crystal blessing (*)", "sunlight spear (*)", "sunlit bracers (*)", "thunder khopesh (*)", "thousand-dragon ward (*)"
+  ],
+  "prayer drain": {
+    "_about": "Drain effect per tick of each offensive prayer (Wiki: Prayer, 'Drain effect'); the trip supplies add one protection prayer (12) to it.",
+    "burst of strength": 3, "clarity of thought": 3, "sharp eye": 3, "mystic will": 3,
+    "superhuman strength": 6, "improved reflexes": 6, "hawk eye": 6, "mystic lore": 6,
+    "ultimate strength": 12, "incredible reflexes": 12, "eagle eye": 12, "mystic might": 12,
+    "chivalry": 12, "deadeye": 12, "mystic vigour": 12,
+    "piety": 24, "rigour": 24, "augury": 24, "zeal": 24
+  },
+  "boost doses": {
+    "_about": "Doses one item of a non-potion boost holds, for the trip supplies; every other boost is a four-dose bottle. Butterfly jars and beers are drunk once, a wild pie eaten in two halves.",
+    "wild pie": 2, "black warlock": 1, "ruby harvest": 1, "sapphire glacialis": 1, "lizardkicker": 1,
+    "wizard's mind bomb": 1, "mature wizard's mind bomb": 1
+  },
+  "_trip foods": "One-bite foods a trip fills its free inventory slots with, as [name, item id], best heal at 99 Hitpoints first. Anglerfish leads as it can heal above the maximum; a cooked karambwan (3144) is packed beside another food for combo eating.",
+  "trip foods": [
+    ["Anglerfish", 13441], ["Manta ray", 391], ["Dark crab", 11936], ["Tuna potato", 7060], ["Sea turtle", 397], ["Shark", 385],
+    ["Cooked karambwan", 3144], ["Monkfish", 7946], ["Potato with cheese", 6705], ["Swordfish", 373], ["Bass", 365], ["Lobster", 379]
+  ],
+  "_catalogue exclusions": "Snapshot entries left out of the catalogue: unusable states, Barbarian Assault arrows and starter staves.",
+  "catalogue exclusions": ["*(fractured archive)*", "*(uncharged)*", "*(no burn dmg)*", "*(unranked)*",
+    "*(unfrozen target)*", "bullet arrow", "field arrow", "blunt arrow", "barbed arrow", "starter staff*"],
+  "_ownership charge states": "Catalogue entries whose folded variants are charge counts or other providers of the same earned imbue, so owning one owns them all (OwnershipRules).",
+  "ownership charge states": ["black mask", "black mask (i)", "*ring (i)", "ring of the gods (i)", "ring of suffering (i)",
+    "salve amulet(i)", "salve amulet(ei)"],
+  "_ownership charge groups": "Item ids sharing one ownership identity, as [base, charge state, ...]: glories, rings of wealth, tridents, blowpipes, serpentine helms, sanguinesti staves, scythes, Tumeken's shadow, Wilderness cave weapons and tomes, uncharged then charged (OwnershipRules).",
+  "ownership charge groups": [
+    [1704, 1706, 1708, 1710, 1712, 11976, 11978],
+    [10362, 10360, 10358, 10356, 10354, 11966, 11964],
+    [2572, 11980, 11982, 11984, 11986, 11988],
+    [12785, 20786, 20787, 20788, 20789, 20790],
+    [11908, 11907],
+    [12900, 12899],
+    [22290, 22288],
+    [22294, 22292],
+    [12924, 12926],
+    [12902, 12904],
+    [12929, 12931],
+    [13196, 13197],
+    [13198, 13199],
+    [22481, 22323],
+    [25733, 25731],
+    [22486, 22325],
+    [25738, 25736],
+    [25741, 25739],
+    [27277, 27275],
+    [28687, 28688],
+    [22542, 22545],
+    [22547, 22550],
+    [22552, 22555],
+    [27652, 27655],
+    [27657, 27660],
+    [27662, 27665],
+    [27676, 27679],
+    [27785, 27788],
+    [20716, 20714],
+    [25576, 25574],
+    [30066, 30064]
+  ],
+  "_earned upgrades": "Earned imbues and upgrades: a budget search can't buy them through their tradable base.",
+  "earned upgrades": ["*ring (i)", "ring of the gods (i)", "ring of suffering (i)", "black mask (i)", "slayer helmet (i)",
+    "salve amulet*", "slayer helmet", "*cape (i)"],
+  "_spell runes": "Runes one cast of each combat spell takes, as [spell, rune, count, ...] in spellbook order (Wiki).",
+  "spell runes": [
+    ["wind strike", "air", 1, "mind", 1],
+    ["water strike", "air", 1, "water", 1, "mind", 1],
+    ["earth strike", "air", 1, "earth", 2, "mind", 1],
+    ["fire strike", "air", 2, "fire", 3, "mind", 1],
+    ["wind bolt", "air", 2, "chaos", 1],
+    ["water bolt", "air", 2, "water", 2, "chaos", 1],
+    ["earth bolt", "air", 2, "earth", 3, "chaos", 1],
+    ["fire bolt", "air", 3, "fire", 4, "chaos", 1],
+    ["wind blast", "air", 3, "death", 1],
+    ["water blast", "air", 3, "water", 3, "death", 1],
+    ["earth blast", "air", 3, "earth", 4, "death", 1],
+    ["fire blast", "air", 4, "fire", 5, "death", 1],
+    ["wind wave", "air", 5, "blood", 1],
+    ["water wave", "air", 5, "water", 7, "blood", 1],
+    ["earth wave", "air", 5, "earth", 7, "blood", 1],
+    ["fire wave", "air", 5, "fire", 7, "blood", 1],
+    ["wind surge", "air", 7, "wrath", 1],
+    ["water surge", "air", 7, "water", 10, "wrath", 1],
+    ["earth surge", "air", 7, "earth", 10, "wrath", 1],
+    ["fire surge", "air", 7, "fire", 10, "wrath", 1],
+    ["crumble undead", "air", 2, "earth", 2, "chaos", 1],
+    ["iban blast", "fire", 5, "death", 1],
+    ["magic dart", "mind", 4, "death", 1],
+    ["saradomin strike", "air", 4, "fire", 2, "blood", 2],
+    ["claws of guthix", "air", 4, "fire", 1, "blood", 2],
+    ["flames of zamorak", "air", 1, "fire", 4, "blood", 2],
+    ["smoke rush", "air", 1, "fire", 1, "chaos", 2, "death", 2],
+    ["shadow rush", "air", 1, "chaos", 2, "death", 2, "soul", 1],
+    ["blood rush", "chaos", 2, "death", 2, "blood", 1],
+    ["ice rush", "water", 2, "chaos", 2, "death", 2],
+    ["smoke burst", "air", 2, "fire", 2, "chaos", 4, "death", 2],
+    ["shadow burst", "air", 1, "chaos", 4, "death", 2, "soul", 2],
+    ["blood burst", "chaos", 4, "death", 2, "blood", 2],
+    ["ice burst", "water", 4, "chaos", 4, "death", 2],
+    ["smoke blitz", "air", 2, "fire", 2, "death", 2, "blood", 2],
+    ["shadow blitz", "air", 2, "death", 2, "blood", 2, "soul", 2],
+    ["blood blitz", "death", 2, "blood", 4],
+    ["ice blitz", "water", 3, "death", 2, "blood", 2],
+    ["smoke barrage", "air", 4, "fire", 4, "death", 4, "blood", 2],
+    ["shadow barrage", "air", 4, "death", 4, "blood", 2, "soul", 3],
+    ["blood barrage", "death", 4, "blood", 4, "soul", 1],
+    ["ice barrage", "water", 6, "death", 4, "blood", 2],
+    ["ghostly grasp", "air", 4, "chaos", 1],
+    ["skeletal grasp", "earth", 8, "death", 1],
+    ["undead grasp", "fire", 12, "blood", 1],
+    ["inferior demonbane", "fire", 3, "chaos", 1],
+    ["superior demonbane", "fire", 5, "soul", 1],
+    ["dark demonbane", "fire", 7, "soul", 2]
+  ],
+  "_support spell runes": "Runes one cast of each support spell and thrall takes, as [spell, rune, count, ...].",
+  "support spell runes": [
+    ["mark of darkness", "cosmic", 1, "soul", 1],
+    ["charge", "air", 3, "fire", 3, "blood", 3],
+    ["lesser thrall", "air", 10, "mind", 5, "cosmic", 1],
+    ["superior thrall", "earth", 10, "death", 5, "cosmic", 1],
+    ["greater thrall", "fire", 10, "blood", 5, "cosmic", 1]
+  ],
+  "spell sprites": {
+    "_about": "Spellbook icon (SpriteID) of each combat spell, standard then ancient then Arceuus spellbook (Runes).",
+    "wind strike": 15, "water strike": 17, "earth strike": 19, "fire strike": 21,
+    "wind bolt": 23, "water bolt": 26, "earth bolt": 29, "fire bolt": 32,
+    "wind blast": 35, "water blast": 38, "earth blast": 40, "fire blast": 44,
+    "wind wave": 46, "water wave": 48, "earth wave": 51, "fire wave": 52,
+    "wind surge": 362, "water surge": 363, "earth surge": 364, "fire surge": 365,
+    "crumble undead": 34, "iban blast": 53, "magic dart": 324, "saradomin strike": 61,
+    "claws of guthix": 60, "flames of zamorak": 59, "smoke rush": 329, "shadow rush": 337,
+    "blood rush": 333, "ice rush": 325, "smoke burst": 330, "shadow burst": 338,
+    "blood burst": 334, "ice burst": 326, "smoke blitz": 331, "shadow blitz": 339,
+    "blood blitz": 335, "ice blitz": 327, "smoke barrage": 332, "shadow barrage": 340,
+    "blood barrage": 336, "ice barrage": 328, "ghostly grasp": 1267, "skeletal grasp": 1268,
+    "undead grasp": 1269, "inferior demonbane": 1302, "superior demonbane": 1303, "dark demonbane": 1304
+  },
+  "_staff runes": "Runes an elemental staff, battlestaff or tome supplies without limit, as [element, rune, ...]: \"smoke battlestaff\" supplies air and fire.",
+  "staff runes": [
+    ["air", "air"],
+    ["water", "water"],
+    ["earth", "earth"],
+    ["fire", "fire"],
+    ["mist", "air", "water"],
+    ["dust", "air", "earth"],
+    ["smoke", "air", "fire"],
+    ["mud", "water", "earth"],
+    ["steam", "water", "fire"],
+    ["lava", "earth", "fire"]
+  ]
+}
