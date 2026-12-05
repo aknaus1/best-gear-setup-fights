@@ -65,6 +65,14 @@ public class PanelRenderTest
 			view.showResult(toa, bis);
 			view.rebuild();
 			write(view, 196, new File(out, "hosted-toa.png"));
+			saved.put("fight", "chambers of xeric");
+			view.showResult(cox, bis);
+			view.rebuild();
+			write(view, 196, new File(out, "hosted-cox.png"));
+			saved.put("fight", "theatre of blood");
+			view.showResult(tob, bis);
+			view.rebuild();
+			write(view, 196, new File(out, "hosted-tob.png"));
 			view.setHosted(false);
 			panel.add(view);
 			saved.put("fight", "theatre of blood");
@@ -72,7 +80,7 @@ public class PanelRenderTest
 			view.rebuild();
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
 			saved.put("fight", "chambers of xeric");
-			saved.put("choices", "chambers of xeric:|,x,,,x,,,,,,2");
+			saved.put("choices", "chambers of xeric:|icedemon=x,vespula=x,greatolm=2|");
 			view.showResult(cox, bis);
 			view.rebuild();
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-cox.png"));

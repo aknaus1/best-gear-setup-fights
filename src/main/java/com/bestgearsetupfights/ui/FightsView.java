@@ -253,9 +253,29 @@ public class FightsView extends JPanel
 			replan(fight);
 		};
 
-		JComboBox<String> picker = Ui.combo(fights.stream().map(f -> (f.isRaid() ? "Raid: " : "") + f.getName())
-			.toArray(String[]::new), 0);
+		JComboBox<String> picker = Ui.combo(fights.stream().map(Fights.Fight::getName).toArray(String[]::new), 0);
 		picker.setSelectedIndex(fights.indexOf(fight));
+		picker.setToolTipText(fight.getName() + (fight.isRaid() ? " (raid)" : ""));
+		// The raids follow the boss fights in the list, below a line; names stay short enough to fit when hosted.
+		int firstRaid = (int) fights.stream().filter(f -> !f.isRaid()).count();
+		ListCellRenderer<? super String> plain = picker.getRenderer();
+		picker.setRenderer((list, value, index, selected, focus) ->
+		{
+			Component c = plain.getListCellRendererComponent(list, value, index, selected, focus);
+			if (c instanceof JComponent)
+			{
+				((JComponent) c).setToolTipText(value + (index >= firstRaid ? " (raid)" : ""));
+			}
+			if (index != firstRaid)
+			{
+				return c;
+			}
+			JPanel line = new JPanel(new BorderLayout());
+			line.setOpaque(false);
+			line.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ColorScheme.LIGHT_GRAY_COLOR));
+			line.add(c);
+			return line;
+		});
 		picker.addActionListener(e ->
 		{
 			save("fight", fights.get(picker.getSelectedIndex()).getKey());

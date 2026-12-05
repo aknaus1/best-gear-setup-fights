@@ -98,6 +98,50 @@ public class PanelLayoutTest
 		}
 	}
 
+	/** The fight picker names each fight and raid in full, short enough to read whole when hosted. */
+	@Test
+	public void thePickerShowsWholeNames() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		List<Fights.Fight> fights = new ArrayList<>(Fights.all());
+		fights.addAll(Fights.raids());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			view.setLoaded();
+			view.setHosted(true);
+			for (Fights.Fight fight : fights)
+			{
+				saved.put("fight", fight.getKey());
+				view.rebuild();
+				Panels.layOut(view, HOSTED_WIDTH);
+				javax.swing.JComboBox<?> picker = picker(view);
+				assertEquals(fight.getName(), picker.getSelectedItem());
+				assertEquals(fight.getName() + (fight.isRaid() ? " (raid)" : ""), picker.getToolTipText());
+				int text = picker.getFontMetrics(picker.getFont()).stringWidth(fight.getName());
+				// Room for the arrow button and the editor's insets.
+				assertTrue(fight.getName() + " fits", text <= picker.getWidth() - 28);
+			}
+		});
+	}
+
+	private static javax.swing.JComboBox<?> picker(java.awt.Container in)
+	{
+		for (java.awt.Component c : in.getComponents())
+		{
+			if (c instanceof javax.swing.JComboBox)
+			{
+				return (javax.swing.JComboBox<?>) c;
+			}
+			javax.swing.JComboBox<?> found = c instanceof java.awt.Container ? picker((java.awt.Container) c) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
 	private static List<javax.swing.JButton> buttons(java.awt.Container in)
 	{
 		List<javax.swing.JButton> out = new ArrayList<>();
