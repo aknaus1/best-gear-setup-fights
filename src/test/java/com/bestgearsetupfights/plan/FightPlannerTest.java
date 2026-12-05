@@ -118,6 +118,20 @@ public class FightPlannerTest
 		return new FightPlanner.Searched(null, Collections.singletonMap(Combat.MELEE, Collections.singletonList(setup)));
 	}
 
+	/** A boss fight is one group: the raid-only choices change nothing, and it plans as it did before raids. */
+	@Test
+	public void raidChoicesLeaveABossFightAlone()
+	{
+		FightPlanner.Result plain = FightPlanner.plan(request().build(), () -> false);
+		FightPlanner.Result raidChoices = FightPlanner.plan(request().groupMaxSwitches(Collections.singletonMap(0, 0))
+			.excluded(Collections.singleton(0)).build(), () -> false);
+		assertEquals(plain.getWorn(), raidChoices.getWorn());
+		assertEquals(plain.getCarried(), raidChoices.getCarried());
+		assertEquals(plain.getRows(), raidChoices.getRows());
+		assertTrue(plain.getGroups().isEmpty());
+		assertEquals(Collections.emptyList(), raidChoices.getGroups());
+	}
+
 	@Test
 	public void cancellingGivesNoResult()
 	{

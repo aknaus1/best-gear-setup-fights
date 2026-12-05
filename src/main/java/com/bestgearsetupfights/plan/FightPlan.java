@@ -103,7 +103,7 @@ public final class FightPlan
 
 	/** A setup reachable from the worn one: the items it takes from the inventory, the free slots it needs and its seconds. */
 	@Value
-	private static class Option
+	static class Option
 	{
 		Outfit outfit;
 		List<Gear> in;
@@ -248,7 +248,7 @@ public final class FightPlan
 
 	/** Phase times with special attacks, on memoised damage numbers. */
 	@RequiredArgsConstructor
-	private static final class Specs
+	static final class Specs
 	{
 		private final double[] work;
 		private final String[] bar;
@@ -383,7 +383,7 @@ public final class FightPlan
 
 	/** The switch plans from a worn setup, its options built once and shared by every budget it is planned with. */
 	@RequiredArgsConstructor
-	private static final class Search
+	static final class Search
 	{
 		private final List<Outfit> pool;
 		private final Function<Outfit, double[]> time;
@@ -408,7 +408,7 @@ public final class FightPlan
 		 * its items put on the worn setup one at a time while that phase gets faster and its Max switches allow, the
 		 * weapon first: the best few items when fewer than all may change, and the fewest slots when few are free.
 		 */
-		private List<Option> options(Outfit worn)
+		List<Option> options(Outfit worn)
 		{
 			Set<Outfit> seen = new LinkedHashSet<>();
 			for (Outfit to : pool)
@@ -579,7 +579,7 @@ public final class FightPlan
 	}
 
 	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
-	private static List<Gear> items(Outfit outfit)
+	static List<Gear> items(Outfit outfit)
 	{
 		List<Gear> items = changed(new Outfit(), outfit);
 		if (outfit.getLoadedAmmo() != null)

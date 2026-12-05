@@ -12,6 +12,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import lombok.Builder;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
@@ -27,8 +28,8 @@ public class FightSearch
 {
 	public static final List<String> SPELLBOOKS = Arrays.asList("standard", "ancient", "arceuus");
 	private static final String[] BOOST_SKILLS = {"attack", "strength", "ranged", "magic"};
-	/** Searched targets kept: a few fights' worth, each a handful of setups. */
-	private static final int CACHE_SIZE = 48;
+	/** Searched targets kept: a few fights' and raids' worth, each a handful of setups. */
+	private static final int CACHE_SIZE = 128;
 
 	@Value
 	@Builder
@@ -45,12 +46,21 @@ public class FightSearch
 		int maxSwitches = FightPlanner.DEFAULT_MAX_SWITCHES;
 		@Builder.Default
 		FightChoices choices = FightChoices.NONE;
+		/** Tombs of Amascut raid and path levels, and Chambers of Xeric's Challenge Mode. */
+		int raidLevel;
+		int pathLevel;
+		boolean challengeMode;
 	}
 
 	/** Told on the search thread, and only while its plan is the current one. */
 	public interface Listener
 	{
 		void progress(double fraction);
+
+		/** The search under way, from 1, of the searches the plan needs. */
+		default void searching(int search, int searches)
+		{
+		}
 
 		void done(FightPlanner.Result result);
 
@@ -144,7 +154,16 @@ public class FightSearch
 		{
 			Account account = job.account;
 			Limits limits = limits(account);
-			List<Fights.Target> targets = job.fight.getGroups().get(0).getTargets();
+			FightChoices choices = job.choices;
+			List<Fights.Target> targets = new ArrayList<>();
+			for (int g = 0; g < job.fight.getGroups().size(); g++)
+			{
+				boolean in = !job.fight.isRaid() ? g == 0 : !choices.getExcluded().contains(g);
+				job.fight.getGroups().get(g).getTargets().forEach(t -> targets.add(in ? t : null));
+			}
+			Scaling.Settings scaling = Scaling.Settings.builder().partySize(job.party).toaRaidLevel(job.raidLevel)
+				.toaPathLevel(job.pathLevel).coxChallengeMode(job.challengeMode)
+				.partyMaxCombat(account.getLevels().combatLevel()).partyMaxHitpoints(account.getLevels().getHitpoints()).build();
 			List<List<Object>> keys = new ArrayList<>();
 			List<Monster> monsters = new ArrayList<>();
 			Map<List<Object>, FightPlanner.Searched> found = new HashMap<>();
@@ -152,10 +171,17 @@ public class FightSearch
 			for (int i = 0; i < targets.size(); i++)
 			{
 				Fights.Target target = targets.get(i);
-				Monster scaled = monster(target, job.party, account.getLevels());
-				// Party size only changes raid targets' stats; prices only matter to a budget.
-				List<Object> key = Arrays.asList(target.getMonster(), target.getPhase(), target.getStyles(),
-					Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : job.party, account.getLevels(), limits,
+				if (target == null)
+				{
+					keys.add(null);
+					monsters.add(null);
+					continue;
+				}
+				Monster scaled = monster(target, scaling);
+				// One search for the fight's targets with these stats, in every combat class any of them allows; raid
+				// scaling only changes raid targets' stats; prices only matter to a budget.
+				List<Object> key = Arrays.asList(target.getMonster(), target.getPhase(), classes(job.fight, target),
+					Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : scaling, account.getLevels(), limits,
 					account.getOwned(), account.getMode() == SearchMode.BUDGET ? account.getPrices() : null);
 				keys.add(key);
 				monsters.add(scaled);
@@ -177,8 +203,9 @@ public class FightSearch
 			{
 				int i = todo.get(n);
 				double step = n;
-				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), targets.get(i).getStyles(), account,
-					limits, cancelled, f ->
+				listener.searching(n + 1, todo.size());
+				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), classes(job.fight, targets.get(i)),
+					account, limits, cancelled, f ->
 					{
 						if (!cancelled.getAsBoolean())
 						{
@@ -200,12 +227,11 @@ public class FightSearch
 				return;
 			}
 			List<FightPlanner.Searched> searched = new ArrayList<>();
-			keys.forEach(key -> searched.add(found.get(key)));
-			FightChoices choices = job.choices;
+			keys.forEach(key -> searched.add(key == null ? null : found.get(key)));
 			FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(job.fight).targets(searched)
 				.limits(limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 				.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles())
-				.build(), cancelled);
+				.groupMaxSwitches(choices.getGroupMax()).excluded(choices.getExcluded()).build(), cancelled);
 			if (result != null && !cancelled.getAsBoolean())
 			{
 				listener.done(result);
@@ -221,22 +247,38 @@ public class FightSearch
 		}
 	}
 
+	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
+	private static Set<Combat> classes(Fights.Fight fight, Fights.Target target)
+	{
+		Set<Combat> classes = EnumSet.noneOf(Combat.class);
+		for (Fights.Group group : fight.getGroups())
+		{
+			for (Fights.Target t : group.getTargets())
+			{
+				if (t.getMonster().equals(target.getMonster()) && t.getPhase() == target.getPhase())
+				{
+					classes.addAll(t.getStyles().isEmpty() ? EnumSet.allOf(Combat.class) : t.getStyles());
+				}
+			}
+		}
+		return classes.size() == Combat.values().length ? Collections.emptySet() : classes;
+	}
+
 	static Limits limits(Account account)
 	{
 		return Limits.builder().mode(account.getMode()).budget(account.getBudget()).spellbooks(new HashSet<>(SPELLBOOKS))
 			.killSpecials(true).locks(account.getLocks()).excluded(account.getExcluded()).build();
 	}
 
-	/** The target's monster in Best Gear Setup's order: party scaling, then the phase and its stats. */
-	private Monster monster(Fights.Target target, int party, Levels levels) throws java.io.IOException
+	/** The target's monster in Best Gear Setup's order: raid scaling, then the phase and its stats. */
+	private Monster monster(Fights.Target target, Scaling.Settings scaling) throws java.io.IOException
 	{
 		Monster base = Monsters.get(gson).monster(target.getMonster());
 		if (base == null)
 		{
 			throw new IllegalStateException("No bundled data for " + target.getMonster());
 		}
-		Monster scaled = Scaling.apply(base, Scaling.Settings.builder().partySize(party)
-			.partyMaxCombat(levels.combatLevel()).partyMaxHitpoints(levels.getHitpoints()).build());
+		Monster scaled = Scaling.apply(base, scaling);
 		scaled.setPhase(target.getPhase());
 		EncounterPhases.applyStats(scaled);
 		return scaled;
@@ -279,8 +321,9 @@ public class FightSearch
 		Context ctx = new Context(monster, levels, false, boosted[0], boosted[1], boosted[2], boosted[3], prayers, false)
 			.withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
 		Map<Integer, Long> prices = account.getPrices();
-		Optimizer optimizer = new Optimizer(data, ctx, limits, owned::contains, id -> quantities.getOrDefault(id, 0L),
+		Supplier<Optimizer> made = () -> new Optimizer(data, ctx, limits, owned::contains, id -> quantities.getOrDefault(id, 0L),
 			item -> prices.getOrDefault(item.getId(), ItemCosts.UNKNOWN));
+		Optimizer optimizer = made.get();
 		List<Combat> classes = new ArrayList<>();
 		for (Combat cls : Combat.values())
 		{
@@ -295,6 +338,8 @@ public class FightSearch
 			double step = i;
 			setups.put(classes.get(i), optimizer.optimize(classes.get(i), cancelled, f -> progress.accept((step + f) / classes.size())));
 		}
-		return new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups);
+		// The kept engine starts afresh: the search's optimizer holds every special attack it scored, too much to keep
+		// for a raid's targets.
+		return new FightPlanner.Searched(new EngineAccess(data, ctx, limits, made.get()), setups);
 	}
 }

@@ -1,0 +1,211 @@
+package com.bestgearsetupfights.plan;
+
+import static org.junit.Assert.*;
+
+import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.data.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import net.runelite.http.api.RuneLiteAPI;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+/**
+ * A raid planned from the real engine with a mix of owned items: one going-in setup and one carried set serve every
+ * room, each room changes into a base made of those items, and each target switches within its Max switches.
+ */
+public class RaidPlannerTest
+{
+	/**
+	 * Whip, dragon defender, rune crossbow, runite bolts, dragon warhammer, fighter torso, black d'hide body, iban's
+	 * staff, mystic robe top and bottom, berserker ring, ring of the gods, amulet of glory, amulet of strength.
+	 */
+	private static final int[] OWNED = {4151, 12954, 9185, 9144, 13576, 10551, 2503, 1409, 4091, 4093, 6737, 12601, 1712, 1725};
+	private static Game data;
+	private static FightSearch search;
+	private static final Fights.Fight TOB = Fights.get("theatre of blood");
+
+	@BeforeClass
+	public static void load() throws Exception
+	{
+		OwnershipRules.init(RuneLiteAPI.GSON);
+		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		OwnershipRules.load();
+		search = new FightSearch(RuneLiteAPI.GSON);
+	}
+
+	@AfterClass
+	public static void stop()
+	{
+		search.stop();
+	}
+
+	private static Account account(Map<Slot, Lock> locks)
+	{
+		Map<Integer, Long> held = new HashMap<>();
+		Arrays.stream(OWNED).forEach(id -> held.put(id, 1L));
+		return Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held)).locks(locks).build();
+	}
+
+	private static FightPlanner.Result plan(FightSearch.Job.JobBuilder job) throws Exception
+	{
+		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
+		search.start(job.data(data).build(), gen -> new FightSearch.Listener()
+		{
+			@Override
+			public void progress(double fraction)
+			{
+			}
+
+			@Override
+			public void done(FightPlanner.Result result)
+			{
+				done.complete(result);
+			}
+
+			@Override
+			public void failed(Exception e)
+			{
+				done.completeExceptionally(e);
+			}
+		});
+		return done.get(5, TimeUnit.MINUTES);
+	}
+
+	private static List<Gear> items(Outfit outfit)
+	{
+		return FightPlan.changed(new Outfit(), outfit);
+	}
+
+	/** The raid's invariants, whatever it planned. */
+	private static void check(FightPlanner.Result raid, int slots, Map<Integer, Integer> groupMax)
+	{
+		assertTrue(raid.getRows().isEmpty());
+		assertNotNull(raid.getWorn());
+		Set<Gear> have = new HashSet<>(items(raid.getWorn()));
+		have.addAll(raid.getCarried());
+		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
+		assertTrue(raid.getCarried().size() <= raid.getSlots());
+		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
+		Set<String> books = new HashSet<>();
+		for (FightPlanner.Result group : raid.getGroups())
+		{
+			assertNotNull(group.getGroup().getLabel(), group.getWorn());
+			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(items(group.getWorn())));
+			for (FightPlanner.Row row : group.getRows())
+			{
+				assertTrue(row.getLabel(), Double.isFinite(row.getSeconds()));
+				assertTrue(row.getLabel() + " within its Max switches", row.getSwitchedIn().size() <= row.getMaxSwitches());
+				assertEquals(row.getSwitchedIn(), FightPlan.changed(group.getWorn(), row.getOutfit()));
+				assertTrue(row.getLabel() + " from the raid's items", have.containsAll(items(row.getOutfit())));
+				Optional.ofNullable(row.getOutfit().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
+			}
+			int index = TOB.getGroups().indexOf(group.getGroup());
+			group.getRows().forEach(row -> assertEquals(groupMax.getOrDefault(index, FightPlanner.DEFAULT_MAX_SWITCHES),
+				row.getMaxSwitches(), 0));
+			for (FightPlanner.SpecUse spec : group.getSpecs())
+			{
+				assertTrue(spec.getSpecial(), have.containsAll(items(spec.getHeld())));
+			}
+		}
+		assertTrue("one spellbook: " + books, books.size() <= 1);
+		assertEquals(raid.getGroups().stream().mapToDouble(FightPlanner.Result::getTotalSeconds).sum(), raid.getTotalSeconds(), 1e-6);
+	}
+
+	@Test
+	public void oneInventoryServesTheWholeRaid() throws Exception
+	{
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).party(4));
+		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
+		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
+	}
+
+	@Test
+	public void fewSlotsAndGroupLimitsAreKept() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE.withGroupMax(2, 1).withGroupMax(5, 0);
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+			.switchSlots(2).choices(choices));
+		Map<Integer, Integer> max = new HashMap<>();
+		max.put(2, 1);
+		max.put(5, 0);
+		check(raid, 2, max);
+		raid.getGroups().get(5).getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
+	}
+
+	@Test
+	public void untickedGroupsAreLeftOut() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE.withIncluded(0, false).withIncluded(3, false);
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).choices(choices));
+		assertEquals(Arrays.asList("Bloat", "Nylocas", "Xarpus", "Verzik"), labels(raid));
+		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
+	}
+
+	@Test
+	public void lockedSlotsNeverSwitch() throws Exception
+	{
+		Map<Slot, Lock> locks = new EnumMap<>(Slot.class);
+		locks.put(Slot.RING, Lock.item(6737));
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(locks))
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS));
+		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
+		for (FightPlanner.Result group : raid.getGroups())
+		{
+			assertEquals(raid.getWorn().get(Slot.RING), group.getWorn().get(Slot.RING));
+			group.getRows().forEach(row -> assertEquals(6737, row.getOutfit().get(Slot.RING).getId()));
+			group.getSpecs().forEach(spec -> assertEquals(6737, spec.getHeld().get(Slot.RING).getId()));
+		}
+	}
+
+	@Test
+	public void aRaidWithEveryGroupLeftOutPlansNothing()
+	{
+		List<FightPlanner.Searched> none = new ArrayList<>(Collections.nCopies(
+			TOB.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum(), null));
+		FightPlanner.Request request = FightPlanner.Request.builder().fight(TOB).targets(none)
+			.limits(Limits.builder().build()).excluded(new HashSet<>(Arrays.asList(0, 1, 2, 3, 4, 5))).build();
+		assertEquals(Collections.singletonList("Every group is left out."), FightPlanner.plan(request, () -> false).getNotes());
+	}
+
+	@Test
+	public void aCancelledRaidPlanReturnsNothing() throws Exception
+	{
+		// The searches are kept, so planning from them is cancelled at once.
+		plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap())).switchSlots(8));
+		List<Boolean> asked = new ArrayList<>();
+		FightPlanner.Result result = RaidPlanner.plan(requestFromCache(), () -> asked.add(true));
+		assertNull(result);
+		assertFalse(asked.isEmpty());
+	}
+
+	/** A request whose searches come from the engine directly, for the planner alone. */
+	private static FightPlanner.Request requestFromCache() throws Exception
+	{
+		Account account = account(Collections.emptyMap());
+		Limits limits = FightSearch.limits(account);
+		List<FightPlanner.Searched> searched = new ArrayList<>();
+		for (Fights.Group group : TOB.getGroups())
+		{
+			for (Fights.Target target : group.getTargets())
+			{
+				Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+				searched.add(FightSearch.searchTarget(data, monster, target.getStyles(), account, limits, () -> false, f -> { }));
+			}
+		}
+		return FightPlanner.Request.builder().fight(TOB).targets(searched).limits(limits).build();
+	}
+
+	private static List<String> labels(FightPlanner.Result raid)
+	{
+		List<String> labels = new ArrayList<>();
+		raid.getGroups().forEach(g -> labels.add(g.getGroup().getLabel()));
+		return labels;
+	}
+}
