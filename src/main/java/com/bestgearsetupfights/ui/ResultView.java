@@ -69,7 +69,7 @@ final class ResultView
 			}
 			specs(view, group);
 		}
-		view.add(Ui.text((result.getGroups().isEmpty() ? "Total " + time(result.getTotalSeconds()) + " per kill; switches take "
+		view.add(Ui.text((!result.getFight().isRaid() ? "Total " + time(result.getTotalSeconds()) + " per kill; switches take "
 			: "Raid total " + time(result.getTotalSeconds()) + "; carried gear takes ") + result.getSlots()
 			+ " of " + switchSlots + " switch slots.", ColorScheme.TEXT_COLOR));
 		specs(view, result);

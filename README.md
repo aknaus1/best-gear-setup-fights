@@ -76,8 +76,8 @@ button comes back.
   killed one by one (no freezes or chins); each colour of wave nylocas a third of the room. CoX scavengers and puzzles
   other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard Mode, and ToA invocations other than
   raid and path level aren't planned.
-- A raid plan gives each room a full special attack bar, and the first plan of a raid searches each of its targets,
-  about 20 to 40 seconds in Best in slot.
+- In a raid, each room's special attacks are paid from the energy that room's fights regenerate; energy isn't carried
+  from room to room. The first plan of a raid searches each of its targets, about 20 seconds in Best in slot.
 
 ## Data and licence
 
