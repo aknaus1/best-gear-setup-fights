@@ -11,7 +11,8 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 3. Open the **Best Gear Setup: Fights** side panel, pick a fight or raid and click **Plan the fight** (or raid).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
-a style, Max switches or Switch slots plans again straight away from the searches already made.
+a style, Max switches or Switch slots plans again straight away from the searches already made. So does a change to
+your items that isn't gear or a boosting potion: food, coins and loot never start a search.
 
 ## What a plan shows
 
@@ -47,21 +48,28 @@ isn't limited by Max switches; switching within the room is.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
 - **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
+- **On a Slayer task** (default off): plan a boss fight with the slayer helmet's task bonus; raids never use it. Alchemical Hydra, Araxxor and the
+  Abyssal Sire can only be fought on task, so they are always planned with it.
+- **Ancient Magicks** and **Arceuus spells** (default on): the spellbooks a plan may cast from, besides the standard one.
+- **Unlocked prayers** (default on): plans may use the prayers that need unlocking (Chivalry, Piety, Rigour, Augury,
+  Deadeye, Mystic Vigour, Zeal). Off, only the prayers every account has are used.
+- **Wilderness items risked** (default 0, no limit): the most items worth 1m or more, or without a price, a Vet'ion or
+  Calvar'ion plan may take.
 - **Per phase:** a **Style** (Auto, or one of Best Gear Setup's result tabs the phase can be attacked with: Stab,
   Slash, Crush, Ranged, Magic or Atlatl) and its own **Max switches**. A picked style is kept through the plan's
   switches, or noted and planned on Auto when nothing fits; a picked melee type or Atlatl gets a search of its own.
-  These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
-  their room or target by name.
+  These are remembered for each fight, as are a raid's room ticks and room Max switches. All of them stay with
+  their phase, room or target by name.
 
-Mode, Budget, Max switches, the switch slots, Party size and the raid settings are also in RuneLite's configuration
-panel.
+Every setting but the per-fight ones is also in RuneLite's configuration panel; the spellbook and prayer settings
+are only there.
 
 ## With Best Gear Setup
 
 If you also run Best Gear Setup, this plugin's button leaves the sidebar and **Fights** appears inside Best Gear
 Setup's panel instead. Plans then use Best Gear Setup's owned items (including the other storage it tracks), its
-mode, budget, item locks and excluded items, so they match its own searches. Turn Best Gear Setup off and the
-button comes back.
+mode, budget, item locks and excluded items. Its other search settings aren't shared: the Slayer task, spellbooks,
+prayers and Wilderness limit are this plugin's own. Turn Best Gear Setup off and the button comes back.
 
 ## Good to know
 
@@ -69,7 +77,7 @@ button comes back.
   when to switch.
 - Times are expected values, like Best Gear Setup's: switch timing, overkill and movement aren't modelled. Phase
   shares come from each boss's Wiki page and are listed in the fight's note.
-- Offensive prayers are the strongest your levels allow, assumed unlocked. Potions are the best you own (any
+- Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from

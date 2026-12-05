@@ -31,5 +31,25 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - The fight picker lists the raids below a line, by name, with the full name in its tooltip; the switch slots line
   shows the limit the plan was made with.
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.
+- Only gear and boosting potions count as the account's items: food, coins, ammunition counts and loot neither start
+  a search again nor rewrite the saved items, standalone or inside Best Gear Setup.
+- New settings: **On a Slayer task** (Alchemical Hydra, Araxxor and the Abyssal Sire always plan on task),
+  **Ancient Magicks** and **Arceuus spells**, **Unlocked prayers**, and **Wilderness items risked** for Vet'ion and
+  Calvar'ion.
+- A boss fight's style and Max switches picks are saved by phase name, like a raid's, so they stay with their phase
+  when a fight's phases change; picks saved by position are kept and saved by name at the next change.
+- A raid keeps a target's style pick that fits your limits but not one of the planner's own tries (such as another
+  room's spellbook); a pick the finished raid can't use is planned on Auto with a note saying why.
+- A budget that isn't an amount fails the plan with a message instead of planning with 0; prices are read at most
+  every few minutes; a plan that crashes says so instead of staying on "Searching...".
+- A setting changed in RuneLite's configuration panel plans the shown fight again, and another fight planned before
+  the change is planned again when it is picked rather than shown out of date.
+- A plan says which mode it used and what it assumed (Slayer task, prayers, potions), says to open the bank when it
+  has never been read, and says when nothing damages the fight, when some targets are left out of the total, or when
+  every room of a raid is unticked, instead of a 0.0s total.
+- The panel has an **On a Slayer task** tick for bosses not only fought on task and **Wilderness items risked** for
+  Wilderness bosses; Party size stays within a raid's limit (Theatre of Blood 5, Tombs of Amascut 8).
+- The status line shows only the shown fight's progress and errors.
+- CI estimates the comment-free source size against the Plugin Hub's cap.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the
   mirror unedited.

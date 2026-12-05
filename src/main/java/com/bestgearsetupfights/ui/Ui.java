@@ -59,8 +59,13 @@ final class Ui
 	/** Text wrapped to the panel's width. */
 	static JLabel text(String text, Color color)
 	{
-		String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-		return label("<html><div style='width:" + WRAP + "px'>" + safe + "</div></html>", FontManager.getRunescapeSmallFont(), color);
+		return label("<html><div style='width:" + WRAP + "px'>" + escape(text) + "</div></html>", FontManager.getRunescapeSmallFont(), color);
+	}
+
+	/** Plain text made safe inside a label's HTML. */
+	static String escape(String text)
+	{
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 
 	/** The left part takes the room the right parts leave. */

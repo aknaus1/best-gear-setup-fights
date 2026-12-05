@@ -57,29 +57,37 @@ public class FightsView extends JPanel
 	private final List<Fights.Fight> fights = new ArrayList<>(Fights.all());
 	/** A raid's groups shown open, by fight key and group index; collapsed until opened. */
 	private final Set<String> open = new HashSet<>();
-	/** The plan's search under way, or null. */
+	/** The running plan's search under way, or null. */
 	private String searching;
+	/** The fight whose plan runs, or null: only one runs, and starting another cancels it. */
+	private String running;
+	/** Each fight's status line; the null key's (bundled data unreadable) shows for any fight without one. */
+	private final Map<String, String> notes = new HashMap<>();
 	private final JLabel status = Ui.text("", ColorScheme.LIGHT_GRAY_COLOR);
 	private final JPanel result = Ui.column(null);
 	/** The fights a plan was asked for: changing their settings plans them again. */
 	private final Set<String> planned = new HashSet<>();
+	/** The settings each fight's last plan was asked with ({@link #key}); a differing one makes its result stale. */
+	private final Map<String, String> asked = new HashMap<>();
 	private final Map<String, Shown> results = new HashMap<>();
+	/** Bumped when Best Gear Setup's items or settings change. */
+	private int account;
 	@Getter
 	private boolean hosted;
 	private boolean loaded;
 	/** The settings the controls were built from, so a change saved here doesn't rebuild them. */
 	private String built;
 
-	/** A plan's result with the account it was made for. */
+	/** A plan's result with the job, account included, it was made for. */
 	private static final class Shown
 	{
 		final FightPlanner.Result result;
-		final Account account;
+		final FightSearch.Job job;
 
-		Shown(FightPlanner.Result result, Account account)
+		Shown(FightPlanner.Result result, FightSearch.Job job)
 		{
 			this.result = result;
-			this.account = account;
+			this.job = job;
 		}
 	}
 
@@ -90,7 +98,6 @@ public class FightsView extends JPanel
 		this.items = items;
 		this.actions = actions;
 		fights.addAll(Fights.raids());
-		status("");
 		rebuild();
 	}
 
@@ -112,18 +119,20 @@ public class FightsView extends JPanel
 	{
 		results.clear();
 		planned.clear();
-		searching = null;
-		status("");
+		asked.clear();
+		notes.clear();
+		running = searching = null;
 		showResult();
 	}
 
-	/** Plan the shown fight again if it was planned, e.g. with new items. */
+	/** Best Gear Setup's items or settings changed: plan the shown fight again if it was planned; the others are stale. */
 	public void replan()
 	{
+		account++;
 		replan(fight());
 	}
 
-	/** Settings saved elsewhere (the config panel): show them. */
+	/** Settings saved elsewhere (the config panel): show them, and plan the shown fight again if they change its plan. */
 	public void reload()
 	{
 		if (!settings().equals(built))
@@ -132,37 +141,53 @@ public class FightsView extends JPanel
 		}
 	}
 
-	public void showProgress(double fraction)
+	/** The running plan's progress; a fight's status shows only while it is shown. */
+	public void showProgress(Fights.Fight fight, double fraction)
 	{
-		status(searching == null ? String.format(Locale.ROOT, "Searching the fight's targets: %d%%", Math.round(fraction * 100))
+		note(fight, searching == null ? String.format(Locale.ROOT, "Searching the fight's targets: %d%%", Math.round(fraction * 100))
 			: searching);
 	}
 
 	/** Which search of the plan's runs; the plan follows the last. */
-	public void showSearching(int search, int searches)
+	public void showSearching(Fights.Fight fight, int search, int searches)
 	{
-		searching = "Searching " + search + " of " + searches + "...";
-		status(searching);
+		if (fight.getKey().equals(running))
+		{
+			searching = "Searching " + search + " of " + searches + "...";
+			note(fight, searching);
+		}
 	}
 
 	/** The searches are done: the plan is made from them. */
 	public void showPlanning(Fights.Fight fight)
 	{
-		searching = null;
-		status("Planning the " + (fight.isRaid() ? "raid" : "fight") + " from its searches...");
+		if (fight.getKey().equals(running))
+		{
+			searching = null;
+			note(fight, "Planning the " + (fight.isRaid() ? "raid" : "fight") + " from its searches...");
+		}
 	}
 
-	public void showError(String message)
+	/** The fight's plan failed; null for a failure before any plan, shown with every fight. */
+	public void showError(Fights.Fight fight, String message)
 	{
-		searching = null;
-		status("The plan failed: " + message);
+		if (fight == null || fight.getKey().equals(running))
+		{
+			searching = running = null;
+			notes.put(fight == null ? null : fight.getKey(), "The plan failed: " + message);
+			status();
+		}
 	}
 
-	public void showResult(FightPlanner.Result result, Account account)
+	public void showResult(FightPlanner.Result result, FightSearch.Job job)
 	{
-		results.put(result.getFight().getKey(), new Shown(result, account));
-		searching = null;
-		status("");
+		String key = result.getFight().getKey();
+		results.put(key, new Shown(result, job));
+		notes.remove(key);
+		if (key.equals(running))
+		{
+			searching = running = null;
+		}
 		showResult();
 	}
 
@@ -173,25 +198,45 @@ public class FightsView extends JPanel
 		Shown shown = results.get(fight().getKey());
 		if (shown != null)
 		{
-			if (shown.account.isShared())
+			Account account = shown.job.getAccount();
+			SearchMode mode = account.getMode();
+			if (account.isShared())
 			{
 				result.add(Ui.text("Planned with Best Gear Setup's items, mode, budget, locks and exclusions.", ColorScheme.LIGHT_GRAY_COLOR));
 			}
-			if (!shown.account.isLevelsKnown())
+			if (!account.isLevelsKnown())
 			{
 				result.add(Ui.text("Levels unknown until you log in, so 99s are assumed.", ColorScheme.PROGRESS_INPROGRESS_COLOR));
 			}
-			result.add(ResultView.build(shown.result, items));
+			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
+			{
+				result.add(Ui.text("Open your bank once so plans can use what's in it.", ColorScheme.PROGRESS_INPROGRESS_COLOR));
+			}
+			result.add(Ui.text("Mode: " + mode + (shown.result.getFight().isTask() || shown.job.isOnTask() ? "; on a Slayer task" : "")
+				+ ". Assumes the strongest prayers your levels allow" + (shown.job.isUnlockedPrayers() ? "" : " without unlocks")
+				+ " and the best potions" + (mode.isHeldOnly() ? " you have." : "."), ColorScheme.LIGHT_GRAY_COLOR));
+			result.add(ResultView.build(shown.result, mode, items));
 		}
-		revalidate();
+		status();
 		repaint();
 		actions.redrawn();
 	}
 
-	/** Empty keeps the line's height, so nothing below it moves when a plan starts or ends. */
-	private void status(String text)
+	/** The running fight's status. */
+	private void note(Fights.Fight fight, String text)
 	{
-		status.setText("<html><div style='width:" + Ui.WRAP + "px'>" + (text.isEmpty() ? "&nbsp;" : text) + "</div></html>");
+		if (fight.getKey().equals(running))
+		{
+			notes.put(running, text);
+			status();
+		}
+	}
+
+	/** The shown fight's status; empty keeps the line's height, so nothing below it moves when a plan starts or ends. */
+	private void status()
+	{
+		String text = notes.getOrDefault(fight().getKey(), notes.getOrDefault(null, ""));
+		status.setText("<html><div style='width:" + Ui.WRAP + "px'>" + (text.isEmpty() ? "&nbsp;" : Ui.escape(text)) + "</div></html>");
 		revalidate();
 	}
 
@@ -201,16 +246,42 @@ public class FightsView extends JPanel
 		return saved != null ? saved : fights.get(0);
 	}
 
-	private String settings()
+	/** The settings every fight's plan reads. */
+	private String common()
 	{
 		return config.mode() + "|" + config.budget() + "|" + config.maxSwitches() + "|" + config.switchSlots() + "|"
-			+ config.partySize() + "|" + config.fight() + "|" + config.choices() + "|" + config.raidSwitchSlots() + "|"
-			+ config.raidLevel() + "|" + config.pathLevel() + "|" + config.challengeMode() + "|" + hosted + loaded;
+			+ config.partySize() + "|" + config.raidSwitchSlots() + "|" + config.raidLevel() + "|" + config.pathLevel() + "|"
+			+ config.challengeMode() + "|" + config.onTask() + "|" + config.ancientMagicks() + "|" + config.arceuusSpells() + "|"
+			+ config.unlockedPrayers() + "|" + config.wildernessItems();
+	}
+
+	private String settings()
+	{
+		return common() + "|" + config.fight() + "|" + config.choices() + "|" + hosted + loaded;
+	}
+
+	/** What a plan of the fight is made from: the common settings, the account's changes and its own choices. */
+	private String key(Fights.Fight fight)
+	{
+		return common() + "|" + account + "|" + choices(fight);
+	}
+
+	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut 8), at least 1. */
+	public static int party(Fights.Fight fight, int size)
+	{
+		return Math.max(1, Math.min("tob".equals(fight.getRaid()) ? 5 : "toa".equals(fight.getRaid()) ? 8 : 100, size));
 	}
 
 	/** Rebuild everything from the saved settings and the shown result; also restores RuneLite's colours. */
 	public void rebuild()
 	{
+		Fights.Fight shown = fight();
+		// Planned before a change made elsewhere, e.g. while another fight was shown: planned again, not shown stale.
+		if (stale(shown))
+		{
+			results.remove(shown.getKey());
+			plan(shown);
+		}
 		removeAll();
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 		JPanel content = Ui.column(ColorScheme.DARK_GRAY_COLOR);
@@ -294,7 +365,7 @@ public class FightsView extends JPanel
 
 		if (fight.isPartySized())
 		{
-			JSpinner party = new JSpinner(new SpinnerNumberModel(config.partySize(), 1, 100, 1));
+			JSpinner party = new JSpinner(new SpinnerNumberModel(party(fight, config.partySize()), 1, party(fight, 100), 1));
 			party.setPreferredSize(new Dimension(MAX_WIDTH + 14, 22));
 			party.addChangeListener(e ->
 			{
@@ -310,15 +381,18 @@ public class FightsView extends JPanel
 		}
 		if ("cox".equals(fight.getRaid()))
 		{
-			JCheckBox cm = new JCheckBox("Challenge Mode", config.challengeMode());
-			cm.setFont(FontManager.getRunescapeSmallFont());
-			cm.setOpaque(false);
-			cm.addActionListener(e ->
-			{
-				save("challengeMode", String.valueOf(cm.isSelected()));
-				replan(fight);
-			});
-			content.add(cm);
+			content.add(tick("Challenge Mode", "challengeMode", config.challengeMode(), fight));
+		}
+		// A boss fought only on a task always has the task bonus.
+		if (!fight.isRaid() && !fight.isTask())
+		{
+			content.add(tick("On a Slayer task", "onTask", config.onTask(), fight));
+		}
+		if (fight.isWilderness())
+		{
+			JComboBox<String> risked = number("wildernessItems", config.wildernessItems(), 28, 1, fight);
+			risked.setToolTipText("Most items worth 1m or more the plan may take; 0 for no limit");
+			content.add(Ui.row(small("Wilderness items risked"), risked));
 		}
 		if (!hosted)
 		{
@@ -508,22 +582,49 @@ public class FightsView extends JPanel
 		return FightChoices.parse(config.choices()).getOrDefault(fight.getKey(), FightChoices.NONE);
 	}
 
+	private JCheckBox tick(String text, String key, boolean value, Fights.Fight fight)
+	{
+		JCheckBox box = new JCheckBox(text, value);
+		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setOpaque(false);
+		box.addActionListener(e ->
+		{
+			save(key, String.valueOf(box.isSelected()));
+			replan(fight);
+		});
+		return box;
+	}
+
 	private void plan(Fights.Fight fight)
 	{
-		planned.add(fight.getKey());
-		// A plan this one replaces may have been searching.
+		String key = fight.getKey();
+		// The plan this one replaces is cancelled: its fight is planned again when next shown.
+		if (running != null && !running.equals(key))
+		{
+			notes.remove(running);
+			asked.remove(running);
+		}
+		running = key;
 		searching = null;
-		status("Planning...");
+		planned.add(key);
+		asked.put(key, key(fight));
+		note(fight, "Planning...");
 		actions.plan(fight, choices(fight));
 	}
 
-	/** After a fight has been planned, any change to its settings plans it again, from the searches kept where it can. */
+	/** After a fight has been planned, a change to its settings plans it again, from the searches kept where it can. */
 	private void replan(Fights.Fight fight)
 	{
-		if (loaded && planned.contains(fight.getKey()))
+		if (stale(fight))
 		{
 			plan(fight);
 		}
+	}
+
+	/** Planned, but not with the settings it has now. */
+	private boolean stale(Fights.Fight fight)
+	{
+		return loaded && planned.contains(fight.getKey()) && !key(fight).equals(asked.get(fight.getKey()));
 	}
 
 	private static JLabel small(String text)

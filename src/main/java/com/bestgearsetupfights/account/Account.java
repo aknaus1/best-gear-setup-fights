@@ -32,4 +32,7 @@ public class Account
 	Map<Integer, Long> prices = Collections.emptyMap();
 	/** Whether owned items, mode, budget, locks and exclusions came from Best Gear Setup. */
 	boolean shared;
+	/** False when this plugin's own items are used and the profile's bank was never read: its gear is missing. */
+	@Builder.Default
+	boolean bankKnown = true;
 }

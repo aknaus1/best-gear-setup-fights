@@ -5,13 +5,18 @@ import static org.mockito.Mockito.*;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.Slot;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Skill;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
@@ -32,6 +37,9 @@ public class BgsBridgeTest
 	/** The fights the panel asked to plan. */
 	private final List<String> plans = new ArrayList<>();
 	private FightsPlugin plugin;
+	/** The plugin's own Mode and Budget settings. */
+	private SearchMode mode = SearchMode.OWNED_ONLY;
+	private String budget = "10m";
 
 	@Before
 	public void start() throws Exception
@@ -77,10 +85,24 @@ public class BgsBridgeTest
 		};
 		plugin.config = new FightsConfig()
 		{
+			@Override
+			public SearchMode mode()
+			{
+				return mode;
+			}
+
+			@Override
+			public String budget()
+			{
+				return budget;
+			}
 		};
 		plugin.gson = RuneLiteAPI.GSON;
 		plugin.ownedItems = new OwnedItems(plugin.configManager, plugin.itemManager);
 		SwingUtilities.invokeAndWait(plugin::startUp);
+		// The bundled data has loaded, so its redraw can't land among the messages a test counts.
+		loaded();
+		flush();
 	}
 
 	private void receive(String namespace, String name, Object... keysAndValues) throws Exception
@@ -199,21 +221,92 @@ public class BgsBridgeTest
 		Object[] snapshot = {"version", 1, "owned", new HashMap<>(Map.of(4151, 1L, 12954, Long.MAX_VALUE)),
 			"mode", "UNLIMITED", "budget", 50_000_000L, "locks", "WEAPON:4151", "excluded", List.of(11802)};
 		receive("bestgearsetupfights", "account", snapshot);
-		assertFalse("not hosted yet", plugin.account(null).isShared());
+		Account own = plugin.account(null, false);
+		assertFalse("not hosted yet", own.isShared());
+		assertFalse("no bank read for the profile", own.isBankKnown());
 
 		host();
-		Account account = plugin.account(null);
+		Account account = plugin.account(null, false);
 		assertTrue(account.isShared());
+		assertTrue(account.isBankKnown());
 		assertEquals(SearchMode.UNLIMITED, account.getMode());
 		assertEquals(50_000_000L, account.getBudget());
 		assertEquals(4151, account.getLocks().get(Slot.WEAPON).getItemId());
 		assertEquals(Set.of(11802), account.getExcluded());
-		assertEquals(Long.valueOf(Long.MAX_VALUE), account.getOwned().getQuantities().get(12954));
+		assertEquals("owned or not", Long.valueOf(1), account.getOwned().getQuantities().get(12954));
 		assertTrue(account.getOwned().getIds().contains(4151));
 		assertFalse("logged out with nothing remembered", account.isLevelsKnown());
 
 		receive("bestgearsetupfights", "unhosted", "version", 1);
-		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
+		assertFalse("back to this plugin's own items", plugin.account(null, false).isShared());
+	}
+
+	/** Lets startUp's loading of the bundled data, the catalogue's ids among it, finish. */
+	private void loaded() throws Exception
+	{
+		CountDownLatch done = new CountDownLatch(1);
+		plugin.search.submit(done::countDown);
+		assertTrue(done.await(60, TimeUnit.SECONDS));
+	}
+
+	@Test
+	public void aSnapshotChangingNothingASearchReadsPlansNothingAgain() throws Exception
+	{
+		receive("bestgearsetupfights", "account", snapshot(1));
+		host();
+		planned();
+		receive("bestgearsetupfights", "account", "version", 1, "owned", Map.of(4151, 2L, 385, 20L, 995, 1_000L), "mode",
+			"UNLIMITED", "budget", 1L, "locks", "", "excluded", List.of());
+		flush();
+		assertEquals("food and coins", 1, plans.size());
+		receive("bestgearsetupfights", "account", "version", 1, "owned", Map.of(4151, 1L, 11802, 1L), "mode", "UNLIMITED",
+			"budget", 1L, "locks", "", "excluded", List.of());
+		flush();
+		assertEquals("a godsword", 2, plans.size());
+	}
+
+	@Test
+	public void levelsAreTheLiveOnesSavedTheSavedOnesLoggedOutElse99s() throws Exception
+	{
+		Account none = plugin.account(null, false);
+		assertFalse(none.isLevelsKnown());
+		assertEquals(Levels.maxed(), none.getLevels());
+
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "levels")).thenReturn("60,70,65,75,80,77,85,90");
+		assertEquals(new Levels(60, 70, 65, 75, 80, 77, 85, 90), plugin.account(null, false).getLevels());
+
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getRealSkillLevel(any(Skill.class))).thenAnswer(a -> 50 + a.<Skill>getArgument(0).ordinal());
+		Account live = plugin.account(null, false);
+		assertTrue(live.isLevelsKnown());
+		assertEquals(50 + Skill.SLAYER.ordinal(), live.getLevels().getSlayer());
+		assertEquals(50 + Skill.ATTACK.ordinal(), live.getLevels().getAttack());
+		verify(plugin.configManager).setRSProfileConfiguration(eq(FightsConfig.GROUP), eq("levels"),
+			eq(live.getLevels().getAttack() + "," + live.getLevels().getStrength() + "," + live.getLevels().getDefence() + ","
+				+ live.getLevels().getRanged() + "," + live.getLevels().getMagic() + "," + live.getLevels().getPrayer() + ","
+				+ live.getLevels().getHitpoints() + "," + live.getLevels().getSlayer()));
+	}
+
+	@Test
+	public void anUnreadableBudgetFailsThePlanAndAFailureAlwaysSaysWhat() throws Exception
+	{
+		mode = SearchMode.BUDGET;
+		budget = "abc";
+		try
+		{
+			plugin.account(null, false);
+			fail("planned with no budget");
+		}
+		catch (IllegalArgumentException e)
+		{
+			assertEquals("the budget \"abc\" isn't an amount such as 50m", e.getMessage());
+		}
+		mode = SearchMode.OWNED_ONLY;
+		assertEquals("a budget only Owned + budget reads", 0, plugin.account(null, false).getBudget());
+
+		assertEquals("StackOverflowError", FightsPlugin.reason(new ExecutionException(new StackOverflowError())));
+		assertEquals("IllegalStateException", FightsPlugin.reason(new IllegalStateException()));
+		assertEquals("no data", FightsPlugin.reason(new IllegalStateException("no data")));
 	}
 
 	@Test
@@ -305,11 +398,11 @@ public class BgsBridgeTest
 		for (Object[] payload : bad)
 		{
 			receive("bestgearsetupfights", "account", payload);
-			assertFalse(Arrays.toString(payload), plugin.account(null).isShared());
+			assertFalse(Arrays.toString(payload), plugin.account(null, false).isShared());
 		}
 		receive("someoneelse", "account", "version", 1, "owned", owned, "mode", "UNLIMITED", "budget", 1L, "locks", "",
 			"excluded", List.of());
-		assertFalse(plugin.account(null).isShared());
+		assertFalse(plugin.account(null, false).isShared());
 	}
 
 	@Test

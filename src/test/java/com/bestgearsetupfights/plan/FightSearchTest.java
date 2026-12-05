@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Levels;
+import com.bestgearsetupfights.calc.Limits;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
@@ -24,9 +26,13 @@ public class FightSearchTest
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
 	private final CountDownLatch entered = new CountDownLatch(1);
-	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, cancelled, progress) ->
+	/** The last search's on-task and unlocked-prayers flags. */
+	private volatile List<Boolean> flags;
+	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
+		prayers, cancelled, progress) ->
 	{
 		searches.incrementAndGet();
+		flags = Arrays.asList(onTask, prayers);
 		entered.countDown();
 		CountDownLatch latch = hold;
 		if (latch != null)
@@ -40,7 +46,7 @@ public class FightSearchTest
 				throw new IllegalStateException(e);
 			}
 		}
-		return FightSearch.searchTarget(game, scaled, styles, account, limits, cancelled, progress);
+		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, cancelled, progress);
 	});
 
 	@BeforeClass
@@ -99,7 +105,7 @@ public class FightSearchTest
 			}
 
 			@Override
-			public void failed(Exception e)
+			public void failed(Throwable e)
 			{
 				done.completeExceptionally(e);
 			}
@@ -151,6 +157,117 @@ public class FightSearchTest
 		assertEquals(Collections.singletonList("Crawling: no Stab setup was found, so it is planned on Auto."), stab.getNotes());
 	}
 
+	/** A Slayer task, unlocked prayers and spellbooks change what a search finds, so each is searched apart. */
+	@Test
+	public void taskPrayersAndSpellbooksAreSearchedApart() throws Exception
+	{
+		plan(job(queen, FEW).build());
+		assertEquals(2, searches.get());
+		assertEquals(Arrays.asList(false, true), flags);
+
+		Fights.Fight taskOnly = new Fights.Fight("q", "Q", null, queen.getGroups(), null, true, false);
+		plan(job(taskOnly, FEW).build());
+		assertEquals(4, searches.get());
+		assertEquals(Arrays.asList(true, true), flags);
+		plan(job(queen, FEW).onTask(true).build());
+		assertEquals("on a task: the task-only fight's searches", 4, searches.get());
+
+		plan(job(queen, FEW).unlockedPrayers(false).build());
+		assertEquals(6, searches.get());
+		assertEquals(Arrays.asList(false, false), flags);
+		plan(job(queen, FEW).ancientMagicks(false).build());
+		assertEquals(8, searches.get());
+	}
+
+	@Test
+	public void limitsFollowTheSpellbooksAndTheWildernessLimit()
+	{
+		assertEquals(new HashSet<>(FightSearch.SPELLBOOKS), FightSearch.limits(job(queen, FEW).build()).getSpellbooks());
+		assertEquals(Collections.singleton("standard"),
+			FightSearch.limits(job(queen, FEW).ancientMagicks(false).arceuusSpells(false).build()).getSpellbooks());
+		assertEquals(new HashSet<>(Arrays.asList("standard", "ancient")),
+			FightSearch.limits(job(queen, FEW).arceuusSpells(false).build()).getSpellbooks());
+
+		Fights.Fight vetion = Fights.get("vet'ion");
+		Limits risked = FightSearch.limits(job(vetion, FEW).wildernessItems(2).build());
+		assertTrue(risked.isWildernessRiskLimited());
+		assertEquals(2, risked.getMaxExpensiveItems());
+		assertTrue("expensive items are known by price", FightSearch.priced(risked));
+		assertFalse("no limit", FightSearch.limits(job(vetion, FEW).build()).isWildernessRiskLimited());
+		assertFalse("not in the Wilderness", FightSearch.limits(job(queen, FEW).wildernessItems(2).build()).isWildernessRiskLimited());
+		assertFalse(FightSearch.priced(FightSearch.limits(job(queen, FEW).build())));
+	}
+
+	/** A Wilderness fight's plan takes at most the risked items worth 1m or unpriced: the whip or the defender here. */
+	@Test
+	public void aWildernessPlanRisksAtMostTheItemsAllowed() throws Exception
+	{
+		Fights.Fight wild = new Fights.Fight("q", "Q", null, queen.getGroups(), null, false, true);
+		Map<Integer, Long> prices = new HashMap<>();
+		prices.put(4151, 2_000_000L);
+		prices.put(9185, 10_000L);
+		prices.put(9144, 100L);
+		Account priced = FEW.toBuilder().prices(prices).build();
+		Set<Integer> free = items(plan(job(wild, priced).build()));
+		assertTrue(free.toString(), free.containsAll(Arrays.asList(4151, 12954)));
+		Set<Integer> risked = items(plan(job(wild, priced).wildernessItems(1).build()));
+		assertFalse(risked.toString(), risked.containsAll(Arrays.asList(4151, 12954)));
+		assertFalse(risked.toString(), risked.isEmpty());
+	}
+
+	/** The ids of everything a plan wears going in or carries. */
+	private static Set<Integer> items(FightPlanner.Result result)
+	{
+		Set<Integer> items = new HashSet<>();
+		result.getCarried().forEach(g -> items.add(g.getId()));
+		for (Slot slot : Slot.values())
+		{
+			Optional.ofNullable(result.getWorn() == null ? null : result.getWorn().get(slot)).ifPresent(g -> items.add(g.getId()));
+		}
+		return items;
+	}
+
+	@Test
+	public void unlockedPrayersArePrayedOnlyWhenAssumed()
+	{
+		Set<String> unlocked = new HashSet<>(Arrays.asList("chivalry", "piety", "rigour", "augury", "deadeye", "mystic vigour",
+			"zeal"));
+		Map<Combat, OffensivePrayer> assumed = FightSearch.prayers(data, Levels.maxed(), true);
+		Map<Combat, OffensivePrayer> not = FightSearch.prayers(data, Levels.maxed(), false);
+		for (Combat cls : Combat.values())
+		{
+			assertTrue(cls + ": " + assumed.get(cls).getName(), unlocked.contains(assumed.get(cls).getName()));
+			assertFalse(cls + ": " + not.get(cls).getName(), unlocked.contains(not.get(cls).getName()));
+		}
+		assertEquals("eagle eye", not.get(Combat.RANGED).getName());
+		assertEquals("mystic might", not.get(Combat.MAGIC).getName());
+	}
+
+	/** An Error such as a stack overflow is told as a failure, not left searching; a stopped search takes no work. */
+	@Test
+	public void anErrorIsToldAndAStoppedSearchTakesNoWork() throws Exception
+	{
+		FightSearch failing = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask, prayers,
+			cancelled, progress) ->
+		{
+			throw new StackOverflowError();
+		});
+		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
+		failing.start(job(queen, FEW).build(), gen -> listener(done));
+		try
+		{
+			done.get(60, TimeUnit.SECONDS);
+			fail("planned");
+		}
+		catch (ExecutionException e)
+		{
+			assertTrue(String.valueOf(e.getCause()), e.getCause() instanceof StackOverflowError);
+		}
+		failing.stop();
+		failing.submit(() -> { });
+		failing.start(job(queen, FEW).build(), gen -> listener(done));
+	}
+
 	@Test
 	public void targetsWithTheSameStatsShareOneSearch() throws Exception
 	{
@@ -196,7 +313,7 @@ public class FightSearchTest
 			}
 
 			@Override
-			public void failed(Exception e)
+			public void failed(Throwable e)
 			{
 				done.completeExceptionally(e);
 			}

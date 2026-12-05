@@ -48,5 +48,6 @@ bugs in Best Gear Setup and sync again. Anything the planner needs that the engi
   made before the fight; nothing may read the live fight to say when to switch.
 - Mind the size: the Plugin Hub reviews plugins under 200k tokens of comment-free `src/main/java`. The engine
   mirror takes most of that, so keep this plugin's own code compact (under about 50k tokens).
+  `python .github/scripts/check_source_size.py` prints an estimate, and CI fails over the cap.
 - If you change `LICENSE` or `THIRD_PARTY_NOTICES.md`, copy it to `src/main/resources/META-INF/` as well;
   `DistributionNoticesTest` checks they match.

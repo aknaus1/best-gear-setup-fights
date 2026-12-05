@@ -180,7 +180,7 @@ public class PanelLayoutTest
 		{
 			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
 			view.setLoaded();
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, Panels.job(Account.builder().build()));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
@@ -196,10 +196,10 @@ public class PanelLayoutTest
 		{
 			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
 			view.setLoaded();
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, Panels.job(Account.builder().build()));
 			int top = top(view, "Wear going in");
 			assertTrue(top > 0);
-			view.showError("x");
+			view.showError(null, "x");
 			assertEquals("a status line doesn't move what is below it", top, top(view, "Wear going in"));
 			view.forget();
 			assertEquals("another account's plan is gone", -1, top(view, "Wear going in"));
@@ -211,24 +211,209 @@ public class PanelLayoutTest
 	{
 		Map<String, String> saved = new HashMap<>();
 		saved.put("fight", "kalphite queen");
+		Fights.Fight queenFight = queen.getFight();
 		SwingUtilities.invokeAndWait(() ->
 		{
 			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
 			view.setLoaded();
-			view.showSearching(2, 3);
-			view.showProgress(0.5);
+			plan(view);
+			view.showSearching(queenFight, 2, 3);
+			view.showProgress(queenFight, 0.5);
 			assertTrue(status(view), status(view).contains("Searching 2 of 3"));
-			view.showPlanning(queen.getFight());
+			view.showPlanning(queenFight);
 			assertTrue(status(view), status(view).contains("Planning the fight"));
-			view.showSearching(1, 3);
+			view.showSearching(queenFight, 1, 3);
 			view.forget();
 			assertFalse(status(view), status(view).contains("Searching"));
-			view.showProgress(0.25);
-			assertTrue("a later plan's progress, not the cancelled search", status(view).contains("25%"));
+			view.showProgress(queenFight, 0.25);
+			assertFalse("the cancelled search's progress", status(view).contains("25%"));
+			plan(view);
+			view.showProgress(queenFight, 0.25);
+			assertTrue("a later plan's progress", status(view).contains("25%"));
 		});
 	}
 
-	/** The status line's text. */
+	/** A plan's status and errors show with its own fight only, escaped. */
+	@Test
+	public void theStatusBelongsToItsFight() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		saved.put("fight", "kalphite queen");
+		Fights.Fight queenFight = queen.getFight();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			view.setLoaded();
+			plan(view);
+			view.showSearching(queenFight, 3, 12);
+			saved.put("fight", "zulrah");
+			view.rebuild();
+			assertFalse(status(view), status(view).contains("Searching"));
+			view.showSearching(Fights.get("zulrah"), 1, 2);
+			assertFalse("not zulrah's plan", status(view).contains("Searching"));
+			view.showError(queenFight, "the budget \"<b>\" isn't an amount");
+			assertTrue(status(view), status(view).contains("&nbsp;"));
+			saved.put("fight", "kalphite queen");
+			view.rebuild();
+			assertTrue(status(view), status(view).contains("failed: the budget \"&lt;b&gt;\""));
+		});
+	}
+
+	/** A change to a common setting leaves other planned fights stale: planned again when shown, not shown stale. */
+	@Test
+	public void staleFightsArePlannedAgainWhenShown() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		List<String> plans = new ArrayList<>();
+		saved.put("fight", "kalphite queen");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved, plans));
+			view.setLoaded();
+			plan(view);
+			view.showResult(queen, Panels.job(Account.builder().build()));
+			saved.put("fight", "zulrah");
+			view.rebuild();
+			// Saved from the config panel while Zulrah, never planned, is shown.
+			saved.put("maxSwitches", "5");
+			view.reload();
+			view.replan();
+			assertEquals(Collections.singletonList("kalphite queen"), plans);
+			saved.put("fight", "kalphite queen");
+			view.rebuild();
+			assertEquals(Arrays.asList("kalphite queen", "kalphite queen"), plans);
+			assertEquals("the stale plan isn't shown", -1, top(view, "Wear going in"));
+			view.showResult(queen, Panels.job(Account.builder().build()));
+			view.rebuild();
+			assertEquals("nothing changed", 2, plans.size());
+			saved.put("onTask", "true");
+			view.reload();
+			assertEquals("a config panel change plans the shown fight again", 3, plans.size());
+			view.replan();
+			assertEquals("so do Best Gear Setup's items", 4, plans.size());
+		});
+	}
+
+	@Test
+	public void emptyPlansAndAssumptionsReadClearly() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		saved.put("fight", "kalphite queen");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			view.setLoaded();
+			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).build()));
+			String shown = String.join("\n", texts(view));
+			assertTrue(shown, shown.contains("Open your bank once"));
+			assertTrue(shown, shown.contains("Mode: Owned items only. Assumes the strongest prayers"));
+			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).mode(SearchMode.UNLIMITED).build()));
+			assertFalse(String.join("\n", texts(view)).contains("Open your bank once"));
+			List<FightPlanner.Row> rows = new ArrayList<>(queen.getRows());
+			rows.add(new FightPlanner.Row("Unhurt", "x", null, 4, null, null, null, Collections.emptyList(), Double.POSITIVE_INFINITY));
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(), queen.getSlots(),
+				queen.getSlotLimit(), rows, queen.getSpecs(), queen.getEnergy(), queen.getNotes(), queen.getGroups()),
+				Panels.job(Account.builder().build()));
+			shown = String.join("\n", texts(view));
+			assertTrue(shown, shown.contains("per kill, leaving out 1 target nothing damages; switches take"));
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, null, Collections.emptyList(), 0, 8,
+				Collections.emptyList(), Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()),
+				Panels.job(Account.builder().build()));
+			shown = String.join("\n", texts(view));
+			assertTrue(shown, shown.contains("No setup the plan may use damages this fight. Its Mode (Owned items only)"));
+			assertFalse(shown, shown.contains("Total"));
+			Fights.Fight tob = Fights.get("theatre of blood");
+			saved.put("fight", tob.getKey());
+			view.showResult(new FightPlanner.Result(tob, null, null, Collections.emptyList(), 0, 8, Collections.emptyList(),
+				Collections.emptyList(), 0, Collections.singletonList("Every group is left out."), Collections.emptyList()),
+				Panels.job(Account.builder().build()));
+			view.rebuild();
+			shown = String.join("\n", texts(view));
+			assertTrue(shown, shown.contains("Every room is unticked"));
+			assertFalse(shown, shown.contains("Raid total") || shown.contains("left out"));
+			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+		});
+	}
+
+	/** The Slayer task tick for bosses not fought only on a task, the Wilderness limit for Wilderness bosses. */
+	@Test
+	public void taskAndWildernessControlsShowWhereTheyApply() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			for (String fight : new String[]{"zulrah", "alchemical hydra", "vet'ion", "theatre of blood"})
+			{
+				saved.put("fight", fight);
+				view.rebuild();
+				List<String> shown = texts(view);
+				assertEquals(fight, !Fights.get(fight).isTask() && !Fights.get(fight).isRaid(), shown.contains("On a Slayer task"));
+				assertEquals(fight, Fights.get(fight).isWilderness(), shown.contains("Wilderness items risked"));
+			}
+		});
+	}
+
+	/** Party size stays within what each raid allows, whatever was saved. */
+	@Test
+	public void partySizeIsClampedPerRaid() throws Exception
+	{
+		assertEquals(5, FightsView.party(Fights.get("theatre of blood"), 8));
+		assertEquals(8, FightsView.party(Fights.get("tombs of amascut"), 100));
+		assertEquals(100, FightsView.party(Fights.get("chambers of xeric"), 100));
+		assertEquals(1, FightsView.party(Fights.get("zulrah"), 0));
+		Map<String, String> saved = new HashMap<>();
+		saved.put("fight", "theatre of blood");
+		saved.put("partySize", "500");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			assertEquals(5, spinner(view).getValue());
+			assertEquals(5, ((javax.swing.SpinnerNumberModel) spinner(view).getModel()).getMaximum());
+		});
+	}
+
+	/** Click the plan button. */
+	private static void plan(FightsView view)
+	{
+		buttons(view).stream().filter(b -> b.getText().startsWith("Plan the")).findFirst().get().doClick();
+	}
+
+	private static javax.swing.JSpinner spinner(java.awt.Container in)
+	{
+		for (java.awt.Component c : in.getComponents())
+		{
+			javax.swing.JSpinner found = c instanceof javax.swing.JSpinner ? (javax.swing.JSpinner) c
+				: c instanceof java.awt.Container ? spinner((java.awt.Container) c) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** Every label's and button's text, HTML taken out. */
+	private static List<String> texts(java.awt.Container in)
+	{
+		List<String> out = new ArrayList<>();
+		for (java.awt.Component c : in.getComponents())
+		{
+			String text = c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText()
+				: c instanceof javax.swing.AbstractButton ? ((javax.swing.AbstractButton) c).getText() : null;
+			if (text != null)
+			{
+				out.add(text.replaceAll("<[^>]*>", ""));
+			}
+			if (c instanceof java.awt.Container)
+			{
+				out.addAll(texts((java.awt.Container) c));
+			}
+		}
+		return out;
+	}
+
+	/** The status line's text: the first wrapped label, above the result and the tip. */
 	private static String status(FightsView view)
 	{
 		Panels.layOut(view, WIDTH);
@@ -240,8 +425,7 @@ public class PanelLayoutTest
 		for (java.awt.Component c : in.getComponents())
 		{
 			String text = c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText() : null;
-			if (text != null && text.contains("Searching") || text != null && text.contains("Planning")
-				|| text != null && text.contains("&nbsp;"))
+			if (text != null && text.startsWith("<html>"))
 			{
 				return text;
 			}

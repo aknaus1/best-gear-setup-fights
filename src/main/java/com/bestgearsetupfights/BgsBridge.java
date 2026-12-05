@@ -3,6 +3,7 @@ package com.bestgearsetupfights;
 import com.bestgearsetupfights.calc.SearchMode;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import lombok.Getter;
@@ -32,8 +33,10 @@ public class BgsBridge
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
-	/** Any thread: an account snapshot different from the last one arrived. */
+	/** Any thread: an account snapshot that a search sees differently from the last one arrived. */
 	private final Runnable onAccount;
+	/** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
+	private final UnaryOperator<Map<Integer, Long>> relevant;
 
 	@Getter
 	private volatile boolean hosted;
@@ -135,13 +138,20 @@ public class BgsBridge
 		}
 		else if ("account".equals(name))
 		{
+			// Compared as a search sees them, so a stack that changes nothing it reads (food, coins) plans nothing again.
 			Shared shared = parse(data);
-			if (shared != null && !shared.equals(account))
+			if (shared != null && !seen(shared).equals(account == null ? null : seen(account)))
 			{
 				account = shared;
 				onAccount.run();
 			}
 		}
+	}
+
+	private Shared seen(Shared shared)
+	{
+		return new Shared(relevant.apply(shared.getOwned()), shared.getMode(), shared.getBudget(), shared.getLocks(),
+			shared.getExcluded());
 	}
 
 	private static void swing(Runnable r)

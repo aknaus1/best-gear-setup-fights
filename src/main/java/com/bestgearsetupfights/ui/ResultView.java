@@ -1,6 +1,7 @@
 package com.bestgearsetupfights.ui;
 
 import com.bestgearsetupfights.calc.Outfit;
+import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.FightPlanner;
 import java.awt.*;
@@ -30,7 +31,8 @@ final class ResultView
 	{
 	}
 
-	static JPanel build(FightPlanner.Result result, ItemManager items)
+	/** The mode it was planned in says why nothing may damage the fight. */
+	static JPanel build(FightPlanner.Result result, SearchMode mode, ItemManager items)
 	{
 		JPanel view = Ui.column(null);
 		Outfit worn = result.getWorn();
@@ -69,10 +71,33 @@ final class ResultView
 			}
 			specs(view, group);
 		}
-		view.add(Ui.text((!result.getFight().isRaid() ? "Total " + time(result.getTotalSeconds()) + " per kill; switches take "
-			: "Raid total " + time(result.getTotalSeconds()) + "; carried gear takes ") + result.getSlots()
-			+ " of " + result.getSlotLimit() + " switch slots.", ColorScheme.TEXT_COLOR));
+		boolean raid = result.getFight().isRaid();
+		long undamaged = undamaged(result);
+		if (raid ? result.getGroups().isEmpty() : worn == null)
+		{
+			// Instead of a 0.0s total; a raid's note saying so is left out.
+			view.add(Ui.text(raid ? "Every room is unticked: tick one to plan the raid." : "No setup the plan may use damages this fight."
+				+ (mode == SearchMode.UNLIMITED ? "" : " Its Mode (" + mode + ") limits the items: try another"
+				+ (mode == SearchMode.INVENTORY_ONLY ? "." : ", or open your bank so its gear counts.")), ColorScheme.PROGRESS_ERROR_COLOR));
+			return raid ? view : notes(view, result);
+		}
+		view.add(Ui.text((!raid ? "Total " + time(result.getTotalSeconds()) + " per kill" : "Raid total " + time(result.getTotalSeconds()))
+			+ (undamaged > 0 ? ", leaving out " + undamaged + " target" + (undamaged > 1 ? "s" : "") + " nothing damages" : "")
+			+ (!raid ? "; switches take " : "; carried gear takes ") + result.getSlots() + " of " + result.getSlotLimit()
+			+ " switch slots.", ColorScheme.TEXT_COLOR));
 		specs(view, result);
+		return notes(view, result);
+	}
+
+	/** Targets nothing the plan may use damages, in its groups too. */
+	private static long undamaged(FightPlanner.Result result)
+	{
+		return result.getRows().stream().filter(r -> !Double.isFinite(r.getSeconds())).count()
+			+ result.getGroups().stream().mapToLong(ResultView::undamaged).sum();
+	}
+
+	private static JPanel notes(JPanel view, FightPlanner.Result result)
+	{
 		String note = result.getFight().getNote();
 		for (String line : result.getNotes())
 		{
