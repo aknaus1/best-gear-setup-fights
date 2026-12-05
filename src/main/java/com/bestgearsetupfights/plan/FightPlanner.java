@@ -182,7 +182,7 @@ public final class FightPlanner
 		}
 		Prepared group = new Prepared(request, request.group, cancelled);
 		FightPlan.Plan plan = group.plan(request.switchSlots, new ArrayList<>(group.candidates.keySet()), Integer.MAX_VALUE,
-			cancelled);
+			false, cancelled);
 		return cancelled.getAsBoolean() ? null : group.result(plan);
 	}
 
@@ -269,30 +269,46 @@ public final class FightPlanner
 
 		/**
 		 * The group's plan, within at most this many switches per target too; a pick whose target then deals no damage
-		 * needs more than fits, so it is planned again without.
+		 * needs more than fits, so it is planned again without. Only the plan within the player's own limits drops it for
+		 * good, with a note; a trial (a raid's tighter or one-spellbook try) keeps every pick afterwards.
 		 */
-		FightPlan.Plan plan(int slots, List<Outfit> pool, int most, BooleanSupplier cancelled)
+		FightPlan.Plan plan(int slots, List<Outfit> pool, int most, boolean trial, BooleanSupplier cancelled)
 		{
 			int[] max = Arrays.stream(maxSwitches).map(m -> Math.min(m, most)).toArray();
-			while (true)
+			Map<Integer, Style.Type> picks = new HashMap<>(honoured);
+			try
 			{
-				FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
-					request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
-					request.limits.getLocks().keySet(), allowed, cancelled);
-				if (cancelled.getAsBoolean())
+				while (true)
 				{
-					return null;
+					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
+						request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
+						request.limits.getLocks().keySet(), allowed, cancelled);
+					if (cancelled.getAsBoolean())
+					{
+						return null;
+					}
+					List<Integer> unfit = honoured.keySet().stream().sorted()
+						.filter(i -> plan == null || Double.isInfinite(plan.getSeconds()[i])).collect(Collectors.toList());
+					if (unfit.isEmpty())
+					{
+						return plan;
+					}
+					for (int i : unfit)
+					{
+						Style.Type pick = honoured.remove(i);
+						if (!trial)
+						{
+							notes.add(group.getTargets().get(i).getLabel() + ": no " + name(pick) + " setup fits " + slots
+								+ " switch slots and " + maxSwitches[i] + " Max switches, so it is planned on Auto.");
+						}
+					}
 				}
-				List<Integer> unfit = honoured.keySet().stream().sorted()
-					.filter(i -> plan == null || Double.isInfinite(plan.getSeconds()[i])).collect(Collectors.toList());
-				if (unfit.isEmpty())
+			}
+			finally
+			{
+				if (trial)
 				{
-					return plan;
-				}
-				for (int i : unfit)
-				{
-					notes.add(group.getTargets().get(i).getLabel() + ": no " + name(honoured.remove(i)) + " setup fits " + slots
-						+ " switch slots and " + maxSwitches[i] + " Max switches, so it is planned on Auto.");
+					honoured.putAll(picks);
 				}
 			}
 		}
@@ -340,7 +356,7 @@ public final class FightPlanner
 		return new ArrayList<>(found);
 	}
 
-	private static String name(Style.Type type)
+	static String name(Style.Type type)
 	{
 		return Game.titleCase(type.name().toLowerCase(Locale.ROOT));
 	}
