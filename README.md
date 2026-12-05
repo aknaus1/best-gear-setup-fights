@@ -1,14 +1,14 @@
 # Best Gear Setup: Fights
 
-Plan your gear for a whole boss fight in RuneLite: what to wear going in, and what to switch to for each phase,
-within the inventory space you want to give to switches. It works with your own items, a budget or best in
+Plan your gear for a whole boss fight or raid in RuneLite: what to wear going in, what to carry, and what to switch to
+for each phase or room, within the inventory space you want to give to switches. It works with your own items, a budget or best in
 slot, and uses the same combat engine as the [Best Gear Setup](https://github.com/aknaus1/best-gear-setup) plugin.
 
 ## Getting started
 
 1. Install **Best Gear Setup: Fights** from the Plugin Hub.
 2. Log in and open your bank once so the plugin can see what you own.
-3. Open the **Best Gear Setup: Fights** side panel, pick a fight and click **Plan the fight**.
+3. Open the **Best Gear Setup: Fights** side panel, pick a fight or raid and click **Plan the fight** (or raid).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
 a style, Max switches or Switch slots plans again straight away from the searches already made.
@@ -20,6 +20,20 @@ a style, Max switches or Switch slots plans again straight away from the searche
 - **One row per phase:** its attack style, the seconds it takes per kill, and the items to switch to, or "As worn".
 - **The total** time per kill, the switch slots used, the special attacks planned and notes about the fight.
 
+## Raids
+
+The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are in the fight list as *Raid: ...*. You can't fetch
+gear between rooms, so a raid plan is one inventory for the whole raid:
+
+- **Wear going in**, and one **Carry** list shared by every room, within **Raid switch slots**.
+- **Each room** (or boss): the items to **change to** from the going-in gear when it starts, made only of worn and
+  carried items, then each target's switches from that room's setup, its time and the room's subtotal.
+- **The raid total**, the carried items' slots and the special attacks planned (at most two spec weapons for the raid).
+
+Each room has a tick to include it, its own **Max switches**, and a button that shows its targets' styles and Max
+switches. Chambers of Xeric rooms vary per raid, so untick the ones yours doesn't have. Changing into a room's setup
+isn't limited by Max switches; switching within the room is.
+
 ## Settings
 
 - **Fight** and its **Max switches**: the boss and how many items its phases may switch, overriding the default.
@@ -29,11 +43,15 @@ a style, Max switches or Switch slots plans again straight away from the searche
   that phase is fought in the worn gear. A two-handed weapon replacing a weapon and shield counts as one. A special
   attack weapon switch counts too: it is only planned in phases that allow as many items as it changes.
 - **Switch slots** (default 8): the inventory slots the whole fight's switch gear may take.
-- **Party size**, for fights whose health or share of the work depends on it (The Nightmare).
+- **Raid switch slots** (default 20): the inventory slots a raid's carried items may take, for every room together.
+- **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
+- **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
+  raids' targets as Best Gear Setup does.
 - **Per phase:** a **Style** (Auto, or a combat style the phase can be attacked with) and its own **Max
-  switches**. These are remembered for each fight.
+  switches**. These are remembered for each fight, as are a raid's room ticks and room Max switches.
 
-Mode, Budget, Max switches, Switch slots and Party size are also in RuneLite's configuration panel.
+Mode, Budget, Max switches, the switch slots, Party size and the raid settings are also in RuneLite's configuration
+panel.
 
 ## With Best Gear Setup
 
@@ -51,7 +69,15 @@ button comes back.
 - Offensive prayers are the strongest your levels allow, assumed unlocked. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
-- Raids aren't planned yet.
+- Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from
+  each target's Wiki stats and scaling. Approximated or left out: Bloat is planned as if always down; Vasa with two
+  crystals; Olm's hand phases, mystics and shamans by party size; Akkha as a third of her health per prayer, her last
+  stand restoring a fifth; one Warden shield break of each style, the core and a fifth healed in P3; Maiden's nylocas
+  killed one by one (no freezes or chins); each colour of wave nylocas a third of the room. CoX scavengers and puzzles
+  other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard Mode, and ToA invocations other than
+  raid and path level aren't planned.
+- A raid plan gives each room a full special attack bar, and the first plan of a raid searches each of its targets,
+  about 20 to 40 seconds in Best in slot.
 
 ## Data and licence
 
