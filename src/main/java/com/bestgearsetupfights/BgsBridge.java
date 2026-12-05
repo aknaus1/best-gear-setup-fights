@@ -14,20 +14,22 @@ import net.runelite.client.events.PluginMessage;
 
 /**
  * This plugin's side of Best Gear Setup's extension messages (version 1; only JDK types cross the plugins'
- * classloaders). It offers the panel's content to Best Gear Setup, which shows it as one of its own views and says
- * "hosted"; "unhosted" hands it back. While hosted it subscribes to Best Gear Setup's account snapshot, so plans use
- * the same owned items, mode, budget, locks and exclusions as its searches, and after each redraw it asks Best Gear
- * Setup to theme the content again ("restyle"), since a theme only reaches the components there when it is applied.
+ * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which shows the plan under its
+ * result and the card among its Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes
+ * to Best Gear Setup's account snapshot, so plans are for the target it searched and use the same owned items, mode,
+ * budget, locks and exclusions, and after each redraw it asks Best Gear Setup to theme the components again
+ * ("restyle"), since a theme only reaches them there when it is applied.
  */
 @RequiredArgsConstructor
 public class BgsBridge
 {
 	static final String ID = FightsConfig.GROUP;
 	static final String HOST = "bestgearsetup";
-	static final String TITLE = "Fights";
+	static final String TITLE = "Fight plan";
 
 	private final EventBus eventBus;
 	private final Supplier<JComponent> content;
+	private final Supplier<JComponent> settings;
 	/** Swing thread: Best Gear Setup now shows the content. */
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
@@ -52,6 +54,8 @@ public class BgsBridge
 		long budget;
 		String locks;
 		Set<Integer> excluded;
+		/** The monster Best Gear Setup last searched, or empty. */
+		String target;
 	}
 
 	public Shared getAccount()
@@ -64,7 +68,7 @@ public class BgsBridge
 	{
 		offered = true;
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE,
-			"component", content.get())));
+			"component", content.get(), "settings", settings.get())));
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
 	}
 
@@ -164,6 +168,7 @@ public class BgsBridge
 		Object budget = data.get("budget");
 		Object locks = data.get("locks");
 		Object excluded = data.get("excluded");
+		Object target = data.get("target");
 		if (!Integer.valueOf(1).equals(data.get("version")) || !(owned instanceof Map) || !(mode instanceof String)
 			|| !(budget instanceof Long) || !(locks instanceof String) || !(excluded instanceof Collection))
 		{
@@ -190,7 +195,7 @@ public class BgsBridge
 		try
 		{
 			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
-				(String) locks, Collections.unmodifiableSet(ids));
+				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "");
 		}
 		catch (IllegalArgumentException e)
 		{

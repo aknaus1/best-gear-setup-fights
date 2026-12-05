@@ -15,7 +15,9 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.http.api.RuneLiteAPI;
 
@@ -25,6 +27,15 @@ final class Panels
 	private Panels()
 	{
 	}
+
+	private static final ClientThread NOW = new ClientThread()
+	{
+		@Override
+		public void invoke(Runnable r)
+		{
+			r.run();
+		}
+	};
 
 	/** Settings read from and saved to the map, with the config's defaults for the rest. */
 	static FightsConfig config(Map<String, String> saved)
@@ -62,6 +73,30 @@ final class Panels
 			}
 
 			@Override
+			public int raidSwitchSlots()
+			{
+				return saved.containsKey("raidSwitchSlots") ? Integer.parseInt(saved.get("raidSwitchSlots")) : FightsConfig.super.raidSwitchSlots();
+			}
+
+			@Override
+			public int raidLevel()
+			{
+				return saved.containsKey("raidLevel") ? Integer.parseInt(saved.get("raidLevel")) : FightsConfig.super.raidLevel();
+			}
+
+			@Override
+			public int pathLevel()
+			{
+				return saved.containsKey("pathLevel") ? Integer.parseInt(saved.get("pathLevel")) : FightsConfig.super.pathLevel();
+			}
+
+			@Override
+			public boolean challengeMode()
+			{
+				return Boolean.parseBoolean(saved.get("challengeMode"));
+			}
+
+			@Override
 			public String fight()
 			{
 				return saved.getOrDefault("fight", FightsConfig.super.fight());
@@ -75,13 +110,14 @@ final class Panels
 		};
 	}
 
-	static FightsView.Actions saving(Map<String, String> saved)
+	static FightSection.Actions saving(Map<String, String> saved)
 	{
-		return new FightsView.Actions()
+		return new FightSection.Actions()
 		{
 			@Override
-			public void plan(Fights.Fight fight, FightChoices choices)
+			public void plan()
 			{
+				saved.merge("plans", "1", (a, b) -> String.valueOf(Integer.parseInt(a) + 1));
 			}
 
 			@Override
@@ -90,6 +126,12 @@ final class Panels
 				saved.put(key, value);
 			}
 		};
+	}
+
+	/** A section with placeholder icons and no game sprites, so tiles draw their plain fallback. */
+	static FightSection section(Map<String, String> saved, Game data)
+	{
+		return new FightSection(config(saved), items(data), mock(SpriteManager.class), saving(saved));
 	}
 
 	/** Icons: a coloured square with the item's initials, already loaded. */
@@ -104,7 +146,7 @@ final class Panels
 		when(items.getImage(anyInt())).thenAnswer(a ->
 		{
 			int id = a.getArgument(0);
-			AsyncBufferedImage image = new AsyncBufferedImage(null, 36, 32, BufferedImage.TYPE_INT_ARGB);
+			AsyncBufferedImage image = new AsyncBufferedImage(NOW, 36, 32, BufferedImage.TYPE_INT_ARGB);
 			Graphics2D g = image.createGraphics();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setColor(Color.getHSBColor((id * 0.618f) % 1, 0.45f, 0.65f));
@@ -136,8 +178,22 @@ final class Panels
 	/** Lay the component out at this width and its preferred height, without a window. */
 	static void layOut(Component c, int width)
 	{
+		// Never valid without a window, so a change below doesn't reach the layouts above: every cached size is dropped.
+		fresh(c);
 		c.setSize(width, c.getPreferredSize().height);
 		layOut(c);
+	}
+
+	private static void fresh(Component c)
+	{
+		if (c instanceof Container)
+		{
+			c.invalidate();
+			for (Component child : ((Container) c).getComponents())
+			{
+				fresh(child);
+			}
+		}
 	}
 
 	private static void layOut(Component c)

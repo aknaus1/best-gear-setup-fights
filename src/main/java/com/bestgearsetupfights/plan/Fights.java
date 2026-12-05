@@ -133,6 +133,8 @@ public final class Fights
 		static final Map<String, Fight> FIGHTS = parse(Names.load("/com/bestgearsetupfights/boss-fights.json"));
 		static final Map<String, Fight> RAIDS = parse(Names.load("/com/bestgearsetupfights/raids.json"));
 		static final Map<String, Fight> BY_MONSTER = new HashMap<>();
+		/** By a target's name without its variant in brackets, for the names only one fight has. */
+		static final Map<String, Fight> BY_BASE = new HashMap<>();
 
 		static
 		{
@@ -149,6 +151,16 @@ public final class Fights
 					}
 				}));
 			}
+			Set<String> shared = new HashSet<>();
+			BY_MONSTER.forEach((monster, fight) ->
+			{
+				Fight other = BY_BASE.put(base(monster), fight);
+				if (other != null && other != fight)
+				{
+					shared.add(base(monster));
+				}
+			});
+			BY_BASE.keySet().removeAll(shared);
 		}
 	}
 
@@ -175,6 +187,42 @@ public final class Fights
 	public static Fight of(String monster)
 	{
 		return monster == null ? null : Catalog.BY_MONSTER.get(monster.toLowerCase(Locale.ROOT));
+	}
+
+	/**
+	 * The fight a target searched in Best Gear Setup belongs to, or null: the fight with that monster, else the one
+	 * fight with a monster of that name in another variant (so a variant the fight doesn't list still finds it).
+	 */
+	public static Fight forTarget(String name)
+	{
+		Fight fight = of(name);
+		return fight != null || name == null ? fight : Catalog.BY_BASE.get(base(name.toLowerCase(Locale.ROOT)));
+	}
+
+	/** The fight's group with that target, by its monster and else by its name without the variant; -1 for none. */
+	public static int groupOf(Fight fight, String name)
+	{
+		String monster = name == null ? "" : name.toLowerCase(Locale.ROOT);
+		for (int pass = 0; pass < 2; pass++)
+		{
+			for (int g = 0; g < fight.groups.size(); g++)
+			{
+				for (Target target : fight.groups.get(g).targets)
+				{
+					if (pass == 0 ? target.monster.equals(monster) : base(target.monster).equals(base(monster)))
+					{
+						return g;
+					}
+				}
+			}
+		}
+		return -1;
+	}
+
+	private static String base(String monster)
+	{
+		int variant = monster.indexOf(" (");
+		return variant < 0 ? monster : monster.substring(0, variant);
 	}
 
 	static Map<String, Fight> parse(JsonObject json)

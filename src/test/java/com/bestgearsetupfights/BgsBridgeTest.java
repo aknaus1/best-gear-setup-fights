@@ -19,6 +19,7 @@ import net.runelite.client.events.PluginChanged;
 import net.runelite.client.events.PluginMessage;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.http.api.RuneLiteAPI;
@@ -40,9 +41,9 @@ public class BgsBridgeTest
 		plugin = new FightsPlugin()
 		{
 			@Override
-			public void plan(com.bestgearsetupfights.plan.Fights.Fight fight, com.bestgearsetupfights.plan.FightChoices choices)
+			public void plan()
 			{
-				plans.add(fight.getKey());
+				plans.add(section.getFight().getKey());
 			}
 		};
 		plugin.client = mock(Client.class);
@@ -64,6 +65,7 @@ public class BgsBridgeTest
 		plugin.clientToolbar = mock(ClientToolbar.class);
 		plugin.configManager = mock(ConfigManager.class);
 		plugin.itemManager = mock(ItemManager.class);
+		plugin.spriteManager = mock(SpriteManager.class);
 		plugin.eventBus = new EventBus()
 		{
 			@Override
@@ -99,42 +101,36 @@ public class BgsBridgeTest
 		plugin.bridge.offer();
 		JPanel host = new JPanel();
 		receive("bestgearsetupfights", "hosted", "version", 1);
-		SwingUtilities.invokeAndWait(() -> host.add(plugin.panel.getView()));
+		SwingUtilities.invokeAndWait(() -> host.add(plugin.section));
 		return host;
 	}
 
 	private static Object[] snapshot(long budget)
 	{
-		return new Object[]{"version", 1, "owned", new HashMap<>(Map.of(4151, 1L)), "mode", "UNLIMITED", "budget", budget,
-			"locks", "", "excluded", List.of()};
+		return snapshot(budget, "Zulrah (Serpentine)");
 	}
 
-	/** The panel's data has loaded and its fight was planned once. */
+	/** Best Gear Setup's snapshot after it searched this target; null for one sent before any search. */
+	private static Object[] snapshot(long budget, String target)
+	{
+		Object[] base = {"version", 1, "owned", new HashMap<>(Map.of(4151, 1L)), "mode", "UNLIMITED", "budget", budget,
+			"locks", "", "excluded", List.of()};
+		if (target == null)
+		{
+			return base;
+		}
+		Object[] with = Arrays.copyOf(base, base.length + 2);
+		with[base.length] = "target";
+		with[base.length + 1] = target;
+		return with;
+	}
+
+	/** Best Gear Setup searched Zulrah, so its fight was planned once. */
 	private void planned() throws Exception
 	{
-		SwingUtilities.invokeAndWait(() ->
-		{
-			plugin.panel.getView().setLoaded();
-			find(plugin.panel.getView(), "Plan the fight").doClick();
-		});
-		assertEquals(1, plans.size());
-	}
-
-	private static javax.swing.JButton find(java.awt.Container root, String text)
-	{
-		for (java.awt.Component c : root.getComponents())
-		{
-			if (c instanceof javax.swing.JButton && text.equals(((javax.swing.JButton) c).getText()))
-			{
-				return (javax.swing.JButton) c;
-			}
-			javax.swing.JButton found = c instanceof java.awt.Container ? find((java.awt.Container) c, text) : null;
-			if (found != null)
-			{
-				return found;
-			}
-		}
-		return null;
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals(Collections.singletonList("zulrah"), plans);
 	}
 
 	/** Lets the Swing work queued so far run. */
@@ -150,8 +146,9 @@ public class BgsBridgeTest
 		assertEquals("extension", offer.getName());
 		assertEquals(Integer.valueOf(1), offer.getData().get("version"));
 		assertEquals("bestgearsetupfights", offer.getData().get("id"));
-		assertEquals("Fights", offer.getData().get("title"));
-		assertSame(plugin.panel.getView(), offer.getData().get("component"));
+		assertEquals("Fight plan", offer.getData().get("title"));
+		assertSame(plugin.section, offer.getData().get("component"));
+		assertSame(plugin.hostedSettings, offer.getData().get("settings"));
 		PluginMessage ask = posted.get(from + 1);
 		assertEquals("account", ask.getName());
 		assertEquals(Map.of("version", 1, "reply", "bestgearsetupfights"), ask.getData());
@@ -180,17 +177,18 @@ public class BgsBridgeTest
 
 		JPanel host = host();
 		verify(plugin.clientToolbar).removeNavigation(nav);
-		assertTrue(plugin.panel.getView().isHosted());
-		assertSame(host, plugin.panel.getView().getParent());
+		assertTrue(plugin.section.isHosted());
+		assertSame(host, plugin.section.getParent());
 
 		// Best Gear Setup stops: the content arrives detached. Without a version the message isn't understood.
-		SwingUtilities.invokeAndWait(() -> host.remove(plugin.panel.getView()));
+		SwingUtilities.invokeAndWait(() -> host.remove(plugin.section));
 		receive("bestgearsetupfights", "unhosted");
-		assertTrue(plugin.panel.getView().isHosted());
+		assertTrue(plugin.section.isHosted());
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		verify(plugin.clientToolbar, times(2)).addNavigation(nav);
-		assertFalse(plugin.panel.getView().isHosted());
-		assertSame(plugin.panel, plugin.panel.getView().getParent());
+		assertFalse(plugin.section.isHosted());
+		assertTrue("back in this plugin's own panel", SwingUtilities.isDescendingFrom(plugin.section, plugin.panel));
+		assertNotNull("with the saved fight, as the picker shows", plugin.section.getFight());
 	}
 
 	@Test
@@ -221,34 +219,85 @@ public class BgsBridgeTest
 	{
 		NavigationButton nav = plugin.navButton;
 		receive("bestgearsetupfights", "hosted", "version", 1);
-		assertFalse("never offered", plugin.panel.getView().isHosted());
+		assertFalse("never offered", plugin.section.isHosted());
 		plugin.bridge.offer();
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		receive("bestgearsetupfights", "hosted", "version", 1);
-		assertFalse("handed back since the offer", plugin.panel.getView().isHosted());
+		assertFalse("handed back since the offer", plugin.section.isHosted());
 		verify(plugin.clientToolbar, never()).removeNavigation(nav);
 
 		host();
-		assertTrue(plugin.panel.getView().isHosted());
+		assertTrue(plugin.section.isHosted());
 	}
 
 	@Test
-	public void aChangedSnapshotPlansAPlannedFightAgainWhileHosted() throws Exception
+	public void theSearchedTargetsFightIsShownAndPlannedWhileHosted() throws Exception
 	{
-		receive("bestgearsetupfights", "account", snapshot(1));
 		host();
+		assertNull("nothing searched yet", plugin.section.getFight());
+		assertFalse(plugin.section.isVisible());
 		planned();
+		assertEquals("zulrah", plugin.section.getFight().getKey());
+		assertTrue(plugin.section.isVisible());
 		receive("bestgearsetupfights", "account", snapshot(1));
 		flush();
 		assertEquals("nothing changed", 1, plans.size());
 		receive("bestgearsetupfights", "account", snapshot(2));
 		flush();
-		assertEquals(2, plans.size());
+		assertEquals("its items or settings changed", 2, plans.size());
 
+		// A raid's boss shows the raid; a monster of no fight hides the section.
+		receive("bestgearsetupfights", "account", snapshot(2, "Sotetseg (Normal)"));
+		flush();
+		assertEquals("theatre of blood", plugin.section.getFight().getKey());
+		assertEquals(Arrays.asList("zulrah", "zulrah", "theatre of blood"), plans);
+		receive("bestgearsetupfights", "account", snapshot(2, "Goblin"));
+		flush();
+		assertNull(plugin.section.getFight());
+		assertFalse(plugin.section.isVisible());
+		assertEquals(3, plans.size());
+		receive("bestgearsetupfights", "account", snapshot(2, null));
+		flush();
+		assertEquals(3, plans.size());
+
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals(4, plans.size());
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		receive("bestgearsetupfights", "account", snapshot(3));
 		flush();
-		assertEquals("not hosted", 2, plans.size());
+		assertEquals("not hosted", 4, plans.size());
+	}
+
+	@Test
+	public void aChangedSettingPlansAPlannedFightAgain() throws Exception
+	{
+		host();
+		planned();
+		plugin.onConfigChanged(changed("bestgearsetupfights", "switchSlots"));
+		flush();
+		assertEquals(2, plans.size());
+		plugin.onConfigChanged(changed("bestgearsetup", "raidPartySize"));
+		flush();
+		assertEquals("Best Gear Setup's raid settings are a raid's while it hosts", 3, plans.size());
+		plugin.onConfigChanged(changed("bestgearsetup", "prayers"));
+		plugin.onConfigChanged(changed("someoneelse", "switchSlots"));
+		flush();
+		assertEquals(3, plans.size());
+
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		plans.clear();
+		plugin.onConfigChanged(changed("bestgearsetup", "raidPartySize"));
+		flush();
+		assertEquals("Best Gear Setup's settings are no longer the plan's", 0, plans.size());
+	}
+
+	private static net.runelite.client.events.ConfigChanged changed(String group, String key)
+	{
+		net.runelite.client.events.ConfigChanged event = new net.runelite.client.events.ConfigChanged();
+		event.setGroup(group);
+		event.setKey(key);
+		return event;
 	}
 
 	@Test
@@ -261,14 +310,14 @@ public class BgsBridgeTest
 		plugin.onRuneScapeProfileChanged(new RuneScapeProfileChanged("a", null));
 		flush();
 		assertTrue(plugin.search.isCurrent(0));
-		receive("bestgearsetupfights", "account", snapshot(1));
+		plugin.onConfigChanged(changed("bestgearsetupfights", "switchSlots"));
 		flush();
 		assertEquals(2, plans.size());
 
 		plugin.onRuneScapeProfileChanged(new RuneScapeProfileChanged(null, "b"));
 		flush();
 		assertFalse("a running plan is cancelled", plugin.search.isCurrent(0));
-		receive("bestgearsetupfights", "account", snapshot(2));
+		plugin.onConfigChanged(changed("bestgearsetupfights", "switchSlots"));
 		flush();
 		assertEquals("the fight is no longer planned", 2, plans.size());
 	}
@@ -276,11 +325,11 @@ public class BgsBridgeTest
 	@Test
 	public void aRedrawWhileHostedAsksToBeThemedAgain() throws Exception
 	{
-		SwingUtilities.invokeAndWait(() -> plugin.panel.getView().rebuild());
+		SwingUtilities.invokeAndWait(() -> plugin.section.render());
 		assertTrue(posted.stream().noneMatch(m -> "restyle".equals(m.getName())));
 		host();
 		posted.clear();
-		SwingUtilities.invokeAndWait(() -> plugin.panel.getView().rebuild());
+		SwingUtilities.invokeAndWait(() -> plugin.section.render());
 		assertEquals(1, posted.size());
 		assertEquals("bestgearsetup", posted.get(0).getNamespace());
 		assertEquals("restyle", posted.get(0).getName());
@@ -323,7 +372,7 @@ public class BgsBridgeTest
 		PluginMessage withdraw = posted.get(0);
 		assertEquals("bestgearsetup", withdraw.getNamespace());
 		assertEquals("extension", withdraw.getName());
-		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "title", "Fights"), withdraw.getData());
+		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "title", "Fight plan"), withdraw.getData());
 		verify(plugin.clientToolbar, times(1)).removeNavigation(nav);
 		assertNull(plugin.bridge);
 		assertNull(plugin.search);

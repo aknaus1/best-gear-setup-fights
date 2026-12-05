@@ -7,8 +7,7 @@ import com.bestgearsetupfights.calc.Lock;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
-import com.bestgearsetupfights.ui.FightsPanel;
-import com.bestgearsetupfights.ui.FightsView;
+import com.bestgearsetupfights.ui.*;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.util.*;
@@ -25,25 +24,29 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.*;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 
 /**
- * Plans gear for a whole boss fight or raid: what to wear going in and what to switch to in each phase or room. It has its own side
- * panel, or shows inside Best Gear Setup's when that plugin runs (see {@link BgsBridge}). Plans are made before the
- * fight from the bundled data and the account's items; nothing reads the fight itself.
+ * Plans gear for a whole boss fight or raid: what to wear going in and what to switch to in each phase or room. With
+ * Best Gear Setup running, the plan shows in its panel under the result for the target searched there and its settings
+ * among that plugin's (see {@link BgsBridge}); without it, this plugin has its own side panel. Plans are made before
+ * the fight from the bundled data and the account's items; nothing reads the fight itself.
  */
 @Slf4j
 @PluginDescriptor(name = "Best Gear Setup: Fights", description = "Plan gear and switches for multi-phase boss fights and raids",
 	tags = {"gear", "setup", "switches", "boss", "phases", "raid", "planner"})
-public class FightsPlugin extends Plugin implements FightsView.Actions
+public class FightsPlugin extends Plugin implements FightSection.Actions
 {
 	/** The skills of {@link Levels}, in its constructor's order; remembered per profile for logged-out plans. */
 	private static final Skill[] SKILLS = {Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC,
 		Skill.PRAYER, Skill.HITPOINTS, Skill.SLAYER};
 	private static final String LEVELS_KEY = "levels";
+	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
+	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode");
 
 	@Inject
 	Client client;
@@ -56,6 +59,8 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 	@Inject
 	ItemManager itemManager;
 	@Inject
+	SpriteManager spriteManager;
+	@Inject
 	EventBus eventBus;
 	@Inject
 	FightsConfig config;
@@ -64,6 +69,9 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 	@Inject
 	OwnedItems ownedItems;
 
+	FightSection section;
+	/** The settings card Best Gear Setup shows among its own. */
+	FightSettings hostedSettings;
 	FightsPanel panel;
 	NavigationButton navButton;
 	boolean navShown;
@@ -89,12 +97,14 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		int life = lifecycle.incrementAndGet();
 		OwnershipRules.init(gson);
 		search = new FightSearch(gson);
-		panel = new FightsPanel(new FightsView(config, itemManager, this));
+		section = new FightSection(config, itemManager, spriteManager, this);
+		hostedSettings = new FightSettings(config, this, false);
+		panel = new FightsPanel(config, section, this);
 		navButton = NavigationButton.builder().tooltip("Best Gear Setup: Fights").icon(FightsPanel.icon()).priority(9)
 			.panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
-		bridge = new BgsBridge(eventBus, panel::getView, this::onHosted, this::onUnhosted, this::onAccount);
+		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings, this::onHosted, this::onUnhosted, this::onAccount);
 		eventBus.register(bridge);
 		profile = configManager.getRSProfileKey();
 		FightSearch loading = search;
@@ -111,7 +121,9 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 					if (life == lifecycle.get())
 					{
 						data = loaded;
-						panel.getView().setLoaded();
+						panel.setLoaded();
+						// A plan asked for while the data loaded.
+						section.replan();
 					}
 				});
 			}
@@ -122,7 +134,7 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 				{
 					if (life == lifecycle.get())
 					{
-						panel.getView().showError("could not read the bundled game data.");
+						section.showError("could not read the bundled game data.");
 					}
 				});
 			}
@@ -155,19 +167,21 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		}
 		navButton = null;
 		panel = null;
+		section = null;
+		hostedSettings = null;
 		data = null;
 	}
 
-	/** Swing thread: Best Gear Setup shows the content, so the side-panel button goes. */
+	/** Swing thread: Best Gear Setup shows the plan and the settings card, so the side-panel button goes. */
 	void onHosted()
 	{
 		if (panel == null)
 		{
 			return;
 		}
-		// Detached first, so it is built for Best Gear Setup's width rather than this panel's.
-		panel.remove(panel.getView());
-		panel.getView().setHosted(true);
+		theme();
+		section.setHosted(true);
+		target();
 		if (navShown)
 		{
 			clientToolbar.removeNavigation(navButton);
@@ -175,13 +189,19 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		}
 	}
 
-	/** Swing thread: the content is back; rebuilding it restores the colours Best Gear Setup's theme changed. */
+	/**
+	 * Swing thread: the plan is back, and goes in this plugin's panel with RuneLite's colours. The card Best Gear
+	 * Setup themed is replaced by a new one for the next time.
+	 */
 	void onUnhosted()
 	{
 		if (panel == null)
 		{
 			return;
 		}
+		Theme.setCustom("");
+		Theme.use(Theme.CLASSIC);
+		hostedSettings = new FightSettings(config, this, false);
 		panel.takeBack();
 		if (!navShown)
 		{
@@ -190,16 +210,54 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		}
 	}
 
-	/** Any thread: Best Gear Setup's items or settings changed; a fight already planned is planned with them. */
+	/** Any thread: Best Gear Setup searched a target, or its items or settings changed. */
 	void onAccount()
 	{
-		SwingUtilities.invokeLater(() ->
+		SwingUtilities.invokeLater(this::target);
+	}
+
+	/** Swing thread, while hosted: show the fight of Best Gear Setup's target and plan it, as its search just ran. */
+	private void target()
+	{
+		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
+		if (section == null || bridge == null || !bridge.isHosted())
 		{
-			if (panel != null && bridge != null && bridge.isHosted())
-			{
-				panel.getView().replan();
-			}
-		});
+			return;
+		}
+		// Nothing shows until a target that is a fight was searched.
+		String name = shared == null ? null : shared.getTarget();
+		Fights.Fight fight = Fights.forTarget(name);
+		section.setFight(fight, fight == null ? -1 : Fights.groupOf(fight, name));
+		section.plan();
+	}
+
+	/** Swing thread: Best Gear Setup's theme, so what this plugin colours itself matches what that plugin themes. */
+	private void theme()
+	{
+		String custom = configManager.getConfiguration(BgsBridge.HOST, "customTheme");
+		Theme.setCustom(custom == null ? "" : custom);
+		try
+		{
+			Theme.use(Theme.valueOf(configManager.getConfiguration(BgsBridge.HOST, "theme")));
+		}
+		catch (RuntimeException e)
+		{
+			// None saved: its default.
+			Theme.use(Theme.CLASSIC);
+		}
+	}
+
+	/** A whole-number setting of Best Gear Setup's, or the fallback when none is saved. */
+	private int hostSetting(String key, int fallback)
+	{
+		try
+		{
+			return Integer.parseInt(configManager.getConfiguration(BgsBridge.HOST, key));
+		}
+		catch (RuntimeException e)
+		{
+			return fallback;
+		}
 	}
 
 	@Override
@@ -217,17 +275,33 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		}
 	}
 
-	/** Swing thread: the account is read on the client thread, then the plan is made on the search thread. */
+	/**
+	 * Swing thread: the account is read on the client thread, then the plan is made on the search thread. While
+	 * Best Gear Setup shows the plan, a raid's party and scaling are that plugin's raid settings.
+	 */
 	@Override
-	public void plan(Fights.Fight fight, FightChoices choices)
+	public void plan()
 	{
 		Game game = data;
-		if (game == null || search == null)
+		FightSection view = section;
+		if (search == null || view == null || view.getFight() == null)
 		{
 			return;
 		}
+		if (game == null)
+		{
+			view.showLoading();
+			return;
+		}
+		Fights.Fight fight = view.getFight();
+		FightChoices choices = view.choices();
+		boolean theirs = fight.isRaid() && bridge != null && bridge.isHosted();
+		int party = theirs ? hostSetting("raidPartySize", 1) : config.partySize();
+		int raidLevel = theirs ? hostSetting("toaRaidLevel", 0) : config.raidLevel();
+		int pathLevel = theirs ? hostSetting("toaPathLevel", 0) : config.pathLevel();
+		boolean challengeMode = theirs ? Boolean.parseBoolean(configManager.getConfiguration(BgsBridge.HOST, "coxChallengeMode"))
+			: config.challengeMode();
 		FightSearch searching = search;
-		FightsView view = panel.getView();
 		clientThread.invokeLater(() ->
 		{
 			if (searching != search)
@@ -236,9 +310,9 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 			}
 			Account account = account(game);
 			searching.start(FightSearch.Job.builder().data(game).account(account).fight(fight)
-				.party(config.partySize()).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
-				.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(config.raidLevel()).pathLevel(config.pathLevel())
-				.challengeMode(config.challengeMode()).build(), generation -> new FightSearch.Listener()
+				.party(party).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
+				.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
+				.challengeMode(challengeMode).build(), generation -> new FightSearch.Listener()
 			{
 				@Override
 				public void progress(double fraction)
@@ -255,7 +329,7 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 				@Override
 				public void planning()
 				{
-					onView(generation, () -> view.showPlanning(fight));
+					onView(generation, view::showPlanning);
 				}
 
 				@Override
@@ -419,23 +493,58 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 		{
 			if (panel != null)
 			{
-				panel.getView().forget();
+				section.forget();
 			}
 		});
 	}
 
+	/**
+	 * A setting of this plugin's changed: the controls show it and the plan is made with it. While Best Gear Setup
+	 * shows the plan, so do its theme and its raid settings.
+	 */
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if (FightsConfig.GROUP.equals(event.getGroup()) && event.getProfile() == null)
+		String key = event.getKey();
+		boolean own = FightsConfig.GROUP.equals(event.getGroup()) && event.getProfile() == null && !"fight".equals(key);
+		boolean theirs = BgsBridge.HOST.equals(event.getGroup());
+		if (!own && !theirs)
 		{
-			SwingUtilities.invokeLater(() ->
-			{
-				if (panel != null)
-				{
-					panel.getView().reload();
-				}
-			});
+			return;
 		}
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel == null)
+			{
+				return;
+			}
+			if (own)
+			{
+				panel.reload();
+				hostedSettings.reload();
+				// The choices are redrawn and planned by the control that saved them.
+				if (!"choices".equals(key))
+				{
+					// The fight's and phases' default Max switches is shown with their choices.
+					if ("maxSwitches".equals(key))
+					{
+						section.render();
+					}
+					section.replan();
+				}
+			}
+			else if (bridge != null && bridge.isHosted())
+			{
+				if ("theme".equals(key) || "customTheme".equals(key))
+				{
+					theme();
+					section.render();
+				}
+				else if (HOST_RAID_KEYS.contains(key))
+				{
+					section.replan();
+				}
+			}
+		});
 	}
 }
