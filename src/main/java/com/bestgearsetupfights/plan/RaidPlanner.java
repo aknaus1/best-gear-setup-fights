@@ -343,9 +343,12 @@ final class RaidPlanner
 	 */
 	private State improve(State state)
 	{
-		Set<Gear> have = new HashSet<>(pool(state));
-		have.addAll(worn(state.worn));
-		String book = state.outfits().stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook)
+		// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
+		Set<Gear> have = new HashSet<>(FightPlan.items(state.worn));
+		state.outfits().forEach(o -> have.addAll(FightPlan.items(o)));
+		List<Outfit> setups = new ArrayList<>(state.outfits());
+		setups.add(state.worn);
+		String book = setups.stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook)
 			.findFirst().orElse(null);
 		List<Outfit> sources = new ArrayList<>(state.outfits());
 		groups.forEach(g -> sources.addAll(g.candidates.keySet()));
@@ -372,7 +375,8 @@ final class RaidPlanner
 			for (FightPlan.Option option : search.options(base))
 			{
 				Spell spell = option.getOutfit().getSpell();
-				if (!have.containsAll(option.getIn()) || count(state.worn) - count(option.getOutfit()) > room
+				// Only items already taken, so the mode's limits still hold.
+				if (!have.containsAll(FightPlan.items(option.getOutfit())) || count(state.worn) - count(option.getOutfit()) > room
 					|| spell != null && book != null && !book.equals(spell.getSpellbook()))
 				{
 					continue;
@@ -383,6 +387,7 @@ final class RaidPlanner
 						&& option.getSeconds()[t] < time(g, state.used[g][t])[t] - 1e-9)
 					{
 						state.used[g][t] = option.getOutfit();
+						book = spell != null ? spell.getSpellbook() : book;
 					}
 				}
 			}

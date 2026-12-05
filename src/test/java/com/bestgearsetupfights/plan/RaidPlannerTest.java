@@ -92,9 +92,13 @@ public class RaidPlannerTest
 		assertTrue(raid.getCarried().size() <= raid.getSlots());
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		Set<String> books = new HashSet<>();
+		Optional.ofNullable(raid.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
+		loaded(raid.getWorn());
 		for (FightPlanner.Result group : raid.getGroups())
 		{
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
+			loaded(group.getWorn());
+			Optional.ofNullable(group.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(items(group.getWorn())));
 			for (FightPlanner.Row row : group.getRows())
 			{
@@ -102,6 +106,7 @@ public class RaidPlannerTest
 				assertTrue(row.getLabel() + " within its Max switches", row.getSwitchedIn().size() <= row.getMaxSwitches());
 				assertEquals(row.getSwitchedIn(), FightPlan.changed(group.getWorn(), row.getOutfit()));
 				assertTrue(row.getLabel() + " from the raid's items", have.containsAll(items(row.getOutfit())));
+				loaded(row.getOutfit());
 				Optional.ofNullable(row.getOutfit().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			}
 			int index = TOB.getGroups().indexOf(group.getGroup());
@@ -114,6 +119,16 @@ public class RaidPlannerTest
 		}
 		assertTrue("one spellbook: " + books, books.size() <= 1);
 		assertEquals(raid.getGroups().stream().mapToDouble(FightPlanner.Result::getTotalSeconds).sum(), raid.getTotalSeconds(), 1e-6);
+	}
+
+	/** The rune crossbow is never held without its bolts, whatever was dropped to fit the slots. */
+	private static void loaded(Outfit outfit)
+	{
+		if (outfit.getWeapon() != null && outfit.getWeapon().getId() == 9185)
+		{
+			Gear ammo = outfit.get(Slot.AMMO);
+			assertTrue("crossbow without bolts: " + ammo, ammo != null && ammo.getId() == 9144);
+		}
 	}
 
 	@Test
@@ -136,6 +151,21 @@ public class RaidPlannerTest
 		max.put(5, 0);
 		check(raid, 2, max);
 		raid.getGroups().get(5).getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
+	}
+
+	@Test
+	public void evenOneSlotPlansARaid() throws Exception
+	{
+		for (int slots : new int[]{0, 1})
+		{
+			FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+				.switchSlots(slots));
+			// Some single-style rooms may be out of reach of what fits; the rest is planned within the slots.
+			assertTrue(raid.getSlots() <= slots);
+			assertTrue(raid.getCarried().size() <= slots);
+			assertTrue(raid.getTotalSeconds() > 0);
+			raid.getGroups().forEach(g -> g.getRows().forEach(row -> loaded(row.getOutfit())));
+		}
 	}
 
 	@Test
