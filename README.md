@@ -71,11 +71,16 @@ button comes back.
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from
   each target's Wiki stats and scaling. Approximated or left out: Bloat is planned as if always down; Vasa with two
-  crystals; Olm's hand phases, mystics and shamans by party size; Akkha as a third of her health per prayer, her last
-  stand restoring a fifth; one Warden shield break of each style, the core and a fifth healed in P3; Maiden's nylocas
-  killed one by one (no freezes or chins); each colour of wave nylocas a third of the room. CoX scavengers and puzzles
-  other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard Mode, and ToA invocations other than
-  raid and path level aren't planned.
+  crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of her health per prayer and
+  four shadows, her last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
+  healed in P3; Maiden's nylocas killed one by one (no freezes or chins); each colour of wave nylocas a third of the
+  room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's P1 and nylocas, ToB Entry and Hard
+  Mode, and ToA invocations other than raid and path level aren't planned.
+- Verzik's P1 is left out because only the Dawnbringer's special gets past its damage caps, and the Dawnbringer is
+  handed out in the room rather than brought in.
+- Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
+  in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
+  shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
 - In a raid, each room's special attacks are paid from the energy that room's fights regenerate; energy isn't carried
   from room to room. The first plan of a raid searches each of its targets, about 20 seconds in Best in slot.
 

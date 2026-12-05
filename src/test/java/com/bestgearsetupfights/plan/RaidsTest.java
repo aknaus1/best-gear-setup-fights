@@ -119,6 +119,25 @@ public class RaidsTest
 		assertEquals("p3 warden", target(toa, "Wardens", "P3").getBar());
 	}
 
+	/** Styles follow the engine's rules for these targets, and Verzik's capped P1 isn't planned. */
+	@Test
+	public void stylesFollowTheEngine()
+	{
+		Fights.Fight cox = Fights.get("chambers of xeric");
+		for (String label : new String[]{"Tekton", "Enraged"})
+		{
+			Fights.Target tekton = target(cox, "Tekton", label);
+			assertTrue(tekton.allows(Combat.MELEE));
+			assertFalse(tekton.allows(Combat.RANGED));
+			assertFalse(tekton.allows(Combat.MAGIC));
+		}
+		assertTrue(target(cox, "Mystics", "Mystics").allows(Combat.MELEE));
+		assertFalse(target(cox, "Vespula", "Portal").allows(Combat.MELEE));
+		Fights.Group verzik = Fights.get("theatre of blood").getGroups().stream().filter(g -> g.getLabel().equals("Verzik"))
+			.findFirst().get();
+		assertTrue(verzik.getTargets().stream().noneMatch(t -> t.getMonster().contains("phase 1")));
+	}
+
 	private static Fights.Target target(Fights.Fight fight, String group, String label)
 	{
 		return fight.getGroups().stream().filter(g -> g.getLabel().equals(group)).findFirst().get().getTargets().stream()
