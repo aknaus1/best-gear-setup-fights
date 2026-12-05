@@ -67,9 +67,9 @@ public class PanelLayoutTest
 		return Panels.overflow(view, width);
 	}
 
-	/** Every fight's section, alone and as Best Gear Setup shows it; the party size shows there for fights it scales. */
+	/** Every page of every fight's section, alone and as Best Gear Setup shows it; the party size shows there for fights it scales. */
 	@Test
-	public void everyFightsControlsFit() throws Exception
+	public void everyFightsPagesFit() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();
 		SwingUtilities.invokeAndWait(() ->
@@ -80,65 +80,135 @@ public class PanelLayoutTest
 				view.setHosted(false);
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
-				assertEquals(fight.getName(), Collections.emptyList(), overflow(view, WIDTH));
 				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
-				view.setHosted(true);
-				assertEquals(fight.getName() + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
-				assertEquals(fight.getName(), fight.isPartySized(), named(view, "partySize") != null);
+				int targets = fight.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
+				assertFalse(fight.getName() + " starts at its first page", named(view, "pagePrev").isEnabled());
+				for (int page = 1; ; page++)
+				{
+					String at = fight.getName() + " page " + page;
+					assertEquals(at, page + " of " + targets, text(view, "pagePosition"));
+					view.setHosted(false);
+					assertEquals(at, Collections.emptyList(), overflow(view, WIDTH));
+					view.setHosted(true);
+					assertEquals(at + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+					assertEquals(fight.getName(), !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
+					assertEquals(at, fight.isRaid(), find(view, "include") != null);
+					if (!named(view, "pageNext").isEnabled())
+					{
+						assertEquals(fight.getName() + " has a page for each target", targets, page);
+						break;
+					}
+					((AbstractButton) named(view, "pageNext")).doClick();
+				}
 			}
 		});
 	}
 
-	/** Each raid's rooms: closed at first but the one with the searched target, then all opened, alone and hosted. */
+	/** The arrows step through a fight's phases, one page each with only its own controls, and stop at the ends. */
 	@Test
-	public void everyRaidsRoomsFit() throws Exception
+	public void theArrowsStepThroughThePhases() throws Exception
 	{
-		Map<String, String> saved = new HashMap<>();
 		SwingUtilities.invokeAndWait(() ->
 		{
-			FightSection view = Panels.section(saved, data);
-			for (Fights.Fight raid : Fights.raids())
+			FightSection view = Panels.section(new HashMap<>(), data);
+			Fights.Fight zulrah = Fights.get("zulrah");
+			List<Fights.Target> phases = zulrah.getGroups().get(0).getTargets();
+			view.setFight(zulrah, -1);
+			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
+			assertNotNull(named(view, "style0"));
+			assertNull(named(view, "style1"));
+			assertFalse(named(view, "pagePrev").isEnabled());
+			((AbstractButton) named(view, "pagePrev")).doClick();
+			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
+			((AbstractButton) named(view, "pageNext")).doClick();
+			assertEquals(phases.get(1).getLabel(), text(view, "pageTitle"));
+			assertEquals("2 of " + phases.size(), text(view, "pagePosition"));
+			assertNull(named(view, "style0"));
+			assertNotNull(named(view, "style1"));
+			assertTrue(named(view, "pagePrev").isEnabled());
+			for (int i = 2; i < phases.size(); i++)
 			{
-				view.setHosted(false);
-				view.setFight(raid, 1);
-				for (int g = 0; g < raid.getGroups().size(); g++)
-				{
-					assertEquals(raid.getName() + " room " + g, g == 1, named(view, "room" + g + "Content").isVisible());
-				}
-				assertEquals(raid.getName(), Collections.emptyList(), overflow(view, WIDTH));
-				for (int g = 0; g < raid.getGroups().size(); g++)
-				{
-					if (g != 1)
-					{
-						((AbstractButton) named(view, "room" + g + "Toggle")).doClick();
-					}
-					assertTrue(named(view, "room" + g + "Content").isVisible());
-				}
-				assertEquals(raid.getName() + " open", Collections.emptyList(), overflow(view, WIDTH));
-				view.setHosted(true);
-				assertEquals(raid.getName() + " open, hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+				((AbstractButton) named(view, "pageNext")).doClick();
 			}
+			assertEquals(phases.get(phases.size() - 1).getLabel(), text(view, "pageTitle"));
+			assertFalse(named(view, "pageNext").isEnabled());
+			((AbstractButton) named(view, "pagePrev")).doClick();
+			assertEquals(phases.get(phases.size() - 2).getLabel(), text(view, "pageTitle"));
+			assertEquals(1, count(view, "pager"));
 		});
 	}
 
-	/** A card opened by hand stays open when the section is drawn again. */
+	/** A raid's pager starts at the searched target's room, names a target within its room, and carries the room's controls. */
 	@Test
-	public void aCardStaysAsItWasLeft() throws Exception
+	public void aRaidStartsAtTheSearchedRoom() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			Fights.Fight raid = Fights.get("theatre of blood");
+			view.setFight(raid, 3);
+			assertEquals(raid.getGroups().get(3).getLabel(), text(view, "pageTitle"));
+			assertNotNull(named(view, "include3"));
+			assertNotNull(named(view, "roomMax3"));
+			assertTrue(named(view, "pagePrev").isEnabled());
+			// Back into the Nylocas room, which has a page for each of its targets.
+			Fights.Group nylocas = raid.getGroups().get(2);
+			for (int i = nylocas.getTargets().size() - 1; i >= 0; i--)
+			{
+				((AbstractButton) named(view, "pagePrev")).doClick();
+				assertEquals(nylocas.getLabel() + " \u00b7 " + nylocas.getTargets().get(i).getLabel(), text(view, "pageTitle"));
+				assertNotNull(named(view, "include2"));
+				assertNotNull(named(view, "roomMax2"));
+				assertNull(named(view, "include3"));
+			}
+			// Without a searched target it starts at the first room.
+			view.setFight(raid, -1);
+			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
+			assertFalse(named(view, "pagePrev").isEnabled());
+		});
+	}
+
+	/** The page stays when the section is drawn again, a plan is made again or a room is left out; another search moves it. */
+	@Test
+	public void thePageStaysAsItWasLeft() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();
 		FightSection[] view = new FightSection[1];
+		Fights.Fight raid = Fights.get("theatre of blood");
+		String second = raid.getGroups().get(2).getLabel() + " \u00b7 " + raid.getGroups().get(2).getTargets().get(1).getLabel();
+		// The target's place among all of the raid's, which its choices are saved by.
+		int index = raid.getGroups().get(0).getTargets().size() + raid.getGroups().get(1).getTargets().size() + 1;
 		SwingUtilities.invokeAndWait(() ->
 		{
 			view[0] = Panels.section(saved, data);
-			view[0].setFight(Fights.get("theatre of blood"), -1);
-			assertFalse(named(view[0], "room3Content").isVisible());
-			((AbstractButton) named(view[0], "room3Toggle")).doClick();
+			view[0].setFight(raid, 3);
+			view[0].show(2, 1);
+			assertEquals(second, text(view[0], "pageTitle"));
+			view[0].render();
+			assertEquals(second, text(view[0], "pageTitle"));
+			// The same search again, as when a setting changed.
+			view[0].setFight(raid, 3);
+			view[0].plan();
+			assertEquals(second, text(view[0], "pageTitle"));
+			((JComboBox<?>) named(view[0], "max" + index)).setSelectedIndex(2);
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
-			view[0].render();
-			assertTrue(named(view[0], "room3Content").isVisible());
-			assertFalse(named(view[0], "room2Content").isVisible());
+			assertEquals(Integer.valueOf(1), view[0].choices().getMaxSwitches().get(index));
+			assertEquals(second, text(view[0], "pageTitle"));
+			((AbstractButton) named(view[0], "include2")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			// A room left out is one page.
+			assertEquals(raid.getGroups().get(2).getLabel(), text(view[0], "pageTitle"));
+			assertTrue(text(view[0], "pagePosition").endsWith("skipped"));
+			assertNull(named(view[0], "max" + index));
+			assertNotNull(named(view[0], "include2"));
+			view[0].setFight(raid, 4);
+			assertEquals(raid.getGroups().get(4).getLabel(), text(view[0], "pageTitle"));
+			view[0].setFight(Fights.get("zulrah"), -1);
+			assertTrue(text(view[0], "pagePosition").startsWith("1 of "));
 		});
 	}
 
@@ -275,7 +345,7 @@ public class PanelLayoutTest
 		});
 	}
 
-	/** A choice made in a card is saved for the fight and plans a planned fight again. */
+	/** A choice made on a page is saved for the fight and plans a planned fight again. */
 	@Test
 	public void aPhasesChoiceIsSavedAndPlansAgain() throws Exception
 	{
@@ -284,10 +354,12 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("zulrah"), -1);
+			view.show(0, 1);
 			((JComboBox<?>) named(view, "max1")).setSelectedIndex(3);
 			assertEquals(Integer.valueOf(2), view.choices().getMaxSwitches().get(1));
 			assertNull("not planned until asked", saved.get("plans"));
 			view.plan();
+			view.show(0, 0);
 			((JComboBox<?>) named(view, "style0")).setSelectedIndex(1);
 			assertNotNull(view.choices().getStyles().get(0));
 			assertEquals("2", saved.get("plans"));
@@ -324,6 +396,36 @@ public class PanelLayoutTest
 			assertFalse("showing a setting doesn't save it", saved.containsKey("raidSwitchSlots"));
 			assertEquals(Collections.emptyList(), overflow(own, WIDTH - 12));
 		});
+	}
+
+	private static String text(Container in, String name)
+	{
+		return ((JLabel) named(in, name)).getText();
+	}
+
+	/** The first component whose name starts with this. */
+	private static Component find(Container in, String prefix)
+	{
+		for (Component c : in.getComponents())
+		{
+			Component found = c.getName() != null && c.getName().startsWith(prefix) ? c
+				: c instanceof Container ? find((Container) c, prefix) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static int count(Container in, String name)
+	{
+		int count = 0;
+		for (Component c : in.getComponents())
+		{
+			count += (name.equals(c.getName()) ? 1 : 0) + (c instanceof Container ? count((Container) c, name) : 0);
+		}
+		return count;
 	}
 
 	static Component named(Container in, String name)

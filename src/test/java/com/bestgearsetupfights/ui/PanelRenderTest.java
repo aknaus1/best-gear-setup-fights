@@ -58,9 +58,13 @@ public class PanelRenderTest
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-planning.png"));
 			view.showResult(zulrah, bis);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah.png"));
+			view.show(0, 1);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page2.png"));
 			view.setFight(Fights.get("theatre of blood"), -1);
 			view.showResult(tob, bis);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
+			view.show(2, 1);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob-nylocas.png"));
 
 			// As Best Gear Setup shows the section, under its result.
 			FightSection hosted = Panels.section(new HashMap<>(), data);

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
@@ -20,8 +21,8 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
 /**
- * A fight's plan: the gear to wear going in, what to carry, and a card for each phase or raid room with its style and
- * Max switches choices beside the gear it switches to. Best Gear Setup shows it under its result for the target it
+ * A fight's plan: the gear to wear going in, what to carry, and one card that pages through the phases or the raid's
+ * targets, each with its style and Max switches choices beside the gear it switches to. Best Gear Setup shows it under its result for the target it
  * searched; this plugin's own panel shows it under its fight picker. It is built from Best Gear Setup's own controls,
  * so it looks the same in both. Swing thread only.
  */
@@ -44,17 +45,20 @@ public class FightSection extends JPanel
 
 	private static final int MAX_WIDTH = 92;
 	private static final int CARRY_COLUMNS = 5;
+	/** The room a page's title has between the arrows where Best Gear Setup shows the section. */
+	private static final int TITLE_WIDTH = 120;
 
 	private final transient FightsConfig config;
 	private final transient ItemManager items;
 	private final transient SpriteCache sprites;
 	private final transient Actions actions;
 	private final JPanel body = new JPanel();
-	/** The cards opened or closed by hand, by fight and card; the rest follow their defaults. */
-	private final Map<String, Boolean> open = new HashMap<>();
+	/** The room and the target in it that the pager shows; no room yet is -1, which starts it where the fight does. */
+	private int pageGroup = -1;
+	private int pageTarget;
 	@Getter
 	private transient Fights.Fight fight;
-	/** The raid room with the searched target, shown open; -1 for none. */
+	/** The raid room with the searched target, where the pager starts; -1 for none. */
 	private int focus = -1;
 	private transient FightPlanner.Result result;
 	private transient Account account;
@@ -104,6 +108,11 @@ public class FightSection extends JPanel
 			searching = null;
 			status = "";
 			percent = -1;
+		}
+		if (fight != shown || focus != room)
+		{
+			pageGroup = -1;
+			pageTarget = 0;
 		}
 		fight = shown;
 		focus = room;
@@ -276,24 +285,7 @@ public class FightSection extends JPanel
 		}
 		body.add(Sidebar.spacer(4));
 
-		SidebarSection.Accordion cards = new SidebarSection.Accordion(true);
-		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
-		if (raid)
-		{
-			rooms(cards, choices, fallback);
-		}
-		else
-		{
-			List<Fights.Target> targets = fight.getGroups().get(0).getTargets();
-			for (int i = 0; i < targets.size(); i++)
-			{
-				FightPlanner.Row row = row(result, i);
-				SidebarSection card = card(cards, "phase" + i, targets.get(i).getLabel() + (row == null ? ""
-					: "  " + time(row.getSeconds())), true);
-				phase(card.getContent(), targets.get(i), i, fallback, choices, row);
-				body.add(card);
-			}
-		}
+		pager(choices, choices.getBoss() != null ? choices.getBoss() : config.maxSwitches());
 		if (result != null)
 		{
 			specs(body, result);
@@ -366,21 +358,115 @@ public class FightSection extends JPanel
 		}
 	}
 
-	/** A card for each room: whether it is in the plan, its Max switches, its change of gear and its targets. */
-	private void rooms(SidebarSection.Accordion cards, FightChoices choices, int fallback)
+	/** A page of the pager: a phase, or one target of a raid's room. */
+	@AllArgsConstructor
+	private static final class Page
 	{
+		private final int group;
+		private final int target;
+		/** The target's place among all of the fight's, which its choices are saved by. */
+		private final int index;
+		private final String title;
+	}
+
+	private List<Page> pages(FightChoices choices)
+	{
+		List<Page> pages = new ArrayList<>();
 		int offset = 0;
 		for (int g = 0; g < fight.getGroups().size(); g++)
 		{
 			Fights.Group group = fight.getGroups().get(g);
-			int index = g;
-			FightPlanner.Result room = result == null ? null : result.getGroups().stream()
-				.filter(r -> group.equals(r.getGroup())).findFirst().orElse(null);
-			boolean included = !choices.getExcluded().contains(g);
-			SidebarSection card = card(cards, "room" + g, group.getLabel() + (!included ? "  skipped" : room == null ? ""
-				: "  " + time(room.getTotalSeconds())), g == focus);
-			JPanel content = card.getContent();
+			List<Fights.Target> targets = group.getTargets();
+			// A skipped room is one page, whatever it holds.
+			boolean skipped = fight.isRaid() && choices.getExcluded().contains(g);
+			for (int i = 0; i < (skipped ? 1 : targets.size()); i++)
+			{
+				String label = targets.get(i).getLabel();
+				pages.add(new Page(g, i, offset + i, !fight.isRaid() ? label
+					: skipped || label.equals(group.getLabel()) ? group.getLabel() : group.getLabel() + " · " + label));
+			}
+			offset += targets.size();
+		}
+		return pages;
+	}
 
+	/** One card for the phases or the raid's targets, a page each, with arrows to step through them. */
+	private void pager(FightChoices choices, int fallback)
+	{
+		List<Page> pages = pages(choices);
+		// It starts at the searched target's room, and stays where it was left when the plan is made again.
+		int room = pageGroup >= 0 ? pageGroup : Math.max(0, focus);
+		int at = -1;
+		for (int i = 0; i < pages.size(); i++)
+		{
+			if (pages.get(i).group == room && (at < 0 || pages.get(i).target == pageTarget))
+			{
+				at = i;
+			}
+		}
+		at = Math.max(0, at);
+		Page page = pages.get(at);
+		pageGroup = page.group;
+		pageTarget = page.target;
+		Fights.Group group = fight.getGroups().get(page.group);
+		Fights.Target target = group.getTargets().get(page.target);
+		boolean raid = fight.isRaid();
+		boolean included = !raid || !choices.getExcluded().contains(page.group);
+		FightPlanner.Result planned = !raid ? result : result == null ? null : result.getGroups().stream()
+			.filter(r -> group.equals(r.getGroup())).findFirst().orElse(null);
+		FightPlanner.Row row = included ? row(planned, raid ? page.target : page.index) : null;
+
+		JPanel card = new JPanel(new BorderLayout())
+		{
+			@Override
+			protected void paintComponent(Graphics g)
+			{
+				super.paintComponent(g);
+				Controls.paintFrame(g, getWidth(), getHeight(), Theme.color("card"), Theme.color("cardRim"));
+			}
+		};
+		card.setName("pager");
+		card.setOpaque(false);
+		card.setAlignmentX(LEFT_ALIGNMENT);
+
+		JLabel title = new JLabel(page.title, SwingConstants.CENTER);
+		title.setName("pageTitle");
+		// The largest font that shows a room with its target's name whole between the arrows.
+		for (Font font : new Font[]{FontManager.getRunescapeBoldFont(), FontManager.getRunescapeFont(), FontManager.getRunescapeSmallFont()})
+		{
+			title.setFont(Controls.plain(font));
+			if (title.getFontMetrics(font).stringWidth(page.title) <= TITLE_WIDTH)
+			{
+				break;
+			}
+		}
+		title.setForeground(Color.WHITE);
+		title.setMinimumSize(new Dimension(0, 0));
+		title.setToolTipText(page.title);
+		JLabel position = Sidebar.small(at + 1 + " of " + pages.size() + (!included ? "  skipped" : row == null ? ""
+			: "  " + time(row.getSeconds())), ColorScheme.LIGHT_GRAY_COLOR);
+		position.setName("pagePosition");
+		position.setHorizontalAlignment(SwingConstants.CENTER);
+		position.setMinimumSize(new Dimension(0, 0));
+		JPanel names = Sidebar.clearPanel(new GridLayout(2, 1, 0, 1));
+		names.add(title);
+		names.add(position);
+		JPanel header = Sidebar.clearPanel(new BorderLayout(4, 0));
+		header.setBorder(new EmptyBorder(4, 4, 3, 4));
+		header.add(arrow("pagePrev", Controls.Chevron.LEFT, at > 0 ? pages.get(at - 1) : null), BorderLayout.WEST);
+		header.add(names);
+		header.add(arrow("pageNext", Controls.Chevron.RIGHT, at + 1 < pages.size() ? pages.get(at + 1) : null), BorderLayout.EAST);
+		card.add(header, BorderLayout.NORTH);
+
+		JPanel content = new JPanel();
+		content.setName("pageContent");
+		Sidebar.clearColumn(content);
+		content.setBorder(new EmptyBorder(2, 6, 8, 6));
+		card.add(content);
+		int inherited = fallback;
+		if (raid)
+		{
+			int g = page.group;
 			JCheckBox in = new JCheckBox("In the plan", included);
 			in.setName("include" + g);
 			Controls.checkBox(in);
@@ -388,73 +474,74 @@ public class FightSection extends JPanel
 			in.setForeground(Color.WHITE);
 			in.setOpaque(false);
 			in.setFocusable(false);
-			in.setToolTipText("Plan this room; without it, its gear isn't carried");
-			in.addActionListener(e -> choose(c -> c.withIncluded(index, in.isSelected())));
-			JComboBox<String> roomMax = maxCombo("roomMax" + g, fallback, choices.getGroupMax().get(g));
+			in.setToolTipText("Plan " + group.getLabel() + "; without it, its gear isn't carried");
+			in.addActionListener(e -> choose(c -> c.withIncluded(g, in.isSelected())));
+			Integer own = choices.getGroupMax().get(g);
+			JComboBox<String> roomMax = maxCombo("roomMax" + g, fallback, own);
 			roomMax.setPreferredSize(new Dimension(MAX_WIDTH, roomMax.getPreferredSize().height));
-			roomMax.setToolTipText("Max switches for this room; Default is the raid's");
-			roomMax.addActionListener(e -> choose(c -> c.withGroupMax(index, picked(roomMax))));
+			roomMax.setToolTipText("Max switches for " + group.getLabel() + "; Default is the raid's");
+			roomMax.addActionListener(e -> choose(c -> c.withGroupMax(g, picked(roomMax))));
 			JPanel top = Sidebar.clearPanel(new BorderLayout(4, 0));
 			top.add(in);
 			top.add(roomMax, BorderLayout.EAST);
 			JPanel topRow = Sidebar.left(top);
 			topRow.setOpaque(false);
-			topRow.setBorder(new EmptyBorder(3, 0, 1, 0));
+			topRow.setBorder(new EmptyBorder(1, 0, 1, 0));
 			content.add(topRow);
-
-			List<Fights.Target> targets = group.getTargets();
-			if (included)
+			inherited = own != null ? own : fallback;
+			if (included && planned != null)
 			{
-				if (room != null)
+				List<Gear> change = planned.changedFrom(result.getWorn());
+				if (planned.getWorn() == null)
 				{
-					List<Gear> change = room.changedFrom(result.getWorn());
-					if (room.getWorn() == null)
-					{
-						content.add(error("Nothing the plan may use damages it."));
-					}
-					else if (change.isEmpty())
-					{
-						content.add(Sidebar.note("Fought from the going-in gear."));
-					}
-					else
-					{
-						content.add(caption("Change to (" + change.size() + ")"));
-						change.forEach(item -> content.add(pickRow(item)));
-					}
+					content.add(error("Nothing the plan may use damages it."));
 				}
-				Integer own = choices.getGroupMax().get(g);
-				for (int i = 0; i < targets.size(); i++)
+				else if (change.isEmpty())
 				{
-					Fights.Target target = targets.get(i);
-					FightPlanner.Row row = row(room, i);
-					JPanel line = Sidebar.clearPanel(new BorderLayout(4, 0));
-					JLabel label = Sidebar.small(target.getLabel(), Theme.color("accent"));
-					Controls.ownColours(label);
-					label.setMinimumSize(new Dimension(0, 0));
-					label.setToolTipText(target.getLabel());
-					line.add(label);
-					if (row != null)
-					{
-						line.add(Sidebar.small(time(row.getSeconds()), ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.EAST);
-					}
-					JPanel named = Sidebar.left(line);
-					named.setOpaque(false);
-					named.setBorder(new EmptyBorder(6, 0, 0, 0));
-					// A room of one target is already named by its card.
-					if (targets.size() > 1 || !target.getLabel().equals(group.getLabel()))
-					{
-						content.add(named);
-					}
-					phase(content, target, offset + i, own != null ? own : fallback, choices, row);
+					content.add(Sidebar.note(group.getLabel() + " is fought from the going-in gear."));
 				}
-				if (room != null)
+				else
 				{
-					specs(content, room);
+					content.add(caption(group.getLabel() + ": change to (" + change.size() + ")"));
+					change.forEach(item -> content.add(pickRow(item)));
 				}
 			}
-			offset += targets.size();
-			body.add(card);
 		}
+		if (included)
+		{
+			phase(content, target, page.index, inherited, choices, row);
+			if (raid && planned != null)
+			{
+				specs(content, planned);
+			}
+		}
+		body.add(card);
+		body.add(Sidebar.spacer(4));
+	}
+
+	/** An arrow of the pager, which stops at either end. */
+	private JButton arrow(String name, int direction, Page to)
+	{
+		JButton arrow = new JButton(new Controls.Chevron(direction, to != null ? "accent" : "chevron"));
+		arrow.setName(name);
+		Controls.secondary(arrow);
+		arrow.setMargin(new Insets(3, 5, 3, 5));
+		arrow.setFocusable(false);
+		arrow.setEnabled(to != null);
+		if (to != null)
+		{
+			arrow.setToolTipText(to.title);
+			arrow.addActionListener(e -> show(to.group, to.target));
+		}
+		return arrow;
+	}
+
+	/** Turn the pager to a room's target. */
+	void show(int group, int target)
+	{
+		pageGroup = group;
+		pageTarget = target;
+		render();
 	}
 
 	/** One target's style and Max switches, and under them what its plan switches to. */
@@ -515,25 +602,6 @@ public class FightSection extends JPanel
 			into.add(Sidebar.note("Special attacks planned from " + Math.round(planned.getEnergy()) + "% energy, what one "
 				+ (planned.getFight().isRaid() ? "room" : "kill") + " regenerates."));
 		}
-	}
-
-	/** A card that opens as it was left, else as its default says. */
-	private SidebarSection card(SidebarSection.Accordion cards, String key, String title, boolean openByDefault)
-	{
-		String remembered = fight.getKey() + "|" + key;
-		SidebarSection card = cards.create(key, title);
-		card.setAlignmentX(LEFT_ALIGNMENT);
-		card.setExpanded(open.getOrDefault(remembered, openByDefault));
-		for (Component c : card.getComponents())
-		{
-			if (c instanceof AbstractButton)
-			{
-				// Later, once the card's own listener has opened or closed it.
-				((AbstractButton) c).addActionListener(e -> SwingUtilities.invokeLater(
-					() -> open.put(remembered, card.getContent().isVisible())));
-			}
-		}
-		return card;
 	}
 
 	/** An item as Best Gear Setup lists one: its icon and name on a row. */

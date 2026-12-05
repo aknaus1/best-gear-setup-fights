@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- The phases of a fight, or the targets of a raid, are pages of one card with arrows to step through them, in place
+  of a card each. A raid starts at the room of the boss searched in Best Gear Setup, and the page stays when a
+  setting changes the plan.
 - First version: plans the gear to wear going in and the switches for each phase of 13 boss fights, with Max
   switches (default, per boss and per phase, special attack switches included), Switch slots, a style per phase,
   and the Owned items, Inventory + equipped, Owned + budget and Best in slot modes.

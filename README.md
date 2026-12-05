@@ -19,8 +19,9 @@ a style, Max switches or Switch slots plans again straight away from the searche
 
 - **Wear going in:** the gear to wear, in the game's equipment layout. Hover an item for its name.
 - **Carry:** the switch items and any special attack weapon to bring.
-- **A card per phase:** the seconds it takes per kill, its **Style** and **Max switches** controls, and the items to
-  switch to, or "As worn going in". With Style on Auto, its caption names the style the plan chose.
+- **One card for the phases**, a page each: the arrows beside the phase name step through them. A page shows the
+  seconds the phase takes per kill, its **Style** and **Max switches** controls, and the items to switch to, or
+  "As worn going in". With Style on Auto, its caption names the style the plan chose.
 - **The total** time per kill and the switch slots used in a box at the top, the special attacks planned and notes
   about the fight.
 
@@ -30,12 +31,14 @@ The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of t
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Wear going in**, and one **Carry** list shared by every room, within **Raid switch slots**.
-- **A card per room** (or boss), closed until you open it, with the room's time in its heading: the items to
-  **change to** from the going-in gear when it starts, made only of worn and carried items, then each target's
-  switches from that room's setup and its time.
+- **One card for the targets**, a page each in the raid's order, stepped through with its arrows and named by
+  room, and by target where a room has several (Nylocas, Melee waves). A page shows the items the room
+  **changes to** from the going-in gear when it starts, made only of worn and carried items, then the target's
+  time and its switches from that room's setup.
 - **The raid total**, the carried items' slots and the special attacks planned (at most two spec weapons for the raid).
 
-Each room's card has a tick to include it, its own **Max switches**, and each target's Style and Max switches.
+Each page of a room has the room's tick to include it and the room's own **Max switches**, above the target's
+Style and Max switches. The page stays where you left it when a setting changes the plan.
 Chambers of Xeric rooms vary per raid, so untick the ones yours doesn't have. Changing into a room's setup
 isn't limited by Max switches; switching within the room is.
 
