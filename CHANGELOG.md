@@ -18,7 +18,16 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   the whole raid, within **Raid switch slots** (default 20), with each room's base setup made of those items and each
   target's switches from it within Max switches (default, per raid, per room and per target). Rooms can be left out,
   and the party size, ToA raid and path levels and CoX Challenge Mode scale the targets.
-- A search the panel waits on is shown as "Searching 7 of 31...", and targets with the same stats share one search.
+- A search the panel waits on is shown as "Searching 7 of 31...", then "Planning the raid from its searches...",
+  and targets with the same stats share one search.
+- Raid room and target choices are remembered by name, so they stay with their room when rooms are added or
+  reordered; raid choices saved by position before are reset.
+- Raid plans drop a carried weapon and its ammunition together, keep dropping carried items when no single drop frees
+  a slot, and switch targets only to items worn or carried (loaded ammunition included) from one spellbook.
+- Verzik's P1 isn't planned, as only the room's Dawnbringer gets past its damage caps; Tekton is planned in melee
+  only, mystics in any style, and the raid notes say where Akkha, the Wardens and the Guardians are approximated.
+- The fight picker lists the raids below a line, by name, with the full name in its tooltip; the switch slots line
+  shows the limit the plan was made with.
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the
   mirror unedited.

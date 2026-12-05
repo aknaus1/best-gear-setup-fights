@@ -22,7 +22,7 @@ a style, Max switches or Switch slots plans again straight away from the searche
 
 ## Raids
 
-The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are in the fight list as *Raid: ...*. You can't fetch
+The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Wear going in**, and one **Carry** list shared by every room, within **Raid switch slots**.
@@ -48,7 +48,8 @@ isn't limited by Max switches; switching within the room is.
 - **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
 - **Per phase:** a **Style** (Auto, or a combat style the phase can be attacked with) and its own **Max
-  switches**. These are remembered for each fight, as are a raid's room ticks and room Max switches.
+  switches**. These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
+  their room or target by name.
 
 Mode, Budget, Max switches, the switch slots, Party size and the raid settings are also in RuneLite's configuration
 panel.
