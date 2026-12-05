@@ -51,7 +51,6 @@ button comes back.
 - Offensive prayers are the strongest your levels allow, assumed unlocked. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
-- Special attacks come only from the spec weapons some phase's own search turned up.
 - Raids aren't planned yet.
 
 ## Data and licence
