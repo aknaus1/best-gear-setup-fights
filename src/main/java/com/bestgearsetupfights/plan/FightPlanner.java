@@ -97,6 +97,8 @@ public final class FightPlanner
 		List<Gear> carried;
 		/** Inventory slots taken: the carried items and room for what they replace. */
 		int slots;
+		/** The switch slots it was planned within. */
+		int slotLimit;
 		List<Row> rows;
 		List<SpecUse> specs;
 		/** Percent of special attack energy the specials are planned from: a full bar, or what one kill regenerates. */
@@ -295,14 +297,14 @@ public final class FightPlanner
 			}
 			if (plan == null)
 			{
-				return new Result(request.fight, group, null, Collections.emptyList(), 0, rows, Collections.emptyList(), 0,
-					notes, Collections.emptyList());
+				return new Result(request.fight, group, null, Collections.emptyList(), 0, request.switchSlots, rows,
+					Collections.emptyList(), 0, notes, Collections.emptyList());
 			}
 			List<SpecUse> specs = plan.getSpecs().stream().map(spec -> new SpecUse(spec.getHeld(),
 				model.special(spec.getHeld()).getName(), spec.getPhase(), spec.getUses(), spec.isDrain()))
 				.collect(Collectors.toList());
-			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), plan.getSlots(), rows, specs,
-				plan.getEnergy(), notes, Collections.emptyList());
+			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), plan.getSlots(), request.switchSlots,
+				rows, specs, plan.getEnergy(), notes, Collections.emptyList());
 		}
 	}
 

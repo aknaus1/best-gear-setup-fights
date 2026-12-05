@@ -93,8 +93,9 @@ final class RaidPlanner
 		}
 		if (prepared.isEmpty())
 		{
-			return new FightPlanner.Result(request.getFight(), null, null, Collections.emptyList(), 0, Collections.emptyList(),
-				Collections.emptyList(), 0, Collections.singletonList("Every group is left out."), Collections.emptyList());
+			return new FightPlanner.Result(request.getFight(), null, null, Collections.emptyList(), 0, request.getSwitchSlots(),
+				Collections.emptyList(), Collections.emptyList(), 0, Collections.singletonList("Every group is left out."),
+				Collections.emptyList());
 		}
 		return new RaidPlanner(prepared, request, cancelled).plan();
 	}
@@ -533,7 +534,7 @@ final class RaidPlanner
 		List<Gear> carried = new ArrayList<>(pool(state));
 		carried.addAll(extra);
 		return new FightPlanner.Result(groups.get(0).request.getFight(), null, state.worn, carried,
-			slots(state, taking) + extra.size(), Collections.emptyList(), Collections.emptyList(), 0,
+			slots(state, taking) + extra.size(), limit, Collections.emptyList(), Collections.emptyList(), 0,
 			new ArrayList<>(notes), results);
 	}
 

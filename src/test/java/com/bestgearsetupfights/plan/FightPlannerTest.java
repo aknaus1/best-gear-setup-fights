@@ -58,6 +58,7 @@ public class FightPlannerTest
 		assertEquals(Arrays.asList("Crawling", "Airborne"), Arrays.asList(result.getRows().get(0).getLabel(),
 			result.getRows().get(1).getLabel()));
 		assertTrue(result.getSlots() <= FightPlanner.DEFAULT_SWITCH_SLOTS);
+		assertEquals("the limit planned within, shown with the plan", FightPlanner.DEFAULT_SWITCH_SLOTS, result.getSlotLimit());
 		for (FightPlanner.Row row : result.getRows())
 		{
 			assertTrue(row.getLabel(), Double.isFinite(row.getSeconds()) && row.getSeconds() > 0);

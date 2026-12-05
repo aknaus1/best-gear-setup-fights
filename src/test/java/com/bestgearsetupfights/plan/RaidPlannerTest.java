@@ -89,6 +89,7 @@ public class RaidPlannerTest
 		Set<Gear> have = new HashSet<>(items(raid.getWorn()));
 		have.addAll(raid.getCarried());
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
+		assertEquals(slots, raid.getSlotLimit());
 		assertTrue(raid.getCarried().size() <= raid.getSlots());
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		Set<String> books = new HashSet<>();

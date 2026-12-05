@@ -174,8 +174,7 @@ public class FightsView extends JPanel
 			{
 				result.add(Ui.text("Levels unknown until you log in, so 99s are assumed.", ColorScheme.PROGRESS_INPROGRESS_COLOR));
 			}
-			result.add(ResultView.build(shown.result, shown.result.getFight().isRaid() ? config.raidSwitchSlots()
-				: config.switchSlots(), items));
+			result.add(ResultView.build(shown.result, items));
 		}
 		revalidate();
 		repaint();

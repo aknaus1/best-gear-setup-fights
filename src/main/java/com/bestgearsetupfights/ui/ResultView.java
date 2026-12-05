@@ -30,7 +30,7 @@ final class ResultView
 	{
 	}
 
-	static JPanel build(FightPlanner.Result result, int switchSlots, ItemManager items)
+	static JPanel build(FightPlanner.Result result, ItemManager items)
 	{
 		JPanel view = Ui.column(null);
 		Outfit worn = result.getWorn();
@@ -71,7 +71,7 @@ final class ResultView
 		}
 		view.add(Ui.text((!result.getFight().isRaid() ? "Total " + time(result.getTotalSeconds()) + " per kill; switches take "
 			: "Raid total " + time(result.getTotalSeconds()) + "; carried gear takes ") + result.getSlots()
-			+ " of " + switchSlots + " switch slots.", ColorScheme.TEXT_COLOR));
+			+ " of " + result.getSlotLimit() + " switch slots.", ColorScheme.TEXT_COLOR));
 		specs(view, result);
 		String note = result.getFight().getNote();
 		for (String line : result.getNotes())
