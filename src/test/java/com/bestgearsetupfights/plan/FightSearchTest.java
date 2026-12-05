@@ -65,6 +65,12 @@ public class FightSearchTest
 		return Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held)).build();
 	}
 
+	static
+	{
+		// Before FEW, whose owned items are expanded by the ownership rules, whichever test class ran first.
+		OwnershipRules.init(RuneLiteAPI.GSON);
+	}
+
 	/** Whip, dragon defender, rune crossbow and runite bolts. */
 	private static final Account FEW = owning(4151, 12954, 9185, 9144);
 
@@ -104,12 +110,6 @@ public class FightSearchTest
 		return FightSearch.Job.builder().data(data).fight(fight).account(account);
 	}
 
-	@BeforeClass
-	public static void rules()
-	{
-		OwnershipRules.init(RuneLiteAPI.GSON);
-	}
-
 	@Test
 	public void changingSwitchLimitsOrStylesReusesTheSearches() throws Exception
 	{
@@ -142,6 +142,47 @@ public class FightSearchTest
 		assertEquals(1, searches.get());
 		assertEquals(2, result.getRows().size());
 		assertEquals(result.getRows().get(0).getSeconds(), result.getRows().get(1).getSeconds(), 1e-9);
+	}
+
+	@Test
+	public void planningIsToldAfterTheSearches() throws Exception
+	{
+		List<String> told = Collections.synchronizedList(new ArrayList<>());
+		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
+		search.start(job(queen, FEW).build(), gen -> new FightSearch.Listener()
+		{
+			@Override
+			public void progress(double fraction)
+			{
+			}
+
+			@Override
+			public void searching(int search, int searches)
+			{
+				told.add("searching " + search + " of " + searches);
+			}
+
+			@Override
+			public void planning()
+			{
+				told.add("planning");
+			}
+
+			@Override
+			public void done(FightPlanner.Result result)
+			{
+				told.add("done");
+				done.complete(result);
+			}
+
+			@Override
+			public void failed(Exception e)
+			{
+				done.completeExceptionally(e);
+			}
+		});
+		done.get(60, TimeUnit.SECONDS);
+		assertEquals(Arrays.asList("searching 1 of 2", "searching 2 of 2", "planning", "done"), told);
 	}
 
 	@Test

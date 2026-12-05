@@ -113,6 +113,7 @@ public class FightsView extends JPanel
 	{
 		results.clear();
 		planned.clear();
+		searching = null;
 		status("");
 		showResult();
 	}
@@ -143,6 +144,13 @@ public class FightsView extends JPanel
 	{
 		searching = "Searching " + search + " of " + searches + "...";
 		status(searching);
+	}
+
+	/** The searches are done: the plan is made from them. */
+	public void showPlanning(Fights.Fight fight)
+	{
+		searching = null;
+		status("Planning the " + (fight.isRaid() ? "raid" : "fight") + " from its searches...");
 	}
 
 	public void showError(String message)
@@ -483,6 +491,8 @@ public class FightsView extends JPanel
 	private void plan(Fights.Fight fight)
 	{
 		planned.add(fight.getKey());
+		// A plan this one replaces may have been searching.
+		searching = null;
 		status("Planning...");
 		actions.plan(fight, choices(fight));
 	}

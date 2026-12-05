@@ -150,6 +150,54 @@ public class PanelLayoutTest
 		});
 	}
 
+	@Test
+	public void theStatusFollowsThePlanAndForgetsACancelledSearch() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		saved.put("fight", "kalphite queen");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+			view.setLoaded();
+			view.showSearching(2, 3);
+			view.showProgress(0.5);
+			assertTrue(status(view), status(view).contains("Searching 2 of 3"));
+			view.showPlanning(queen.getFight());
+			assertTrue(status(view), status(view).contains("Planning the fight"));
+			view.showSearching(1, 3);
+			view.forget();
+			assertFalse(status(view), status(view).contains("Searching"));
+			view.showProgress(0.25);
+			assertTrue("a later plan's progress, not the cancelled search", status(view).contains("25%"));
+		});
+	}
+
+	/** The status line's text. */
+	private static String status(FightsView view)
+	{
+		Panels.layOut(view, WIDTH);
+		return status(view, view);
+	}
+
+	private static String status(FightsView view, java.awt.Container in)
+	{
+		for (java.awt.Component c : in.getComponents())
+		{
+			String text = c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText() : null;
+			if (text != null && text.contains("Searching") || text != null && text.contains("Planning")
+				|| text != null && text.contains("&nbsp;"))
+			{
+				return text;
+			}
+			String found = c instanceof java.awt.Container ? status(view, (java.awt.Container) c) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
 	/** Where the label with this text starts in the laid-out view, or -1 without one. */
 	private static int top(FightsView view, String text)
 	{

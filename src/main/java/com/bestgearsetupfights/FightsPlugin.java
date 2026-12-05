@@ -253,6 +253,12 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 				}
 
 				@Override
+				public void planning()
+				{
+					onView(generation, () -> view.showPlanning(fight));
+				}
+
+				@Override
 				public void done(FightPlanner.Result result)
 				{
 					onView(generation, () -> view.showResult(result, account));

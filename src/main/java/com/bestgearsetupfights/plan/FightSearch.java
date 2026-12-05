@@ -62,6 +62,11 @@ public class FightSearch
 		{
 		}
 
+		/** The searches are done and the plan is being made from them. */
+		default void planning()
+		{
+		}
+
 		void done(FightPlanner.Result result);
 
 		void failed(Exception e);
@@ -226,6 +231,7 @@ public class FightSearch
 			{
 				return;
 			}
+			listener.planning();
 			List<FightPlanner.Searched> searched = new ArrayList<>();
 			keys.forEach(key -> searched.add(key == null ? null : found.get(key)));
 			FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(job.fight).targets(searched)
