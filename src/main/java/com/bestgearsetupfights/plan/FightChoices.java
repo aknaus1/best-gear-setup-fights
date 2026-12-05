@@ -10,8 +10,10 @@ import lombok.Value;
  * The player's choices for one fight: the boss's Max switches, and each target's style and Max switches. Stored for
  * every fight in one setting, e.g. {@code zulrah:,ranged,magic2,1;kalphite queen:2}: the fight key, then the boss's
  * Max switches and one token per target (a style name, a Max switches number, both or neither for the defaults).
- * A raid numbers its targets across its groups and adds {@code |} and one token per group: {@code x} when it is
- * left out, then its Max switches, e.g. {@code theatre of blood:,,melee|,x,2}.
+ * A raid numbers its targets across its groups in memory, but stores its groups and targets by name, so rooms can be
+ * added or reordered: the raid's Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then
+ * Max switches), then {@code |} and its targets' tokens, e.g.
+ * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=melee}. Raid choices stored by position are dropped.
  */
 @Value
 public class FightChoices
@@ -90,27 +92,39 @@ public class FightChoices
 			{
 				continue;
 			}
+			String key = entry.substring(0, colon).trim();
+			Fights.Fight raid = raid(key);
+			List<String> groupKeys = raid == null ? null : groupKeys(raid);
+			List<String> targetKeys = raid == null ? null : targetKeys(raid);
 			String[] parts = entry.substring(colon + 1).split("\\|", -1);
 			String[] tokens = parts[0].split(",", -1);
 			FightChoices choices = NONE.withBoss(number(tokens[0]));
 			String[] groups = parts.length > 1 ? parts[1].split(",", -1) : new String[0];
 			for (int g = 0; g < groups.length; g++)
 			{
-				String token = groups[g].trim().toLowerCase(Locale.ROOT);
-				boolean out = token.startsWith("x");
-				choices = choices.withIncluded(g, !out).withGroupMax(g, number(out ? token.substring(1) : token));
-			}
-			for (int i = 1; i < tokens.length; i++)
-			{
-				Matcher m = TOKEN.matcher(tokens[i].trim().toLowerCase(Locale.ROOT));
-				if (m.matches())
+				String token = value(groups[g], groupKeys);
+				if (token != null)
 				{
-					choices = choices.withStyle(i - 1, style(m.group(1))).withMaxSwitches(i - 1, number(m.group(2)));
+					int index = raid == null ? g : groupKeys.indexOf(name(groups[g]));
+					boolean out = token.startsWith("x");
+					choices = choices.withIncluded(index, !out).withGroupMax(index, number(out ? token.substring(1) : token));
+				}
+			}
+			String[] targets = raid == null ? Arrays.copyOfRange(tokens, 1, tokens.length)
+				: parts.length > 2 ? parts[2].split(",", -1) : new String[0];
+			for (int i = 0; i < targets.length; i++)
+			{
+				String token = value(targets[i], targetKeys);
+				Matcher m = token == null ? null : TOKEN.matcher(token);
+				if (m != null && m.matches())
+				{
+					int index = raid == null ? i : targetKeys.indexOf(name(targets[i]));
+					choices = choices.withStyle(index, style(m.group(1))).withMaxSwitches(index, number(m.group(2)));
 				}
 			}
 			if (!choices.equals(NONE))
 			{
-				all.put(entry.substring(0, colon).trim(), choices);
+				all.put(key, choices);
 			}
 		}
 		return all;
@@ -125,25 +139,102 @@ public class FightChoices
 			{
 				return;
 			}
-			int targets = Math.max(choices.styles.keySet().stream().max(Integer::compare).orElse(-1),
-				choices.maxSwitches.keySet().stream().max(Integer::compare).orElse(-1)) + 1;
 			StringBuilder entry = new StringBuilder(fight).append(':').append(choices.boss == null ? "" : choices.boss);
-			for (int i = 0; i < targets; i++)
+			Fights.Fight raid = raid(fight);
+			if (raid == null)
 			{
-				Combat style = choices.styles.get(i);
-				Integer max = choices.maxSwitches.get(i);
-				entry.append(',').append(style == null ? "" : style.name().toLowerCase(Locale.ROOT)).append(max == null ? "" : max);
+				int targets = Math.max(choices.styles.keySet().stream().max(Integer::compare).orElse(-1),
+					choices.maxSwitches.keySet().stream().max(Integer::compare).orElse(-1)) + 1;
+				for (int i = 0; i < targets; i++)
+				{
+					entry.append(',').append(token(choices, i));
+				}
+				out.add(entry);
+				return;
 			}
-			int groups = Math.max(choices.groupMax.keySet().stream().max(Integer::compare).orElse(-1),
-				choices.excluded.stream().max(Integer::compare).orElse(-1)) + 1;
-			for (int g = 0; g < groups; g++)
+			StringJoiner groups = new StringJoiner(",");
+			List<String> groupKeys = groupKeys(raid);
+			for (int g = 0; g < groupKeys.size(); g++)
 			{
 				Integer max = choices.groupMax.get(g);
-				entry.append(g == 0 ? '|' : ',').append(choices.excluded.contains(g) ? "x" : "").append(max == null ? "" : max);
+				if (max != null || choices.excluded.contains(g))
+				{
+					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max));
+				}
+			}
+			StringJoiner targets = new StringJoiner(",");
+			List<String> targetKeys = targetKeys(raid);
+			for (int i = 0; i < targetKeys.size(); i++)
+			{
+				if (!token(choices, i).isEmpty())
+				{
+					targets.add(targetKeys.get(i) + "=" + token(choices, i));
+				}
+			}
+			if (groups.length() > 0 || targets.length() > 0)
+			{
+				entry.append('|').append(groups).append('|').append(targets);
 			}
 			out.add(entry);
 		});
 		return out.toString();
+	}
+
+	private static Fights.Fight raid(String key)
+	{
+		Fights.Fight fight = Fights.get(key);
+		return fight != null && fight.isRaid() ? fight : null;
+	}
+
+	/** A raid's groups by name (lower-case letters and digits), in order. */
+	static List<String> groupKeys(Fights.Fight raid)
+	{
+		List<String> keys = new ArrayList<>();
+		raid.getGroups().forEach(group -> keys.add(key(group.getLabel())));
+		return keys;
+	}
+
+	/** A raid's targets in order across its groups, each named by its group's name and its own. */
+	static List<String> targetKeys(Fights.Fight raid)
+	{
+		List<String> keys = new ArrayList<>();
+		raid.getGroups().forEach(group -> group.getTargets().forEach(target -> keys.add(key(group.getLabel()) + "."
+			+ key(target.getLabel()))));
+		return keys;
+	}
+
+	private static String key(String label)
+	{
+		return label.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+	}
+
+	/** A raid token's name, before its {@code =}. */
+	private static String name(String token)
+	{
+		String text = token.trim().toLowerCase(Locale.ROOT);
+		return text.substring(0, Math.max(0, text.indexOf('=')));
+	}
+
+	/**
+	 * The token's value: a boss fight's whole token, or a raid's after {@code name=} when the name is one of the keys;
+	 * null for a raid token that names nothing of the raid, such as one stored by position.
+	 */
+	private static String value(String token, List<String> keys)
+	{
+		String text = token.trim().toLowerCase(Locale.ROOT);
+		if (keys == null)
+		{
+			return text;
+		}
+		return keys.contains(name(text)) ? text.substring(text.indexOf('=') + 1) : null;
+	}
+
+	/** A target's style and Max switches; empty for the defaults. */
+	private static String token(FightChoices choices, int target)
+	{
+		Combat style = choices.styles.get(target);
+		Integer max = choices.maxSwitches.get(target);
+		return (style == null ? "" : style.name().toLowerCase(Locale.ROOT)) + (max == null ? "" : max);
 	}
 
 	private static Integer number(String text)

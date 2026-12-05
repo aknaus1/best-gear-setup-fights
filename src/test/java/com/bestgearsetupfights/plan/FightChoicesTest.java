@@ -55,8 +55,43 @@ public class FightChoicesTest
 			.withGroupMax(1, 0));
 		all.put("tombs of amascut", FightChoices.NONE.withIncluded(3, false));
 		String text = FightChoices.format(all);
-		assertEquals("theatre of blood:,,melee|,x0,2;tombs of amascut:|,,,x", text);
+		assertEquals("theatre of blood:|bloat=x0,nylocas=2|maiden.nylocas=melee;tombs of amascut:|akkha=x|", text);
 		assertEquals(all, FightChoices.parse(text));
 		assertEquals(FightChoices.NONE, all.get("tombs of amascut").withIncluded(3, true));
+	}
+
+	/** Raid choices follow their rooms and targets by name, whatever their order, and names nothing else. */
+	@Test
+	public void raidChoicesAreKeptByName()
+	{
+		FightChoices reordered = FightChoices.parse("theatre of blood:3|nylocas=2,gone=x,bloat=x0|verzik.p3=magic1,"
+			+ "maiden.nylocas=melee,verzik.p1=ranged").get("theatre of blood");
+		assertEquals(FightChoices.NONE.withBoss(3).withStyle(1, Combat.MELEE).withIncluded(1, false).withGroupMax(1, 0)
+			.withGroupMax(2, 2).withStyle(targetIndex("theatre of blood", "verzik.p3"), Combat.MAGIC)
+			.withMaxSwitches(targetIndex("theatre of blood", "verzik.p3"), 1), reordered);
+		for (Fights.Fight raid : Fights.raids())
+		{
+			List<String> groups = FightChoices.groupKeys(raid);
+			List<String> targets = FightChoices.targetKeys(raid);
+			assertEquals(raid.getKey(), groups.size(), new HashSet<>(groups).size());
+			assertEquals(raid.getKey(), targets.size(), new HashSet<>(targets).size());
+		}
+	}
+
+	/** Raid choices saved by position before can't follow their rooms, so they're dropped; boss fights' are kept. */
+	@Test
+	public void positionalRaidChoicesAreDropped()
+	{
+		Map<String, FightChoices> all = FightChoices.parse("theatre of blood:2,,melee|,x0,2;tombs of amascut:|,,,x;"
+			+ "zulrah:,,ranged,magic2,0");
+		assertEquals(FightChoices.NONE.withBoss(2), all.get("theatre of blood"));
+		assertNull(all.get("tombs of amascut"));
+		assertEquals(FightChoices.NONE.withStyle(1, Combat.RANGED).withStyle(2, Combat.MAGIC).withMaxSwitches(2, 2)
+			.withMaxSwitches(3, 0), all.get("zulrah"));
+	}
+
+	private static int targetIndex(String raid, String key)
+	{
+		return FightChoices.targetKeys(Fights.get(raid)).indexOf(key);
 	}
 }
