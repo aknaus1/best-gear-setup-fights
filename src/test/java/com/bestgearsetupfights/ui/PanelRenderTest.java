@@ -18,8 +18,9 @@ import org.junit.Assume;
 import org.junit.Test;
 
 /**
- * Pictures of the real panel for review, at twice its size: before planning, with Best in slot plans of Zulrah and
- * the Alchemical Hydra, and as Best Gear Setup would host it. Runs only with {@code -Dbgsf.shots=<directory>}.
+ * Pictures of the real panel for review, at twice its size: before planning, with Best in slot plans of Zulrah, the
+ * Alchemical Hydra and the three raids (party of four, raid level 300), and as Best Gear Setup would host
+ * it. Runs only with {@code -Dbgsf.shots=<directory>}.
  */
 public class PanelRenderTest
 {
@@ -36,6 +37,9 @@ public class PanelRenderTest
 		FightSearch search = Panels.search();
 		FightPlanner.Result zulrah = Panels.plan(search, data, "zulrah", bis);
 		FightPlanner.Result hydra = Panels.plan(search, data, "alchemical hydra", bis);
+		FightPlanner.Result tob = Panels.plan(search, data, "theatre of blood", bis);
+		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
+		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
 		search.stop();
 
 		Map<String, String> saved = new HashMap<>();
@@ -56,6 +60,22 @@ public class PanelRenderTest
 			panel.remove(view);
 			view.setHosted(true);
 			write(view, 196, new File(out, "hosted-hydra.png"));
+			saved.put("partySize", "4");
+			saved.put("fight", "tombs of amascut");
+			view.showResult(toa, bis);
+			view.rebuild();
+			write(view, 196, new File(out, "hosted-toa.png"));
+			view.setHosted(false);
+			panel.add(view);
+			saved.put("fight", "theatre of blood");
+			view.showResult(tob, bis);
+			view.rebuild();
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
+			saved.put("fight", "chambers of xeric");
+			saved.put("choices", "chambers of xeric:|,x,,,x,,,,,,2");
+			view.showResult(cox, bis);
+			view.rebuild();
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-cox.png"));
 		});
 	}
 

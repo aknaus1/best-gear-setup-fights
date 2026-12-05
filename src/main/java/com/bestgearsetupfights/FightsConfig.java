@@ -47,6 +47,37 @@ public interface FightsConfig extends Config
 		return 1;
 	}
 
+	@Range(max = 27)
+	@ConfigItem(keyName = "raidSwitchSlots", name = "Raid switch slots", position = 5,
+		description = "Inventory slots a raid's carried gear may take: one set serves every room")
+	default int raidSwitchSlots()
+	{
+		return FightPlanner.DEFAULT_RAID_SLOTS;
+	}
+
+	@Range(max = 600)
+	@ConfigItem(keyName = "raidLevel", name = "ToA raid level", position = 6,
+		description = "The Tombs of Amascut raid level, which scales its bosses' hitpoints and defence")
+	default int raidLevel()
+	{
+		return 300;
+	}
+
+	@Range(max = 6)
+	@ConfigItem(keyName = "pathLevel", name = "ToA path level", position = 7,
+		description = "The Tombs of Amascut path level, which scales its path bosses' hitpoints")
+	default int pathLevel()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "challengeMode", name = "CoX Challenge Mode", position = 8,
+		description = "Plan the Chambers of Xeric with Challenge Mode scaling")
+	default boolean challengeMode()
+	{
+		return false;
+	}
+
 	@ConfigItem(keyName = "fight", name = "Fight", hidden = true, description = "The fight shown in the panel")
 	default String fight()
 	{

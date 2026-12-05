@@ -167,8 +167,9 @@ final class Panels
 			return;
 		}
 		Point at = c == root ? new Point() : javax.swing.SwingUtilities.convertPoint(c.getParent(), c.getLocation(), root);
-		// A label narrower than its text is cut short.
-		if (at.x < 0 || at.x + c.getWidth() > width || c instanceof javax.swing.JLabel && c.getWidth() < c.getPreferredSize().width)
+		// A label or tick box narrower than its text is cut short.
+		if (at.x < 0 || at.x + c.getWidth() > width || (c instanceof javax.swing.JLabel || c instanceof javax.swing.JCheckBox)
+			&& c.getWidth() < c.getPreferredSize().width)
 		{
 			out.add(c.getClass().getSimpleName() + " at " + at.x + " width " + c.getWidth()
 				+ (c instanceof javax.swing.JLabel ? " " + ((javax.swing.JLabel) c).getText() : ""));
@@ -186,7 +187,10 @@ final class Panels
 	static FightPlanner.Result plan(FightSearch search, Game data, String fight, Account account) throws Exception
 	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
-		search.start(FightSearch.Job.builder().data(data).account(account).fight(Fights.get(fight)).build(),
+		Fights.Fight planned = Fights.get(fight);
+		search.start(FightSearch.Job.builder().data(data).account(account).fight(planned).party(planned.isRaid() ? 4 : 1)
+			.raidLevel(300).switchSlots(planned.isRaid() ? FightPlanner.DEFAULT_RAID_SLOTS : FightPlanner.DEFAULT_SWITCH_SLOTS)
+			.build(),
 			gen -> new FightSearch.Listener()
 			{
 				@Override

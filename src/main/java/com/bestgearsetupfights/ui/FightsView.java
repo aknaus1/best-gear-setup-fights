@@ -44,6 +44,7 @@ public class FightsView extends JPanel
 	private static final Combat[] STYLES = {null, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
 	private static final int STYLE_WIDTH = 64;
 	private static final int MAX_WIDTH = 44;
+	private static final int TOGGLE_WIDTH = 40;
 	/**
 	 * The content's width alone (the side panel inside its padding) and inside Best Gear Setup's padded view, used
 	 * while hosted until it is laid out there.
@@ -55,6 +56,10 @@ public class FightsView extends JPanel
 	private final ItemManager items;
 	private final Actions actions;
 	private final List<Fights.Fight> fights = new ArrayList<>(Fights.all());
+	/** A raid's groups shown open, by fight key and group index; collapsed until opened. */
+	private final Set<String> open = new HashSet<>();
+	/** The plan's search under way, or null. */
+	private String searching;
 	private final JLabel status = Ui.text("", ColorScheme.LIGHT_GRAY_COLOR);
 	private final JPanel result = Ui.column(null);
 	/** The fights a plan was asked for: changing their settings plans them again. */
@@ -85,6 +90,7 @@ public class FightsView extends JPanel
 		this.config = config;
 		this.items = items;
 		this.actions = actions;
+		fights.addAll(Fights.raids());
 		status("");
 		rebuild();
 	}
@@ -128,17 +134,27 @@ public class FightsView extends JPanel
 
 	public void showProgress(double fraction)
 	{
-		status(String.format(Locale.ROOT, "Searching the fight's targets: %d%%", Math.round(fraction * 100)));
+		status(searching == null ? String.format(Locale.ROOT, "Searching the fight's targets: %d%%", Math.round(fraction * 100))
+			: searching);
+	}
+
+	/** Which search of the plan's runs; the plan follows the last. */
+	public void showSearching(int search, int searches)
+	{
+		searching = "Searching " + search + " of " + searches + "...";
+		status(searching);
 	}
 
 	public void showError(String message)
 	{
+		searching = null;
 		status("The plan failed: " + message);
 	}
 
 	public void showResult(FightPlanner.Result result, Account account)
 	{
 		results.put(result.getFight().getKey(), new Shown(result, account));
+		searching = null;
 		status("");
 		showResult();
 	}
@@ -158,7 +174,8 @@ public class FightsView extends JPanel
 			{
 				result.add(Ui.text("Levels unknown until you log in, so 99s are assumed.", ColorScheme.PROGRESS_INPROGRESS_COLOR));
 			}
-			result.add(ResultView.build(shown.result, config.switchSlots(), items));
+			result.add(ResultView.build(shown.result, shown.result.getFight().isRaid() ? config.raidSwitchSlots()
+				: config.switchSlots(), items));
 		}
 		revalidate();
 		repaint();
@@ -181,7 +198,8 @@ public class FightsView extends JPanel
 	private String settings()
 	{
 		return config.mode() + "|" + config.budget() + "|" + config.maxSwitches() + "|" + config.switchSlots() + "|"
-			+ config.partySize() + "|" + config.fight() + "|" + config.choices() + "|" + hosted + loaded;
+			+ config.partySize() + "|" + config.fight() + "|" + config.choices() + "|" + config.raidSwitchSlots() + "|"
+			+ config.raidLevel() + "|" + config.pathLevel() + "|" + config.challengeMode() + "|" + hosted + loaded;
 	}
 
 	/** Rebuild everything from the saved settings and the shown result; also restores RuneLite's colours. */
@@ -228,7 +246,8 @@ public class FightsView extends JPanel
 			replan(fight);
 		};
 
-		JComboBox<String> picker = Ui.combo(fights.stream().map(Fights.Fight::getName).toArray(String[]::new), 0);
+		JComboBox<String> picker = Ui.combo(fights.stream().map(f -> (f.isRaid() ? "Raid: " : "") + f.getName())
+			.toArray(String[]::new), 0);
 		picker.setSelectedIndex(fights.indexOf(fight));
 		picker.addActionListener(e ->
 		{
@@ -236,14 +255,15 @@ public class FightsView extends JPanel
 			later(this::rebuild);
 		});
 		JComboBox<String> bossMax = maxCombo(config.maxSwitches(), choices.getBoss());
-		bossMax.setToolTipText("Max switches for this boss; (n) is the default");
+		bossMax.setToolTipText("Max switches for this " + (fight.isRaid() ? "raid" : "boss") + "; (n) is the default");
 		bossMax.addActionListener(e ->
 		{
 			choose.accept(c -> c.withBoss(max(bossMax)));
 			// The targets' inherited Max switches change with it.
 			later(this::rebuild);
 		});
-		content.add(Ui.label("Fight, and its Max switches", FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR));
+		content.add(Ui.label((fight.isRaid() ? "Raid" : "Fight") + ", and its Max switches", FontManager.getRunescapeSmallFont(),
+			ColorScheme.LIGHT_GRAY_COLOR));
 		content.add(Ui.row(picker, bossMax));
 
 		if (fight.isPartySized())
@@ -256,6 +276,23 @@ public class FightsView extends JPanel
 				replan(fight);
 			});
 			content.add(Ui.row(small("Party size"), party));
+		}
+		if ("toa".equals(fight.getRaid()))
+		{
+			content.add(Ui.row(small("Raid level"), number("raidLevel", config.raidLevel(), 600, 5, fight)));
+			content.add(Ui.row(small("Path level"), number("pathLevel", config.pathLevel(), 6, 1, fight)));
+		}
+		if ("cox".equals(fight.getRaid()))
+		{
+			JCheckBox cm = new JCheckBox("Challenge Mode", config.challengeMode());
+			cm.setFont(FontManager.getRunescapeSmallFont());
+			cm.setOpaque(false);
+			cm.addActionListener(e ->
+			{
+				save("challengeMode", String.valueOf(cm.isSelected()));
+				replan(fight);
+			});
+			content.add(cm);
 		}
 		if (!hosted)
 		{
@@ -291,20 +328,77 @@ public class FightsView extends JPanel
 				content.add(Ui.row(small("Budget (e.g. 50m)"), budget));
 			}
 		}
-		content.add(Ui.row(small("Max switches"), number("maxSwitches", config.maxSwitches(), 11, fight)));
-		content.add(Ui.row(small("Switch slots"), number("switchSlots", config.switchSlots(), 27, fight)));
+		content.add(Ui.row(small("Max switches"), number("maxSwitches", config.maxSwitches(), 11, 1, fight)));
+		content.add(fight.isRaid() ? Ui.row(small("Raid switch slots"), number("raidSwitchSlots", config.raidSwitchSlots(), 27, 1, fight))
+			: Ui.row(small("Switch slots"), number("switchSlots", config.switchSlots(), 27, 1, fight)));
 
-		JLabel styleHead = small("Style");
+		JLabel styleHead = small(fight.isRaid() ? "Targets" : "Style");
 		styleHead.setPreferredSize(new Dimension(STYLE_WIDTH, 16));
 		JLabel maxHead = small("Max sw.");
 		maxHead.setPreferredSize(new Dimension(MAX_WIDTH, 16));
-		content.add(Ui.row(small("Phase"), styleHead, maxHead));
+		content.add(Ui.row(small(fight.isRaid() ? "Room" : "Phase"), styleHead, maxHead));
 		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
-		List<Fights.Target> targets = fight.getGroups().get(0).getTargets();
+		if (!fight.isRaid())
+		{
+			targets(content, fight.getGroups().get(0).getTargets(), 0, fallback, choices, choose);
+		}
+		int offset = 0;
+		for (int g = 0; fight.isRaid() && g < fight.getGroups().size(); g++)
+		{
+			Fights.Group group = fight.getGroups().get(g);
+			int index = g;
+			String key = fight.getKey() + "|" + g;
+			JCheckBox in = new JCheckBox(group.getLabel(), !choices.getExcluded().contains(g));
+			in.setFont(FontManager.getRunescapeSmallFont());
+			in.setOpaque(false);
+			in.setToolTipText("Include this room in the plan");
+			in.addActionListener(e -> choose.accept(c -> c.withIncluded(index, in.isSelected())));
+			int count = group.getTargets().size();
+			JButton toggle = new JButton(open.contains(key) ? "Hide" : "+" + count);
+			toggle.setFont(FontManager.getRunescapeSmallFont());
+			toggle.setMargin(new Insets(0, 0, 0, 0));
+			toggle.setPreferredSize(new Dimension(TOGGLE_WIDTH, 22));
+			toggle.setFocusable(false);
+			toggle.setToolTipText("Show or hide its " + count + " target" + (count > 1 ? "s" : "") + ": style and Max switches");
+			toggle.addActionListener(e ->
+			{
+				if (!open.remove(key))
+				{
+					open.add(key);
+				}
+				later(this::rebuild);
+			});
+			JComboBox<String> groupMax = maxCombo(fallback, choices.getGroupMax().get(g));
+			groupMax.setToolTipText("Max switches for this room; (n) is the raid's");
+			groupMax.addActionListener(e ->
+			{
+				choose.accept(c -> c.withGroupMax(index, max(groupMax)));
+				later(this::rebuild);
+			});
+			content.add(Ui.row(in, toggle, groupMax));
+			if (open.contains(key))
+			{
+				Integer own = choices.getGroupMax().get(g);
+				targets(content, group.getTargets(), offset, own != null ? own : fallback, choices, choose);
+			}
+			offset += group.getTargets().size();
+		}
+
+		JButton plan = new JButton(loaded ? fight.isRaid() ? "Plan the raid" : "Plan the fight" : "Loading game data...");
+		plan.setEnabled(loaded);
+		plan.addActionListener(e -> plan(fight));
+		content.add(plan);
+		content.setBorder(new EmptyBorder(0, 0, 4, 0));
+	}
+
+	/** Each target's style and Max switches; offset numbers them across a raid's groups. */
+	private void targets(JPanel content, List<Fights.Target> targets, int offset, int fallback, FightChoices choices,
+		Consumer<UnaryOperator<FightChoices>> choose)
+	{
 		for (int i = 0; i < targets.size(); i++)
 		{
 			Fights.Target target = targets.get(i);
-			int index = i;
+			int index = offset + i;
 			List<Combat> allowed = new ArrayList<>();
 			for (Combat style : STYLES)
 			{
@@ -315,9 +409,9 @@ public class FightsView extends JPanel
 			}
 			JComboBox<String> style = Ui.combo(allowed.stream().map(s -> s == null ? "Auto" : ResultView.title(s.name()))
 				.toArray(String[]::new), STYLE_WIDTH);
-			style.setSelectedIndex(Math.max(0, allowed.indexOf(choices.getStyles().get(i))));
+			style.setSelectedIndex(Math.max(0, allowed.indexOf(choices.getStyles().get(index))));
 			style.addActionListener(e -> choose.accept(c -> c.withStyle(index, allowed.get(style.getSelectedIndex()))));
-			JComboBox<String> max = maxCombo(fallback, choices.getMaxSwitches().get(i));
+			JComboBox<String> max = maxCombo(fallback, choices.getMaxSwitches().get(index));
 			max.addActionListener(e -> choose.accept(c -> c.withMaxSwitches(index, max(max))));
 			JLabel name = Ui.label(target.getLabel(), FontManager.getRunescapeSmallFont(), ColorScheme.TEXT_COLOR);
 			// A long name gets a line of its own rather than being cut short.
@@ -328,12 +422,6 @@ public class FightsView extends JPanel
 			}
 			content.add(Ui.row(name, style, max));
 		}
-
-		JButton plan = new JButton(loaded ? "Plan the fight" : "Loading game data...");
-		plan.setEnabled(loaded);
-		plan.addActionListener(e -> plan(fight));
-		content.add(plan);
-		content.setBorder(new EmptyBorder(0, 0, 4, 0));
 	}
 
 	/** The width the content has: hosted, its place in Best Gear Setup's panel once laid out there. */
@@ -365,15 +453,16 @@ public class FightsView extends JPanel
 		return combo.getSelectedIndex() <= 0 ? null : combo.getSelectedIndex() - 1;
 	}
 
-	private JComboBox<String> number(String key, int value, int top, Fights.Fight fight)
+	/** A choice of 0 to top in steps; a saved value between steps shows the step below. */
+	private JComboBox<String> number(String key, int value, int top, int step, Fights.Fight fight)
 	{
-		String[] values = new String[top + 1];
-		Arrays.setAll(values, String::valueOf);
-		JComboBox<String> combo = Ui.combo(values, MAX_WIDTH);
-		combo.setSelectedIndex(Math.min(top, Math.max(0, value)));
+		String[] values = new String[top / step + 1];
+		Arrays.setAll(values, i -> String.valueOf(i * step));
+		JComboBox<String> combo = Ui.combo(values, top > 99 ? MAX_WIDTH + 12 : MAX_WIDTH);
+		combo.setSelectedIndex(Math.min(top, Math.max(0, value)) / step);
 		combo.addActionListener(e ->
 		{
-			save(key, String.valueOf(combo.getSelectedIndex()));
+			save(key, String.valueOf(combo.getSelectedIndex() * step));
 			// The targets' inherited Max switches change with it.
 			later(this::rebuild);
 			replan(fight);

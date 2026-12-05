@@ -70,6 +70,51 @@ public class PanelLayoutTest
 		});
 	}
 
+	/** Each raid's rooms, collapsed and then all opened, alone and hosted. */
+	@Test
+	public void everyRaidsRoomsFit() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		FightsView[] view = new FightsView[1];
+		for (Fights.Fight raid : Fights.raids())
+		{
+			SwingUtilities.invokeAndWait(() ->
+			{
+				saved.put("fight", raid.getKey());
+				view[0] = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
+				view[0].setLoaded();
+				assertEquals(raid.getName(), Collections.emptyList(), overflow(view[0], WIDTH));
+				buttons(view[0]).stream().filter(b -> b.getText().startsWith("+"))
+					.forEach(javax.swing.JButton::doClick);
+			});
+			// The clicks rebuild the view later on the Swing thread.
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertEquals(raid.getGroups().size(), buttons(view[0]).stream().filter(b -> b.getText().equals("Hide")).count());
+				assertEquals(raid.getName() + " open", Collections.emptyList(), overflow(view[0], WIDTH));
+				view[0].setHosted(true);
+				assertEquals(raid.getName() + " open, hosted", Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));
+			});
+		}
+	}
+
+	private static List<javax.swing.JButton> buttons(java.awt.Container in)
+	{
+		List<javax.swing.JButton> out = new ArrayList<>();
+		for (java.awt.Component c : in.getComponents())
+		{
+			if (c instanceof javax.swing.JButton)
+			{
+				out.add((javax.swing.JButton) c);
+			}
+			else if (c instanceof java.awt.Container)
+			{
+				out.addAll(buttons((java.awt.Container) c));
+			}
+		}
+		return out;
+	}
+
 	@Test
 	public void aPlannedFightFits() throws Exception
 	{

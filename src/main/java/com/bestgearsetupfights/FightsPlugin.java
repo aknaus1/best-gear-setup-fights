@@ -31,13 +31,13 @@ import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 
 /**
- * Plans gear for a whole boss fight: what to wear going in and what to switch to in each phase. It has its own side
+ * Plans gear for a whole boss fight or raid: what to wear going in and what to switch to in each phase or room. It has its own side
  * panel, or shows inside Best Gear Setup's when that plugin runs (see {@link BgsBridge}). Plans are made before the
  * fight from the bundled data and the account's items; nothing reads the fight itself.
  */
 @Slf4j
-@PluginDescriptor(name = "Best Gear Setup: Fights", description = "Plan gear and switches for multi-phase boss fights",
-	tags = {"gear", "setup", "switches", "boss", "phases", "planner"})
+@PluginDescriptor(name = "Best Gear Setup: Fights", description = "Plan gear and switches for multi-phase boss fights and raids",
+	tags = {"gear", "setup", "switches", "boss", "phases", "raid", "planner"})
 public class FightsPlugin extends Plugin implements FightsView.Actions
 {
 	/** The skills of {@link Levels}, in its constructor's order; remembered per profile for logged-out plans. */
@@ -236,13 +236,20 @@ public class FightsPlugin extends Plugin implements FightsView.Actions
 			}
 			Account account = account(game);
 			searching.start(FightSearch.Job.builder().data(game).account(account).fight(fight)
-				.party(config.partySize()).switchSlots(config.switchSlots()).maxSwitches(config.maxSwitches())
-				.choices(choices).build(), generation -> new FightSearch.Listener()
+				.party(config.partySize()).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
+				.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(config.raidLevel()).pathLevel(config.pathLevel())
+				.challengeMode(config.challengeMode()).build(), generation -> new FightSearch.Listener()
 			{
 				@Override
 				public void progress(double fraction)
 				{
 					onView(generation, () -> view.showProgress(fraction));
+				}
+
+				@Override
+				public void searching(int search, int searches)
+				{
+					onView(generation, () -> view.showSearching(search, searches));
 				}
 
 				@Override
