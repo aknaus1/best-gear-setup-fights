@@ -26,6 +26,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   a slot, and switch targets only to items worn or carried (loaded ammunition included) from one spellbook.
 - Verzik's P1 isn't planned, as only the room's Dawnbringer gets past its damage caps; Tekton is planned in melee
   only, mystics in any style, and the raid notes say where Akkha, the Wardens and the Guardians are approximated.
+- A phase's or raid target's Style picks one of Best Gear Setup's result tabs (Stab, Slash, Crush, Ranged, Magic or
+  Atlatl) in place of Melee, Ranged or Magic; a Melee pick saved before is planned on Auto.
 - The fight picker lists the raids below a line, by name, with the full name in its tooltip; the switch slots line
   shows the limit the plan was made with.
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.

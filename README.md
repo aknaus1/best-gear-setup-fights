@@ -47,8 +47,10 @@ isn't limited by Max switches; switching within the room is.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
 - **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
-- **Per phase:** a **Style** (Auto, or a combat style the phase can be attacked with) and its own **Max
-  switches**. These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
+- **Per phase:** a **Style** (Auto, or one of Best Gear Setup's result tabs the phase can be attacked with: Stab,
+  Slash, Crush, Ranged, Magic or Atlatl) and its own **Max switches**. A picked style is kept through the plan's
+  switches, or noted and planned on Auto when nothing fits; a picked melee type or Atlatl gets a search of its own.
+  These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
   their room or target by name.
 
 Mode, Budget, Max switches, the switch slots, Party size and the raid settings are also in RuneLite's configuration
