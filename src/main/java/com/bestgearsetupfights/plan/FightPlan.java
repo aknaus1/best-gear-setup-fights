@@ -22,7 +22,7 @@ public final class FightPlan
 	private static final int WORN_TRIED = 40;
 	/** Worn setups, the fastest without specials, that specials are planned for. */
 	private static final int SPEC_WORN = 2;
-	private static final Set<Slot> HELD = EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO);
+	static final Set<Slot> HELD = Collections.unmodifiableSet(EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO));
 
 	private FightPlan()
 	{

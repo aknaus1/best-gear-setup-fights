@@ -216,38 +216,53 @@ final class RaidPlanner
 		return state;
 	}
 
-	/** Carried items dropped, the fewest seconds lost per slot freed first, until they fit the slots and the mode. */
+	/**
+	 * Carried items dropped, the fewest seconds lost per slot freed first, until they fit the slots and the mode. When
+	 * no single drop frees a slot (a dropped item gives way to another carried one), the least costly drop is taken and
+	 * the next one may free it. Each drop carries one item fewer, so this ends; with none left, everything is worn.
+	 */
 	private State fit(State state)
 	{
-		while (!cancelled.getAsBoolean() && (slots(state, null) > limit || !allowed(state, Collections.emptySet())))
+		for (int drops = pool(state).size(); drops >= 0 && !cancelled.getAsBoolean()
+			&& (slots(state, null) > limit || !allowed(state, Collections.emptySet())); drops--)
 		{
 			boolean over = slots(state, null) > limit;
 			State next = null;
+			State any = null;
 			double score = Double.POSITIVE_INFINITY;
+			double least = Double.POSITIVE_INFINITY;
 			for (Gear item : pool(state))
 			{
 				State without = without(state, item);
 				int freed = slots(state, null) - slots(without, null);
-				double lost = (without.total() - state.total()) / Math.max(1, freed);
-				if ((freed > 0 || !over) && lost < score)
+				double lost = without.total() - state.total();
+				if ((freed > 0 || !over) && lost / Math.max(1, freed) < score)
 				{
-					score = lost;
+					score = lost / Math.max(1, freed);
 					next = without;
 				}
+				if (lost < least && pool(without).size() < pool(state).size())
+				{
+					least = lost;
+					any = without;
+				}
 			}
+			next = next != null ? next : any;
 			if (next == null)
 			{
-				// Nothing frees a slot: everything worn going in.
-				return start(state.worn, Collections.nCopies(groups.size(), null));
+				break;
 			}
 			state = next;
 		}
-		return state;
+		return slots(state, null) > limit || !allowed(state, Collections.emptySet())
+			? start(state.worn, Collections.nCopies(groups.size(), null)) : state;
 	}
 
 	/**
 	 * The state with an item no longer carried: a base wearing it takes the going-in item or another carried one there,
-	 * whichever is fastest for the group, and a target switching to it keeps its base's item instead.
+	 * whichever is fastest for the group, and a target switching to it keeps its base's item instead. A dropped weapon
+	 * or ammunition takes its weapon, shield and ammunition together from the same setup, so a ranged weapon never
+	 * keeps ammunition it can't fire or loses the ammunition it needs.
 	 */
 	private State without(State state, Gear item)
 	{
@@ -273,16 +288,18 @@ final class RaidPlanner
 			}
 			else
 			{
-				Set<Gear> seen = new HashSet<>();
-				Set<Slot> slots = at == Slot.WEAPON && base.get(Slot.SHIELD) == null ? EnumSet.of(at, Slot.SHIELD) : EnumSet.of(at);
+				Set<List<Gear>> seen = new HashSet<>();
+				Set<Slot> slots = paired(at) ? FightPlan.HELD
+					: at == Slot.WEAPON && base.get(Slot.SHIELD) == null ? EnumSet.of(at, Slot.SHIELD) : EnumSet.of(at);
 				for (Outfit from : outfits)
 				{
-					Gear there = from.get(at);
-					Outfit to = !item.equals(there) && seen.add(there) ? FightPlan.switchTo(base, from, slots, locked) : null;
+					List<Gear> there = new ArrayList<>();
+					slots.forEach(slot -> there.add(from.get(slot)));
+					Outfit to = !there.contains(item) && seen.add(there) ? FightPlan.switchTo(base, from, slots, locked) : null;
 					if (to != null)
 					{
-						// The going-in setup's slot may be empty.
-						to.set(at, there);
+						// The going-in setup's slots may be empty.
+						slots.stream().filter(slot -> !locked.contains(slot)).forEach(slot -> to.set(slot, from.get(slot)));
 						bases.add(to);
 					}
 				}
@@ -294,6 +311,11 @@ final class RaidPlanner
 				{
 					Outfit u = state.used[g][t];
 					Set<Slot> switched = differing(base, u);
+					Slot in = slotOf(u, item);
+					if (in != null && paired(in))
+					{
+						switched.removeAll(FightPlan.HELD);
+					}
 					switched.removeIf(slot -> item.equals(u.get(slot)));
 					used[t] = or(FightPlan.switchTo(candidate, u, switched, locked), candidate);
 				}
@@ -307,6 +329,12 @@ final class RaidPlanner
 			}
 		}
 		return next;
+	}
+
+	/** A weapon or its ammunition: dropping either replaces both, with the shield. */
+	private static boolean paired(Slot slot)
+	{
+		return slot == Slot.WEAPON || slot == Slot.AMMO;
 	}
 
 	/**
