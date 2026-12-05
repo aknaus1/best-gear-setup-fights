@@ -63,50 +63,53 @@ public final class EngineAccess
 	/**
 	 * Every spec weapon of the class the account may use (owned, budget and exclusions as the search applied them),
 	 * each held with the worn armour the way its special hits this target hardest; locks and limits are the caller's.
-	 * The way is picked once per class, on the first worn setup asked; empty if cancelled first.
+	 * A weapon's way is picked on the first worn setup its special damages with (some need worn armour) and kept for
+	 * later ones; one whose special doesn't damage with this setup is tried again with the next. Empty if cancelled first.
 	 */
 	public List<Outfit> specOutfits(Outfit worn, Combat cls, BooleanSupplier cancelled)
 	{
-		Map<Gear, Optimizer.Option> best = specOptions.get(cls);
-		if (best == null)
-		{
-			best = new LinkedHashMap<>();
-			for (Gear weapon : optimizer.specWeapons(cls))
-			{
-				if (cancelled.getAsBoolean())
-				{
-					return Collections.emptyList();
-				}
-				Outfit base = optimizer.specLoadout(worn, weapon);
-				double top = -1;
-				for (Optimizer.Option o : base == null ? Collections.<Optimizer.Option>emptyList() : optimizer.options(weapon, cls, true))
-				{
-					Outfit held = base.copy();
-					o.apply(held);
-					SpecialAttack special = special(held);
-					double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getPrimaryDps() : -1;
-					if (dps > top)
-					{
-						top = dps;
-						best.put(weapon, o);
-					}
-				}
-			}
-			specOptions.put(cls, best);
-		}
+		Map<Gear, Optimizer.Option> best = specOptions.computeIfAbsent(cls, c -> new LinkedHashMap<>());
 		List<Outfit> out = new ArrayList<>();
-		best.forEach((weapon, o) ->
+		for (Gear weapon : optimizer.specWeapons(cls))
 		{
-			Outfit held = optimizer.specLoadout(worn, weapon);
-			if (held != null)
+			if (cancelled.getAsBoolean())
 			{
+				return Collections.emptyList();
+			}
+			Outfit base = optimizer.specLoadout(worn, weapon);
+			if (base == null)
+			{
+				continue;
+			}
+			Optimizer.Option way = best.get(weapon);
+			double top = -1;
+			for (Optimizer.Option o : way != null ? Collections.<Optimizer.Option>emptyList() : optimizer.options(weapon, cls, true))
+			{
+				Outfit held = base.copy();
 				o.apply(held);
-				if (protectedEquipment(held))
+				SpecialAttack special = special(held);
+				double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getPrimaryDps() : -1;
+				if (dps > top)
 				{
-					out.add(held);
+					top = dps;
+					way = o;
 				}
 			}
-		});
+			if (way == null)
+			{
+				continue;
+			}
+			if (top > 0)
+			{
+				best.put(weapon, way);
+			}
+			Outfit held = base.copy();
+			way.apply(held);
+			if (protectedEquipment(held))
+			{
+				out.add(held);
+			}
+		}
 		return out;
 	}
 

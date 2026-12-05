@@ -136,4 +136,44 @@ public class SpecWeaponsTest
 		result.getSpecs().forEach(spec -> assertEquals(result.getWorn().getWeapon(), spec.getHeld().getWeapon()));
 		assertFalse(specWeapons(result).contains(HAMMER));
 	}
+
+	/** The spec weapons offered for a worn setup don't depend on which setups were asked about before it. */
+	@Test
+	public void specWeaponsDontDependOnAskOrder()
+	{
+		Set<Integer> owned = new HashSet<>(GEAR);
+		owned.add(HAMMER);
+		Outfit plain = new Outfit();
+		plain.set(Slot.WEAPON, item(Slot.WEAPON, WHIP));
+		Outfit armoured = plain.copy();
+		armoured.set(Slot.BODY, item(Slot.BODY, 10551));
+		armoured.set(Slot.SHIELD, item(Slot.SHIELD, 12954));
+		List<List<Gear>> forwards = new ArrayList<>();
+		List<List<Gear>> backwards = new ArrayList<>();
+		EngineAccess first = engine(owned);
+		EngineAccess second = engine(owned);
+		forwards.add(weapons(first.specOutfits(plain, Combat.MELEE, () -> false)));
+		forwards.add(weapons(first.specOutfits(armoured, Combat.MELEE, () -> false)));
+		backwards.add(0, weapons(second.specOutfits(armoured, Combat.MELEE, () -> false)));
+		backwards.add(0, weapons(second.specOutfits(plain, Combat.MELEE, () -> false)));
+
+		assertEquals(forwards, backwards);
+		assertTrue(forwards.get(0).contains(item(Slot.WEAPON, HAMMER)));
+	}
+
+	private static EngineAccess engine(Set<Integer> owned)
+	{
+		Optimizer optimizer = Optimizers.of(data, CONTEXTS.get(0), LIMITS, owned::contains, item -> PRICE);
+		return new EngineAccess(data, CONTEXTS.get(0), LIMITS, optimizer);
+	}
+
+	private static Gear item(Slot slot, int id)
+	{
+		return data.getItems(slot).stream().filter(item -> item.getId() == id).findFirst().get();
+	}
+
+	private static List<Gear> weapons(List<Outfit> held)
+	{
+		return held.stream().map(Outfit::getWeapon).collect(Collectors.toList());
+	}
 }
