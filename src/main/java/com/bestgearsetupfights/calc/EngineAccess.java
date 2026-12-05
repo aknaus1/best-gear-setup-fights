@@ -1,6 +1,8 @@
 package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
+import java.util.*;
+import java.util.function.BooleanSupplier;
 import lombok.Getter;
 import net.runelite.api.gameval.ItemID;
 
@@ -20,6 +22,8 @@ public final class EngineAccess
 	private final Monster monster;
 	private final boolean slayerEquipment;
 	private Boolean recovery;
+	/** Per combat class, each usable spec weapon's strongest way to attack with its special on this target. */
+	private final Map<Combat, Map<Gear, Optimizer.Option>> specOptions = new EnumMap<>(Combat.class);
 
 	/** For the target the optimizer was made with, from the same data, context and limits. */
 	public EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer)
@@ -54,6 +58,56 @@ public final class EngineAccess
 		Dps spec = Calc.calculate(held, specCtx.withDrains(drains));
 		double seconds = spec.getExpectedSpeedTicks() * 0.6;
 		return new double[]{seconds, spec.getPrimaryDps() * seconds, spec.getAccuracy()};
+	}
+
+	/**
+	 * Every spec weapon of the class the account may use (owned, budget and exclusions as the search applied them),
+	 * each held with the worn armour the way its special hits this target hardest; locks and limits are the caller's.
+	 * The way is picked once per class, on the first worn setup asked; empty if cancelled first.
+	 */
+	public List<Outfit> specOutfits(Outfit worn, Combat cls, BooleanSupplier cancelled)
+	{
+		Map<Gear, Optimizer.Option> best = specOptions.get(cls);
+		if (best == null)
+		{
+			best = new LinkedHashMap<>();
+			for (Gear weapon : optimizer.specWeapons(cls))
+			{
+				if (cancelled.getAsBoolean())
+				{
+					return Collections.emptyList();
+				}
+				Outfit base = optimizer.specLoadout(worn, weapon);
+				double top = -1;
+				for (Optimizer.Option o : base == null ? Collections.<Optimizer.Option>emptyList() : optimizer.options(weapon, cls, true))
+				{
+					Outfit held = base.copy();
+					o.apply(held);
+					SpecialAttack special = special(held);
+					double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getPrimaryDps() : -1;
+					if (dps > top)
+					{
+						top = dps;
+						best.put(weapon, o);
+					}
+				}
+			}
+			specOptions.put(cls, best);
+		}
+		List<Outfit> out = new ArrayList<>();
+		best.forEach((weapon, o) ->
+		{
+			Outfit held = optimizer.specLoadout(worn, weapon);
+			if (held != null)
+			{
+				o.apply(held);
+				if (protectedEquipment(held))
+				{
+					out.add(held);
+				}
+			}
+		});
+		return out;
 	}
 
 	/** The held setup's damaging special attack on this target, or null. */

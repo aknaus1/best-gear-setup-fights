@@ -1,0 +1,139 @@
+package com.bestgearsetupfights.plan;
+
+import static org.junit.Assert.*;
+
+import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.data.*;
+import java.util.*;
+import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
+import net.runelite.http.api.RuneLiteAPI;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+/**
+ * Spec weapons no target's own search planned: the Kalphite Queen searched without the dragon warhammer and with the
+ * searches' special attacks dropped, then planned by engines that may use it, so only the planner's own enumeration of
+ * spec weapons can bring it.
+ */
+public class SpecWeaponsTest
+{
+	private static final int HAMMER = 13576;
+	private static final int WHIP = 4151;
+	/** Every item's price: the bundled data carries none. */
+	private static final long PRICE = 10_000_000;
+	/** Whip, dragon defender, fighter torso, rune crossbow, runite bolts, black d'hide body. */
+	private static final Set<Integer> GEAR = new HashSet<>(Arrays.asList(WHIP, 12954, 10551, 9185, 9144, 2503));
+	private static final Limits LIMITS = Limits.builder().mode(SearchMode.OWNED_ONLY).spellbooks(Collections.emptySet())
+		.killSpecials(true).build();
+	private static Game data;
+	private static Fights.Fight queen;
+	private static final List<Context> CONTEXTS = new ArrayList<>();
+	/** Each target's setups, searched without the hammer, and without their special attacks. */
+	private static final List<Map<Combat, List<Setup>>> SETUPS = new ArrayList<>();
+
+	@BeforeClass
+	public static void search() throws Exception
+	{
+		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		queen = Fights.get("kalphite queen");
+		for (Fights.Target target : queen.getGroups().get(0).getTargets())
+		{
+			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+			monster.setPhase(target.getPhase());
+			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
+			Optimizer optimizer = Optimizers.of(data, ctx, LIMITS, GEAR::contains, Gear::getPrice);
+			Map<Combat, List<Setup>> setups = new EnumMap<>(Combat.class);
+			for (Combat cls : Combat.values())
+			{
+				setups.put(cls, optimizer.optimize(cls, () -> false, done -> { }).stream()
+					.map(s -> new Setup(s.getCombatClass(), s.getLoadout(), s.getDps(), s.getBuyCost(), s.getUnpricedItems(),
+						s.getFilledSlots(), s.getSupportSpells(), null, s.getThrall()))
+					.collect(Collectors.toList()));
+			}
+			CONTEXTS.add(ctx);
+			SETUPS.add(setups);
+		}
+	}
+
+	/** The fight planned from those searches, with engines made for these limits and owned items. */
+	private static FightPlanner.Result plan(Limits limits, IntPredicate owned, int maxSwitches)
+	{
+		List<FightPlanner.Searched> searched = new ArrayList<>();
+		for (int i = 0; i < SETUPS.size(); i++)
+		{
+			Optimizer optimizer = Optimizers.of(data, CONTEXTS.get(i), limits, owned, item -> PRICE);
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, CONTEXTS.get(i), limits, optimizer), SETUPS.get(i)));
+		}
+		assertTrue(FightPlanner.specials(searched).isEmpty());
+		return FightPlanner.plan(FightPlanner.Request.builder().fight(queen).targets(searched).limits(limits)
+			.maxSwitches(maxSwitches).build(), () -> false);
+	}
+
+	private static List<Integer> specWeapons(FightPlanner.Result result)
+	{
+		return result.getSpecs().stream().map(spec -> spec.getHeld().getWeapon().getId()).collect(Collectors.toList());
+	}
+
+	private static boolean ownedWithHammer(int id)
+	{
+		return id == HAMMER || GEAR.contains(id);
+	}
+
+	@Test
+	public void anOwnedSpecWeaponNoSearchPlannedIsPlanned()
+	{
+		FightPlanner.Result result = plan(LIMITS, SpecWeaponsTest::ownedWithHammer, FightPlanner.DEFAULT_MAX_SWITCHES);
+
+		assertTrue(specWeapons(result).toString(), specWeapons(result).contains(HAMMER));
+		assertTrue(result.getCarried().stream().anyMatch(item -> item.getId() == HAMMER));
+		assertTrue(result.getSlots() <= FightPlanner.DEFAULT_SWITCH_SLOTS);
+		assertTrue(result.getSpecs().stream().anyMatch(spec -> spec.getSpecial().equals("Dragon warhammer")));
+	}
+
+	@Test
+	public void anExcludedSpecWeaponIsNot()
+	{
+		Limits excluded = LIMITS.toBuilder().excluded(Collections.singleton(HAMMER)).build();
+		assertFalse(specWeapons(plan(excluded, SpecWeaponsTest::ownedWithHammer, FightPlanner.DEFAULT_MAX_SWITCHES))
+			.contains(HAMMER));
+	}
+
+	@Test
+	public void anUnownedSpecWeaponIsNotInMyItems()
+	{
+		assertFalse(specWeapons(plan(LIMITS, GEAR::contains, FightPlanner.DEFAULT_MAX_SWITCHES)).contains(HAMMER));
+	}
+
+	@Test
+	public void unownedSpecWeaponsAreBoughtOnlyWithinTheBudget()
+	{
+		Limits budget = LIMITS.toBuilder().mode(SearchMode.BUDGET).budget(100_000_000).build();
+		FightPlanner.Result rich = plan(budget, GEAR::contains, FightPlanner.DEFAULT_MAX_SWITCHES);
+		assertTrue(specWeapons(rich).stream().anyMatch(id -> !GEAR.contains(id)));
+		assertTrue(rich.getCarried().stream().filter(item -> !GEAR.contains(item.getId())).count() * PRICE
+			<= budget.getBudget());
+
+		Limits poor = budget.toBuilder().budget(1).build();
+		assertTrue(GEAR.containsAll(specWeapons(plan(poor, GEAR::contains, FightPlanner.DEFAULT_MAX_SWITCHES))));
+	}
+
+	@Test
+	public void aLockedWeaponSlotSwitchesToNoSpecWeapon()
+	{
+		Limits locked = LIMITS.toBuilder().locks(Collections.singletonMap(Slot.WEAPON, Lock.item(WHIP))).build();
+		FightPlanner.Result result = plan(locked, SpecWeaponsTest::ownedWithHammer, FightPlanner.DEFAULT_MAX_SWITCHES);
+
+		result.getSpecs().forEach(spec -> assertEquals(result.getWorn().getWeapon(), spec.getHeld().getWeapon()));
+		assertFalse(specWeapons(result).contains(HAMMER));
+	}
+
+	@Test
+	public void noMaxSwitchesPlansNoSpecWeaponSwitch()
+	{
+		FightPlanner.Result result = plan(LIMITS, SpecWeaponsTest::ownedWithHammer, 0);
+
+		result.getSpecs().forEach(spec -> assertEquals(result.getWorn().getWeapon(), spec.getHeld().getWeapon()));
+		assertFalse(specWeapons(result).contains(HAMMER));
+	}
+}

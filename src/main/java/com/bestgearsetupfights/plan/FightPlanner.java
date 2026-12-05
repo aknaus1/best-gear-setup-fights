@@ -4,6 +4,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.Combat;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
+import com.bestgearsetupfights.data.Slot;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -180,7 +181,8 @@ public final class FightPlanner
 			|| items.stream().mapToLong(costs::itemCost).sum() <= limits.getBudget())
 			&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
 			.count() <= Math.max(0, limits.getMaxExpensiveItems()));
-		EngineModel model = new EngineModel(targets, request.targets, honoured, limits, specials(request.targets));
+		EngineModel model = new EngineModel(targets, request.targets, honoured, limits, specials(request.targets),
+			cancelled);
 		// A pick whose target then deals no damage needs more switches than fit: planned again without it.
 		FightPlan.Plan plan;
 		while (true)
@@ -259,6 +261,7 @@ public final class FightPlanner
 		private final Limits limits;
 		/** The special attacks the targets' searches planned. */
 		private final List<SpecialPlan> planned;
+		private final BooleanSupplier cancelled;
 		private final Map<Outfit, Optional<SpecialAttack>> specials = new HashMap<>();
 
 		private boolean allows(Outfit outfit, int i)
@@ -280,14 +283,35 @@ public final class FightPlanner
 			return allows(held, i) ? searched.get(i).engine.spec(held, drains) : new double[3];
 		}
 
+		/**
+		 * The specials the searches planned, then every spec weapon the account may use in each class a target allows.
+		 * Locked slots keep the worn items, so a locked weapon slot switches to no spec weapon.
+		 */
 		@Override
 		public List<Outfit> specs(Outfit worn)
 		{
+			if (!limits.isKillSpecials())
+			{
+				return Collections.emptyList();
+			}
+			List<Outfit> held = planned.stream().map(special -> EngineAccess.specOutfit(worn, special))
+				.filter(Objects::nonNull).collect(Collectors.toList());
+			for (int i = 0; i < targets.size() && !cancelled.getAsBoolean(); i++)
+			{
+				for (Combat cls : Combat.values())
+				{
+					if (targets.get(i).allows(cls))
+					{
+						held.addAll(searched.get(i).engine.specOutfits(worn, cls, cancelled));
+					}
+				}
+			}
+			Set<Slot> locked = limits.getLocks().keySet();
 			// The worst case has every draining special miss, so none is planned.
-			return !limits.isKillSpecials() ? Collections.emptyList() : planned.stream()
-				.map(special -> EngineAccess.specOutfit(worn, special)).filter(Objects::nonNull).distinct()
-				.filter(held -> special(held) != null && (limits.getDrainSpecs() != DrainSpecs.ALL_MISS
-					|| special(held).getDrain() == SpecialAttack.Drain.NONE))
+			return held.stream().distinct()
+				.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot), worn.get(slot))))
+				.filter(h -> special(h) != null && (limits.getDrainSpecs() != DrainSpecs.ALL_MISS
+					|| special(h).getDrain() == SpecialAttack.Drain.NONE))
 				.collect(Collectors.toList());
 		}
 
