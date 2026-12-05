@@ -41,7 +41,7 @@ public class FightsView extends JPanel
 		}
 	}
 
-	private static final int STYLE_WIDTH = 64;
+	private static final int STYLE_WIDTH = 70;
 	private static final int MAX_WIDTH = 44;
 	private static final int TOGGLE_WIDTH = 40;
 	/**
