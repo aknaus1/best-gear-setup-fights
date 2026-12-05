@@ -33,3 +33,13 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the
   mirror unedited.
+- With Best Gear Setup, there is no Fights page any more: the fight plan is a section under Best Gear Setup's result
+  for the boss or raid boss searched there, planned with that search and hidden for other targets, and Max switches,
+  Switch slots and Raid switch slots are a card in its Assumptions. A raid's party size, ToA levels and CoX Challenge
+  Mode are then Best Gear Setup's raid settings.
+- The plan is laid out with Best Gear Setup's own controls (mirrored with the engine): a card per phase or raid room
+  with its Style and Max switches next to its gear, raid rooms closed until opened, the time and switch slots in a
+  box, and the carried items as a strip of icons. This plugin's own panel, shown without Best Gear Setup, uses the
+  same section under its fight picker, mode, budget and a Fight settings card.
+- `ENGINE_VERSION` names the Best Gear Setup commit with the section and settings card hosting (its
+  `inline-extension` branch) until that is merged there.
