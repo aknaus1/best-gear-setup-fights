@@ -3,11 +3,12 @@ package com.bestgearsetupfights.plan;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 
 /**
  * The fights in boss-fights.json. A fight is a list of groups, each planned around one base setup (a boss's
- * phases or targets); a boss fight has one group, a raid one per boss or room.
+ * phases or targets); a boss fight has one group, a raid (raids.json) one per boss or room.
  */
 public final class Fights
 {
@@ -16,6 +17,7 @@ public final class Fights
 	}
 
 	@Value
+	@AllArgsConstructor
 	public static class Fight
 	{
 		/** The catalog key: the lower-case boss name. */
@@ -24,12 +26,24 @@ public final class Fights
 		/** A short fact shown with the fight, or null. */
 		String note;
 		List<Group> groups;
+		/** The raid scaling its targets get (cox, toa or tob); null for a boss fight. */
+		String raid;
+
+		public Fight(String key, String name, String note, List<Group> groups)
+		{
+			this(key, name, note, groups, null);
+		}
 
 		/** Whether the fight's work depends on the party size. */
 		public boolean isPartySized()
 		{
-			return groups.stream().flatMap(group -> group.targets.stream())
-				.anyMatch(target -> target.split || target.hp != null && target.hp[1] > 0);
+			return raid != null || groups.stream().flatMap(group -> group.targets.stream())
+				.anyMatch(target -> target.split || target.hp != null && target.hp[1] > 0 || target.counts != null);
+		}
+
+		public boolean isRaid()
+		{
+			return raid != null;
 		}
 	}
 
@@ -42,6 +56,7 @@ public final class Fights
 
 	/** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
 	@Value
+	@AllArgsConstructor
 	public static class Target
 	{
 		String label;
@@ -61,15 +76,29 @@ public final class Fights
 		double[] hp;
 		/** The party shares the work. */
 		boolean split;
-		/** Times the target is fought per kill. */
+		/** Times the target is fought per kill, solo. */
 		double count;
+		/** The count as a team formula like hp's, or null for a fixed count. */
+		double[] counts;
+
+		public Target(String label, String monster, double work, Phase phase, Set<Combat> styles, String bar, double[] hp,
+			boolean split, double count)
+		{
+			this(label, monster, work, phase, styles, bar, hp, split, count, null);
+		}
+
+		/** Times the target is fought per kill, for this party size. */
+		public double count(int party)
+		{
+			return counts == null ? count : team(counts, Math.max(1, party));
+		}
 
 		/** Your damage to deal to it per kill, for this party size. */
 		public double work(int party, double hitpoints)
 		{
 			int players = Math.max(1, party);
-			double each = hp == null ? hitpoints : Math.min(hp[3], hp[0] + hp[1] * Math.max(0, players - hp[2]));
-			return work * each / (split ? players : 1);
+			double each = hp == null ? hitpoints : team(hp, players);
+			return work / count * count(players) * each / (split ? players : 1);
 		}
 
 		/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
@@ -84,15 +113,25 @@ public final class Fights
 		}
 	}
 
+	/** min(cap, base + per × n), n = max(0, party − from), divided by step and rounded down when there is one. */
+	static double team(double[] formula, int party)
+	{
+		double n = Math.max(0, party - formula[2]);
+		return Math.min(formula[3], formula[0] + formula[1] * (formula.length > 4 && formula[4] > 0 ? Math.floor(n / formula[4]) : n));
+	}
+
 	/** Read on first use. */
 	private static final class Catalog
 	{
 		static final Map<String, Fight> FIGHTS = parse(Names.load("/com/bestgearsetupfights/boss-fights.json"));
+		static final Map<String, Fight> RAIDS = parse(Names.load("/com/bestgearsetupfights/raids.json"));
 		static final Map<String, Fight> BY_MONSTER = new HashMap<>();
 
 		static
 		{
-			for (Fight fight : FIGHTS.values())
+			List<Fight> every = new ArrayList<>(FIGHTS.values());
+			every.addAll(RAIDS.values());
+			for (Fight fight : every)
 			{
 				fight.groups.forEach(group -> group.targets.forEach(target ->
 				{
@@ -106,16 +145,23 @@ public final class Fights
 		}
 	}
 
-	/** Every fight, in catalog order. */
+	/** Every boss fight, in catalog order. */
 	public static Collection<Fight> all()
 	{
 		return Catalog.FIGHTS.values();
 	}
 
-	/** The fight with this key, or null. */
+	/** Every raid, in catalog order. */
+	public static Collection<Fight> raids()
+	{
+		return Catalog.RAIDS.values();
+	}
+
+	/** The boss fight or raid with this key, or null. */
 	public static Fight get(String key)
 	{
-		return key == null ? null : Catalog.FIGHTS.get(key.toLowerCase(Locale.ROOT));
+		String k = key == null ? null : key.toLowerCase(Locale.ROOT);
+		return k == null ? null : Catalog.FIGHTS.getOrDefault(k, Catalog.RAIDS.get(k));
 	}
 
 	/** The fight with this monster as a target, or null. */
@@ -142,7 +188,8 @@ public final class Fights
 				for (JsonElement group : body.getAsJsonArray("groups"))
 				{
 					JsonObject row = group.getAsJsonObject();
-					groups.add(new Group(row.get("label").getAsString(), targets(key, row.getAsJsonArray("phases"))));
+					String label = row.get("label").getAsString();
+					groups.add(new Group(label, targets(key + ": " + label, row.getAsJsonArray("phases"))));
 				}
 			}
 			else
@@ -150,7 +197,7 @@ public final class Fights
 				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases"))));
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
-				Collections.unmodifiableList(groups)));
+				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null));
 		}
 		return fights;
 	}
@@ -168,16 +215,17 @@ public final class Fights
 				row.getAsJsonArray("styles").forEach(style -> styles.add(Combat.valueOf(style.getAsString().toUpperCase(Locale.ROOT))));
 			}
 			double share = fraction(row.get("share"));
-			double count = fraction(row.get("count"));
+			double[] counts = row.has("count") && row.get("count").isJsonObject() ? hp(row.get("count")) : null;
+			double count = counts != null ? team(counts, 1) : fraction(row.get("count"));
 			targets.add(new Target(row.has("label") ? row.get("label").getAsString() : Game.titleCase(monster), monster,
 				count * share, row.has("phase") ? Phase.valueOf(row.get("phase").getAsString()) : Phase.STANDARD, styles,
 				row.has("bar") ? row.get("bar").getAsString() : share < 1 ? fight : count > 1 ? null : monster + targets.size(),
-				hp(row.get("hp")), row.has("split") && row.get("split").getAsBoolean(), count));
+				hp(row.get("hp")), row.has("split") && row.get("split").getAsBoolean(), count, counts));
 		}
 		return Collections.unmodifiableList(targets);
 	}
 
-	/** A number, or a team formula {base, per, from, cap}; null when absent. */
+	/** A number, or a team formula {base, per, from, cap, step}; null when absent. */
 	private static double[] hp(JsonElement value)
 	{
 		if (value == null || value.isJsonPrimitive())
@@ -187,7 +235,8 @@ public final class Fights
 		JsonObject formula = value.getAsJsonObject();
 		return new double[]{formula.get("base").getAsDouble(), formula.has("per") ? formula.get("per").getAsDouble() : 0,
 			formula.has("from") ? formula.get("from").getAsDouble() : 1,
-			formula.has("cap") ? formula.get("cap").getAsDouble() : Double.POSITIVE_INFINITY};
+			formula.has("cap") ? formula.get("cap").getAsDouble() : Double.POSITIVE_INFINITY,
+			formula.has("step") ? formula.get("step").getAsDouble() : 0};
 	}
 
 	/** A number or "a/b"; 1 when absent. */

@@ -1,0 +1,87 @@
+{
+"_format": "Raids, keyed by the lower-case raid name, in boss-fights.json's format with groups (one per room or boss, each planned around its own base setup) and a raid field: cox, toa or tob, the raid scaling its targets get. A share below 1 puts a target on its group's shared health bar. count may also be a team formula {base, per, from, step, cap} = min(cap, base + per x n) with n = max(0, party - from), divided by step and rounded down when step is given; hp takes the same formula. Raid targets are shared by the party (split), as their hitpoints scale with it.",
+"chambers of xeric": {"raid": "cox", "note": "Rooms vary per raid: untick those yours doesn't have. Counts by party size (Wiki): 2 shamans plus one per 5 players, 3 mystics plus one per 3, 3 Olm hand phases plus one per 8. Vasa is planned with two crystals and Vespula through her portal; scavengers and puzzles aren't planned.",
+	"groups": [
+	{"label": "Tekton", "phases": [
+		{"label": "Tekton", "target": "tekton (normal)", "share": 0.75, "styles": ["melee", "magic"], "split": true},
+		{"label": "Enraged", "target": "tekton (enraged)", "share": 0.25, "styles": ["melee", "magic"], "split": true}]},
+	{"label": "Ice demon", "phases": [
+		{"label": "Ice demon", "target": "ice demon (normal)", "split": true}]},
+	{"label": "Shamans", "phases": [
+		{"label": "Shamans", "target": "lizardman shaman (chambers of xeric) (normal)", "count": {"base": 2, "per": 1, "from": 0, "step": 5, "cap": 5}, "split": true}]},
+	{"label": "Vanguards", "phases": [
+		{"label": "Melee", "target": "vanguard (melee)", "split": true},
+		{"label": "Ranged", "target": "vanguard (ranged)", "split": true},
+		{"label": "Magic", "target": "vanguard (magic)", "split": true}]},
+	{"label": "Vespula", "phases": [
+		{"label": "Portal", "target": "abyssal portal (normal)", "styles": ["ranged", "magic"], "split": true}]},
+	{"label": "Tightrope", "phases": [
+		{"label": "Deathly mages", "target": "deathly mage (normal)", "count": 2, "styles": ["ranged", "magic"], "split": true},
+		{"label": "Deathly rangers", "target": "deathly ranger (normal)", "count": 2, "styles": ["ranged", "magic"], "split": true}]},
+	{"label": "Guardians", "phases": [
+		{"label": "Guardians", "target": "guardian (chambers of xeric) (normal)", "count": 2, "styles": ["melee"], "split": true}]},
+	{"label": "Vasa", "phases": [
+		{"label": "Vasa", "target": "vasa nistirio (normal)", "split": true},
+		{"label": "Crystals", "target": "glowing crystal (normal)", "count": 2, "styles": ["melee"], "split": true}]},
+	{"label": "Mystics", "phases": [
+		{"label": "Mystics", "target": "skeletal mystic (normal)", "count": {"base": 3, "per": 1, "from": 0, "step": 3, "cap": 12}, "styles": ["ranged", "magic"], "split": true}]},
+	{"label": "Muttadiles", "phases": [
+		{"label": "Small", "target": "muttadile (small)", "split": true},
+		{"label": "Large", "target": "muttadile (large)", "styles": ["ranged", "magic"], "split": true}]},
+	{"label": "Great Olm", "phases": [
+		{"label": "Melee hand", "target": "great olm (melee hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
+		{"label": "Mage hand", "target": "great olm (mage hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
+		{"label": "Head", "target": "great olm (head)", "split": true}]}]},
+"tombs of amascut": {"raid": "toa", "note": "Akkha prays against one style at a time, so each third of her health is planned with the other two; her last stand restores a fifth. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. One Warden shield break of each style is assumed; core hits deal five times their damage, and the last Warden heals a fifth below 5%.",
+	"groups": [
+	{"label": "Baboons", "phases": [
+		{"label": "Brawlers", "target": "baboon brawler (level 56)", "count": {"base": 5, "per": 3, "from": 1, "cap": 8}, "split": true},
+		{"label": "Throwers", "target": "baboon thrower (level 56)", "count": {"base": 5, "per": 2, "from": 1, "cap": 7}, "split": true},
+		{"label": "Mages", "target": "baboon mage (level 56)", "count": {"base": 4, "per": 2, "from": 1, "cap": 6}, "split": true},
+		{"label": "Shamans", "target": "baboon shaman", "count": 5, "split": true}]},
+	{"label": "Ba-Ba", "phases": [
+		{"label": "Ba-Ba", "target": "ba-ba", "split": true}]},
+	{"label": "Kephri", "phases": [
+		{"label": "Shield", "target": "kephri (shielded)", "split": true},
+		{"label": "Kephri", "target": "kephri (aggressive)", "split": true},
+		{"label": "Soldier scarab", "target": "soldier scarab", "split": true},
+		{"label": "Arcane scarab", "target": "arcane scarab", "split": true},
+		{"label": "Spitting scarab", "target": "spitting scarab", "split": true}]},
+	{"label": "Akkha", "phases": [
+		{"label": "Praying melee", "target": "akkha", "share": "1/3", "styles": ["ranged", "magic"], "split": true},
+		{"label": "Praying ranged", "target": "akkha", "share": "1/3", "styles": ["melee", "magic"], "split": true},
+		{"label": "Praying magic", "target": "akkha", "share": "1/3", "styles": ["melee", "ranged"], "split": true},
+		{"label": "Last stand", "target": "akkha", "share": 0.2, "split": true},
+		{"label": "Shadows", "target": "akkha's shadow", "count": 4, "split": true}]},
+	{"label": "Zebak", "phases": [
+		{"label": "Zebak", "target": "zebak (normal)", "share": 0.75, "styles": ["ranged", "magic"], "split": true},
+		{"label": "Enraged", "target": "zebak (enraged)", "share": 0.25, "styles": ["ranged", "magic"], "split": true}]},
+	{"label": "Wardens", "phases": [
+		{"label": "Obelisk", "target": "obelisk (tombs of amascut)", "split": true},
+		{"label": "P2 shield, ranged", "target": "elidinis' warden (phase 2)", "styles": ["ranged"], "split": true},
+		{"label": "P2 shield, magic", "target": "elidinis' warden (phase 2)", "styles": ["magic"], "split": true},
+		{"label": "P2 core", "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
+		{"label": "P3", "target": "tumeken's warden (phase 3)", "count": 1.2, "bar": "p3 warden", "split": true}]}]},
+"theatre of blood": {"raid": "tob", "note": "Normal mode. Maiden's nylocas (two per player at each of three spawns, at most ten) are planned as killed one by one; freezing and chinning aren't. Bloat is damaged only while he is down, which isn't modelled. Each colour of wave nylocas is a third of the room's 252 small-nylocas worth of HP (big ones count as two), and each Vasilias form a third of its HP. Verzik's nylocas aren't planned.",
+	"groups": [
+	{"label": "Maiden", "phases": [
+		{"label": "Maiden", "target": "the maiden of sugadinti (normal)", "split": true},
+		{"label": "Nylocas", "target": "nylocas matomenos (normal mode maiden)", "count": {"base": 6, "per": 6, "from": 1, "cap": 30}, "split": true}]},
+	{"label": "Bloat", "phases": [
+		{"label": "Bloat", "target": "pestilent bloat (normal)", "split": true}]},
+	{"label": "Nylocas", "phases": [
+		{"label": "Melee waves", "target": "nylocas ischyros (small)", "count": 84, "styles": ["melee"], "split": true},
+		{"label": "Ranged waves", "target": "nylocas toxobolos (small)", "count": 84, "styles": ["ranged"], "split": true},
+		{"label": "Magic waves", "target": "nylocas hagios (small)", "count": 84, "styles": ["magic"], "split": true},
+		{"label": "Vasilias melee", "target": "nylocas vasilias (melee) (normal)", "share": "1/3", "styles": ["melee"], "split": true},
+		{"label": "Vasilias ranged", "target": "nylocas vasilias (ranged) (normal)", "share": "1/3", "styles": ["ranged"], "split": true},
+		{"label": "Vasilias magic", "target": "nylocas vasilias (magic) (normal)", "share": "1/3", "styles": ["magic"], "split": true}]},
+	{"label": "Sotetseg", "phases": [
+		{"label": "Sotetseg", "target": "sotetseg (normal)", "split": true}]},
+	{"label": "Xarpus", "phases": [
+		{"label": "Xarpus", "target": "xarpus", "split": true}]},
+	{"label": "Verzik", "phases": [
+		{"label": "P1", "target": "verzik vitur (phase 1)", "split": true},
+		{"label": "P2", "target": "verzik vitur (phase 2)", "split": true},
+		{"label": "P3", "target": "verzik vitur (phase 3)", "split": true}]}]}
+}

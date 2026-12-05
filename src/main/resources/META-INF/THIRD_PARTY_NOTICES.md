@@ -25,6 +25,7 @@ non-commercial and share-alike terms apply to this data, not the plugin's BSD li
 | `status-immunities.json` | Built by Best Gear Setup's `tools/wiki_status_immunities.py` from the Wiki's monster resistance fields, retrieved `2026-11-12T17:32:43Z`. Resistance values are normalised and keyed by NPC ID. |
 | `equipment-requirements.json` | Built by Best Gear Setup's `tools/equipment_requirements.py`. Hand-reviewed wear rules, each with its item selectors, slot checks, review notes and a link to the Wiki page it comes from. It's based on the Wiki, so the same licence applies. |
 | `boss-fights.json` | This plugin's own: hand-written fight phases, shares and notes, each taken from the boss's Wiki page, so the same licence applies. |
+| `raids.json` | This plugin's own: hand-written raid rooms, targets, shares, team counts and notes, taken from the raids' and their bosses' Wiki pages, so the same licence applies. |
 
 Retrieval times are in UTC; in Pacific time, the monster snapshot was taken on 12 November 2026, the
 status-immunity snapshot on 12 November 2026 and the equipment snapshot on 21 October 2026. The generator scripts record every change they make to the source data. If you
