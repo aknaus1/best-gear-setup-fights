@@ -46,4 +46,17 @@ public class FightChoicesTest
 		assertTrue(FightChoices.parse(null).isEmpty());
 		assertTrue(FightChoices.parse("").isEmpty());
 	}
+
+	@Test
+	public void raidGroupsRoundTrip()
+	{
+		Map<String, FightChoices> all = new LinkedHashMap<>();
+		all.put("theatre of blood", FightChoices.NONE.withStyle(1, Combat.MELEE).withIncluded(1, false).withGroupMax(2, 2)
+			.withGroupMax(1, 0));
+		all.put("tombs of amascut", FightChoices.NONE.withIncluded(3, false));
+		String text = FightChoices.format(all);
+		assertEquals("theatre of blood:,,melee|,x0,2;tombs of amascut:|,,,x", text);
+		assertEquals(all, FightChoices.parse(text));
+		assertEquals(FightChoices.NONE, all.get("tombs of amascut").withIncluded(3, true));
+	}
 }
