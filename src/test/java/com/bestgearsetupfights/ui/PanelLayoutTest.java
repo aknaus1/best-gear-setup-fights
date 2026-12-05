@@ -67,7 +67,10 @@ public class PanelLayoutTest
 		return Panels.overflow(view, width);
 	}
 
-	/** Every page of every fight's section, alone and as Best Gear Setup shows it; the party size shows there for fights it scales. */
+	/**
+	 * Every page of every fight's section, alone and as Best Gear Setup shows it, each as tall as the others; the party
+	 * size shows there with the going-in gear for fights it scales.
+	 */
 	@Test
 	public void everyFightsPagesFit() throws Exception
 	{
@@ -81,21 +84,28 @@ public class PanelLayoutTest
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
 				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
-				int targets = fight.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
+				// The going-in gear, then a page for each target.
+				int pages = 1 + fight.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
 				assertFalse(fight.getName() + " starts at its first page", named(view, "pagePrev").isEnabled());
+				assertEquals("Going in", text(view, "pageTitle"));
+				int height = -1;
+				int hostedHeight = -1;
 				for (int page = 1; ; page++)
 				{
 					String at = fight.getName() + " page " + page;
-					assertEquals(at, page + " of " + targets, text(view, "pagePosition"));
+					assertEquals(at, page + " of " + pages, text(view, "pagePosition"));
 					view.setHosted(false);
 					assertEquals(at, Collections.emptyList(), overflow(view, WIDTH));
+					height = sameHeight(at, height, view, WIDTH);
 					view.setHosted(true);
 					assertEquals(at + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
-					assertEquals(fight.getName(), !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
-					assertEquals(at, fight.isRaid(), find(view, "include") != null);
+					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
+					assertEquals(at, page == 1 && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
+					assertEquals(at, page == 1, named(view, "fightMax") != null);
+					assertEquals(at, page > 1 && fight.isRaid(), find(view, "include") != null);
 					if (!named(view, "pageNext").isEnabled())
 					{
-						assertEquals(fight.getName() + " has a page for each target", targets, page);
+						assertEquals(fight.getName() + " has a page for each target", pages, page);
 						break;
 					}
 					((AbstractButton) named(view, "pageNext")).doClick();
@@ -104,7 +114,22 @@ public class PanelLayoutTest
 		});
 	}
 
-	/** The arrows step through a fight's phases, one page each with only its own controls, and stop at the ends. */
+	/** The section's height at this width, which is the last page's unless that is -1. */
+	private static int sameHeight(String at, int before, Component view, int width)
+	{
+		// Again once wrapped text has its width, as the client's revalidation does.
+		for (int pass = 0; pass < 3; pass++)
+		{
+			Panels.layOut(view, width);
+		}
+		if (before >= 0)
+		{
+			assertEquals(at + " is as tall as the page before", before, view.getHeight());
+		}
+		return view.getHeight();
+	}
+
+	/** The arrows step from the going-in gear through a fight's phases, one page each with only its own controls, and stop at the ends. */
 	@Test
 	public void theArrowsStepThroughThePhases() throws Exception
 	{
@@ -114,15 +139,20 @@ public class PanelLayoutTest
 			Fights.Fight zulrah = Fights.get("zulrah");
 			List<Fights.Target> phases = zulrah.getGroups().get(0).getTargets();
 			view.setFight(zulrah, -1);
-			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
-			assertNotNull(named(view, "style0"));
-			assertNull(named(view, "style1"));
+			assertEquals("Going in", text(view, "pageTitle"));
+			assertNotNull(named(view, "fightMax"));
+			assertNull(named(view, "style0"));
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pagePrev")).doClick();
+			assertEquals("Going in", text(view, "pageTitle"));
+			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
+			assertNull(named(view, "fightMax"));
+			assertNotNull(named(view, "style0"));
+			assertNull(named(view, "style1"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(1).getLabel(), text(view, "pageTitle"));
-			assertEquals("2 of " + phases.size(), text(view, "pagePosition"));
+			assertEquals("3 of " + (phases.size() + 1), text(view, "pagePosition"));
 			assertNull(named(view, "style0"));
 			assertNotNull(named(view, "style1"));
 			assertTrue(named(view, "pagePrev").isEnabled());
@@ -161,10 +191,12 @@ public class PanelLayoutTest
 				assertNotNull(named(view, "roomMax2"));
 				assertNull(named(view, "include3"));
 			}
-			// Without a searched target it starts at the first room.
+			// Without a searched target it starts with the going-in gear.
 			view.setFight(raid, -1);
-			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
+			assertEquals("Going in", text(view, "pageTitle"));
 			assertFalse(named(view, "pagePrev").isEnabled());
+			((AbstractButton) named(view, "pageNext")).doClick();
+			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
 		});
 	}
 
@@ -257,10 +289,56 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, Account.builder().build());
 			assertNotNull(named(view, "fightSummary"));
-			assertTrue(texts(view).contains("Wear going in"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+		});
+	}
+
+	/**
+	 * The gear shown follows the page: the going-in setup first, then each phase's whole worn setup with its figures
+	 * and the items it switches in outlined. The section is as tall on every page.
+	 */
+	@Test
+	public void theGearFollowsThePageAtOneHeight() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("kalphite queen"), -1);
+			view.showResult(queen, Account.builder().build());
+			assertSame(queen, view.getResult());
+			assertNotNull(named(view, "pageGear"));
+			assertNull("nothing is switched in going in", find(view, "switched"));
+			assertNull(named(view, "pageStats"));
+			assertEquals(!queen.getCarried().isEmpty(), named(view, "carried") != null);
+			assertTrue(text(view, "pagePosition").endsWith(FightSection.time(queen.getTotalSeconds())));
+			int height = sameHeight("going in", -1, view, WIDTH);
+			view.setHosted(true);
+			int hostedHeight = sameHeight("going in hosted", -1, view, HOSTED_WIDTH);
+			int switching = 0;
+			for (int i = 0; i < queen.getRows().size(); i++)
+			{
+				FightPlanner.Row row = queen.getRows().get(i);
+				view.show(0, i);
+				assertEquals(row.getLabel(), text(view, "pageTitle"));
+				assertNotNull(named(view, "pageStats"));
+				assertNotNull(row.getStats());
+				assertNull(named(view, "fightSummary"));
+				assertEquals(row.getLabel(), row.getSwitchedIn().size(), count(view, "switched"));
+				for (Gear item : row.getSwitchedIn())
+				{
+					assertNotNull(row.getLabel(), named(view, "switched" + item.getSlot()));
+				}
+				switching += row.getSwitchedIn().isEmpty() ? 0 : 1;
+				assertTrue(text(view, "pagePosition").endsWith(FightSection.time(row.getSeconds())));
+				assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+				hostedHeight = sameHeight(row.getLabel() + " hosted", hostedHeight, view, HOSTED_WIDTH);
+				view.setHosted(false);
+				height = sameHeight(row.getLabel(), height, view, WIDTH);
+				view.setHosted(true);
+			}
+			assertTrue("the plan switches for a phase", switching > 0);
 		});
 	}
 
@@ -282,13 +360,13 @@ public class PanelLayoutTest
 			view.replan();
 			assertEquals("2", saved.get("plans"));
 			view.setFight(Fights.get("kalphite queen"), -1);
-			assertTrue("the same fight keeps its plan", texts(view).contains("Wear going in"));
+			assertNotNull("the same fight keeps its plan", named(view, "fightSummary"));
 			view.setFight(Fights.get("zulrah"), -1);
-			assertFalse(texts(view).contains("Wear going in"));
+			assertNull(named(view, "fightSummary"));
 			view.replan();
 			assertEquals("not planned until asked", "2", saved.get("plans"));
 			view.showResult(queen, Account.builder().build());
-			assertFalse("a late plan of another fight", texts(view).contains("Wear going in"));
+			assertNull("a late plan of another fight", named(view, "fightSummary"));
 			view.setFight(null, -1);
 			assertFalse(view.isVisible());
 		});
@@ -307,9 +385,9 @@ public class PanelLayoutTest
 			assertFalse("no status with a plan", named(view, "fightStatus").isVisible());
 			view.showError("x");
 			assertTrue(texts(view).contains("The plan failed: x"));
-			assertTrue("the plan stays under an error", texts(view).contains("Wear going in"));
+			assertNotNull("the plan stays under an error", named(view, "fightSummary"));
 			view.forget();
-			assertFalse("another account's plan is gone", texts(view).contains("Wear going in"));
+			assertNull("another account's plan is gone", named(view, "fightSummary"));
 			view.replan();
 			assertEquals("nor planned again", "1", saved.get("plans"));
 		});
@@ -363,6 +441,7 @@ public class PanelLayoutTest
 			((JComboBox<?>) named(view, "style0")).setSelectedIndex(1);
 			assertNotNull(view.choices().getStyles().get(0));
 			assertEquals("2", saved.get("plans"));
+			view.show(-1, 0);
 			((JComboBox<?>) named(view, "fightMax")).setSelectedIndex(1);
 			assertEquals(Integer.valueOf(0), view.choices().getBoss());
 		});
@@ -403,12 +482,18 @@ public class PanelLayoutTest
 		return ((JLabel) named(in, name)).getText();
 	}
 
-	/** The first component whose name starts with this. */
+	/** A page of the pager that isn't the one showing; the pager holds them all, to keep its height. */
+	private static boolean turned(Component c)
+	{
+		return !c.isVisible() && c.getName() != null && c.getName().matches("page\\d+");
+	}
+
+	/** The first component on the page showing whose name starts with this. */
 	private static Component find(Container in, String prefix)
 	{
 		for (Component c : in.getComponents())
 		{
-			Component found = c.getName() != null && c.getName().startsWith(prefix) ? c
+			Component found = turned(c) ? null : c.getName() != null && c.getName().startsWith(prefix) ? c
 				: c instanceof Container ? find((Container) c, prefix) : null;
 			if (found != null)
 			{
@@ -418,20 +503,27 @@ public class PanelLayoutTest
 		return null;
 	}
 
-	private static int count(Container in, String name)
+	/** How many components on the page showing have a name starting with this. */
+	private static int count(Container in, String prefix)
 	{
 		int count = 0;
 		for (Component c : in.getComponents())
 		{
-			count += (name.equals(c.getName()) ? 1 : 0) + (c instanceof Container ? count((Container) c, name) : 0);
+			count += turned(c) ? 0 : (c.getName() != null && c.getName().startsWith(prefix) ? 1 : 0)
+				+ (c instanceof Container ? count((Container) c, prefix) : 0);
 		}
 		return count;
 	}
 
+	/** The component of this name, on the page showing if it is in the pager. */
 	static Component named(Container in, String name)
 	{
 		for (Component c : in.getComponents())
 		{
+			if (turned(c))
+			{
+				continue;
+			}
 			if (name.equals(c.getName()))
 			{
 				return c;

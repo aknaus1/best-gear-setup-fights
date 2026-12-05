@@ -8,8 +8,8 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 
 1. Install **Best Gear Setup: Fights** from the Plugin Hub, ideally next to **Best Gear Setup**.
 2. Log in and open your bank once so the plugin can see what you own.
-3. With Best Gear Setup: search a boss or raid boss there, and the **Fight plan** appears under its result (see
-   [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
+3. With Best Gear Setup: search a boss or raid boss there, and **Full fight** (or **Full raid**) is picked in its
+   Version picker, with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
    a fight or raid and click **Plan fight** (or **Plan raid**).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
@@ -17,25 +17,28 @@ a style, Max switches or Switch slots plans again straight away from the searche
 
 ## What a plan shows
 
-- **Wear going in:** the gear to wear, in the game's equipment layout. Hover an item for its name.
-- **Carry:** the switch items and any special attack weapon to bring.
-- **One card for the phases**, a page each: the arrows beside the phase name step through them. A page shows the
-  seconds the phase takes per kill, its **Style** and **Max switches** controls, and the items to switch to, or
-  "As worn going in". With Style on Auto, its caption names the style the plan chose.
-- **The total** time per kill and the switch slots used in a box at the top, the special attacks planned and notes
-  about the fight.
+A plan is one card of pages, stepped through with the arrows beside the page's name. The card keeps one height
+whichever page shows.
+
+- **Going in**, the first page: the total time per kill and the switch slots used, the gear to wear in the game's
+  equipment layout (hover an item for its name), and under **Carry** the switch items and any special attack
+  weapon to bring.
+- **A page per phase:** the phase's DPS, max hit and accuracy, and the whole setup worn in that phase, with the
+  items switched to outlined, or "As worn going in". Below are its **Style** and **Max switches** controls. With
+  Style on Auto, its caption names the style the plan chose. The seconds the phase takes are beside the page number.
+- Under the card: the special attacks planned and notes about the fight.
 
 ## Raids
 
 The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
-- **Wear going in**, and one **Carry** list shared by every room, within **Raid switch slots**.
-- **One card for the targets**, a page each in the raid's order, stepped through with its arrows and named by
-  room, and by target where a room has several (Nylocas, Melee waves). A page shows the items the room
-  **changes to** from the going-in gear when it starts, made only of worn and carried items, then the target's
-  time and its switches from that room's setup.
-- **The raid total**, the carried items' slots and the special attacks planned (at most two spec weapons for the raid).
+- **Going in:** the raid total, the carried items' slots, the gear to wear and one **Carry** list shared by every
+  room, within **Raid switch slots**.
+- **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
+  Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
+  the items that differ from the going-in gear outlined.
+- The special attacks planned (at most two spec weapons for the raid).
 
 Each page of a room has the room's tick to include it and the room's own **Max switches**, above the target's
 Style and Max switches. The page stays where you left it when a setting changes the plan.
@@ -68,10 +71,13 @@ panel.
 
 If you also run Best Gear Setup, the two work as one plugin and this plugin's own side panel button goes away:
 
-- **Search as usual.** When the target you search in Best Gear Setup is a boss or raid boss this plugin knows, a
-  **Fight plan** (or **Raid plan**) section appears under its result and is planned with the search; a raid opens
-  at the room of the boss you searched. Any other target shows no section. There is no second fight picker and no
-  plan button.
+- **Search as usual.** When the target you search in Best Gear Setup is a boss or raid boss this plugin knows, its
+  **Version** picker gets a first entry, **Full fight** (or **Full raid**), picked by default. While it is picked
+  the plan shows in place of Best Gear Setup's result, and a raid opens at the room of the boss you searched. Pick
+  another version there for Best Gear Setup's own single-target result. Any other target is unchanged. There is no
+  second fight picker and no plan button.
+- **Bank layout.** While Full fight or Full raid is picked, Best Gear Setup's bank layout shows the whole plan:
+  the gear worn going in, and every switch and special attack weapon carried.
 - **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
   Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
   raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card). A fight that

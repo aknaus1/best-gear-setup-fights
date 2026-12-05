@@ -33,6 +33,8 @@ public class BgsBridgeTest
 	/** The fights the panel asked to plan. */
 	private final List<String> plans = new ArrayList<>();
 	private FightsPlugin plugin;
+	/** Best Gear Setup's part: its Version picker has an offered entry picked, as it is by default. */
+	private boolean picks = true;
 
 	@Before
 	public void start() throws Exception
@@ -73,7 +75,13 @@ public class BgsBridgeTest
 			{
 				if (event instanceof PluginMessage)
 				{
-					posted.add((PluginMessage) event);
+					PluginMessage message = (PluginMessage) event;
+					posted.add(message);
+					if (picks && "offer".equals(message.getName()))
+					{
+						plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "selected",
+							Map.of("version", 1, "selected", message.getData().containsKey("entry"))));
+					}
 				}
 			}
 		};
@@ -267,6 +275,95 @@ public class BgsBridgeTest
 		receive("bestgearsetupfights", "account", snapshot(3));
 		flush();
 		assertEquals("not hosted", 4, plans.size());
+	}
+
+	private PluginMessage last()
+	{
+		return posted.get(posted.size() - 1);
+	}
+
+	/** A fight's target gets an entry for the Version picker; the plan is made, and laid out in the bank, while it is picked. */
+	@Test
+	public void theFightIsOfferedAsAVersionAndPlannedWhilePicked() throws Exception
+	{
+		picks = false;
+		// Once the data has loaded, which plans a fight again that was planned meanwhile.
+		for (int i = 0; i < 1200 && plugin.data == null; i++)
+		{
+			Thread.sleep(50);
+		}
+		flush();
+		host();
+		assertEquals("no entry before a search", Map.of("version", 1, "id", "bestgearsetupfights"), last().getData());
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals("bestgearsetup", last().getNamespace());
+		assertEquals("offer", last().getName());
+		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "entry", "Full fight"), last().getData());
+		assertEquals("zulrah", plugin.section.getFight().getKey());
+		assertTrue("not planned until its entry is picked", plans.isEmpty());
+
+		receive("bestgearsetupfights", "selected", "version", 2, "selected", true);
+		assertFalse(plugin.bridge.isSelected());
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
+		assertTrue(plugin.bridge.isSelected());
+		assertEquals(Collections.singletonList("zulrah"), plans);
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
+		assertEquals("said again", 1, plans.size());
+		assertEquals("nothing to lay out before the plan", "offer", last().getName());
+
+		// The plan arrives: the bank gets the whole fight, worn and carried.
+		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
+		worn.set(Slot.HEAD, gear(10828, Slot.HEAD));
+		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
+		com.bestgearsetupfights.plan.FightPlanner.Result result = new com.bestgearsetupfights.plan.FightPlanner.Result(
+			plugin.section.getFight(), null, worn, Arrays.asList(gear(22323, Slot.WEAPON), gear(11785, Slot.WEAPON)), 2, 5,
+			Collections.emptyList(), Collections.emptyList(), 100, Collections.emptyList(), Collections.emptyList());
+		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
+			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
+		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, Account.builder().build()));
+		// Left for a single version, nothing is laid out or planned; picked again, both are.
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", false);
+		assertFalse(plugin.bridge.isSelected());
+		receive("bestgearsetupfights", "account", snapshot(2));
+		flush();
+		assertEquals("offer", last().getName());
+		assertEquals(1, plans.size());
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
+		assertEquals(2, plans.size());
+		assertEquals("bestgearsetup", last().getNamespace());
+		assertEquals("layout", last().getName());
+		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
+			"carried", Arrays.asList(22323, 11785)), last().getData());
+		// Searched again while picked, it is planned again.
+		receive("bestgearsetupfights", "account", snapshot(3));
+		flush();
+		assertEquals(3, plans.size());
+
+		// A raid's room offers the raid; a target of no fight takes the entry back.
+		receive("bestgearsetupfights", "account", snapshot(3, "Sotetseg (Normal)"));
+		flush();
+		assertEquals("Full raid", posted.stream().filter(m -> "offer".equals(m.getName())).reduce((a, b) -> b).get().getData().get("entry"));
+		receive("bestgearsetupfights", "account", snapshot(3, "Goblin"));
+		flush();
+		assertEquals("offer", last().getName());
+		assertFalse(last().getData().containsKey("entry"));
+
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		assertFalse("handed back, it is picked nowhere", plugin.bridge.isSelected());
+		int before = posted.size();
+		plugin.bridge.entry("Full fight");
+		plugin.bridge.layout(List.of(1), List.of());
+		assertEquals("neither is said unless hosted", before, posted.size());
+	}
+
+	private static com.bestgearsetupfights.data.Gear gear(int id, Slot slot)
+	{
+		com.bestgearsetupfights.data.Gear gear = new com.bestgearsetupfights.data.Gear();
+		gear.setId(id);
+		gear.setName("item " + id);
+		gear.setSlot(slot);
+		return gear;
 	}
 
 	@Test

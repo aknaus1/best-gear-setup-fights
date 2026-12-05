@@ -158,6 +158,14 @@ public final class FightPlanner
 		List<Gear> switchedIn;
 		/** Seconds to deal its work per kill, special attacks included; infinite when nothing damages it. */
 		double seconds;
+		/** Its setup's attacks on the target, before any stat drain; null when nothing damages it. */
+		Dps stats;
+
+		/** The items of its setup that this going-in setup doesn't wear. */
+		public List<Gear> changedFrom(Outfit goingIn)
+		{
+			return outfit == null ? Collections.emptyList() : FightPlan.changed(goingIn, outfit);
+		}
 	}
 
 	/** Special attacks with one weapon on one target. */
@@ -197,6 +205,8 @@ public final class FightPlanner
 		final String[] bar;
 		final double[] cap;
 		final int[] maxSwitches;
+		/** The group's first target's place among all of the fight's. */
+		final int offset;
 		final Map<Outfit, Setup> candidates = new LinkedHashMap<>();
 		final List<String> notes = new ArrayList<>();
 		final Map<Integer, Style.Type> honoured = new HashMap<>();
@@ -209,11 +219,11 @@ public final class FightPlanner
 			this.index = index;
 			List<Fights.Group> groups = request.fight.getGroups();
 			group = groups.get(index);
-			int offset = 0;
+			int before = 0;
 			int total = 0;
 			for (int g = 0; g < groups.size(); g++)
 			{
-				offset += g < index ? groups.get(g).getTargets().size() : 0;
+				before += g < index ? groups.get(g).getTargets().size() : 0;
 				total += groups.get(g).getTargets().size();
 			}
 			List<Fights.Target> targets = group.getTargets();
@@ -222,6 +232,7 @@ public final class FightPlanner
 			{
 				throw new IllegalArgumentException(total + " targets searched as " + request.targets.size());
 			}
+			offset = before;
 			List<Searched> searched = request.targets.subList(offset, offset + n);
 			Limits limits = request.limits;
 			work = new double[n];
@@ -313,7 +324,8 @@ public final class FightPlanner
 				}
 				rows.add(new Row(target.getLabel(), target.getMonster(), honoured.get(i), maxSwitches[i], used,
 					damaged ? EngineAccess.classOf(used) : null, damaged ? EngineAccess.tabType(used) : null,
-					used == null ? Collections.emptyList() : plan.switches(i), seconds));
+					used == null ? Collections.emptyList() : plan.switches(i), seconds,
+					damaged ? request.targets.get(offset + i).engine.stats(used) : null));
 			}
 			if (plan == null)
 			{

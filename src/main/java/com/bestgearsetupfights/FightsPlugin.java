@@ -32,8 +32,9 @@ import net.runelite.client.ui.NavigationButton;
 
 /**
  * Plans gear for a whole boss fight or raid: what to wear going in and what to switch to in each phase or room. With
- * Best Gear Setup running, the plan shows in its panel under the result for the target searched there and its settings
- * among that plugin's (see {@link BgsBridge}); without it, this plugin has its own side panel. Plans are made before
+ * Best Gear Setup running, the plan is an entry of its Version picker for the target searched there, shown in place
+ * of its result and laid out in its bank, with its settings among that plugin's (see {@link BgsBridge}); without it,
+ * this plugin has its own side panel. Plans are made before
  * the fight from the bundled data and the account's items; nothing reads the fight itself.
  */
 @Slf4j
@@ -82,6 +83,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private final AtomicInteger lifecycle = new AtomicInteger();
 	/** The RuneScape profile whose items are loaded; logged out there is none, and this one's stay in use. */
 	private volatile String profile;
+	/** Swing thread: the plan was made since the target's entry was last offered, as picking the entry does. */
+	private boolean planned;
 	/** Client thread: the levels last read for that profile, kept for when it can't be read logged out. */
 	private Levels remembered;
 
@@ -104,7 +107,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			.panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
-		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings, this::onHosted, this::onUnhosted, this::onAccount);
+		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings, this::onHosted, this::onUnhosted, this::onAccount,
+			this::onSelected);
 		eventBus.register(bridge);
 		profile = configManager.getRSProfileKey();
 		FightSearch loading = search;
@@ -216,7 +220,47 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		SwingUtilities.invokeLater(this::target);
 	}
 
-	/** Swing thread, while hosted: show the fight of Best Gear Setup's target and plan it, as its search just ran. */
+	/** Swing thread: the plan's entry was picked in Best Gear Setup's Version picker, where the plan now shows, or left. */
+	void onSelected()
+	{
+		if (section == null || bridge == null || !bridge.isSelected())
+		{
+			return;
+		}
+		planned = true;
+		layout();
+		section.plan();
+	}
+
+	/**
+	 * Swing thread: the bank lays out the whole fight while its entry is picked: the gear worn going in, and every
+	 * switch and special attack weapon carried.
+	 */
+	private void layout()
+	{
+		FightPlanner.Result result = section == null ? null : section.getResult();
+		if (bridge == null || result == null || result.getWorn() == null)
+		{
+			return;
+		}
+		List<Integer> worn = new ArrayList<>();
+		for (Slot slot : Slot.values())
+		{
+			Gear item = result.getWorn().get(slot);
+			if (item != null)
+			{
+				worn.add(item.getId());
+			}
+		}
+		List<Integer> carried = new ArrayList<>();
+		result.getCarried().forEach(item -> carried.add(item.getId()));
+		bridge.layout(worn, carried);
+	}
+
+	/**
+	 * Swing thread, while hosted: offer the fight of Best Gear Setup's target as its Version picker's entry, and plan
+	 * it while that is picked, as its search just ran.
+	 */
 	private void target()
 	{
 		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
@@ -228,7 +272,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		String name = shared == null ? null : shared.getTarget();
 		Fights.Fight fight = Fights.forTarget(name);
 		section.setFight(fight, fight == null ? -1 : Fights.groupOf(fight, name));
-		section.plan();
+		planned = false;
+		bridge.entry(fight == null ? null : fight.isRaid() ? "Full raid" : "Full fight");
+		// Picked by this offer, it is planned already.
+		if (!planned && bridge.isSelected())
+		{
+			section.plan();
+		}
 	}
 
 	/** Swing thread: Best Gear Setup's theme, so what this plugin colours itself matches what that plugin themes. */
@@ -335,7 +385,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				@Override
 				public void done(FightPlanner.Result result)
 				{
-					onView(generation, () -> view.showResult(result, account));
+					onView(generation, () ->
+					{
+						view.showResult(result, account);
+						layout();
+					});
 				}
 
 				@Override

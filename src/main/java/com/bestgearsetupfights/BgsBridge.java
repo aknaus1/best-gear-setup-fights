@@ -14,11 +14,13 @@ import net.runelite.client.events.PluginMessage;
 
 /**
  * This plugin's side of Best Gear Setup's extension messages (version 1; only JDK types cross the plugins'
- * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which shows the plan under its
- * result and the card among its Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes
- * to Best Gear Setup's account snapshot, so plans are for the target it searched and use the same owned items, mode,
- * budget, locks and exclusions, and after each redraw it asks Best Gear Setup to theme the components again
- * ("restyle"), since a theme only reaches them there when it is applied.
+ * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which keeps the card among its
+ * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
+ * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
+ * For a target that is a fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
+ * picked ("selected") Best Gear Setup shows the plan in place of its result, and its bank lays out the plan's items
+ * ("layout"). After each redraw it asks Best Gear Setup to theme the components again ("restyle"), since a theme only
+ * reaches them there when it is applied.
  */
 @RequiredArgsConstructor
 public class BgsBridge
@@ -36,9 +38,14 @@ public class BgsBridge
 	private final Runnable onUnhosted;
 	/** Any thread: an account snapshot different from the last one arrived. */
 	private final Runnable onAccount;
+	/** Swing thread: the plan's entry was picked in Best Gear Setup's Version picker, or left. */
+	private final Runnable onSelected;
 
 	@Getter
 	private volatile boolean hosted;
+	/** The plan's entry is picked in Best Gear Setup's Version picker, so the plan shows there. */
+	@Getter
+	private volatile boolean selected;
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 	private volatile boolean offered;
 	/** Best Gear Setup's latest account snapshot while hosted, else null. */
@@ -72,12 +79,36 @@ public class BgsBridge
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
 	}
 
+	/** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
+	public void entry(String label)
+	{
+		if (hosted)
+		{
+			Map<String, Object> data = new HashMap<>(Map.of("version", 1, "id", ID));
+			if (label != null)
+			{
+				data.put("entry", label);
+			}
+			eventBus.post(new PluginMessage(HOST, "offer", data));
+		}
+	}
+
+	/** While the entry is picked: the item ids the bank lays out, worn in the equipment cells and carried below. */
+	public void layout(List<Integer> worn, List<Integer> carried)
+	{
+		if (hosted && selected)
+		{
+			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "carried", carried)));
+		}
+	}
+
 	/** On shutdown: Best Gear Setup drops the content if it shows it. */
 	public void withdraw()
 	{
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE)));
 		offered = false;
 		hosted = false;
+		selected = false;
 		account = null;
 	}
 
@@ -130,10 +161,23 @@ public class BgsBridge
 				boolean was = hosted;
 				offered = false;
 				hosted = false;
+				selected = false;
 				account = null;
 				if (was)
 				{
 					onUnhosted.run();
+				}
+			});
+		}
+		else if ("selected".equals(name))
+		{
+			boolean now = Boolean.TRUE.equals(data.get("selected"));
+			swing(() ->
+			{
+				if (hosted && selected != now)
+				{
+					selected = now;
+					onSelected.run();
 				}
 			});
 		}

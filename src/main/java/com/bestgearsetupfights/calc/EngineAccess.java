@@ -48,6 +48,12 @@ public final class EngineAccess
 		return protectedSetup(outfit) ? Calc.calculate(outfit, ctx.withDrains(drains)).getPrimaryDps() : 0;
 	}
 
+	/** The setup's attacks on this target, as a result shows them. */
+	public Dps stats(Outfit outfit)
+	{
+		return Calc.calculate(outfit, ctx);
+	}
+
 	/** One special attack with the held setup: {seconds, expected damage, accuracy}; zeros when it can't be used. */
 	public double[] spec(Outfit held, Specials drains)
 	{

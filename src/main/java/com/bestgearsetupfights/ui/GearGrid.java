@@ -6,6 +6,7 @@ import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Slot;
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.util.Collection;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import net.runelite.api.gameval.SpriteID;
@@ -15,7 +16,8 @@ import net.runelite.client.util.AsyncBufferedImage;
 
 /**
  * Worn gear in the game's equipment layout, drawn like Best Gear Setup's own grid: the game's slot tiles, an item's
- * icon or the slot's empty icon. Best Gear Setup's grid is tied to its searches, so this one is written here.
+ * icon or the slot's empty icon, and an outline around the items switched in. Best Gear Setup's grid is tied to its
+ * searches, so this one is written here.
  */
 final class GearGrid extends JPanel
 {
@@ -35,7 +37,8 @@ final class GearGrid extends JPanel
 		Slot.HANDS, Slot.FEET, Slot.RING,
 	};
 
-	GearGrid(Outfit outfit, ItemManager items, SpriteCache sprites)
+	/** The outfit's items, those of marked outlined. */
+	GearGrid(Outfit outfit, Collection<Gear> marked, ItemManager items, SpriteCache sprites)
 	{
 		super(new GridLayout(5, 3, 6, 4));
 		setOpaque(false);
@@ -50,7 +53,7 @@ final class GearGrid extends JPanel
 			}
 			// Blowpipe darts are loaded, not worn: shown in the ammunition slot as the game does.
 			Gear item = slot == Slot.AMMO && outfit.get(slot) == null ? outfit.getLoadedAmmo() : outfit.get(slot);
-			add(new Tile(slot, item, items, sprites));
+			add(new Tile(slot, item, item != null && marked.contains(item), items, sprites));
 		}
 		setMaximumSize(getPreferredSize());
 	}
@@ -60,19 +63,22 @@ final class GearGrid extends JPanel
 		private final Slot slot;
 		private final SpriteCache sprites;
 		private final AsyncBufferedImage icon;
+		private final boolean marked;
 
-		Tile(Slot slot, Gear item, ItemManager items, SpriteCache sprites)
+		Tile(Slot slot, Gear item, boolean marked, ItemManager items, SpriteCache sprites)
 		{
 			this.slot = slot;
 			this.sprites = sprites;
-			setName("slot" + slot.name());
+			this.marked = marked;
+			setName((marked ? "switched" : "slot") + slot.name());
 			setPreferredSize(new Dimension(SLOT_SIZE, SLOT_SIZE));
 			icon = item == null ? null : items.getImage(item.getId());
 			if (icon != null)
 			{
 				icon.onLoaded(this::repaint);
 			}
-			setToolTipText(item == null ? slot.getDisplayName() + " (empty)" : Game.titleCase(item.getName()));
+			setToolTipText(item == null ? slot.getDisplayName() + " (empty)"
+				: Game.titleCase(item.getName()) + (marked ? " (switched in)" : ""));
 		}
 
 		@Override
@@ -98,6 +104,12 @@ final class GearGrid extends JPanel
 			if (shown != null)
 			{
 				g2.drawImage(shown, (w - shown.getWidth()) / 2, (h - shown.getHeight()) / 2, null);
+			}
+			if (marked)
+			{
+				g2.setColor(Theme.color("accent"));
+				g2.setStroke(new BasicStroke(2));
+				g2.drawRoundRect(1, 1, w - 3, h - 3, 6, 6);
 			}
 			g2.dispose();
 		}
