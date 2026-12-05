@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import java.util.*;
@@ -24,6 +25,17 @@ public class PanelLayoutTest
 	private static final int HOSTED_WIDTH = 196;
 	private static Game data;
 	private static FightPlanner.Result queen;
+
+	/** Auto, then each result tab of the classes a target allows. */
+	@Test
+	public void styleChoicesFollowTheTargetsClasses()
+	{
+		List<Fights.Target> nylocas = Fights.get("theatre of blood").getGroups().get(2).getTargets();
+		assertEquals(Arrays.asList(null, Style.Type.STAB, Style.Type.SLASH, Style.Type.CRUSH), FightsView.styles(nylocas.get(0)));
+		assertEquals(Arrays.asList(null, Style.Type.RANGED, Style.Type.ATLATL), FightsView.styles(nylocas.get(1)));
+		assertEquals(Arrays.asList(null, Style.Type.MAGIC), FightsView.styles(nylocas.get(2)));
+		assertEquals(Style.Type.values().length + 1, FightsView.styles(Fights.get("zulrah").getGroups().get(0).getTargets().get(0)).size());
+	}
 
 	@BeforeClass
 	public static void plan() throws Exception

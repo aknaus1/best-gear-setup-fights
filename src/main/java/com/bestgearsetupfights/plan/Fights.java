@@ -1,5 +1,7 @@
 package com.bestgearsetupfights.plan;
 
+import com.bestgearsetupfights.calc.EngineAccess;
+import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
@@ -110,6 +112,11 @@ public final class Fights
 		public boolean allows(Combat style)
 		{
 			return styles.isEmpty() || styles.contains(style);
+		}
+
+		public boolean allows(Style.Type type)
+		{
+			return allows(EngineAccess.classOf(type));
 		}
 	}
 

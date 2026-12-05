@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -118,9 +119,9 @@ public class FightSearchTest
 		assertNotNull(first.getWorn());
 
 		FightPlanner.Result again = plan(job(queen, FEW).maxSwitches(0).switchSlots(2)
-			.choices(FightChoices.NONE.withStyle(1, Combat.RANGED).withBoss(1)).build());
+			.choices(FightChoices.NONE.withStyle(1, Style.Type.RANGED).withBoss(1)).build());
 		assertEquals("planned from the kept searches", 2, searches.get());
-		assertEquals(Combat.RANGED, again.getRows().get(1).getPicked());
+		assertEquals(Style.Type.RANGED, again.getRows().get(1).getPicked());
 
 		plan(job(queen, owning(4151, 12954)).build());
 		assertEquals("other owned items search again", 4, searches.get());
@@ -129,6 +130,25 @@ public class FightSearchTest
 		search.clear();
 		plan(job(queen, FEW).build());
 		assertEquals(6, searches.get());
+	}
+
+	/** A picked melee type or atlatl gets its own search, as a Best Gear Setup tab, and is honoured or explained. */
+	@Test
+	public void aPickedTabIsSearchedAndHonoured() throws Exception
+	{
+		Account account = owning(4151, 12954, 9185, 9144, 13576, 29000, 28991);
+		FightPlanner.Result result = plan(job(queen, account)
+			.choices(FightChoices.NONE.withStyle(0, Style.Type.CRUSH).withStyle(1, Style.Type.ATLATL)).build());
+		assertEquals("a class search per target and one per picked tab", 4, searches.get());
+		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getTab());
+		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getPicked());
+		assertEquals(Style.Type.ATLATL, result.getRows().get(1).getTab());
+		assertTrue(result.getNotes().toString(), result.getNotes().isEmpty());
+
+		FightPlanner.Result stab = plan(job(queen, account).choices(FightChoices.NONE.withStyle(0, Style.Type.STAB)).build());
+		assertEquals(5, searches.get());
+		assertNull(stab.getRows().get(0).getPicked());
+		assertEquals(Collections.singletonList("Crawling: no Stab setup was found, so it is planned on Auto."), stab.getNotes());
 	}
 
 	@Test

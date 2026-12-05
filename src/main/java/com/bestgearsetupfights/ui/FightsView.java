@@ -3,7 +3,7 @@ package com.bestgearsetupfights.ui;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.calc.SearchMode;
-import com.bestgearsetupfights.data.Combat;
+import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.plan.*;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
@@ -41,7 +41,6 @@ public class FightsView extends JPanel
 		}
 	}
 
-	private static final Combat[] STYLES = {null, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
 	private static final int STYLE_WIDTH = 64;
 	private static final int MAX_WIDTH = 44;
 	private static final int TOGGLE_WIDTH = 40;
@@ -426,14 +425,7 @@ public class FightsView extends JPanel
 		{
 			Fights.Target target = targets.get(i);
 			int index = offset + i;
-			List<Combat> allowed = new ArrayList<>();
-			for (Combat style : STYLES)
-			{
-				if (style == null || target.allows(style))
-				{
-					allowed.add(style);
-				}
-			}
+			List<Style.Type> allowed = styles(target);
 			JComboBox<String> style = Ui.combo(allowed.stream().map(s -> s == null ? "Auto" : ResultView.title(s.name()))
 				.toArray(String[]::new), STYLE_WIDTH);
 			style.setSelectedIndex(Math.max(0, allowed.indexOf(choices.getStyles().get(index))));
@@ -449,6 +441,14 @@ public class FightsView extends JPanel
 			}
 			content.add(Ui.row(name, style, max));
 		}
+	}
+
+	/** A target's style choices: Auto, then each result tab it may be attacked with. */
+	static List<Style.Type> styles(Fights.Target target)
+	{
+		List<Style.Type> allowed = new ArrayList<>(Collections.singletonList(null));
+		Arrays.stream(Style.Type.values()).filter(target::allows).forEach(allowed::add);
+		return allowed;
 	}
 
 	/** The width the content has: hosted, its place in Best Gear Setup's panel once laid out there. */

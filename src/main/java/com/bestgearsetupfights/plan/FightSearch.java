@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Plans fights on one background thread: searches each target with the engine, as Best Gear Setup searches a single
  * target, keeps the searches in memory and plans from them. Targets with the same stats share one search, and a
- * plan that only changes switch limits or style picks reuses them all. A newer plan cancels the running one through
+ * plan that only changes switch limits or style picks reuses them all, bar a newly picked melee type or atlatl. A newer plan cancels the running one through
  * a generation counter; nothing is interrupted.
  */
 @Slf4j
@@ -170,61 +170,73 @@ public class FightSearch
 				.toaPathLevel(job.pathLevel).coxChallengeMode(job.challengeMode)
 				.partyMaxCombat(account.getLevels().combatLevel()).partyMaxHitpoints(account.getLevels().getHitpoints()).build();
 			List<List<Object>> keys = new ArrayList<>();
+			List<List<Object>> typed = new ArrayList<>();
 			List<Monster> monsters = new ArrayList<>();
 			Map<List<Object>, FightPlanner.Searched> found = new HashMap<>();
-			List<Integer> todo = new ArrayList<>();
+			Map<List<Object>, Integer> todo = new LinkedHashMap<>();
 			for (int i = 0; i < targets.size(); i++)
 			{
 				Fights.Target target = targets.get(i);
-				if (target == null)
-				{
-					keys.add(null);
-					monsters.add(null);
-					continue;
-				}
-				Monster scaled = monster(target, scaling);
+				Monster scaled = target == null ? null : monster(target, scaling);
 				// One search for the fight's targets with these stats, in every combat class any of them allows; raid
 				// scaling only changes raid targets' stats; prices only matter to a budget.
-				List<Object> key = Arrays.asList(target.getMonster(), target.getPhase(), classes(job.fight, target),
-					Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : scaling, account.getLevels(), limits,
-					account.getOwned(), account.getMode() == SearchMode.BUDGET ? account.getPrices() : null);
+				List<Object> key = target == null ? null : Arrays.asList(target.getMonster(), target.getPhase(),
+					classes(job.fight, target), Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : scaling, account.getLevels(),
+					limits, account.getOwned(), account.getMode() == SearchMode.BUDGET ? account.getPrices() : null);
+				// A picked tab the class search doesn't single out (a melee type, the atlatl) is searched on its own too,
+				// as Best Gear Setup searches its tabs; ranged and magic picks take the class search's setups.
+				Style.Type pick = choices.getStyles().get(i);
+				List<Object> tab = null;
+				if (key != null && pick != null && pick != Style.Type.RANGED && pick != Style.Type.MAGIC && target.allows(pick))
+				{
+					tab = new ArrayList<>(key);
+					tab.add(pick);
+				}
 				keys.add(key);
+				typed.add(tab);
 				monsters.add(scaled);
-				FightPlanner.Searched cached;
-				synchronized (cache)
+				for (List<Object> k : Arrays.asList(key, tab))
 				{
-					cached = cache.get(key);
-				}
-				if (cached != null)
-				{
-					found.put(key, cached);
-				}
-				else if (!keys.subList(0, i).contains(key))
-				{
-					todo.add(i);
+					FightPlanner.Searched cached;
+					synchronized (cache)
+					{
+						cached = k == null ? null : cache.get(k);
+					}
+					if (cached != null)
+					{
+						found.put(k, cached);
+					}
+					else if (k != null)
+					{
+						todo.putIfAbsent(k, i);
+					}
 				}
 			}
-			for (int n = 0; n < todo.size() && !cancelled.getAsBoolean(); n++)
+			List<List<Object>> pending = new ArrayList<>(todo.keySet());
+			for (int n = 0; n < pending.size() && !cancelled.getAsBoolean(); n++)
 			{
-				int i = todo.get(n);
+				List<Object> key = pending.get(n);
+				int i = todo.get(key);
+				Style.Type type = key.size() > 8 ? (Style.Type) key.get(8) : null;
 				double step = n;
-				listener.searching(n + 1, todo.size());
-				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), classes(job.fight, targets.get(i)),
-					account, limits, cancelled, f ->
+				listener.searching(n + 1, pending.size());
+				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), type == null
+					? classes(job.fight, targets.get(i)) : EnumSet.of(EngineAccess.classOf(type)), account, type == null ? limits
+					: limits.toBuilder().styles(EnumSet.of(type)).build(), cancelled, f ->
 					{
 						if (!cancelled.getAsBoolean())
 						{
-							listener.progress((step + f) / todo.size());
+							listener.progress((step + f) / pending.size());
 						}
 					});
 				if (cancelled.getAsBoolean())
 				{
 					return;
 				}
-				found.put(keys.get(i), searched);
+				found.put(key, searched);
 				synchronized (cache)
 				{
-					cache.put(keys.get(i), searched);
+					cache.put(key, searched);
 				}
 			}
 			if (cancelled.getAsBoolean())
@@ -233,7 +245,15 @@ public class FightSearch
 			}
 			listener.planning();
 			List<FightPlanner.Searched> searched = new ArrayList<>();
-			keys.forEach(key -> searched.add(key == null ? null : found.get(key)));
+			for (int i = 0; i < keys.size(); i++)
+			{
+				FightPlanner.Searched one = keys.get(i) == null ? null : found.get(keys.get(i));
+				List<Object> tab = typed.get(i);
+				Style.Type type = tab == null ? null : (Style.Type) tab.get(8);
+				searched.add(tab == null ? one : new FightPlanner.Searched(one.getEngine(), one.getSetups(),
+					Collections.singletonMap(type, found.get(tab).getSetups().getOrDefault(EngineAccess.classOf(type),
+						Collections.emptyList()))));
+			}
 			FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(job.fight).targets(searched)
 				.limits(limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 				.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles())

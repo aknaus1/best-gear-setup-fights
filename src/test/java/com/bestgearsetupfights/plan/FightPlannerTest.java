@@ -74,12 +74,12 @@ public class FightPlannerTest
 	@Test
 	public void aStylePickIsHonouredOrExplained()
 	{
-		Map<Integer, Combat> picks = new HashMap<>();
-		picks.put(0, Combat.RANGED);
-		picks.put(1, Combat.MAGIC);
+		Map<Integer, Style.Type> picks = new HashMap<>();
+		picks.put(0, Style.Type.RANGED);
+		picks.put(1, Style.Type.MAGIC);
 		FightPlanner.Result result = FightPlanner.plan(request().styles(picks).build(), () -> false);
 
-		assertEquals(Combat.RANGED, result.getRows().get(0).getPicked());
+		assertEquals(Style.Type.RANGED, result.getRows().get(0).getPicked());
 		assertEquals(Combat.RANGED, result.getRows().get(0).getStyle());
 		assertNull("no magic gear is owned", result.getRows().get(1).getPicked());
 		assertEquals(Collections.singletonList("Airborne: no Magic setup was found, so it is planned on Auto."),

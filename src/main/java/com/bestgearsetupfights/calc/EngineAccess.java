@@ -208,6 +208,13 @@ public final class EngineAccess
 		return l.getStyle() == null ? null : Weapons.classOf(l.getStyle());
 	}
 
+	/** The combat class a result tab attacks with. */
+	public static Combat classOf(Style.Type type)
+	{
+		return type == Style.Type.MAGIC ? Combat.MAGIC
+			: type == Style.Type.RANGED || type == Style.Type.ATLATL ? Combat.RANGED : Combat.MELEE;
+	}
+
 	/** The result tab the setup belongs to (stab, slash, ..., atlatl), or null without a style. */
 	public static Style.Type tabType(Outfit l)
 	{

@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.data.Combat;
+import com.bestgearsetupfights.calc.Style;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -9,11 +9,12 @@ import lombok.Value;
 /**
  * The player's choices for one fight: the boss's Max switches, and each target's style and Max switches. Stored for
  * every fight in one setting, e.g. {@code zulrah:,ranged,magic2,1;kalphite queen:2}: the fight key, then the boss's
- * Max switches and one token per target (a style name, a Max switches number, both or neither for the defaults).
+ * Max switches and one token per target (a result tab's name, a Max switches number, both or neither for the defaults;
+ * {@code melee}, saved before the tabs, reads as Auto).
  * A raid numbers its targets across its groups in memory, but stores its groups and targets by name, so rooms can be
  * added or reordered: the raid's Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then
  * Max switches), then {@code |} and its targets' tokens, e.g.
- * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=melee}. Raid choices stored by position are dropped.
+ * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}. Raid choices stored by position are dropped.
  */
 @Value
 public class FightChoices
@@ -25,7 +26,7 @@ public class FightChoices
 	/** The boss's Max switches, or null for the default. */
 	Integer boss;
 	/** Picked styles by target index; absent for Auto. */
-	Map<Integer, Combat> styles;
+	Map<Integer, Style.Type> styles;
 	/** Max switches by target index; absent for the boss's. */
 	Map<Integer, Integer> maxSwitches;
 	/** A raid's Max switches by group index; absent for the raid's. */
@@ -38,7 +39,7 @@ public class FightChoices
 		return new FightChoices(max, styles, maxSwitches, groupMax, excluded);
 	}
 
-	public FightChoices withStyle(int target, Combat style)
+	public FightChoices withStyle(int target, Style.Type style)
 	{
 		return new FightChoices(boss, put(styles, target, style), maxSwitches, groupMax, excluded);
 	}
@@ -232,7 +233,7 @@ public class FightChoices
 	/** A target's style and Max switches; empty for the defaults. */
 	private static String token(FightChoices choices, int target)
 	{
-		Combat style = choices.styles.get(target);
+		Style.Type style = choices.styles.get(target);
 		Integer max = choices.maxSwitches.get(target);
 		return (style == null ? "" : style.name().toLowerCase(Locale.ROOT)) + (max == null ? "" : max);
 	}
@@ -249,9 +250,9 @@ public class FightChoices
 		}
 	}
 
-	private static Combat style(String name)
+	private static Style.Type style(String name)
 	{
-		for (Combat c : Combat.values())
+		for (Style.Type c : Style.Type.values())
 		{
 			if (c.name().equalsIgnoreCase(name))
 			{

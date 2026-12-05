@@ -9,6 +9,8 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
@@ -28,12 +30,28 @@ public final class FightPlanner
 	{
 	}
 
-	/** One target as searched: its engine and its best setups per combat class, best first. */
+	/** One target as searched: its engine, its best setups per combat class and per result tab searched, best first. */
 	@Value
+	@AllArgsConstructor
 	public static class Searched
 	{
 		EngineAccess engine;
 		Map<Combat, List<Setup>> setups;
+		Map<Style.Type, List<Setup>> typed;
+
+		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups)
+		{
+			this(engine, setups, Collections.emptyMap());
+		}
+
+		/** Its setups attacking with this tab. */
+		List<Setup> of(Style.Type type)
+		{
+			List<Setup> all = new ArrayList<>(typed.getOrDefault(type, Collections.emptyList()));
+			setups.getOrDefault(EngineAccess.classOf(type), Collections.emptyList()).stream()
+				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).forEach(all::add);
+			return all;
+		}
 	}
 
 	@Value
@@ -60,9 +78,9 @@ public final class FightPlanner
 		/** Max switches by target index, overriding the boss's and the default. */
 		@Builder.Default
 		Map<Integer, Integer> targetMaxSwitches = Collections.emptyMap();
-		/** The combat class picked by target index; absent for Auto. */
+		/** The result tab picked by target index; absent for Auto. */
 		@Builder.Default
-		Map<Integer, Combat> styles = Collections.emptyMap();
+		Map<Integer, Style.Type> styles = Collections.emptyMap();
 		/** A raid's Max switches by group index, between the raid's and its targets'. */
 		@Builder.Default
 		Map<Integer, Integer> groupMaxSwitches = Collections.emptyMap();
@@ -128,8 +146,8 @@ public final class FightPlanner
 	{
 		String label;
 		String monster;
-		/** The combat class picked, or null for Auto. */
-		Combat picked;
+		/** The result tab picked, or null for Auto. */
+		Style.Type picked;
 		int maxSwitches;
 		/** The setup used, the worn one when nothing is switched. */
 		Outfit outfit;
@@ -181,7 +199,7 @@ public final class FightPlanner
 		final int[] maxSwitches;
 		final Map<Outfit, Setup> candidates = new LinkedHashMap<>();
 		final List<String> notes = new ArrayList<>();
-		final Map<Integer, Combat> honoured = new HashMap<>();
+		final Map<Integer, Style.Type> honoured = new HashMap<>();
 		final Predicate<Collection<Gear>> allowed;
 		final EngineModel model;
 
@@ -225,18 +243,20 @@ public final class FightPlanner
 						setups.forEach(setup -> candidates.putIfAbsent(setup.getLoadout(), setup));
 					}
 				});
-				Combat pick = request.styles.get(offset + i);
+				Style.Type pick = request.styles.get(offset + i);
+				List<Setup> picked = pick == null ? null : one.of(pick);
 				if (pick != null && !target.allows(pick))
 				{
 					notes.add(target.getLabel() + ": " + name(pick) + " can't attack it, so it is planned on Auto.");
 				}
-				else if (pick != null && one.setups.getOrDefault(pick, Collections.emptyList()).isEmpty())
+				else if (pick != null && picked.isEmpty())
 				{
 					notes.add(target.getLabel() + ": no " + name(pick) + " setup was found, so it is planned on Auto.");
 				}
 				else if (pick != null)
 				{
 					honoured.put(i, pick);
+					picked.forEach(setup -> candidates.putIfAbsent(setup.getLoadout(), setup));
 				}
 			}
 			EngineAccess costs = searched.get(0).engine;
@@ -315,14 +335,14 @@ public final class FightPlanner
 	static List<SpecialPlan> specials(List<Searched> targets)
 	{
 		Set<SpecialPlan> found = new LinkedHashSet<>();
-		targets.forEach(target -> target.setups.values().forEach(setups -> setups.stream().map(Setup::getSpecial)
-			.filter(Objects::nonNull).forEach(found::add)));
+		targets.forEach(target -> Stream.concat(target.setups.values().stream(), target.typed.values().stream())
+			.forEach(setups -> setups.stream().map(Setup::getSpecial).filter(Objects::nonNull).forEach(found::add)));
 		return new ArrayList<>(found);
 	}
 
-	private static String name(Combat cls)
+	private static String name(Style.Type type)
 	{
-		return Game.titleCase(cls.name().toLowerCase(Locale.ROOT));
+		return Game.titleCase(type.name().toLowerCase(Locale.ROOT));
 	}
 
 	/** The plan's damage numbers from each target's engine. */
@@ -332,7 +352,7 @@ public final class FightPlanner
 		private final List<Fights.Target> targets;
 		private final List<Searched> searched;
 		/** A picked target is damaged only by setups of its pick; specials stay free. */
-		private final Map<Integer, Combat> honoured;
+		private final Map<Integer, Style.Type> honoured;
 		private final Limits limits;
 		/** The special attacks the targets' searches planned. */
 		private final List<SpecialPlan> planned;
@@ -350,8 +370,8 @@ public final class FightPlanner
 		@Override
 		public double dps(Outfit outfit, int i, Specials drains)
 		{
-			Combat cls = EngineAccess.classOf(outfit);
-			return allows(outfit, i) && honoured.getOrDefault(i, cls) == cls ? searched.get(i).engine.dps(outfit, drains) : 0;
+			Style.Type tab = EngineAccess.tabType(outfit);
+			return allows(outfit, i) && honoured.getOrDefault(i, tab) == tab ? searched.get(i).engine.dps(outfit, drains) : 0;
 		}
 
 		@Override

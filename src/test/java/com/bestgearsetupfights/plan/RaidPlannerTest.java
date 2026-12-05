@@ -169,6 +169,23 @@ public class RaidPlannerTest
 		}
 	}
 
+	/** A picked tab holds through the raid's shared items, or falls back with a note. */
+	@Test
+	public void aRoomTargetsPickedTabIsHonoured() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE.withStyle(2, Style.Type.CRUSH).withStyle(9, Style.Type.STAB)
+			.withStyle(3, Style.Type.MAGIC);
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).choices(choices));
+		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
+		FightPlanner.Row bloat = raid.getGroups().get(1).getRows().get(0);
+		assertEquals(Style.Type.CRUSH, bloat.getPicked());
+		assertEquals(Style.Type.CRUSH, bloat.getTab());
+		assertTrue(raid.getNotes().toString(), raid.getNotes().containsAll(Arrays.asList(
+			"Nylocas: Melee waves: Magic can't attack it, so it is planned on Auto.",
+			"Sotetseg: Sotetseg: no Stab setup was found, so it is planned on Auto.")));
+	}
+
 	@Test
 	public void untickedGroupsAreLeftOut() throws Exception
 	{
