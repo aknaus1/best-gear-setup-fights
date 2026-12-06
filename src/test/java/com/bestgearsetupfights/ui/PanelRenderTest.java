@@ -56,14 +56,14 @@ public class PanelRenderTest
 			view.showSearching(2, 3);
 			view.showProgress(0.4);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-planning.png"));
-			view.showResult(zulrah, bis);
+			view.showResult(zulrah, Panels.job(bis));
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah.png"));
 			view.show(0, 0);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page2.png"));
 			view.show(0, 1);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page3.png"));
 			view.setFight(Fights.get("theatre of blood"), -1);
-			view.showResult(tob, bis);
+			view.showResult(tob, Panels.job(bis));
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
 			view.show(2, 1);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob-nylocas.png"));
@@ -76,7 +76,7 @@ public class PanelRenderTest
 			for (Object[] shot : shots)
 			{
 				hosted.setFight(Fights.get((String) shot[0]), (Integer) shot[2]);
-				hosted.showResult((FightPlanner.Result) shot[1], bis);
+				hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
 				write(hosted, 196, new File(out, "hosted-" + ((String) shot[0]).replace(' ', '-') + ".png"));
 			}
 		});

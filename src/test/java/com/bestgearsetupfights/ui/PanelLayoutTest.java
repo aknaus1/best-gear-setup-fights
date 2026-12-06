@@ -287,7 +287,7 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("kalphite queen"), -1);
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertNotNull(named(view, "styleTabs"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
@@ -306,7 +306,7 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
 			view.setFight(Fights.get("kalphite queen"), -1);
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertSame(queen, view.getResult());
 			assertEquals("one style tab for the gear going in", 1, ((Container) named(view, "styleTabs")).getComponentCount());
 			assertNotNull(named(view, "statsToggle"));
@@ -356,7 +356,7 @@ public class PanelLayoutTest
 			view[0] = Panels.section(saved, data);
 			view[0].setFight(Fights.get("kalphite queen"), -1);
 			view[0].plan();
-			view[0].showResult(queen, Account.builder().build());
+			view[0].showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			view[0].show(0, 0);
 			assertNull(named(view[0], "auto0"));
 			Container tabs = (Container) named(view[0], "styleTabs");
@@ -364,7 +364,7 @@ public class PanelLayoutTest
 			click(tabs.getComponent(tabs.getComponentCount() - 1));
 			assertNotNull(view[0].choices().getStyles().get(0));
 			assertEquals("planned again with it", "2", saved.get("plans"));
-			view[0].showResult(queen, Account.builder().build());
+			view[0].showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertEquals("Auto", ((JLabel) named(view[0], "auto0")).getText());
 			click(named(view[0], "auto0"));
 			assertNull(view[0].choices().getStyles().get(0));
@@ -414,7 +414,7 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.plan();
 			assertEquals("1", saved.get("plans"));
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			view.replan();
 			assertEquals("2", saved.get("plans"));
 			view.setFight(Fights.get("kalphite queen"), -1);
@@ -423,7 +423,7 @@ public class PanelLayoutTest
 			assertNull(named(view, "styleTabs"));
 			view.replan();
 			assertEquals("not planned until asked", "2", saved.get("plans"));
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertNull("a late plan of another fight", named(view, "styleTabs"));
 			view.setFight(null, -1);
 			assertFalse(view.isVisible());
@@ -439,7 +439,7 @@ public class PanelLayoutTest
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.plan();
-			view.showResult(queen, Account.builder().build());
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertFalse("no status with a plan", named(view, "fightStatus").isVisible());
 			view.showError("x");
 			assertTrue(texts(view).contains("The plan failed: x"));
@@ -621,6 +621,98 @@ public class PanelLayoutTest
 			}
 		}
 		return out;
+	}
+
+	/** What an empty plan, an unread bank and the plan's assumptions say. */
+	@Test
+	public void emptyPlansAndAssumptionsReadClearly() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(Fights.get("kalphite queen"), -1);
+			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).build()));
+			assertTrue(((JLabel) named(view, "fightWarnings")).getText().contains("Open your bank once"));
+			String details = ((JLabel) named(view, "searchDetails")).getText();
+			assertTrue(details, details.contains("Mode: Owned items only. Assumes the strongest prayers"));
+			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).mode(SearchMode.UNLIMITED).build()));
+			assertNull("nothing a bank would add", named(view, "fightWarnings"));
+			List<FightPlanner.Row> rows = new ArrayList<>(queen.getRows());
+			rows.add(new FightPlanner.Row("Unhurt", "x", null, 4, null, null, null, Collections.emptyList(), Double.POSITIVE_INFINITY, null, null));
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(), queen.getSlots(),
+				queen.getSlotLimit(), rows, queen.getSpecs(), queen.getEnergy(), queen.getNotes(), queen.getGroups()),
+				Panels.job(Account.builder().build()));
+			details = ((JLabel) named(view, "searchDetails")).getText();
+			assertTrue(details, details.contains(", leaving out 1 target nothing damages"));
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, null, Collections.emptyList(), 0, 8,
+				Collections.emptyList(), Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()),
+				Panels.job(Account.builder().build()));
+			assertTrue(said(view, "Nothing the plan may use damages its targets. Its Mode (Owned items only)"));
+			Fights.Fight tob = Fights.get("theatre of blood");
+			view.setFight(tob, -1);
+			view.showResult(new FightPlanner.Result(tob, null, null, Collections.emptyList(), 0, 8, Collections.emptyList(),
+				Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()), Panels.job(Account.builder().build()));
+			assertTrue(said(view, "Every room is left out"));
+			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+		});
+	}
+
+	/** Whether any text of the view holds the words. */
+	private static boolean said(Component c, String words)
+	{
+		String text = c instanceof JLabel ? ((JLabel) c).getText() : c instanceof javax.swing.text.JTextComponent
+			? ((javax.swing.text.JTextComponent) c).getText() : null;
+		if (text != null && text.contains(words))
+		{
+			return true;
+		}
+		if (c instanceof Container)
+		{
+			for (Component child : ((Container) c).getComponents())
+			{
+				if (said(child, words))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** The Slayer task tick for bosses not fought only on a task, the Wilderness limit for Wilderness bosses. */
+	@Test
+	public void taskAndWildernessControlsShowWhereTheyApply() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			for (String key : new String[]{"zulrah", "alchemical hydra", "vet'ion", "theatre of blood"})
+			{
+				Fights.Fight fight = Fights.get(key);
+				view.setFight(fight, -1);
+				assertEquals(key, !fight.isTask() && !fight.isRaid(), named(view, "onTask") != null);
+				assertEquals(key, fight.isWilderness(), named(view, "wildernessItems") != null);
+				assertEquals(key, Collections.emptyList(), overflow(view, WIDTH));
+				view.setHosted(true);
+				assertEquals(key, Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+				view.setHosted(false);
+			}
+			view.setFight(Fights.get("zulrah"), -1);
+			((AbstractButton) named(view, "onTask")).doClick();
+			assertEquals("true", saved.get("onTask"));
+		});
+	}
+
+	/** Party size stays within what each raid allows, whatever was saved. */
+	@Test
+	public void partySizeIsClampedPerRaid()
+	{
+		assertEquals(5, FightSection.party(Fights.get("theatre of blood"), 8));
+		assertEquals(8, FightSection.party(Fights.get("tombs of amascut"), 100));
+		assertEquals(100, FightSection.party(Fights.get("chambers of xeric"), 100));
+		assertEquals(1, FightSection.party(Fights.get("zulrah"), 0));
 	}
 
 	@Test

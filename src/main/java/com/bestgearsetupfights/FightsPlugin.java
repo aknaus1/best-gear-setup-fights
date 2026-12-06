@@ -9,6 +9,7 @@ import com.bestgearsetupfights.ui.*;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -71,14 +72,18 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Inject
 	OwnedItems ownedItems;
 
+	/** Prices are read again after this long. */
+	private static final long PRICES_MILLIS = 5 * 60_000;
+
 	FightSection section;
 	/** The settings card Best Gear Setup shows among its own. */
 	FightSettings hostedSettings;
 	FightsPanel panel;
 	NavigationButton navButton;
 	boolean navShown;
-	BgsBridge bridge;
-	FightSearch search;
+	/** Set and cleared on the Swing thread, read on the client thread too. */
+	volatile BgsBridge bridge;
+	volatile FightSearch search;
 	volatile Game data;
 	/** Bumped on startup and shutdown, so loading queued by an earlier run can't publish into this one. */
 	private final AtomicInteger lifecycle = new AtomicInteger();
@@ -88,6 +93,10 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private boolean planned;
 	/** Client thread: the levels last read for that profile, kept for when it can't be read logged out. */
 	private Levels remembered;
+	/** Client thread: the catalogue's prices, the same map while they don't change, and when they were read. */
+	private Map<Integer, Long> prices;
+	private Game pricedGame;
+	private long pricedAt;
 
 	@Provides
 	FightsConfig provideConfig(ConfigManager configManager)
@@ -109,7 +118,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
 		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings, this::onHosted, this::onUnhosted, this::onAccount,
-			this::onSelected);
+			this::onSelected, ownedItems::relevant);
 		eventBus.register(bridge);
 		profile = configManager.getRSProfileKey();
 		FightSearch loading = search;
@@ -120,6 +129,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				Game loaded = WikiData.get(gson).gameData(gson);
 				// Ownership rules read the catalogue; built here, off the Swing and client threads.
 				OwnershipRules.load();
+				ownedItems.catalogue(OwnedItems.readable(loaded));
 				clientThread.invokeLater(this::loadOwnedItems);
 				SwingUtilities.invokeLater(() ->
 				{
@@ -132,7 +142,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 					}
 				});
 			}
-			catch (Exception e)
+			catch (Throwable e)
 			{
 				log.warn("Unable to load the bundled game data", e);
 				SwingUtilities.invokeLater(() ->
@@ -150,9 +160,10 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Subscribe
 	public void onPluginChanged(PluginChanged event)
 	{
-		if (event.getPlugin() == this && event.isLoaded() && bridge != null)
+		BgsBridge offering = bridge;
+		if (event.getPlugin() == this && event.isLoaded() && offering != null)
 		{
-			bridge.offer();
+			offering.offer();
 		}
 	}
 
@@ -414,28 +425,41 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			{
 				return;
 			}
-			Account account = account(game);
-			searching.start(FightSearch.Job.builder().data(game).account(account).fight(fight)
-				.party(party).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
+			Account account;
+			try
+			{
+				account = account(game);
+			}
+			catch (IllegalArgumentException e)
+			{
+				searching.cancel();
+				SwingUtilities.invokeLater(() -> shown(view, fight, () -> view.showError(e.getMessage())));
+				return;
+			}
+			FightSearch.Job job = FightSearch.Job.builder().data(game).account(account).fight(fight)
+				.party(FightSection.party(fight, party)).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
 				.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
-				.challengeMode(challengeMode).build(), generation -> new FightSearch.Listener()
+				.challengeMode(challengeMode).onTask(!fight.isRaid() && config.onTask()).ancientMagicks(config.ancientMagicks())
+				.arceuusSpells(config.arceuusSpells()).unlockedPrayers(config.unlockedPrayers())
+				.wildernessItems(config.wildernessItems()).build();
+			searching.start(job, generation -> new FightSearch.Listener()
 			{
 				@Override
 				public void progress(double fraction)
 				{
-					onView(generation, () -> view.showProgress(fraction));
+					onView(generation, () -> shown(view, fight, () -> view.showProgress(fraction)));
 				}
 
 				@Override
 				public void searching(int search, int searches)
 				{
-					onView(generation, () -> view.showSearching(search, searches));
+					onView(generation, () -> shown(view, fight, () -> view.showSearching(search, searches)));
 				}
 
 				@Override
 				public void planning()
 				{
-					onView(generation, view::showPlanning);
+					onView(generation, () -> shown(view, fight, view::showPlanning));
 				}
 
 				@Override
@@ -443,18 +467,34 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				{
 					onView(generation, () ->
 					{
-						view.showResult(result, account);
+						view.showResult(result, job);
 						layout();
 					});
 				}
 
 				@Override
-				public void failed(Exception e)
+				public void failed(Throwable e)
 				{
-					onView(generation, () -> view.showError(String.valueOf(e.getMessage())));
+					onView(generation, () -> shown(view, fight, () -> view.showError(reason(e))));
 				}
 			});
 		});
+	}
+
+	/** The failure's message, else its kind, e.g. OutOfMemoryError, also when wrapped in an ExecutionException. */
+	static String reason(Throwable e)
+	{
+		Throwable shown = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
+		return shown.getMessage() != null ? shown.getMessage() : shown.getClass().getSimpleName();
+	}
+
+	/** Swing thread: a plan's news shows only while its fight is the one shown. */
+	private static void shown(FightSection view, Fights.Fight fight, Runnable action)
+	{
+		if (view.getFight() != null && view.getFight().getKey().equals(fight.getKey()))
+		{
+			action.run();
+		}
 	}
 
 	/** Swing thread, later, while that plan is the latest. */
@@ -472,23 +512,30 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 
 	/**
 	 * Client thread, once the data and ownership rules have loaded: levels, and Best Gear Setup's items and settings
-	 * while hosted, else this plugin's own.
+	 * while hosted, else this plugin's own. Throws IllegalArgumentException, with the message to show, for a budget
+	 * that isn't an amount.
 	 */
 	Account account(Game game)
 	{
 		Levels levels = levels();
-		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
+		BgsBridge hosting = bridge;
+		BgsBridge.Shared shared = hosting == null ? null : hosting.getAccount();
 		Account.AccountBuilder account = Account.builder().levels(levels != null ? levels : Levels.maxed())
 			.levelsKnown(levels != null);
 		if (shared != null)
 		{
 			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(shared.getOwned()));
+				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned())));
 		}
 		else
 		{
-			account.mode(config.mode()).budget(Math.max(0, Budget.parse(config.budget())))
-				.owned(ownedItems.capture(config.mode()));
+			long budget = Budget.parse(config.budget());
+			if (budget < 0 && config.mode() == SearchMode.BUDGET)
+			{
+				throw new IllegalArgumentException("the budget \"" + config.budget() + "\" isn't an amount such as 50m");
+			}
+			account.mode(config.mode()).budget(Math.max(0, budget)).owned(ownedItems.capture(config.mode()))
+				.bankKnown(ownedItems.isBankKnown());
 			String locks = setting("locks");
 			account.locks(Lock.parse(locks == null ? "" : locks));
 			Set<Integer> excluded = new HashSet<>();
@@ -512,15 +559,33 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			.spells(SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced)).prices(prices(game)).build();
 	}
 
-	/** Client thread: each catalogue item's Grand Exchange price, with untradeables priced by their parts. */
+	/**
+	 * Client thread: each catalogue item's Grand Exchange price, with untradeables priced by their parts; read again
+	 * after a few minutes, and the same map kept while they are unchanged, so kept searches still match it.
+	 */
 	private Map<Integer, Long> prices(Game game)
 	{
-		Map<Integer, Long> prices = new HashMap<>();
-		for (Gear item : game == null ? Collections.<Gear>emptyList() : game.allItems())
+		if (game == null)
 		{
-			prices.computeIfAbsent(item.getId(), id -> ItemCosts.price(item, itemManager::getItemPrice,
+			return Collections.emptyMap();
+		}
+		long now = System.currentTimeMillis();
+		if (prices != null && game == pricedGame && now - pricedAt < PRICES_MILLIS)
+		{
+			return prices;
+		}
+		Map<Integer, Long> read = new HashMap<>();
+		for (Gear item : game.allItems())
+		{
+			read.computeIfAbsent(item.getId(), id -> ItemCosts.price(item, itemManager::getItemPrice,
 				i -> itemManager.getItemComposition(i).isTradeable()));
 		}
+		if (!read.equals(prices) || game != pricedGame)
+		{
+			prices = Collections.unmodifiableMap(read);
+		}
+		pricedGame = game;
+		pricedAt = now;
 		return prices;
 	}
 

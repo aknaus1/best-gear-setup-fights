@@ -13,12 +13,12 @@ public class FightChoicesTest
 	{
 		Map<String, FightChoices> all = new LinkedHashMap<>();
 		all.put("zulrah", FightChoices.NONE.withStyle(1, Style.Type.RANGED).withStyle(2, Style.Type.MAGIC).withMaxSwitches(2, 2)
-			.withMaxSwitches(3, 0));
+			.withMaxSwitches(0, 0));
 		all.put("phosani's nightmare", FightChoices.NONE.withBoss(3));
 		all.put("vet'ion", FightChoices.NONE);
 
 		String text = FightChoices.format(all);
-		assertEquals("zulrah:,,ranged,magic2,0;phosani's nightmare:3", text);
+		assertEquals("zulrah:,serpentine=0,magma=ranged,tanzanite=magic2;phosani's nightmare:3", text);
 		Map<String, FightChoices> back = FightChoices.parse(text);
 		all.remove("vet'ion");
 		assertEquals(all, back);
@@ -78,6 +78,38 @@ public class FightChoicesTest
 		}
 	}
 
+	/** A boss fight's choices follow their phases by name, whatever their order; names of nothing are skipped. */
+	@Test
+	public void bossChoicesAreKeptByName()
+	{
+		Map<String, FightChoices> all = FightChoices.parse("zulrah:2,tanzanite=magic2,gone=ranged,serpentine=slash;"
+			+ "not a fight:,serpentine=ranged");
+		assertEquals(Collections.singletonMap("zulrah", FightChoices.NONE.withBoss(2).withStyle(2, Style.Type.MAGIC)
+			.withMaxSwitches(2, 2).withStyle(0, Style.Type.SLASH)), all);
+		assertEquals("zulrah:2,serpentine=slash,tanzanite=magic2", FightChoices.format(all));
+		for (Fights.Fight fight : Fights.all())
+		{
+			List<String> targets = FightChoices.targetKeys(fight);
+			assertEquals(fight.getKey(), targets.size(), new HashSet<>(targets).size());
+		}
+		Fights.Target husk = Fights.get("the nightmare").getGroups().get(0).getTargets().get(1);
+		Fights.Fight twice = new Fights.Fight("twice", "Twice", null, Collections.singletonList(new Fights.Group("Twice",
+			Arrays.asList(husk, husk, husk))));
+		assertEquals(Arrays.asList("husk", "husk~2", "husk~3"), FightChoices.targetKeys(twice));
+	}
+
+	/** Choices saved by position before are read so once and saved by name, so a later reorder can't move them. */
+	@Test
+	public void positionalBossChoicesAreSavedByName()
+	{
+		Map<String, FightChoices> all = FightChoices.parse("zulrah:1,,ranged,magic2;kalphite queen:,melee3");
+		assertEquals(FightChoices.NONE.withBoss(1).withStyle(1, Style.Type.RANGED).withStyle(2, Style.Type.MAGIC)
+			.withMaxSwitches(2, 2), all.get("zulrah"));
+		String text = FightChoices.format(all);
+		assertEquals("zulrah:1,magma=ranged,tanzanite=magic2;kalphite queen:,crawling=3", text);
+		assertEquals(all, FightChoices.parse(text));
+	}
+
 	/** Raid choices saved by position before can't follow their rooms, so they're dropped; boss fights' are kept. */
 	@Test
 	public void positionalRaidChoicesAreDropped()
@@ -94,15 +126,17 @@ public class FightChoicesTest
 	@Test
 	public void tabsRoundTripAndOldMeleeIsAuto()
 	{
-		FightChoices tabs = FightChoices.NONE;
+		StringJoiner names = new StringJoiner(",");
 		for (Style.Type type : Style.Type.values())
 		{
-			tabs = tabs.withStyle(type.ordinal(), type);
+			Map<String, FightChoices> all = Collections.singletonMap("zulrah", FightChoices.NONE.withStyle(1, type));
+			names.add(FightChoices.format(all).replace("zulrah:,magma=", ""));
+			assertEquals(all, FightChoices.parse(FightChoices.format(all)));
 		}
-		Map<String, FightChoices> all = Collections.singletonMap("zulrah", tabs);
-		assertEquals("zulrah:,stab,slash,crush,ranged,magic,atlatl", FightChoices.format(all));
-		assertEquals(all, FightChoices.parse(FightChoices.format(all)));
+		assertEquals("stab,slash,crush,ranged,magic,atlatl", names.toString());
 		assertEquals(FightChoices.NONE.withMaxSwitches(1, 2), FightChoices.parse("zulrah:,melee,melee2").get("zulrah"));
+		assertEquals(FightChoices.NONE.withMaxSwitches(1, 2), FightChoices.parse("zulrah:,magma=melee2,tanzanite=melee")
+			.get("zulrah"));
 		assertNull(FightChoices.parse("theatre of blood:|maiden.maiden=melee").get("theatre of blood"));
 	}
 

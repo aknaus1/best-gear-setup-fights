@@ -30,10 +30,19 @@ public final class Fights
 		List<Group> groups;
 		/** The raid scaling its targets get (cox, toa or tob); null for a boss fight. */
 		String raid;
+		/** Fought only on a Slayer task, so the slayer helmet always counts. */
+		boolean task;
+		/** In the Wilderness, where the Wilderness items risked setting applies. */
+		boolean wilderness;
 
 		public Fight(String key, String name, String note, List<Group> groups)
 		{
 			this(key, name, note, groups, null);
+		}
+
+		public Fight(String key, String name, String note, List<Group> groups, String raid)
+		{
+			this(key, name, note, groups, raid, false, false);
 		}
 
 		/** Whether the fight's work depends on the party size. */
@@ -252,7 +261,8 @@ public final class Fights
 				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases"))));
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
-				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null));
+				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null,
+				body.has("task") && body.get("task").getAsBoolean(), body.has("wilderness") && body.get("wilderness").getAsBoolean()));
 		}
 		return fights;
 	}

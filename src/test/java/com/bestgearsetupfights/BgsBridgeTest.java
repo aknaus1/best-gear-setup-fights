@@ -6,12 +6,15 @@ import static org.mockito.Mockito.*;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Skill;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
@@ -35,6 +38,9 @@ public class BgsBridgeTest
 	private FightsPlugin plugin;
 	/** Best Gear Setup's part: its Version picker has an offered entry picked, as it is by default. */
 	private boolean picks = true;
+	/** The plugin's own Mode and Budget settings. */
+	private SearchMode mode = SearchMode.OWNED_ONLY;
+	private String budget = "10m";
 
 	@Before
 	public void start() throws Exception
@@ -87,6 +93,17 @@ public class BgsBridgeTest
 		};
 		plugin.config = new FightsConfig()
 		{
+			@Override
+			public SearchMode mode()
+			{
+				return mode;
+			}
+
+			@Override
+			public String budget()
+			{
+				return budget;
+			}
 		};
 		plugin.gson = RuneLiteAPI.GSON;
 		plugin.ownedItems = new OwnedItems(plugin.configManager, plugin.itemManager);
@@ -219,12 +236,73 @@ public class BgsBridgeTest
 		assertEquals(50_000_000L, account.getBudget());
 		assertEquals(4151, account.getLocks().get(Slot.WEAPON).getItemId());
 		assertEquals(Set.of(11802), account.getExcluded());
-		assertEquals(Long.valueOf(Long.MAX_VALUE), account.getOwned().getQuantities().get(12954));
+		assertTrue(account.isBankKnown());
+		assertEquals("owned or not", Long.valueOf(1), account.getOwned().getQuantities().get(12954));
 		assertTrue(account.getOwned().getIds().contains(4151));
 		assertFalse("logged out with nothing remembered", account.isLevelsKnown());
 
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
+	}
+
+	@Test
+	public void aSnapshotChangingNothingASearchReadsPlansNothingAgain() throws Exception
+	{
+		host();
+		planned();
+		receive("bestgearsetupfights", "account", "version", 1, "owned", Map.of(4151, 2L, 385, 20L, 995, 1_000L), "mode",
+			"UNLIMITED", "budget", 1L, "locks", "", "excluded", List.of(), "target", "Zulrah (Serpentine)");
+		flush();
+		assertEquals("food and coins", 1, plans.size());
+		receive("bestgearsetupfights", "account", "version", 1, "owned", Map.of(4151, 1L, 11802, 1L), "mode", "UNLIMITED",
+			"budget", 1L, "locks", "", "excluded", List.of(), "target", "Zulrah (Serpentine)");
+		flush();
+		assertEquals("a godsword", 2, plans.size());
+	}
+
+	@Test
+	public void levelsAreTheLiveOnesSavedTheSavedOnesLoggedOutElse99s() throws Exception
+	{
+		Account none = plugin.account(null);
+		assertFalse(none.isLevelsKnown());
+		assertFalse("no bank read for the profile", none.isBankKnown());
+		assertEquals(Levels.maxed(), none.getLevels());
+
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "levels")).thenReturn("60,70,65,75,80,77,85,90");
+		assertEquals(new Levels(60, 70, 65, 75, 80, 77, 85, 90), plugin.account(null).getLevels());
+
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getRealSkillLevel(any(Skill.class))).thenAnswer(a -> 50 + a.<Skill>getArgument(0).ordinal());
+		Account live = plugin.account(null);
+		assertTrue(live.isLevelsKnown());
+		assertEquals(50 + Skill.SLAYER.ordinal(), live.getLevels().getSlayer());
+		assertEquals(50 + Skill.ATTACK.ordinal(), live.getLevels().getAttack());
+		verify(plugin.configManager).setRSProfileConfiguration(eq(FightsConfig.GROUP), eq("levels"),
+			eq(live.getLevels().getAttack() + "," + live.getLevels().getStrength() + "," + live.getLevels().getDefence() + ","
+				+ live.getLevels().getRanged() + "," + live.getLevels().getMagic() + "," + live.getLevels().getPrayer() + ","
+				+ live.getLevels().getHitpoints() + "," + live.getLevels().getSlayer()));
+	}
+
+	@Test
+	public void anUnreadableBudgetFailsThePlanAndAFailureAlwaysSaysWhat() throws Exception
+	{
+		mode = SearchMode.BUDGET;
+		budget = "abc";
+		try
+		{
+			plugin.account(null);
+			fail("planned with no budget");
+		}
+		catch (IllegalArgumentException e)
+		{
+			assertEquals("the budget \"abc\" isn't an amount such as 50m", e.getMessage());
+		}
+		mode = SearchMode.OWNED_ONLY;
+		assertEquals("a budget only Owned + budget reads", 0, plugin.account(null).getBudget());
+
+		assertEquals("StackOverflowError", FightsPlugin.reason(new ExecutionException(new StackOverflowError())));
+		assertEquals("IllegalStateException", FightsPlugin.reason(new IllegalStateException()));
+		assertEquals("no data", FightsPlugin.reason(new IllegalStateException("no data")));
 	}
 
 	@Test
@@ -326,7 +404,7 @@ public class BgsBridgeTest
 			Collections.emptyList(), Collections.emptyList(), 100, Collections.emptyList(), Collections.emptyList());
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
 			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
-		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, Account.builder().build()));
+		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build()));
 		// Left for a single version, nothing is laid out or planned; picked again, both are.
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", false);
 		assertFalse(plugin.bridge.isSelected());

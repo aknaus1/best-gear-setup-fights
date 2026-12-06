@@ -97,6 +97,18 @@ final class Panels
 			}
 
 			@Override
+			public boolean onTask()
+			{
+				return Boolean.parseBoolean(saved.getOrDefault("onTask", String.valueOf(FightsConfig.super.onTask())));
+			}
+
+			@Override
+			public int wildernessItems()
+			{
+				return saved.containsKey("wildernessItems") ? Integer.parseInt(saved.get("wildernessItems")) : FightsConfig.super.wildernessItems();
+			}
+
+			@Override
 			public String fight()
 			{
 				return saved.getOrDefault("fight", FightsConfig.super.fight());
@@ -262,12 +274,18 @@ final class Panels
 				}
 
 				@Override
-				public void failed(Exception e)
+				public void failed(Throwable e)
 				{
 					done.completeExceptionally(e);
 				}
 			});
 		return done.get(10, TimeUnit.MINUTES);
+	}
+
+	/** The job a result shown in the panel was planned with. */
+	static FightSearch.Job job(Account account)
+	{
+		return FightSearch.Job.builder().account(account).build();
 	}
 
 	static FightSearch search()

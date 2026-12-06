@@ -5,6 +5,7 @@ import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.calc.EngineAccess;
 import com.bestgearsetupfights.calc.Outfit;
+import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
@@ -83,6 +84,8 @@ public class FightSection extends JPanel
 	@Getter
 	private transient FightPlanner.Result result;
 	private transient Account account;
+	/** The job the shown plan was made for, or null. */
+	private transient FightSearch.Job job;
 	/** A plan was asked for this fight, so a change to its settings plans it again. */
 	private boolean active;
 	@Getter
@@ -126,6 +129,7 @@ public class FightSection extends JPanel
 			result = null;
 			view = null;
 			account = null;
+			job = null;
 			active = false;
 			searching = null;
 			status = "";
@@ -177,6 +181,7 @@ public class FightSection extends JPanel
 		result = null;
 		view = null;
 		account = null;
+		job = null;
 		active = false;
 		searching = null;
 		status = "";
@@ -220,13 +225,15 @@ public class FightSection extends JPanel
 		status("The plan failed: " + message, -1, true);
 	}
 
-	public void showResult(FightPlanner.Result planned, Account plannedFor)
+	public void showResult(FightPlanner.Result planned, FightSearch.Job plannedWith)
 	{
 		if (fight == null || !planned.getFight().getKey().equals(fight.getKey()))
 		{
 			return;
 		}
+		Account plannedFor = plannedWith.getAccount();
 		result = planned;
+		job = plannedWith;
 		account = plannedFor;
 		view = null;
 		for (FightPlanner.Row row : FightResult.rows(planned))
@@ -304,10 +311,11 @@ public class FightSection extends JPanel
 			body.add(heading);
 		}
 		body.add(statusRow);
-		if (result != null && !result.getNotes().isEmpty())
+		List<String> warned = warnings();
+		if (!warned.isEmpty())
 		{
 			// As Best Gear Setup warns of what a search assumed.
-			JLabel warnings = Sidebar.small(Sidebar.html(lines(result.getNotes()), TEXT_WIDTH), Theme.color("warning"));
+			JLabel warnings = Sidebar.small(Sidebar.html(lines(warned), TEXT_WIDTH), Theme.color("warning"));
 			warnings.setName("fightWarnings");
 			Controls.ownColours(warnings);
 			body.add(Sidebar.left(warnings));
@@ -352,6 +360,52 @@ public class FightSection extends JPanel
 		}
 		body.add(content);
 		turn();
+	}
+
+	/** The plan's notes, and that this plugin's own items lack a bank that was never opened. */
+	private List<String> warnings()
+	{
+		List<String> warned = new ArrayList<>();
+		if (result != null)
+		{
+			warned.addAll(result.getNotes());
+			SearchMode mode = account.getMode();
+			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
+			{
+				warned.add("Open your bank once so plans can use what's in it.");
+			}
+		}
+		return warned;
+	}
+
+	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut 8), at least 1. */
+	public static int party(Fights.Fight fight, int size)
+	{
+		return Math.max(1, Math.min("tob".equals(fight.getRaid()) ? 5 : "toa".equals(fight.getRaid()) ? 8 : 100, size));
+	}
+
+	/** Targets nothing the plan may use damages, in its rooms too. */
+	private static long undamaged(FightPlanner.Result plan)
+	{
+		return plan.getRows().stream().filter(r -> !Double.isFinite(r.getSeconds())).count()
+			+ plan.getGroups().stream().mapToLong(FightSection::undamaged).sum();
+	}
+
+	/** A tick box saved as one of this plugin's settings, which plans again. */
+	private JPanel tick(String key, String text, boolean value, String tip)
+	{
+		JCheckBox box = new JCheckBox(text, value);
+		box.setName(key);
+		Controls.checkBox(box);
+		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setForeground(Color.WHITE);
+		box.setOpaque(false);
+		box.setFocusable(false);
+		box.setToolTipText(tip);
+		box.addActionListener(e -> actions.save(key, String.valueOf(box.isSelected())));
+		JPanel row = Sidebar.left(box);
+		row.setOpaque(false);
+		return row;
 	}
 
 	private static String lines(List<String> lines)
@@ -451,6 +505,17 @@ public class FightSection extends JPanel
 		into.add(hosted && !raid && fight.isPartySized() ? pair(max, Sidebar.captioned("Party size",
 			Sidebar.spinner("partySize", 1, 100, config.partySize(), v -> actions.save("partySize", String.valueOf(v))),
 			"Players in the fight, which scales with them")) : max);
+		// A boss fought only on a task always has the task bonus.
+		if (!raid && !fight.isTask())
+		{
+			into.add(tick("onTask", "On a Slayer task", config.onTask(), "Plan with the slayer helmet's task bonus"));
+		}
+		if (fight.isWilderness())
+		{
+			into.add(Sidebar.captioned("Wilderness items risked", Sidebar.spinner("wildernessItems", 0, 28, config.wildernessItems(),
+				v -> actions.save("wildernessItems", String.valueOf(v))),
+				"Most items worth 1m or more the plan may take; 0 for no limit"));
+		}
 		into.add(Sidebar.spacer(4));
 		Outfit worn = result == null ? null : result.getWorn();
 		FightPlanner.Row against = null;
@@ -463,11 +528,24 @@ public class FightSection extends JPanel
 		}
 		if (against == null || view == null)
 		{
+			SearchMode mode = account == null ? SearchMode.UNLIMITED : account.getMode();
 			into.add(Sidebar.note(result == null ? "The gear to wear and carry shows here once the " + (raid ? "raid" : "fight")
-				+ " is planned." : "Nothing the plan may use damages its targets."));
+				+ " is planned." : raid && result.getGroups().isEmpty() ? "Every room is left out: put one in the plan to plan the raid."
+				: "Nothing the plan may use damages its targets." + (mode == SearchMode.UNLIMITED ? ""
+				: " Its Mode (" + mode + ") limits the items: try another" + (mode == SearchMode.INVENTORY_ONLY || account.isShared()
+				? "." : ", or open your bank so its gear counts."))));
 			return;
 		}
-		pageLines.add((raid ? "Whole raid: " : "Per kill: ") + time(result.getTotalSeconds()));
+		long undamaged = undamaged(result);
+		pageLines.add((raid ? "Whole raid: " : "Per kill: ") + time(result.getTotalSeconds())
+			+ (undamaged > 0 ? ", leaving out " + undamaged + " target" + (undamaged > 1 ? "s" : "") + " nothing damages" : ""));
+		if (job != null)
+		{
+			SearchMode mode = account.getMode();
+			pageLines.add("Mode: " + mode + (fight.isTask() || job.isOnTask() ? "; on a Slayer task" : "")
+				+ ". Assumes the strongest prayers your levels allow" + (job.isUnlockedPrayers() ? "" : " without unlocks")
+				+ " and the best potions" + (mode.isHeldOnly() ? " you have." : "."));
+		}
 		pageLines.add("Switch slots: " + result.getSlots() + " of " + result.getSlotLimit());
 		pageLines.add("Figures against " + against.getLabel() + ".");
 		EngineAccess engine = against.getSearched().getEngine();
