@@ -7,8 +7,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - The phases of a fight, or the targets of a raid, are pages of one card with arrows to step through them, in place
   of a card each. The first page, Going in, has the gear to wear and carry; each other page shows the whole setup
-  worn there, with the switched items outlined, and its DPS, max hit and accuracy. The card keeps one height
-  whichever page shows, and the page stays when a setting changes the plan.
+  worn there. The card keeps one height whichever page shows, and the page stays when a setting changes the plan.
+- Every page is Best Gear Setup's own result view: its style tabs, equipment, attack style, potions, DPS box, the
+  cost of the fight's gear, the other setups found and Search details. Picking a style tab plans that phase with
+  the style, in place of the Style picker.
+- A phase is no longer switched to a bow or crossbow without ammunition it can fire.
 - With Best Gear Setup, a fight is the first entry of its Version picker for the boss searched ("Full fight" or
   "Full raid"), picked by default. While it is picked the plan shows in place of that plugin's result, a raid
   starting at the room of the boss searched, and its bank layout shows the gear worn going in and everything carried.

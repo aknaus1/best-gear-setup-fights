@@ -129,7 +129,7 @@ final class FightResult extends ResultView
 			{
 				for (Setup s : list)
 				{
-					found = found == null && s.getLoadout().equals(worn) ? s : found;
+					found = found == null && same(s.getLoadout(), worn) ? s : found;
 				}
 				list.remove(found);
 				list.add(0, planned(engine, row, found, spec));
@@ -140,6 +140,20 @@ final class FightResult extends ResultView
 			}
 		}
 		return byType;
+	}
+
+	/** Whether the plan's setup is the search's: ammunition left in the slot of a weapon that fires none doesn't count. */
+	private static boolean same(Outfit found, Outfit worn)
+	{
+		Gear weapon = worn.getWeapon();
+		for (Slot slot : Slot.values())
+		{
+			if (found.get(slot) != worn.get(slot) && (slot != Slot.AMMO || weapon != null && Weapons.firesAmmoSlot(weapon)))
+			{
+				return false;
+			}
+		}
+		return found.getStyle() == worn.getStyle() && found.getSpell() == worn.getSpell() && found.getLoadedAmmo() == worn.getLoadedAmmo();
 	}
 
 	private static Setup planned(EngineAccess engine, FightPlanner.Row row, Setup found, FightPlanner.SpecUse spec)

@@ -20,28 +20,30 @@ a style, Max switches or Switch slots plans again straight away from the searche
 A plan is one card of pages, stepped through with the arrows beside the page's name. The card keeps one height
 whichever page shows.
 
-- **Going in**, the first page: the total time per kill and the switch slots used, the gear to wear in the game's
-  equipment layout (hover an item for its name), and under **Carry** the switch items and any special attack
-  weapon to bring.
-- **A page per phase:** the phase's DPS, max hit and accuracy, and the whole setup worn in that phase, with the
-  items switched to outlined, or "As worn going in". Below are its **Style** and **Max switches** controls. With
-  Style on Auto, its caption names the style the plan chose. The seconds the phase takes are beside the page number.
-- Under the card: the special attacks planned and notes about the fight.
+Every page is Best Gear Setup's own result view: the style tabs, the equipment, the attack style, potions and
+prayers, the DPS box (click it for max hit, accuracy and the rest), the cost of the fight's gear, worn and carried,
+the other setups found, and a folded **Search details**.
+
+- **Going in**, the first page: the gear to wear, and under **Carried** the switch items and any special attack
+  weapon to bring. Search details has the time per kill and the switch slots used.
+- **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
+  it. The selected style tab is the style planned; pick another tab to plan the phase with that style, and **Auto**
+  to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.
+  Search details names the items switched. The seconds the phase takes are beside the page number.
 
 ## Raids
 
 The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
-- **Going in:** the raid total, the carried items' slots, the gear to wear and one **Carry** list shared by every
-  room, within **Raid switch slots**.
+- **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**.
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
   Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
   the items that differ from the going-in gear outlined.
 - The special attacks planned (at most two spec weapons for the raid).
 
 Each page of a room has the room's tick to include it and the room's own **Max switches**, above the target's
-Style and Max switches. The page stays where you left it when a setting changes the plan.
+Max switches. The page stays where you left it when a setting changes the plan.
 Chambers of Xeric rooms vary per raid, so untick the ones yours doesn't have. Changing into a room's setup
 isn't limited by Max switches; switching within the room is.
 
@@ -58,8 +60,8 @@ isn't limited by Max switches; switching within the room is.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
 - **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
-- **Per phase:** a **Style** (Auto, or one of Best Gear Setup's result tabs the phase can be attacked with: Stab,
-  Slash, Crush, Ranged, Magic or Atlatl) and its own **Max switches**. A picked style is kept through the plan's
+- **Per phase:** a style, picked with the page's style tabs (those the phase can be attacked with: Stab,
+  Slash, Crush, Ranged, Magic or Atlatl), and its own **Max switches**. A picked style is kept through the plan's
   switches, or noted and planned on Auto when nothing fits; a picked melee type or Atlatl gets a search of its own.
   These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
   their room or target by name.
