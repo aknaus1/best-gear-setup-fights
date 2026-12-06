@@ -238,6 +238,7 @@ public class BgsBridgeTest
 		assertEquals(Set.of(11802), account.getExcluded());
 		assertTrue(account.isBankKnown());
 		assertEquals("owned or not", Long.valueOf(1), account.getOwned().getQuantities().get(12954));
+		assertEquals("as held, for what a plan shows", Long.valueOf(Long.MAX_VALUE), account.getHeld().getQuantities().get(12954));
 		assertTrue(account.getOwned().getIds().contains(4151));
 		assertFalse("logged out with nothing remembered", account.isLevelsKnown());
 

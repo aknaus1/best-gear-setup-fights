@@ -525,7 +525,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		if (shared != null)
 		{
 			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned())));
+				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned())))
+				.held(OwnedItems.Snapshot.of(shared.getOwned()));
 		}
 		else
 		{

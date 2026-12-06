@@ -27,6 +27,17 @@ public class Account
 	Set<Integer> excluded = Collections.emptySet();
 	@Builder.Default
 	OwnedItems.Snapshot owned = OwnedItems.Snapshot.EMPTY;
+	/**
+	 * Everything held with its stack sizes, where known (Best Gear Setup's snapshot), for what a plan shows: food,
+	 * restores and how much ammunition. Null when only what a search reads was kept.
+	 */
+	OwnedItems.Snapshot held;
+
+	/** What is held for showing a plan: everything where known, else what a search reads. */
+	public OwnedItems.Snapshot getHeld()
+	{
+		return held != null ? held : owned;
+	}
 	/** GP per item id, {@code ItemCosts.UNKNOWN} when it has no price. */
 	@Builder.Default
 	Map<Integer, Long> prices = Collections.emptyMap();

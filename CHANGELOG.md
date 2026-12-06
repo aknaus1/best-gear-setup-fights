@@ -12,9 +12,6 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   cost of the fight's gear, the other setups found and Search details. Picking a style tab plans that phase with
   the style, in place of the Style picker.
 - A phase is no longer switched to a bow or crossbow without ammunition it can fire.
-- **On a Slayer task** and **Wilderness items risked** are on the plan's Going in page, for the fights they apply
-  to; the plan's mode and assumptions are among that page's Search details, and an unread bank is warned of over
-  the plan.
 - With Best Gear Setup, a fight is the first entry of its Version picker for the boss searched ("Full fight" or
   "Full raid"), picked by default. While it is picked the plan shows in place of that plugin's result, a raid
   starting at the room of the boss searched, and its bank layout shows the gear worn going in and everything carried.
@@ -45,7 +42,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   shows the limit the plan was made with.
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.
 - Only gear and boosting potions count as the account's items: food, coins, ammunition counts and loot neither start
-  a search again nor rewrite the saved items, standalone or inside Best Gear Setup.
+  a search again nor rewrite the saved items, standalone or inside Best Gear Setup. Inside Best Gear Setup a plan's
+  supplies and cost still read everything it tracks.
 - New settings: **On a Slayer task** (Alchemical Hydra, Araxxor and the Abyssal Sire always plan on task),
   **Ancient Magicks** and **Arceuus spells**, **Unlocked prayers**, and **Wilderness items risked** for Vet'ion and
   Calvar'ion.
@@ -55,13 +53,13 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   room's spellbook); a pick the finished raid can't use is planned on Auto with a note saying why.
 - A budget that isn't an amount fails the plan with a message instead of planning with 0; prices are read at most
   every few minutes; a plan that crashes says so instead of staying on "Searching...".
-- A setting changed in RuneLite's configuration panel plans the shown fight again, and another fight planned before
-  the change is planned again when it is picked rather than shown out of date.
-- A plan says which mode it used and what it assumed (Slayer task, prayers, potions), says to open the bank when it
-  has never been read, and says when nothing damages the fight, when some targets are left out of the total, or when
-  every room of a raid is unticked, instead of a 0.0s total.
-- The panel has an **On a Slayer task** tick for bosses not only fought on task and **Wilderness items risked** for
-  Wilderness bosses; Party size stays within a raid's limit (Theatre of Blood 5, Tombs of Amascut 8).
+- A setting changed in RuneLite's configuration panel plans the shown fight again.
+- A plan says which mode it used and what it assumed (Slayer task, prayers, potions) in its Search details, says to
+  open the bank when it has never been read, and says when nothing damages the fight, when some targets are left out
+  of the total, or when every room of a raid is left out.
+- The plan's Going in page has an **On a Slayer task** tick for bosses not only fought on task and **Wilderness
+  items risked** for Wilderness bosses; a plan's party stays within a raid's limit (Theatre of Blood 5, Tombs of
+  Amascut 8).
 - The status line shows only the shown fight's progress and errors.
 - CI estimates the comment-free source size against the Plugin Hub's cap.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the

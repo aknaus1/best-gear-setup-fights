@@ -218,10 +218,15 @@ public class BgsBridge
 		{
 			// Compared as a search sees them, so a stack that changes nothing it reads (food, coins) plans nothing again.
 			Shared shared = parse(data);
-			if (shared != null && !seen(shared).equals(account == null ? null : seen(account)))
+			Shared last = account;
+			if (shared != null)
 			{
+				// Kept either way: the next plan shows the food and stacks held now.
 				account = shared;
-				onAccount.run();
+				if (!seen(shared).equals(last == null ? null : seen(last)))
+				{
+					onAccount.run();
+				}
 			}
 		}
 	}

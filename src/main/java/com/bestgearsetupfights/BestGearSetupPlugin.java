@@ -100,7 +100,7 @@ public class BestGearSetupPlugin
 
 	public List<Supplies.Supply> tripSupplies(Setup setup, SearchResults results, List<Potion> potions)
 	{
-		Set<Integer> owned = account.getOwned().getIds();
+		Set<Integer> owned = account.getHeld().getIds();
 		return Supplies.plan(setup, results, potions, getKillsPerTrip(), !"false".equals(host.setting("fillFood")),
 			owned::contains, results.getAntifire(), getExcluded()::contains);
 	}
@@ -243,7 +243,7 @@ public class BestGearSetupPlugin
 
 	public boolean owns(Gear item)
 	{
-		Set<Integer> owned = account.getOwned().getIds();
+		Set<Integer> owned = account.getHeld().getIds();
 		return owned.contains(item.getId()) || item.getOwnershipVariants().stream().anyMatch(owned::contains);
 	}
 
@@ -259,7 +259,7 @@ public class BestGearSetupPlugin
 
 	public long heldQuantity(Gear item)
 	{
-		Map<Integer, Long> quantities = account.getOwned().getQuantities();
+		Map<Integer, Long> quantities = account.getHeld().getQuantities();
 		long held = quantities.getOrDefault(item.getId(), 0L);
 		for (int variant : item.getOwnershipVariants())
 		{
