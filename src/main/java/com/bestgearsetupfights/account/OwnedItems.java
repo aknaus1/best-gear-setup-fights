@@ -137,6 +137,49 @@ public class OwnedItems
 		return ownedBefore != owned || carriedBefore != carried;
 	}
 
+	/** A stack count that means "as many as needed", as Best Gear Setup's result view reads it. */
+	public static final long UNLIMITED = Long.MAX_VALUE;
+	/** Where an item is held, in the order a result names the places. */
+	private static final Map<Integer, String> PLACES = placeNames();
+
+	private static Map<Integer, String> placeNames()
+	{
+		Map<Integer, String> names = new LinkedHashMap<>();
+		names.put(InventoryID.WORN, "Equipment");
+		names.put(InventoryID.INV, "Inventory");
+		names.put(InventoryID.BANK, "Bank");
+		names.put(InventoryID.LOOTING_BAG, "Looting bag");
+		return names;
+	}
+
+	/** Items are never marked as owned by hand here; that is Best Gear Setup's. */
+	public boolean isManual(int itemId)
+	{
+		return false;
+	}
+
+	/** Whether the item, or one of these variants of it, is worn now. */
+	public synchronized boolean isWorn(int itemId, Collection<Integer> variants)
+	{
+		Map<Integer, Long> worn = containers.getOrDefault(InventoryID.WORN, Collections.emptyMap());
+		return worn.containsKey(itemId) || variants.stream().anyMatch(worn::containsKey);
+	}
+
+	/** The places the item, or one of these variants of it, is held. */
+	public synchronized Set<String> locations(int itemId, Collection<Integer> variants)
+	{
+		Set<String> out = new LinkedHashSet<>();
+		PLACES.forEach((container, name) ->
+		{
+			Map<Integer, Long> held = containers.getOrDefault(container, Collections.emptyMap());
+			if (held.containsKey(itemId) || variants.stream().anyMatch(held::containsKey))
+			{
+				out.add(name);
+			}
+		});
+		return out;
+	}
+
 	/** What a plan of this mode may use: the carried containers alone for Inventory + equipped only. */
 	public Snapshot capture(SearchMode mode)
 	{

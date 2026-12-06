@@ -141,20 +141,20 @@ public class PanelLayoutTest
 			view.setFight(zulrah, -1);
 			assertEquals("Going in", text(view, "pageTitle"));
 			assertNotNull(named(view, "fightMax"));
-			assertNull(named(view, "style0"));
+			assertNull(named(view, "max0"));
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pagePrev")).doClick();
 			assertEquals("Going in", text(view, "pageTitle"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
 			assertNull(named(view, "fightMax"));
-			assertNotNull(named(view, "style0"));
-			assertNull(named(view, "style1"));
+			assertNotNull(named(view, "max0"));
+			assertNull(named(view, "max1"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(1).getLabel(), text(view, "pageTitle"));
 			assertEquals("3 of " + (phases.size() + 1), text(view, "pagePosition"));
-			assertNull(named(view, "style0"));
-			assertNotNull(named(view, "style1"));
+			assertNull(named(view, "max0"));
+			assertNotNull(named(view, "max1"));
 			assertTrue(named(view, "pagePrev").isEnabled());
 			for (int i = 2; i < phases.size(); i++)
 			{
@@ -288,7 +288,7 @@ public class PanelLayoutTest
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, Account.builder().build());
-			assertNotNull(named(view, "fightSummary"));
+			assertNotNull(named(view, "styleTabs"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
@@ -296,11 +296,11 @@ public class PanelLayoutTest
 	}
 
 	/**
-	 * The gear shown follows the page: the going-in setup first, then each phase's whole worn setup with its figures
-	 * and the items it switches in outlined. The section is as tall on every page.
+	 * Every page is Best Gear Setup's own result view: the going-in setup first with what is carried, then each phase's
+	 * setup under its style tabs, with its switches named. The section is as tall on every page.
 	 */
 	@Test
-	public void theGearFollowsThePageAtOneHeight() throws Exception
+	public void theResultFollowsThePageAtOneHeight() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
@@ -308,9 +308,11 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, Account.builder().build());
 			assertSame(queen, view.getResult());
-			assertNotNull(named(view, "pageGear"));
-			assertNull("nothing is switched in going in", find(view, "switched"));
-			assertNull(named(view, "pageStats"));
+			assertEquals("one style tab for the gear going in", 1, ((Container) named(view, "styleTabs")).getComponentCount());
+			assertNotNull(named(view, "statsToggle"));
+			assertFalse("only Best Gear Setup's own line over the result", String.join("\n", texts(view)).contains("Switch slots: "));
+			openDetails(view);
+			assertTrue(String.join("\n", texts(view)).contains("Switch slots: " + queen.getSlots() + " of "));
 			assertEquals(!queen.getCarried().isEmpty(), named(view, "carried") != null);
 			assertTrue(text(view, "pagePosition").endsWith(FightSection.time(queen.getTotalSeconds())));
 			int height = sameHeight("going in", -1, view, WIDTH);
@@ -322,14 +324,15 @@ public class PanelLayoutTest
 				FightPlanner.Row row = queen.getRows().get(i);
 				view.show(0, i);
 				assertEquals(row.getLabel(), text(view, "pageTitle"));
-				assertNotNull(named(view, "pageStats"));
 				assertNotNull(row.getStats());
-				assertNull(named(view, "fightSummary"));
-				assertEquals(row.getLabel(), row.getSwitchedIn().size(), count(view, "switched"));
-				for (Gear item : row.getSwitchedIn())
-				{
-					assertNotNull(row.getLabel(), named(view, "switched" + item.getSlot()));
-				}
+				assertNotNull(named(view, "styleTabs"));
+				assertNotNull(named(view, "statsToggle"));
+				assertNull(named(view, "carried"));
+				String shown = String.join("\n", texts(view));
+				assertTrue(row.getLabel(), shown.contains("Defence: <b>"));
+				assertTrue(row.getLabel(), shown.contains(row.getSwitchedIn().isEmpty() ? "As worn going in"
+					: row.getSwitchedIn().size() + " of " + row.getMaxSwitches() + " switches: "));
+				assertTrue(row.getLabel(), shown.contains("Cost: "));
 				switching += row.getSwitchedIn().isEmpty() ? 0 : 1;
 				assertTrue(text(view, "pagePosition").endsWith(FightSection.time(row.getSeconds())));
 				assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
@@ -340,6 +343,61 @@ public class PanelLayoutTest
 			}
 			assertTrue("the plan switches for a phase", switching > 0);
 		});
+	}
+
+	/** A style tab clicked on a phase's page is that phase's style, and Auto gives it back to the plan. */
+	@Test
+	public void aStyleTabPicksThePhasesStyle() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		FightSection[] view = new FightSection[1];
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(saved, data);
+			view[0].setFight(Fights.get("kalphite queen"), -1);
+			view[0].plan();
+			view[0].showResult(queen, Account.builder().build());
+			view[0].show(0, 0);
+			assertNull(named(view[0], "auto0"));
+			Container tabs = (Container) named(view[0], "styleTabs");
+			assertTrue("a tab for each style found", tabs.getComponentCount() > 1);
+			click(tabs.getComponent(tabs.getComponentCount() - 1));
+			assertNotNull(view[0].choices().getStyles().get(0));
+			assertEquals("planned again with it", "2", saved.get("plans"));
+			view[0].showResult(queen, Account.builder().build());
+			assertEquals("Auto", ((JLabel) named(view[0], "auto0")).getText());
+			click(named(view[0], "auto0"));
+			assertNull(view[0].choices().getStyles().get(0));
+			assertEquals("3", saved.get("plans"));
+		});
+		SwingUtilities.invokeAndWait(() -> assertNull(named(view[0], "auto0")));
+	}
+
+	/** Unfolds the Search details, which every page then shows. */
+	private static boolean openDetails(Container in)
+	{
+		for (Component c : in.getComponents())
+		{
+			if (c instanceof javax.swing.JButton && "Search details".equals(((javax.swing.JButton) c).getText()))
+			{
+				((javax.swing.JButton) c).doClick();
+				return true;
+			}
+			if (c instanceof Container && c.isVisible() && openDetails((Container) c))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void click(Component c)
+	{
+		java.awt.event.MouseEvent click = new java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0, 1, 1, 1, false);
+		for (java.awt.event.MouseListener listener : c.getMouseListeners())
+		{
+			listener.mouseClicked(click);
+		}
 	}
 
 	/** Nothing shows for a target that isn't a fight, and another fight starts without the last one's plan. */
@@ -360,13 +418,13 @@ public class PanelLayoutTest
 			view.replan();
 			assertEquals("2", saved.get("plans"));
 			view.setFight(Fights.get("kalphite queen"), -1);
-			assertNotNull("the same fight keeps its plan", named(view, "fightSummary"));
+			assertNotNull("the same fight keeps its plan", named(view, "styleTabs"));
 			view.setFight(Fights.get("zulrah"), -1);
-			assertNull(named(view, "fightSummary"));
+			assertNull(named(view, "styleTabs"));
 			view.replan();
 			assertEquals("not planned until asked", "2", saved.get("plans"));
 			view.showResult(queen, Account.builder().build());
-			assertNull("a late plan of another fight", named(view, "fightSummary"));
+			assertNull("a late plan of another fight", named(view, "styleTabs"));
 			view.setFight(null, -1);
 			assertFalse(view.isVisible());
 		});
@@ -385,9 +443,9 @@ public class PanelLayoutTest
 			assertFalse("no status with a plan", named(view, "fightStatus").isVisible());
 			view.showError("x");
 			assertTrue(texts(view).contains("The plan failed: x"));
-			assertNotNull("the plan stays under an error", named(view, "fightSummary"));
+			assertNotNull("the plan stays under an error", named(view, "styleTabs"));
 			view.forget();
-			assertNull("another account's plan is gone", named(view, "fightSummary"));
+			assertNull("another account's plan is gone", named(view, "styleTabs"));
 			view.replan();
 			assertEquals("nor planned again", "1", saved.get("plans"));
 		});
@@ -438,8 +496,8 @@ public class PanelLayoutTest
 			assertNull("not planned until asked", saved.get("plans"));
 			view.plan();
 			view.show(0, 0);
-			((JComboBox<?>) named(view, "style0")).setSelectedIndex(1);
-			assertNotNull(view.choices().getStyles().get(0));
+			((JComboBox<?>) named(view, "max0")).setSelectedIndex(2);
+			assertEquals(Integer.valueOf(1), view.choices().getMaxSwitches().get(0));
 			assertEquals("2", saved.get("plans"));
 			view.show(-1, 0);
 			((JComboBox<?>) named(view, "fightMax")).setSelectedIndex(1);
@@ -477,9 +535,11 @@ public class PanelLayoutTest
 		});
 	}
 
+	/** A label's text, or what a drop-down shows. */
 	private static String text(Container in, String name)
 	{
-		return ((JLabel) named(in, name)).getText();
+		Component c = named(in, name);
+		return c instanceof JComboBox ? String.valueOf(((JComboBox<?>) c).getSelectedItem()) : ((JLabel) c).getText();
 	}
 
 	/** A page of the pager that isn't the one showing; the pager holds them all, to keep its height. */

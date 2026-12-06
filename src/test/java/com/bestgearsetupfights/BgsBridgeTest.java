@@ -91,6 +91,11 @@ public class BgsBridgeTest
 		plugin.gson = RuneLiteAPI.GSON;
 		plugin.ownedItems = new OwnedItems(plugin.configManager, plugin.itemManager);
 		SwingUtilities.invokeAndWait(plugin::startUp);
+		// The game data loads on the search thread and then plans a waiting fight: over before a test counts plans.
+		java.util.concurrent.CountDownLatch loaded = new java.util.concurrent.CountDownLatch(1);
+		plugin.search.submit(loaded::countDown);
+		loaded.await();
+		flush();
 	}
 
 	private void receive(String namespace, String name, Object... keysAndValues) throws Exception
@@ -334,7 +339,7 @@ public class BgsBridgeTest
 		assertEquals("bestgearsetup", last().getNamespace());
 		assertEquals("layout", last().getName());
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
-			"carried", Arrays.asList(22323, 11785)), last().getData());
+			"carried", Arrays.asList(22323, 11785), "supplies", List.of()), last().getData());
 		// Searched again while picked, it is planned again.
 		receive("bestgearsetupfights", "account", snapshot(3));
 		flush();
@@ -353,7 +358,7 @@ public class BgsBridgeTest
 		assertFalse("handed back, it is picked nowhere", plugin.bridge.isSelected());
 		int before = posted.size();
 		plugin.bridge.entry("Full fight");
-		plugin.bridge.layout(List.of(1), List.of());
+		plugin.bridge.layout(List.of(1), List.of(), List.of());
 		assertEquals("neither is said unless hosted", before, posted.size());
 	}
 

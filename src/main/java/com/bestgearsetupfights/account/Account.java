@@ -30,6 +30,12 @@ public class Account
 	/** GP per item id, {@code ItemCosts.UNKNOWN} when it has no price. */
 	@Builder.Default
 	Map<Integer, Long> prices = Collections.emptyMap();
+	/** Lower-case names of the prayers a plan may not assume. */
+	@Builder.Default
+	Set<String> excludedPrayers = Collections.emptySet();
+	/** The spells blocked from, or forced on, a plan's autocasts. */
+	@Builder.Default
+	SpellFilter spells = SpellFilter.NONE;
 	/** Whether owned items, mode, budget, locks and exclusions came from Best Gear Setup. */
 	boolean shared;
 }

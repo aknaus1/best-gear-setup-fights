@@ -1,8 +1,9 @@
 package com.bestgearsetupfights.ui;
 
+import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
-import com.bestgearsetupfights.calc.Dps;
+import com.bestgearsetupfights.calc.EngineAccess;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.Game;
@@ -17,21 +18,22 @@ import javax.swing.border.EmptyBorder;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
 /**
- * A fight's plan as one card that pages through it: first the gear to wear going in and what to carry, then each phase
- * or raid target with its figures, its whole worn setup (the items switched in outlined) and its style and Max
- * switches choices. The card keeps one height whichever page shows. Best Gear Setup shows it in place of its result
- * while the plan is picked in its Version picker; this plugin's own panel shows it under its fight picker. It is built
- * from Best Gear Setup's own controls, so it looks the same in both. Swing thread only.
+ * A fight's plan as pages: first the gear to wear going in and what to carry, then each phase or raid target. A page
+ * is Best Gear Setup's own result view of that target, with its style tabs, equipment, figures, cost and other
+ * setups, under a pager and the Max switches choices; picking a style tab plans the target with that style. The
+ * section keeps one height whichever page shows. Best Gear Setup shows it in place of its result while the plan is
+ * picked in its Version picker; this plugin's own panel shows it under its fight picker. Swing thread only.
  */
 public class FightSection extends JPanel
 {
 	/** What the section asks of the plugin. */
-	public interface Actions
+	public interface Actions extends BestGearSetupPlugin.Host
 	{
 		/** Plan the section's fight with its choices and the saved settings. */
 		void plan();
@@ -45,10 +47,9 @@ public class FightSection extends JPanel
 		}
 	}
 
-	private static final int MAX_WIDTH = 84;
 	private static final int CARRY_COLUMNS = 5;
-	/** The room a page's title has between the arrows where Best Gear Setup shows the section. */
-	private static final int TITLE_WIDTH = 120;
+	/** The width small text wraps at, in the px of Swing's HTML, to fit where Best Gear Setup shows the section. */
+	private static final int TEXT_WIDTH = 150;
 	/** The pager's first page, with the gear worn going in, in place of a room. */
 	private static final int GOING_IN = -1;
 	/** No page was turned to yet, so the pager starts where the fight does. */
@@ -58,6 +59,18 @@ public class FightSection extends JPanel
 	private final transient ItemManager items;
 	private final transient SpriteCache sprites;
 	private final transient Actions actions;
+	private final transient SkillIconManager skillIcons = new SkillIconManager();
+	/** What the result views ask of Best Gear Setup's plugin, answered for the shown plan; null without one. */
+	private transient BestGearSetupPlugin view;
+	private transient List<Page> pages = Collections.emptyList();
+	private JPanel pagerRow;
+	private JPanel content;
+	/** Each page's Search details, which open and close together. */
+	private final transient List<AbstractButton> detailToggles = new ArrayList<>();
+	private final transient List<JComponent> details = new ArrayList<>();
+	private boolean detailsOpen;
+	/** What the page being built says first in its Search details. */
+	private final transient List<String> pageLines = new ArrayList<>();
 	private final JPanel body = new JPanel();
 	/** The room, or {@link #GOING_IN}, and the target in it that the pager shows. */
 	private int pageGroup = UNSET;
@@ -111,6 +124,7 @@ public class FightSection extends JPanel
 		if (shown == null || fight == null || !shown.getKey().equals(fight.getKey()))
 		{
 			result = null;
+			view = null;
 			account = null;
 			active = false;
 			searching = null;
@@ -161,12 +175,19 @@ public class FightSection extends JPanel
 	public void forget()
 	{
 		result = null;
+		view = null;
 		account = null;
 		active = false;
 		searching = null;
 		status = "";
 		percent = -1;
 		render();
+	}
+
+	/** What the bank lays out after the plan's gear, each a count and its item ids; empty without a plan. */
+	public List<List<Integer>> supplies()
+	{
+		return result == null || view == null ? Collections.emptyList() : FightResult.supplies(view, account, result);
 	}
 
 	public void showLoading()
@@ -207,6 +228,13 @@ public class FightSection extends JPanel
 		}
 		result = planned;
 		account = plannedFor;
+		view = null;
+		for (FightPlanner.Row row : FightResult.rows(planned))
+		{
+			view = new BestGearSetupPlugin(row.getSearched().getEngine().getData(), actions);
+			view.setAccount(plannedFor);
+			break;
+		}
 		searching = null;
 		status = "";
 		percent = -1;
@@ -234,6 +262,9 @@ public class FightSection extends JPanel
 	public void render()
 	{
 		body.removeAll();
+		content = null;
+		details.clear();
+		detailToggles.clear();
 		statusText = Sidebar.text(status, ColorScheme.LIGHT_GRAY_COLOR);
 		bar = new JProgressBar(0, 100);
 		bar.setName("fightProgress");
@@ -273,123 +304,200 @@ public class FightSection extends JPanel
 			body.add(heading);
 		}
 		body.add(statusRow);
-		pager(choices);
-		if (result != null)
+		if (result != null && !result.getNotes().isEmpty())
 		{
-			specs(body, result);
-			for (String line : result.getNotes())
+			// As Best Gear Setup warns of what a search assumed.
+			JLabel warnings = Sidebar.small(Sidebar.html(lines(result.getNotes()), TEXT_WIDTH), Theme.color("warning"));
+			warnings.setName("fightWarnings");
+			Controls.ownColours(warnings);
+			body.add(Sidebar.left(warnings));
+			body.add(Sidebar.spacer(4));
+		}
+		pages = pages(choices);
+		pagerRow = Sidebar.clearPanel(new BorderLayout());
+		pagerRow.setName("pager");
+		pagerRow.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(pagerRow);
+		JPanel rule = Sidebar.strut(new JPanel(), 1);
+		rule.setBackground(Theme.color("cardRim"));
+		Controls.ownColours(rule);
+		body.add(rule);
+		body.add(Sidebar.spacer(4));
+
+		// Every page is built, so the section keeps the tallest one's height whichever shows.
+		content = Sidebar.clearPanel(new CardLayout());
+		content.setName("pageContent");
+		content.setAlignmentX(LEFT_ALIGNMENT);
+		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
+		for (int i = 0; i < pages.size(); i++)
+		{
+			Page page = pages.get(i);
+			JPanel column = new JPanel();
+			Sidebar.clearColumn(column);
+			pageLines.clear();
+			if (page.group == GOING_IN)
 			{
-				body.add(Sidebar.left(Sidebar.text(line, ColorScheme.PROGRESS_INPROGRESS_COLOR)));
+				goingIn(column, choices);
+			}
+			else
+			{
+				target(column, page, choices, fallback);
+			}
+			details(column, page.group == GOING_IN ? result : planned(page));
+			// At the top of the room the tallest page takes.
+			JPanel one = Sidebar.clearPanel(new BorderLayout());
+			one.setName("page" + i);
+			one.add(column, BorderLayout.NORTH);
+			content.add(one, one.getName());
+		}
+		body.add(content);
+		turn();
+	}
+
+	private static String lines(List<String> lines)
+	{
+		StringJoiner joined = new StringJoiner("<br>");
+		lines.forEach(line -> joined.add(Sidebar.escape(line)));
+		return joined.toString();
+	}
+
+	/** The page the pager is at: the searched target's room at first, else the going-in gear, then where it was left. */
+	private int at()
+	{
+		int room = pageGroup != UNSET ? pageGroup : focus >= 0 ? focus : GOING_IN;
+		int at = -1;
+		for (int i = 0; i < pages.size(); i++)
+		{
+			if (pages.get(i).group == room && (at < 0 || pages.get(i).target == pageTarget))
+			{
+				at = i;
 			}
 		}
-		if (fight.getNote() != null)
+		return Math.max(0, at);
+	}
+
+	/**
+	 * Show the pager's page: its place and time over a row of the kind Best Gear Setup's Version picker has, with an
+	 * arrow either side of the page's name.
+	 */
+	private void turn()
+	{
+		int at = at();
+		Page page = pages.get(at);
+		pageGroup = page.group;
+		pageTarget = page.target;
+		FightChoices choices = choices();
+		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
+		FightPlanner.Row row = row(page, choices);
+		String time = page.group == GOING_IN ? result == null ? "" : " · " + time(result.getTotalSeconds())
+			: skipped ? " · skipped" : row == null ? "" : " · " + time(row.getSeconds());
+		JLabel position = Controls.caption(at + 1 + " of " + pages.size() + time);
+		position.setName("pagePosition");
+		List<String> titles = new ArrayList<>();
+		pages.forEach(p -> titles.add(p.title));
+		JComboBox<String> title = Sidebar.combo("pageTitle", titles, page.title);
+		title.setSelectedIndex(at);
+		title.setToolTipText(page.title);
+		title.addActionListener(e ->
 		{
-			body.add(Sidebar.note(fight.getNote()));
-		}
+			Page to = pages.get(Math.max(0, title.getSelectedIndex()));
+			// Later, so the drop-down finishes its event before the row it is in is replaced.
+			SwingUtilities.invokeLater(() -> show(to.group, to.target));
+		});
+		JPanel picker = Sidebar.clearPanel(new BorderLayout(4, 2));
+		picker.setBorder(new EmptyBorder(3, 0, 4, 0));
+		picker.add(position, BorderLayout.NORTH);
+		picker.add(arrow("pagePrev", Controls.Chevron.LEFT, at > 0 ? pages.get(at - 1) : null), BorderLayout.WEST);
+		picker.add(title);
+		picker.add(arrow("pageNext", Controls.Chevron.RIGHT, at + 1 < pages.size() ? pages.get(at + 1) : null), BorderLayout.EAST);
+		pagerRow.removeAll();
+		pagerRow.add(picker);
+		((CardLayout) content.getLayout()).show(content, "page" + at);
 	}
 
-	/** A line of figures boxed like Best Gear Setup's DPS: the main one, what it counts, and the rest. */
-	private static JPanel box(String name, String main, String unit, String rest, String tip)
+	/** Small text in the place and colour of Best Gear Setup's line over its result. */
+	private static JPanel statusLine(String html)
 	{
-		JPanel box = Controls.framed(new BorderLayout(4, 0), 2, 3, Theme.color("dpsEdge"));
-		box.setName(name);
-		JLabel figure = new JLabel(main);
-		figure.setFont(FontManager.getRunescapeBoldFont());
-		figure.setForeground(Color.WHITE);
-		box.add(figure, BorderLayout.WEST);
-		JLabel counted = Sidebar.small(unit, ColorScheme.LIGHT_GRAY_COLOR);
-		counted.setMinimumSize(new Dimension(0, 0));
-		box.add(counted);
-		JLabel others = Sidebar.small(rest, ColorScheme.LIGHT_GRAY_COLOR);
-		others.setToolTipText(tip);
-		box.add(others, BorderLayout.EAST);
-		JPanel wrap = Sidebar.left(box);
-		wrap.setOpaque(false);
-		wrap.setBorder(new EmptyBorder(2, 0, 2, 0));
-		return wrap;
-	}
-
-	/** Worn gear in the equipment layout, the items switched in outlined. */
-	private JPanel grid(Outfit worn, Collection<Gear> switched)
-	{
-		JPanel grid = Sidebar.centred(new GearGrid(worn, switched, items, sprites));
-		grid.setName("pageGear");
-		grid.setOpaque(false);
-		grid.setBorder(new EmptyBorder(2, 0, 2, 0));
-		return grid;
-	}
-
-	/** One line under the gear, cut short rather than wrapped so every page keeps its height. */
-	private static JPanel line(String text, Color color)
-	{
-		JLabel label = Sidebar.small(text, color);
-		label.setHorizontalAlignment(SwingConstants.CENTER);
-		label.setMinimumSize(new Dimension(0, 0));
-		label.setToolTipText(text);
+		JLabel label = Sidebar.small(Sidebar.html(html, TEXT_WIDTH), Theme.color("muted"));
+		Controls.ownColours(label);
 		JPanel row = Sidebar.left(label);
 		row.setOpaque(false);
-		row.setBorder(new EmptyBorder(1, 0, 2, 0));
 		return row;
 	}
 
-	/** The first page: the plan's time and switch slots, the gear to wear going in and what to carry. */
+	private String levelsLine()
+	{
+		return account != null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : "";
+	}
+
+	/** Two controls side by side, each under its caption. */
+	private static JPanel pair(JPanel first, JPanel second)
+	{
+		JPanel pair = Sidebar.clearPanel(new GridLayout(1, 2, 4, 0));
+		pair.setAlignmentX(LEFT_ALIGNMENT);
+		pair.add(first);
+		pair.add(second);
+		return pair;
+	}
+
+	/** The first page: the plan's time and switch slots, the gear to wear going in as a result, and what to carry. */
 	private void goingIn(JPanel into, FightChoices choices)
 	{
 		boolean raid = fight.isRaid();
+		JComboBox<String> fightMax = maxCombo("fightMax", config.maxSwitches(), choices.getBoss());
+		fightMax.addActionListener(e -> choose(c -> c.withBoss(picked(fightMax)), true));
+		JPanel max = Sidebar.captioned("Max switches", fightMax,
+			"Max switches for this " + (raid ? "raid" : "fight") + "; Default is the Max switches setting");
+		into.add(hosted && !raid && fight.isPartySized() ? pair(max, Sidebar.captioned("Party size",
+			Sidebar.spinner("partySize", 1, 100, config.partySize(), v -> actions.save("partySize", String.valueOf(v))),
+			"Players in the fight, which scales with them")) : max);
+		into.add(Sidebar.spacer(4));
 		Outfit worn = result == null ? null : result.getWorn();
-		if (result == null)
-		{
-			into.add(Sidebar.note("The gear to wear and carry shows here once the " + (raid ? "raid" : "fight") + " is planned."));
-		}
-		else
-		{
-			into.add(box("fightSummary", time(result.getTotalSeconds()), raid ? "whole raid" : "per kill",
-				result.getSlots() + " of " + result.getSlotLimit() + " slots", "Inventory slots the "
-					+ (raid ? "carried gear takes" : "switches take") + ", of the switch slots allowed"));
-			if (account != null && !account.isLevelsKnown())
-			{
-				into.add(Sidebar.left(Sidebar.text("Levels unknown until you log in, so 99s are assumed.",
-					ColorScheme.PROGRESS_INPROGRESS_COLOR)));
-			}
-		}
+		FightPlanner.Row against = null;
 		if (worn != null)
 		{
-			into.add(grid(worn, Collections.emptyList()));
-			if (worn.getSpell() != null)
+			for (FightPlanner.Row row : FightResult.rows(result))
 			{
-				into.add(line("Autocast " + worn.getSpell(), ColorScheme.LIGHT_GRAY_COLOR));
-			}
-			List<Gear> carried = result.getCarried();
-			if (!carried.isEmpty())
-			{
-				into.add(caption("Carry"));
-				JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
-				strip.setName("carried");
-				strip.setBackground(Theme.color("rowFill"));
-				Controls.ownColours(strip);
-				for (Gear item : carried)
-				{
-					strip.add(icon(item));
-				}
-				for (int i = carried.size(); i % CARRY_COLUMNS != 0; i++)
-				{
-					strip.add(new JLabel());
-				}
-				JPanel wrap = Sidebar.left(strip);
-				wrap.setOpaque(false);
-				wrap.setBorder(new EmptyBorder(1, 0, 3, 0));
-				into.add(wrap);
+				against = against == null || !worn.equals(against.getOutfit()) && worn.equals(row.getOutfit()) ? row : against;
 			}
 		}
-		JComboBox<String> fightMax = maxCombo("fightMax", config.maxSwitches(), choices.getBoss());
-		fightMax.setPreferredSize(new Dimension(MAX_WIDTH, fightMax.getPreferredSize().height));
-		fightMax.addActionListener(e -> choose(c -> c.withBoss(picked(fightMax))));
-		into.add(Sidebar.inline(raid ? "Raid max switches" : "Fight max switches", fightMax,
-			"Max switches for this " + (raid ? "raid" : "fight") + "; Default is the Max switches setting"));
-		if (hosted && !raid && fight.isPartySized())
+		if (against == null || view == null)
 		{
-			into.add(Sidebar.inline("Party size", Sidebar.spinner("partySize", 1, 100, config.partySize(),
-				v -> actions.save("partySize", String.valueOf(v))), "Players in the fight, which scales with them"));
+			into.add(Sidebar.note(result == null ? "The gear to wear and carry shows here once the " + (raid ? "raid" : "fight")
+				+ " is planned." : "Nothing the plan may use damages its targets."));
+			return;
+		}
+		pageLines.add((raid ? "Whole raid: " : "Per kill: ") + time(result.getTotalSeconds()));
+		pageLines.add("Switch slots: " + result.getSlots() + " of " + result.getSlotLimit());
+		pageLines.add("Figures against " + against.getLabel() + ".");
+		EngineAccess engine = against.getSearched().getEngine();
+		into.add(statusLine("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>" + levelsLine()));
+		into.add(Sidebar.spacer(4));
+		into.add(Sidebar.left(new FightResult(FightResult.results(engine,
+			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account),
+			view, items, sprites, skillIcons, null, type ->
+			{
+			}, FightResult.gear(result))));
+		List<Gear> carried = result.getCarried();
+		if (!carried.isEmpty())
+		{
+			into.add(Sidebar.heading("Carried"));
+			JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
+			strip.setName("carried");
+			strip.setBackground(Theme.color("rowFill"));
+			Controls.ownColours(strip);
+			for (Gear item : carried)
+			{
+				strip.add(icon(item));
+			}
+			for (int i = carried.size(); i % CARRY_COLUMNS != 0; i++)
+			{
+				strip.add(new JLabel());
+			}
+			JPanel wrap = Sidebar.left(strip);
+			wrap.setOpaque(false);
+			wrap.setBorder(new EmptyBorder(1, 0, 3, 0));
+			into.add(wrap);
 		}
 	}
 
@@ -407,8 +515,8 @@ public class FightSection extends JPanel
 
 	private List<Page> pages(FightChoices choices)
 	{
-		List<Page> pages = new ArrayList<>();
-		pages.add(new Page(GOING_IN, 0, -1, "Going in"));
+		List<Page> all = new ArrayList<>();
+		all.add(new Page(GOING_IN, 0, -1, "Going in"));
 		int offset = 0;
 		for (int g = 0; g < fight.getGroups().size(); g++)
 		{
@@ -419,12 +527,12 @@ public class FightSection extends JPanel
 			for (int i = 0; i < (skipped ? 1 : targets.size()); i++)
 			{
 				String label = targets.get(i).getLabel();
-				pages.add(new Page(g, i, offset + i, !fight.isRaid() ? label
+				all.add(new Page(g, i, offset + i, !fight.isRaid() ? label
 					: skipped || label.equals(group.getLabel()) ? group.getLabel() : group.getLabel() + " · " + label));
 			}
 			offset += targets.size();
 		}
-		return pages;
+		return all;
 	}
 
 	/** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
@@ -446,105 +554,9 @@ public class FightSection extends JPanel
 	}
 
 	/**
-	 * One card for the going-in gear and each phase or raid target, a page each, with arrows to step through them.
-	 * Every page is built, so the card keeps the tallest one's height whichever shows.
+	 * A phase's or raid target's page: its Max switches, then Best Gear Setup's result view of it, whose style tabs
+	 * pick the style it is planned with.
 	 */
-	private void pager(FightChoices choices)
-	{
-		List<Page> pages = pages(choices);
-		// It starts at the searched target's room, else with the going-in gear, and stays where it was left when the
-		// plan is made again.
-		int room = pageGroup != UNSET ? pageGroup : focus >= 0 ? focus : GOING_IN;
-		int at = -1;
-		for (int i = 0; i < pages.size(); i++)
-		{
-			if (pages.get(i).group == room && (at < 0 || pages.get(i).target == pageTarget))
-			{
-				at = i;
-			}
-		}
-		at = Math.max(0, at);
-		Page page = pages.get(at);
-		pageGroup = page.group;
-		pageTarget = page.target;
-		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
-		FightPlanner.Row row = row(page, choices);
-
-		JPanel card = new JPanel(new BorderLayout())
-		{
-			@Override
-			protected void paintComponent(Graphics g)
-			{
-				super.paintComponent(g);
-				Controls.paintFrame(g, getWidth(), getHeight(), Theme.color("card"), Theme.color("cardRim"));
-			}
-		};
-		card.setName("pager");
-		card.setOpaque(false);
-		card.setAlignmentX(LEFT_ALIGNMENT);
-
-		JLabel title = new JLabel(page.title, SwingConstants.CENTER);
-		title.setName("pageTitle");
-		// The largest font that shows a room with its target's name whole between the arrows.
-		for (Font font : new Font[]{FontManager.getRunescapeBoldFont(), FontManager.getRunescapeFont(), FontManager.getRunescapeSmallFont()})
-		{
-			title.setFont(Controls.plain(font));
-			if (title.getFontMetrics(font).stringWidth(page.title) <= TITLE_WIDTH)
-			{
-				break;
-			}
-		}
-		title.setForeground(Color.WHITE);
-		title.setMinimumSize(new Dimension(0, 0));
-		// The same height in each font, so the header doesn't move with the page.
-		title.setPreferredSize(new Dimension(0, title.getFontMetrics(FontManager.getRunescapeBoldFont()).getHeight()));
-		title.setToolTipText(page.title);
-		String time = page.group == GOING_IN ? result == null ? "" : "  " + time(result.getTotalSeconds())
-			: skipped ? "  skipped" : row == null ? "" : "  " + time(row.getSeconds());
-		JLabel position = Sidebar.small(at + 1 + " of " + pages.size() + time, ColorScheme.LIGHT_GRAY_COLOR);
-		position.setName("pagePosition");
-		position.setHorizontalAlignment(SwingConstants.CENTER);
-		position.setMinimumSize(new Dimension(0, 0));
-		JPanel names = Sidebar.clearPanel(new GridLayout(2, 1, 0, 1));
-		names.add(title);
-		names.add(position);
-		JPanel header = Sidebar.clearPanel(new BorderLayout(4, 0));
-		header.setBorder(new EmptyBorder(4, 4, 3, 4));
-		header.add(arrow("pagePrev", Controls.Chevron.LEFT, at > 0 ? pages.get(at - 1) : null), BorderLayout.WEST);
-		header.add(names);
-		header.add(arrow("pageNext", Controls.Chevron.RIGHT, at + 1 < pages.size() ? pages.get(at + 1) : null), BorderLayout.EAST);
-		card.add(header, BorderLayout.NORTH);
-
-		CardLayout turn = new CardLayout();
-		JPanel content = Sidebar.clearPanel(turn);
-		content.setName("pageContent");
-		content.setBorder(new EmptyBorder(2, 6, 8, 6));
-		card.add(content);
-		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
-		for (int i = 0; i < pages.size(); i++)
-		{
-			JPanel column = new JPanel();
-			Sidebar.clearColumn(column);
-			if (pages.get(i).group == GOING_IN)
-			{
-				goingIn(column, choices);
-			}
-			else
-			{
-				target(column, pages.get(i), choices, fallback);
-			}
-			// At the top of the room the tallest page takes.
-			JPanel one = Sidebar.clearPanel(new BorderLayout());
-			one.setName("page" + i);
-			one.add(column, BorderLayout.NORTH);
-			content.add(one, one.getName());
-		}
-		turn.show(content, "page" + at);
-		body.add(card);
-		body.add(Sidebar.spacer(4));
-	}
-
-	/** A phase's or raid target's page: its figures, its whole worn setup, and its style and Max switches. */
 	private void target(JPanel into, Page page, FightChoices choices, int fallback)
 	{
 		Fights.Group group = fight.getGroups().get(page.group);
@@ -553,7 +565,9 @@ public class FightSection extends JPanel
 		boolean included = !raid || !choices.getExcluded().contains(page.group);
 		FightPlanner.Result planned = included ? planned(page) : null;
 		FightPlanner.Row row = row(page, choices);
+		int index = page.index;
 		int inherited = fallback;
+		JPanel roomRow = null;
 		if (raid)
 		{
 			int g = page.group;
@@ -565,19 +579,14 @@ public class FightSection extends JPanel
 			in.setOpaque(false);
 			in.setFocusable(false);
 			in.setToolTipText("Plan " + group.getLabel() + "; without it, its gear isn't carried");
-			in.addActionListener(e -> choose(c -> c.withIncluded(g, in.isSelected())));
+			in.addActionListener(e -> choose(c -> c.withIncluded(g, in.isSelected()), true));
+			JPanel inRow = Sidebar.left(in);
+			inRow.setOpaque(false);
+			into.add(inRow);
 			Integer own = choices.getGroupMax().get(g);
 			JComboBox<String> roomMax = maxCombo("roomMax" + g, fallback, own);
-			roomMax.setPreferredSize(new Dimension(MAX_WIDTH, roomMax.getPreferredSize().height));
-			roomMax.setToolTipText("Max switches for " + group.getLabel() + "; Default is the raid's");
-			roomMax.addActionListener(e -> choose(c -> c.withGroupMax(g, picked(roomMax))));
-			JPanel top = Sidebar.clearPanel(new BorderLayout(4, 0));
-			top.add(in);
-			top.add(roomMax, BorderLayout.EAST);
-			JPanel topRow = Sidebar.left(top);
-			topRow.setOpaque(false);
-			topRow.setBorder(new EmptyBorder(1, 0, 1, 0));
-			into.add(topRow);
+			roomMax.addActionListener(e -> choose(c -> c.withGroupMax(g, picked(roomMax)), true));
+			roomRow = Sidebar.captioned("Room max switches", roomMax, "Max switches for " + group.getLabel() + "; Default is the raid's");
 			inherited = own != null ? own : fallback;
 		}
 		if (!included)
@@ -585,54 +594,114 @@ public class FightSection extends JPanel
 			into.add(Sidebar.note(group.getLabel() + " is left out, so nothing is carried for it."));
 			return;
 		}
-		boolean damaged = row != null && Double.isFinite(row.getSeconds());
+		JComboBox<String> max = maxCombo("max" + index, inherited, choices.getMaxSwitches().get(index));
+		max.addActionListener(e -> choose(c -> c.withMaxSwitches(index, picked(max)), true));
+		JPanel maxRow = Sidebar.captioned(raid ? "Target max" : "Max switches", max, "Items its gear may change from the going-in gear");
+		into.add(roomRow != null ? pair(roomRow, maxRow) : maxRow);
+		into.add(Sidebar.spacer(4));
+		if (row == null)
+		{
+			return;
+		}
+		Style.Type forced = choices.getStyles().get(index);
+		boolean damaged = Double.isFinite(row.getSeconds()) && row.getSearched() != null && view != null;
 		if (damaged)
 		{
-			Outfit worn = row.getOutfit();
-			Dps dps = row.getStats();
-			String detail = dps.getMaxHitDetail();
-			into.add(box("pageStats", String.format(Locale.ROOT, "%.2f", dps.getPrimaryDps()), "DPS",
-				"max " + (detail != null && detail.length() <= 12 ? detail : String.valueOf(dps.getMaxHit())) + "   "
-					+ Math.round(dps.getAccuracy() * 100) + "%", "Max hit" + (detail != null ? " (" + detail + ")" : "")
-					+ " and accuracy on " + target.getLabel()));
 			// In a raid the room's gear is changed into too; in a fight these are the phase's switches.
 			List<Gear> switched = raid && result.getWorn() != null ? row.changedFrom(result.getWorn()) : row.getSwitchedIn();
-			into.add(grid(worn, switched));
-			into.add(line(switched.isEmpty() ? "As worn going in" : raid ? switched.size() + " changed from going in"
-				: switched.size() + " of " + row.getMaxSwitches() + " switches", switched.isEmpty()
-				? ColorScheme.LIGHT_GRAY_COLOR : Theme.color("accent")));
-			if (worn.getSpell() != null)
+			StringJoiner names = new StringJoiner(", ");
+			switched.forEach(item -> names.add(Game.titleCase(item.getName())));
+			EngineAccess engine = row.getSearched().getEngine();
+			pageLines.add(switched.isEmpty() ? "As worn going in." : (raid ? switched.size() + " changed from going in: "
+				: switched.size() + " of " + row.getMaxSwitches() + " switches: ") + names + ".");
+			into.add(statusLine("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>" + levelsLine()));
+			into.add(Sidebar.spacer(4));
+		}
+		else
+		{
+			JPanel error = Sidebar.left(Sidebar.text("Nothing the plan may use damages it.", ColorScheme.PROGRESS_ERROR_COLOR));
+			error.setOpaque(false);
+			into.add(error);
+		}
+		if (forced != null)
+		{
+			// As Best Gear Setup's row over a swap that is tried on, with its way back.
+			JPanel picked = Sidebar.darkPanel(new BorderLayout(6, 0));
+			picked.setAlignmentX(LEFT_ALIGNMENT);
+			JLabel what = Sidebar.small("Style picked: " + title(forced.name()), Theme.color("accent"));
+			Controls.ownColours(what);
+			JLabel auto = Sidebar.small("Auto", Color.WHITE);
+			auto.setName("auto" + index);
+			auto.setToolTipText("Back to the style the plan picks");
+			Sidebar.onClick(auto, () -> choose(c -> c.withStyle(index, null), true));
+			picked.add(what);
+			picked.add(auto, BorderLayout.EAST);
+			into.add(picked);
+			into.add(Sidebar.spacer(4));
+		}
+		if (damaged)
+		{
+			int place = planned.getRows().indexOf(row);
+			FightPlanner.SpecUse spec = planned.getSpecs().stream().filter(use -> use.getRow() == place).findFirst().orElse(null);
+			// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
+			into.add(Sidebar.left(new FightResult(FightResult.results(row.getSearched().getEngine(),
+				FightResult.setups(row, target, spec), account), view, items, sprites, skillIcons, row.getTab(),
+				type -> choose(c -> c.withStyle(index, type), false), FightResult.gear(result))));
+		}
+	}
+
+	/**
+	 * Under a page's result, the Search details Best Gear Setup folds away: the special attacks planned, the energy
+	 * they are paid from, and the fight's own note.
+	 */
+	private void details(JPanel into, FightPlanner.Result planned)
+	{
+		List<String> lines = new ArrayList<>(pageLines);
+		if (planned != null)
+		{
+			for (FightPlanner.SpecUse spec : planned.getSpecs())
 			{
-				into.add(line("Autocast " + worn.getSpell(), ColorScheme.LIGHT_GRAY_COLOR));
+				lines.add("Special attack: " + spec.getUses() + " x " + spec.getSpecial() + " on "
+					+ planned.getRows().get(spec.getRow()).getLabel() + (spec.isDrain() ? "; its stat drain is counted." : "."));
+			}
+			// Below a full bar, the specials are paid only from what one kill regenerates.
+			if (!planned.getSpecs().isEmpty() && planned.getEnergy() < 100)
+			{
+				lines.add("Special attacks planned from " + Math.round(planned.getEnergy()) + "% energy, what one "
+					+ (planned.getFight().isRaid() ? "room" : "kill") + " regenerates.");
 			}
 		}
-		else if (row != null)
+		if (fight.getNote() != null)
 		{
-			into.add(error("Nothing the plan may use damages it."));
+			lines.add(fight.getNote());
 		}
-		List<Style.Type> allowed = styles(target);
-		List<String> names = new ArrayList<>();
-		for (Style.Type type : allowed)
+		if (lines.isEmpty())
 		{
-			names.add(type != null ? title(type.name()) : "Auto");
+			return;
 		}
-		int index = page.index;
-		// Auto's caption names the style the plan chose with it.
-		String chosen = damaged && row.getPicked() == null ? "Style: " + title(row.getTab().name()) : "Style";
-		JComboBox<String> style = Sidebar.combo("style" + index, names,
-			names.get(Math.max(0, allowed.indexOf(choices.getStyles().get(index)))));
-		style.addActionListener(e -> choose(c -> c.withStyle(index, allowed.get(style.getSelectedIndex()))));
-		JComboBox<String> max = maxCombo("max" + index, inherited, choices.getMaxSwitches().get(index));
-		max.addActionListener(e -> choose(c -> c.withMaxSwitches(index, picked(max))));
-		JPanel pair = Sidebar.clearPanel(new GridLayout(1, 2, 4, 0));
-		pair.setAlignmentX(LEFT_ALIGNMENT);
-		pair.add(Sidebar.captioned(chosen, style, "The style to attack " + target.getLabel() + " with; Auto plans the fastest"));
-		pair.add(Sidebar.captioned("Max switches", max, "Items its gear may change from the going-in gear"));
-		into.add(pair);
-		if (raid && planned != null)
+		JPanel box = Sidebar.darkPanel(new BorderLayout());
+		box.setAlignmentX(LEFT_ALIGNMENT);
+		JButton toggle = new JButton("Search details");
+		toggle.setFocusable(false);
+		Controls.ghost(toggle);
+		toggle.setIcon(Controls.Chevron.fold(detailsOpen));
+		toggle.setIconTextGap(6);
+		JLabel notes = Sidebar.small(Sidebar.html(lines(lines), TEXT_WIDTH), ColorScheme.LIGHT_GRAY_COLOR);
+		notes.setName("searchDetails");
+		notes.setVisible(detailsOpen);
+		toggle.addActionListener(e ->
 		{
-			specs(into, planned);
-		}
+			detailsOpen = !detailsOpen;
+			details.forEach(d -> d.setVisible(detailsOpen));
+			detailToggles.forEach(t -> t.setIcon(Controls.Chevron.fold(detailsOpen)));
+			revalidate();
+			repaint();
+		});
+		details.add(notes);
+		detailToggles.add(toggle);
+		box.add(toggle, BorderLayout.NORTH);
+		box.add(notes);
+		into.add(box);
 	}
 
 	/** An arrow of the pager, which stops at either end. */
@@ -657,23 +726,15 @@ public class FightSection extends JPanel
 	{
 		pageGroup = group;
 		pageTarget = target;
-		render();
-	}
-
-	private void specs(JPanel into, FightPlanner.Result planned)
-	{
-		for (FightPlanner.SpecUse spec : planned.getSpecs())
+		if (content == null)
 		{
-			into.add(Sidebar.left(Sidebar.text("Special attack: " + spec.getUses() + " x " + spec.getSpecial() + " on "
-				+ planned.getRows().get(spec.getRow()).getLabel() + (spec.isDrain() ? "; its stat drain is counted." : "."),
-				Color.WHITE)));
+			render();
+			return;
 		}
-		// Below a full bar, the specials are paid only from what one kill regenerates.
-		if (!planned.getSpecs().isEmpty() && planned.getEnergy() < 100)
-		{
-			into.add(Sidebar.note("Special attacks planned from " + Math.round(planned.getEnergy()) + "% energy, what one "
-				+ (planned.getFight().isRaid() ? "room" : "kill") + " regenerates."));
-		}
+		turn();
+		revalidate();
+		repaint();
+		actions.redrawn();
 	}
 
 	private JLabel icon(Gear item)
@@ -686,30 +747,21 @@ public class FightSection extends JPanel
 		return icon;
 	}
 
-	private static JPanel caption(String text)
-	{
-		JPanel row = Sidebar.left(Controls.caption(text));
-		row.setOpaque(false);
-		row.setBorder(new EmptyBorder(3, 0, 1, 0));
-		return row;
-	}
-
-	private static JPanel error(String text)
-	{
-		JPanel row = Sidebar.left(Sidebar.text(text, ColorScheme.PROGRESS_ERROR_COLOR));
-		row.setOpaque(false);
-		return row;
-	}
-
-	/** Save a change to the fight's choices, show what follows from it and plan again. */
-	private void choose(UnaryOperator<FightChoices> change)
+	/**
+	 * Save a change to the fight's choices and plan again; {@code redraw} also shows what follows from it at once,
+	 * which a style tab does itself.
+	 */
+	private void choose(UnaryOperator<FightChoices> change, boolean redraw)
 	{
 		// Read afresh at each change, as other fights' choices are saved with these.
 		Map<String, FightChoices> all = FightChoices.parse(config.choices());
 		all.put(fight.getKey(), change.apply(all.getOrDefault(fight.getKey(), FightChoices.NONE)));
 		actions.save("choices", FightChoices.format(all));
-		// Later, so the control that changed finishes its event before it is replaced.
-		SwingUtilities.invokeLater(this::render);
+		if (redraw)
+		{
+			// Later, so the control that changed finishes its event before it is replaced.
+			SwingUtilities.invokeLater(this::render);
+		}
 		replan();
 	}
 

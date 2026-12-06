@@ -93,12 +93,42 @@ public class BgsBridge
 		}
 	}
 
-	/** While the entry is picked: the item ids the bank lays out, worn in the equipment cells and carried below. */
-	public void layout(List<Integer> worn, List<Integer> carried)
+	/**
+	 * While the entry is picked: the item ids the bank lays out, worn in the equipment cells and carried below, then
+	 * the supplies, each a count and its item ids.
+	 */
+	public void layout(List<Integer> worn, List<Integer> carried, List<List<Integer>> supplies)
 	{
 		if (hosted && selected)
 		{
-			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "carried", carried)));
+			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "carried", carried,
+				"supplies", supplies)));
+		}
+	}
+
+	/** While hosted: ask Best Gear Setup to store a rule setting of its own that the shown result changed. */
+	public void set(String key, String value)
+	{
+		send("set", Map.of("version", 1, "id", ID, "key", key, "value", value));
+	}
+
+	/** While hosted: mark an item as owned by hand in Best Gear Setup, or take the mark back. */
+	public void owned(int item, boolean owned)
+	{
+		send("owned", Map.of("version", 1, "id", ID, "item", item, "owned", owned));
+	}
+
+	/** While hosted: open Best Gear Setup's item search that locks this slot. */
+	public void chooseLock(String slot)
+	{
+		send("chooseLock", Map.of("version", 1, "id", ID, "slot", slot));
+	}
+
+	private void send(String name, Map<String, Object> data)
+	{
+		if (hosted)
+		{
+			eventBus.post(new PluginMessage(HOST, name, data));
 		}
 	}
 

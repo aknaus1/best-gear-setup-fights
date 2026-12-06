@@ -12,7 +12,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.EqualsAndHashCode;
 import lombok.RequiredArgsConstructor;
+import lombok.ToString;
 import lombok.Value;
 
 /**
@@ -47,10 +49,9 @@ public final class FightPlanner
 		/** Its setups attacking with this tab. */
 		List<Setup> of(Style.Type type)
 		{
-			List<Setup> all = new ArrayList<>(typed.getOrDefault(type, Collections.emptyList()));
-			setups.getOrDefault(EngineAccess.classOf(type), Collections.emptyList()).stream()
-				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).forEach(all::add);
-			return all;
+			List<Setup> found = typed.get(type);
+			return found != null ? found : setups.getOrDefault(EngineAccess.classOf(type), Collections.<Setup>emptyList()).stream()
+				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).collect(Collectors.toList());
 		}
 	}
 
@@ -160,6 +161,10 @@ public final class FightPlanner
 		double seconds;
 		/** Its setup's attacks on the target, before any stat drain; null when nothing damages it. */
 		Dps stats;
+		/** The target's search, for showing its other setups; null when its group was left out. */
+		@EqualsAndHashCode.Exclude
+		@ToString.Exclude
+		Searched searched;
 
 		/** The items of its setup that this going-in setup doesn't wear. */
 		public List<Gear> changedFrom(Outfit goingIn)
@@ -325,7 +330,7 @@ public final class FightPlanner
 				rows.add(new Row(target.getLabel(), target.getMonster(), honoured.get(i), maxSwitches[i], used,
 					damaged ? EngineAccess.classOf(used) : null, damaged ? EngineAccess.tabType(used) : null,
 					used == null ? Collections.emptyList() : plan.switches(i), seconds,
-					damaged ? request.targets.get(offset + i).engine.stats(used) : null));
+					damaged ? request.targets.get(offset + i).engine.stats(used) : null, request.targets.get(offset + i)));
 			}
 			if (plan == null)
 			{

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Mirror Best Gear Setup's engine (the data and calc packages and the resources they load) and its look (the
-theme and the styled controls) into this repo.
+"""Mirror Best Gear Setup's engine (the data and calc packages and the resources they load), its look (the theme and
+the styled controls) and its result view (VIEW_FILES: the view, its equipment grid and the supplies it shows) into
+this repo.
 
 Usage: python tools/sync_engine.py <path-to-best-gear-setup-checkout>
 
-Copies src/main/java/com/bestgearsetup/{data,calc}, the ui classes in UI_FILES, the bundled resources those
+Copies src/main/java/com/bestgearsetup/{data,calc}, the classes in UI_FILES and VIEW_FILES, the bundled resources those
 classes name (a path ending in / is a folder, copied whole), and a few test helpers, rewriting the package
 com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgearsetup/ ->
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
@@ -22,6 +23,11 @@ import sys
 PACKAGES = ("data", "calc")
 # The look: self-contained but for Sidebar's small helpers and SettingRows, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarSection.java", "ui/SpriteCache.java")
+# The result view and what it shows. These name the plugin class, Sidebar's helpers and the owned items, which this repo
+# has its own of under the same names, so the view is fed through them and never edited.
+VIEW_FILES = ("SearchResults.java", "account/BoostAccess.java", "supplies/GodWarsProtection.java", "supplies/RuneUse.java",
+    "supplies/Runes.java", "supplies/Supplies.java", "ui/ResultView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
+    "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
 SOURCE_PACKAGE = re.compile(r"\bcom\.bestgearsetup\b")
 SOURCE_PATH = "/com/bestgearsetup/"
@@ -49,15 +55,15 @@ def mirrored(source):
     files = {}
     resources = set()
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
-    for path in sources + [java / name for name in UI_FILES]:
-        package = path.parent.name
+    for path in sources + [java / name for name in UI_FILES + VIEW_FILES]:
+        name = path.relative_to(java).as_posix()
         text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
         outside = sorted(set(IMPORT.findall(text)) - set(PACKAGES))
-        if outside:
-            sys.exit(f"{package}/{path.name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
+        if outside and name not in VIEW_FILES:
+            sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         resources.update(RESOURCE_REF.findall(text))
-        files[f"src/main/java/com/bestgearsetupfights/{package}/{path.name}"] = rewrite(text).encode("utf-8")
+        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(text).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"
     for folder in sorted(name for name in resources if name.endswith("/")):
         resources.remove(folder)
@@ -82,7 +88,7 @@ def main():
     source = pathlib.Path(sys.argv[1]).resolve()
     dirty = git(source, "status", "--porcelain", "--", "src/main/java/com/bestgearsetup/data",
         "src/main/java/com/bestgearsetup/calc", "src/main/resources/com/bestgearsetup", *(
-            "src/main/java/com/bestgearsetup/" + name for name in UI_FILES), *(
+            "src/main/java/com/bestgearsetup/" + name for name in UI_FILES + VIEW_FILES), *(
             "src/test/java/com/bestgearsetup/" + helper for helper in TEST_HELPERS))
     if dirty:
         sys.exit("The checkout has uncommitted changes to mirrored files, so ENGINE_VERSION would be wrong:\n" + dirty)

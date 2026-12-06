@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.calc.Outfit;
-import com.bestgearsetupfights.calc.Specials;
+import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.*;
@@ -574,6 +573,13 @@ public final class FightPlan
 			outfit.setStyle(to.getStyle());
 			outfit.setSpell(to.getSpell());
 			outfit.setLoadedAmmo(to.getLoadedAmmo());
+		}
+		// A weapon switched in without its ammunition can't fire what the worn setup left in the slot.
+		Gear weapon = outfit.getWeapon();
+		Gear ammo = outfit.get(Slot.AMMO);
+		if (weapon != null && Weapons.firesAmmoSlot(weapon) && (ammo == null || !weapon.getAmmunition().contains(ammo.getCombatId())))
+		{
+			return null;
 		}
 		return outfit;
 	}

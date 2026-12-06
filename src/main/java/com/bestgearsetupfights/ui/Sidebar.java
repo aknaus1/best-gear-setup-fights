@@ -2,6 +2,9 @@ package com.bestgearsetupfights.ui;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
@@ -15,6 +18,10 @@ final class Sidebar
 {
 	/** The narrowest column wrapped text is shown in: a card inside Best Gear Setup's panel. */
 	static final int WRAP = 168;
+	/** The width Best Gear Setup wraps its result text to. */
+	static final int HTML_WIDTH = 160;
+	/** Hover text stays under 10 words in total. */
+	static final int TIP_WORDS = 9;
 
 	private Sidebar()
 	{
@@ -182,9 +189,15 @@ final class Sidebar
 		return box;
 	}
 
-	static void onClick(Component c, Runnable action)
+	/** The hand cursor, over something that can be clicked. */
+	static void hand(Component c)
 	{
 		c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+	}
+
+	static void onClick(Component c, Runnable action)
+	{
+		hand(c);
 		c.addMouseListener(new MouseAdapter()
 		{
 			@Override
@@ -193,6 +206,94 @@ final class Sidebar
 				action.run();
 			}
 		});
+	}
+
+	/** Gives {@code c} the background {@code over} supplies while the mouse is over it, and {@code out}'s once it leaves. */
+	static void hover(Component c, Supplier<Color> over, Supplier<Color> out)
+	{
+		c.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				c.setBackground(over.get());
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				c.setBackground(out.get());
+			}
+		});
+	}
+
+	/** Makes {@code p} a full-width gap {@code height} tall in a column. */
+	static JPanel strut(JPanel p, int height)
+	{
+		p.setPreferredSize(new Dimension(1, height));
+		p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+		p.setAlignmentX(Component.LEFT_ALIGNMENT);
+		return p;
+	}
+
+	static String html(String body)
+	{
+		return html(body, HTML_WIDTH);
+	}
+
+	static String html(String body, int width)
+	{
+		return "<html><body style='width:" + width + "px'>" + body + "</body></html>";
+	}
+
+	/**
+	 * A tooltip of HTML lines, most important first: the first always shows and later lines are left out once the
+	 * total would pass {@link #TIP_WORDS}. Null or empty lines are skipped; null when nothing is left.
+	 */
+	static String tip(String... lines)
+	{
+		List<String> kept = new ArrayList<>();
+		int words = 0;
+		for (String line : lines)
+		{
+			if (line == null || line.isEmpty())
+			{
+				continue;
+			}
+			int count = words(line);
+			if (!kept.isEmpty() && words + count > TIP_WORDS)
+			{
+				continue;
+			}
+			kept.add(line);
+			words += count;
+		}
+		if (kept.isEmpty())
+		{
+			return null;
+		}
+		return kept.size() == 1 && !kept.get(0).contains("<") ? kept.get(0) : "<html>" + String.join("<br>", kept) + "</html>";
+	}
+
+	/** Words in hover text: tags are spaces; a word has a letter or digit. */
+	static int words(String text)
+	{
+		int count = 0;
+		for (String word : text.replaceAll("<[^>]*>|&[a-z]+;", " ").trim().split("\\s+"))
+		{
+			if (word.chars().anyMatch(Character::isLetterOrDigit))
+			{
+				count++;
+			}
+		}
+		return count;
+	}
+
+	static void setSmall(JLabel label, Color color)
+	{
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(color);
+		label.setBorder(BorderFactory.createEmptyBorder());
 	}
 
 	static String escape(String s)

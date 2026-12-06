@@ -132,21 +132,21 @@ public class FightSearchTest
 		assertEquals(6, searches.get());
 	}
 
-	/** A picked melee type or atlatl gets its own search, as a Best Gear Setup tab, and is honoured or explained. */
+	/** A picked melee type or atlatl is among its target's searched tabs, and is honoured or explained. */
 	@Test
 	public void aPickedTabIsSearchedAndHonoured() throws Exception
 	{
 		Account account = owning(4151, 12954, 9185, 9144, 13576, 29000, 28991);
 		FightPlanner.Result result = plan(job(queen, account)
 			.choices(FightChoices.NONE.withStyle(0, Style.Type.CRUSH).withStyle(1, Style.Type.ATLATL)).build());
-		assertEquals("a class search per target and one per picked tab", 4, searches.get());
+		assertEquals("each target's search finds every tab", 2, searches.get());
 		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getTab());
 		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getPicked());
 		assertEquals(Style.Type.ATLATL, result.getRows().get(1).getTab());
 		assertTrue(result.getNotes().toString(), result.getNotes().isEmpty());
 
 		FightPlanner.Result stab = plan(job(queen, account).choices(FightChoices.NONE.withStyle(0, Style.Type.STAB)).build());
-		assertEquals(5, searches.get());
+		assertEquals(2, searches.get());
 		assertNull(stab.getRows().get(0).getPicked());
 		assertEquals(Collections.singletonList("Crawling: no Stab setup was found, so it is planned on Auto."), stab.getNotes());
 	}

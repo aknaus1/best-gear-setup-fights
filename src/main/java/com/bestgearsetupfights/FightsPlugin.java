@@ -2,9 +2,7 @@ package com.bestgearsetupfights;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
-import com.bestgearsetupfights.calc.Levels;
-import com.bestgearsetupfights.calc.Lock;
-import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.ui.*;
@@ -47,7 +45,10 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		Skill.PRAYER, Skill.HITPOINTS, Skill.SLAYER};
 	private static final String LEVELS_KEY = "levels";
 	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
-	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode");
+	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode",
+		"excludedPrayers", "blockedSpells", "forcedSpells");
+	/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
+	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "ammoCount", "sunfireRunes");
 
 	@Inject
 	Client client;
@@ -233,8 +234,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	}
 
 	/**
-	 * Swing thread: the bank lays out the whole fight while its entry is picked: the gear worn going in, and every
-	 * switch and special attack weapon carried.
+	 * Swing thread: the bank lays out the whole fight while its entry is picked: the gear worn going in, every
+	 * switch and special attack weapon carried, and the runes, boosts and food its targets need.
 	 */
 	private void layout()
 	{
@@ -254,7 +255,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		List<Integer> carried = new ArrayList<>();
 		result.getCarried().forEach(item -> carried.add(item.getId()));
-		bridge.layout(worn, carried);
+		bridge.layout(worn, carried, section.supplies());
 	}
 
 	/**
@@ -314,6 +315,61 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	public void save(String key, String value)
 	{
 		configManager.setConfiguration(FightsConfig.GROUP, key, value);
+	}
+
+	/** A rule or supply setting: Best Gear Setup's while it shows the plan, else this plugin's own copy of it. */
+	@Override
+	public String setting(String key)
+	{
+		return configManager.getConfiguration(bridge != null && bridge.isHosted() ? BgsBridge.HOST : FightsConfig.GROUP, key);
+	}
+
+	/** A rule the result's menus changed: Best Gear Setup stores its own, and the plan follows the change. */
+	@Override
+	public void set(String key, String value)
+	{
+		if (bridge != null && bridge.isHosted())
+		{
+			bridge.set(key, value);
+		}
+		else
+		{
+			save(key, value);
+		}
+	}
+
+	@Override
+	public void owned(int itemId, boolean owned)
+	{
+		if (bridge != null)
+		{
+			bridge.owned(itemId, owned);
+		}
+	}
+
+	@Override
+	public void chooseLock(Slot slot)
+	{
+		if (bridge != null)
+		{
+			bridge.chooseLock(slot.name());
+		}
+	}
+
+	@Override
+	public void offThread(Runnable work)
+	{
+		FightSearch searching = search;
+		if (searching != null)
+		{
+			searching.submit(work);
+		}
+	}
+
+	@Override
+	public OwnedItems ownedItems()
+	{
+		return ownedItems;
 	}
 
 	@Override
@@ -433,17 +489,34 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		{
 			account.mode(config.mode()).budget(Math.max(0, Budget.parse(config.budget())))
 				.owned(ownedItems.capture(config.mode()));
+			String locks = setting("locks");
+			account.locks(Lock.parse(locks == null ? "" : locks));
+			Set<Integer> excluded = new HashSet<>();
+			for (String id : BestGearSetupPlugin.names(setting("excluded")))
+			{
+				try
+				{
+					excluded.add(Integer.parseInt(id));
+				}
+				catch (NumberFormatException e)
+				{
+					// Not an item id: left out.
+				}
+			}
+			account.excluded(excluded);
 		}
-		Account built = account.build();
-		return built.getMode() != SearchMode.BUDGET ? built
-			: built.toBuilder().prices(prices(game)).build();
+		String blocked = setting("blockedSpells");
+		String forced = setting("forcedSpells");
+		// The prices also cost the plan's gear, whichever mode it was searched in.
+		return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers")))
+			.spells(SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced)).prices(prices(game)).build();
 	}
 
 	/** Client thread: each catalogue item's Grand Exchange price, with untradeables priced by their parts. */
 	private Map<Integer, Long> prices(Game game)
 	{
 		Map<Integer, Long> prices = new HashMap<>();
-		for (Gear item : game.allItems())
+		for (Gear item : game == null ? Collections.<Gear>emptyList() : game.allItems())
 		{
 			prices.computeIfAbsent(item.getId(), id -> ItemCosts.price(item, itemManager::getItemPrice,
 				i -> itemManager.getItemComposition(i).isTradeable()));
@@ -597,6 +670,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				else if (HOST_RAID_KEYS.contains(key))
 				{
 					section.replan();
+				}
+				else if (HOST_SUPPLY_KEYS.contains(key))
+				{
+					section.render();
+					layout();
 				}
 			}
 		});

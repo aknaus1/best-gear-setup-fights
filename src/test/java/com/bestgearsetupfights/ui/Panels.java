@@ -212,19 +212,20 @@ final class Panels
 	static List<String> overflow(Component root, int width)
 	{
 		List<String> out = new ArrayList<>();
-		overflow(root, root, width, out);
+		overflow(root, root, width, false, out);
 		return out;
 	}
 
-	private static void overflow(Component root, Component c, int width, List<String> out)
+	private static void overflow(Component root, Component c, int width, boolean mirrored, List<String> out)
 	{
 		if (!c.isVisible())
 		{
 			return;
 		}
 		Point at = c == root ? new Point() : javax.swing.SwingUtilities.convertPoint(c.getParent(), c.getLocation(), root);
-		// A label or tick box narrower than its text is cut short.
-		if (at.x < 0 || at.x + c.getWidth() > width || (c instanceof javax.swing.JLabel || c instanceof javax.swing.JCheckBox)
+		// A label or tick box narrower than its text is cut short; Best Gear Setup's own result view is laid out as there.
+		boolean own = !mirrored && !(c instanceof ResultView);
+		if (at.x < 0 || at.x + c.getWidth() > width || own && (c instanceof javax.swing.JLabel || c instanceof javax.swing.JCheckBox)
 			&& c.getWidth() < c.getPreferredSize().width)
 		{
 			out.add(c.getClass().getSimpleName() + " at " + at.x + " width " + c.getWidth()
@@ -234,7 +235,7 @@ final class Panels
 		{
 			for (Component child : ((Container) c).getComponents())
 			{
-				overflow(root, child, width, out);
+				overflow(root, child, width, !own, out);
 			}
 		}
 	}
