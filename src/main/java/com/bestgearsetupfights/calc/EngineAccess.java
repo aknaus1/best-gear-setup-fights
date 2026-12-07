@@ -293,6 +293,12 @@ public final class EngineAccess
 		return optimizer.getAccess().itemCost(item);
 	}
 
+	/** GP the item weighs against the Wilderness limit's total risk. */
+	public long riskValue(Gear item)
+	{
+		return optimizer.getAccess().riskValue(item);
+	}
+
 	/** Whether the item counts against the Wilderness risk limit. */
 	public boolean expensive(Gear item)
 	{

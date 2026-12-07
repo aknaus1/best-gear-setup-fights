@@ -44,6 +44,9 @@ public class Account
 	/** Lower-case names of the prayers a plan may not assume. */
 	@Builder.Default
 	Set<String> excludedPrayers = Collections.emptySet();
+	/** Lower-case names of the prayers the account hasn't unlocked, where Best Gear Setup has read that. */
+	@Builder.Default
+	Set<String> lockedPrayers = Collections.emptySet();
 	/** The spells blocked from, or forced on, a plan's autocasts. */
 	@Builder.Default
 	SpellFilter spells = SpellFilter.NONE;

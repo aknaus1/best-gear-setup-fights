@@ -5,6 +5,26 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- The Fractured Archive is a raid to plan: its eight bosses as rooms, with the three you skip to untick, for a party
+  of up to 8. Several of its fights are approximations, which the raid's note lists.
+- The bank layout packs the inventory for switching: each combat style's carried pieces form one block along a
+  click path (two rows at a time, cells 1, 5, 2, 6, 3, 7, 4, 8; two columns at a time when a block is too large
+  for a row pair), the main weapon first, then cape, the pieces that add most, and the shield last. Eight pieces
+  or fewer share one block; rarely used pieces and special attack weapons follow their style's block. Runes,
+  boosts, restores and food then fill the free slots from the top.
+- The bank layout's alternatives (other doses, potions and foods you own) sit in Best Gear Setup's four blocks:
+  boosts, prayer restores, cures and antifires, food.
+- A boss fight's phases of one combat style (melee, ranged, magic) share one kit: the same armour in every phase,
+  the gear worn going in included, with only the weapon, shield and ammunition changing. A plan could carry part
+  of one set for one phase and part of another for the next. Raids are unchanged.
+- A Wilderness fight's max total risk counts the whole plan, worn and carried, not each phase's setup alone.
+- In Best Gear Setup's panel a plan follows that plugin's Slayer task setting (Auto, On or Off) for the searched
+  target, and the Going in page no longer has an On a Slayer task tick of its own there.
+- In Best Gear Setup's panel a Wilderness fight's plan follows that plugin's Wilderness limit (items, the price an
+  item is expensive from, max total risk) in place of Wilderness items risked, whose spinner is gone there, and
+  prays only the unlocked prayers that plugin read from the account, in place of the Unlocked prayers setting.
+- A held reskin of an item (an ornament kit, a recolour such as twisted ancestral) now counts as that item in a
+  plan. Fights listed only the plain items, so a plan passed over a reskin for weaker gear.
 - The phases of a fight, or the targets of a raid, are pages of one card with arrows to step through them, in place
   of a card each. The first page, Going in, has the gear to wear and carry; each other page shows the whole setup
   worn there. The card keeps one height whichever page shows, and the page stays when a setting changes the plan.
@@ -12,9 +32,12 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
   cost of the fight's gear, the other setups found and Search details. Picking a style tab plans that phase with
   the style, in place of the Style picker.
 - A phase is no longer switched to a bow or crossbow without ammunition it can fire.
-- With Best Gear Setup, a fight is the first entry of its Version picker for the boss searched ("Full fight" or
-  "Full raid"), picked by default. While it is picked the plan shows in place of that plugin's result, a raid
-  starting at the room of the boss searched, and its bank layout shows the gear worn going in and everything carried.
+- With Best Gear Setup, a boss fight is the first entry of its Version picker for the boss searched ("Full fight"),
+  picked by default. While it is picked the plan shows in place of that plugin's result, and its bank layout shows
+  the gear worn going in and everything carried.
+- With Best Gear Setup, each raid is an item of its own in that plugin's search list (Chambers of Xeric, Theatre of
+  Blood, Tombs of Amascut, The Fractured Archive), found by name or initials (cox, tob, toa, tfa), and picking it shows the raid's plan. A raid's bosses no longer offer the raid in the
+  Version picker.
 - First version: plans the gear to wear going in and the switches for each phase of 13 boss fights, with Max
   switches (default, per boss and per phase, special attack switches included), Switch slots, a style per phase,
   and the Owned items, Inventory + equipped, Owned + budget and Best in slot modes.

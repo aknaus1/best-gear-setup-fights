@@ -14,8 +14,6 @@ public class FightTargetsTest
 		assertEquals("zulrah", Fights.forTarget("zulrah (magma)").getKey());
 		assertEquals("vorkath", Fights.forTarget("Vorkath (Post-quest)").getKey());
 		assertEquals("royal titans", Fights.forTarget("Eldric the Ice King").getKey());
-		assertEquals("theatre of blood", Fights.forTarget("Sotetseg (Normal)").getKey());
-		assertEquals("tombs of amascut", Fights.forTarget("Ba-Ba").getKey());
 	}
 
 	/** Another variant of a fight's monster than the ones it lists is still that fight. */
@@ -24,7 +22,6 @@ public class FightTargetsTest
 	{
 		assertEquals("zulrah", Fights.forTarget("Zulrah").getKey());
 		assertEquals("vorkath", Fights.forTarget("Vorkath (Dragon Slayer II)").getKey());
-		assertEquals("theatre of blood", Fights.forTarget("Sotetseg (Hard Mode)").getKey());
 	}
 
 	@Test
@@ -35,14 +32,20 @@ public class FightTargetsTest
 		assertNull(Fights.forTarget(null));
 	}
 
+	/** A raid is a search item of its own, so its name finds it and its bosses and rooms find nothing. */
 	@Test
-	public void aRaidsTargetNamesItsRoom()
+	public void aRaidIsNamedByItsOwnNameOnly()
 	{
-		Fights.Fight tob = Fights.get("theatre of blood");
-		assertEquals("Sotetseg", tob.getGroups().get(Fights.groupOf(tob, "Sotetseg (Normal)")).getLabel());
-		assertEquals("Sotetseg", tob.getGroups().get(Fights.groupOf(tob, "Sotetseg (Hard Mode)")).getLabel());
-		assertEquals("Bloat", tob.getGroups().get(Fights.groupOf(tob, "Pestilent Bloat (Normal)")).getLabel());
-		assertEquals(-1, Fights.groupOf(tob, "Goblin"));
-		assertEquals(-1, Fights.groupOf(tob, null));
+		for (Fights.Fight raid : Fights.raids())
+		{
+			assertSame(raid, Fights.forTarget(raid.getName()));
+			assertSame(raid, Fights.forTarget(raid.getKey()));
+		}
+		assertEquals("theatre of blood", Fights.forTarget("Theatre of Blood").getKey());
+		assertNull(Fights.forTarget("Sotetseg (Normal)"));
+		assertNull(Fights.forTarget("Sotetseg (Hard Mode)"));
+		assertNull(Fights.forTarget("Pestilent Bloat (Normal)"));
+		assertNull(Fights.forTarget("Ba-Ba"));
+		assertNull(Fights.forTarget("Great Olm (Head)"));
 	}
 }

@@ -92,6 +92,11 @@ public class RaidPlannerTest
 		assertEquals(slots, raid.getSlotLimit());
 		assertTrue(raid.getCarried().size() <= raid.getSlots());
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
+		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
+		assertEquals(Packing.CELLS, cells.size());
+		cells.removeIf(Objects::isNull);
+		assertEquals("each carried item has one inventory cell", raid.getCarried().size(), cells.size());
+		assertEquals(new HashSet<>(raid.getCarried()), new HashSet<>(cells));
 		Set<String> books = new HashSet<>();
 		Optional.ofNullable(raid.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 		loaded(raid.getWorn());

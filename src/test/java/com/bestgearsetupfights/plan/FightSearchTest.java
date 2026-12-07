@@ -195,6 +195,40 @@ public class FightSearchTest
 		assertTrue("expensive items are known by price", FightSearch.priced(risked));
 		assertFalse("no limit", FightSearch.limits(job(vetion, FEW).build()).isWildernessRiskLimited());
 		assertFalse("not in the Wilderness", FightSearch.limits(job(queen, FEW).wildernessItems(2).build()).isWildernessRiskLimited());
+		Limits theirs = FightSearch.limits(job(vetion, FEW).wildernessLimited(true).wildernessThreshold(500_000)
+			.wildernessMaxRisk(2_000_000).build());
+		assertTrue("limited to no expensive items at all", theirs.isWildernessRiskLimited());
+		assertEquals(0, theirs.getMaxExpensiveItems());
+		assertEquals(500_000, theirs.getExpensiveItemThreshold());
+		assertEquals(2_000_000, theirs.getMaxTotalRisk());
+
+		// The whole plan's risk: worn and carried together, each item once, but for the most valuable items kept.
+		Map<Integer, Long> values = new HashMap<>(Map.of(1, 5_000_000L, 2, 900_000L, 3, 600_000L, 4, Long.MAX_VALUE));
+		List<Gear> items = new ArrayList<>();
+		for (int id : new int[]{1, 2, 3, 2})
+		{
+			Gear item = new Gear();
+			item.setId(id);
+			items.add(item);
+		}
+		java.util.function.ToLongFunction<Gear> value = item -> values.get(item.getId());
+		Limits capped = FightSearch.limits(job(vetion, FEW).wildernessItems(1).wildernessMaxRisk(1_500_000).build());
+		assertEquals("all but the one kept", 1_500_000, FightPlanner.lost(items, value, capped));
+		assertTrue("over the cap", FightPlanner.lost(items, value,
+			FightSearch.limits(job(vetion, FEW).wildernessItems(1).wildernessMaxRisk(1_499_999).build())) > 1_499_999);
+		assertEquals("all kept", 0, FightPlanner.lost(items, value,
+			FightSearch.limits(job(vetion, FEW).wildernessItems(3).wildernessMaxRisk(1).build())));
+		assertEquals("no total risk set", 0, FightPlanner.lost(items, value, risked));
+		Gear unpriced = new Gear();
+		unpriced.setId(4);
+		items.add(unpriced);
+		Limits two = FightSearch.limits(job(vetion, FEW).wildernessItems(2).wildernessMaxRisk(1_500_000).build());
+		assertEquals("an unpriced item is kept first", 1_500_000, FightPlanner.lost(items, value, two));
+		values.put(5, Long.MAX_VALUE);
+		Gear another = new Gear();
+		another.setId(5);
+		items.add(another);
+		assertTrue("one lost is over any cap, without overflowing", FightPlanner.lost(items, value, two) > 1_500_000);
 		assertFalse(FightSearch.priced(FightSearch.limits(job(queen, FEW).build())));
 	}
 

@@ -696,6 +696,8 @@ public class PanelLayoutTest
 				assertEquals(key, fight.isWilderness(), named(view, "wildernessItems") != null);
 				assertEquals(key, Collections.emptyList(), overflow(view, WIDTH));
 				view.setHosted(true);
+				assertNull("Best Gear Setup's Slayer task setting decides there", named(view, "onTask"));
+				assertNull("and its Wilderness limit", named(view, "wildernessItems"));
 				assertEquals(key, Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 				view.setHosted(false);
 			}

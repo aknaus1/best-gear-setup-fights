@@ -18,7 +18,8 @@ import net.runelite.client.events.PluginMessage;
  * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which keeps the card among its
  * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
  * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
- * For a target that is a fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
+ * The offer names the raids, which Best Gear Setup's search then lists as items of their own: one searched is the
+ * snapshot's target and shows the plan at once. For a monster that is a boss fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
  * picked ("selected") Best Gear Setup shows the plan in place of its result, and its bank lays out the plan's items
  * ("layout"). After each redraw it asks Best Gear Setup to theme the components again ("restyle"), since a theme only
  * reaches them there when it is applied.
@@ -33,20 +34,22 @@ public class BgsBridge
 	private final EventBus eventBus;
 	private final Supplier<JComponent> content;
 	private final Supplier<JComponent> settings;
+	/** The names Best Gear Setup's search lists as items of this plugin's own: the raids. */
+	private final List<String> targets;
 	/** Swing thread: Best Gear Setup now shows the content. */
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
 	/** Any thread: an account snapshot that a search sees differently from the last one arrived. */
 	private final Runnable onAccount;
-	/** Swing thread: the plan's entry was picked in Best Gear Setup's Version picker, or left. */
+	/** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
 	private final Runnable onSelected;
 	/** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
 	private final UnaryOperator<Map<Integer, Long>> relevant;
 
 	@Getter
 	private volatile boolean hosted;
-	/** The plan's entry is picked in Best Gear Setup's Version picker, so the plan shows there. */
+	/** The plan's entry is picked in Best Gear Setup's Version picker, or a raid is searched, so the plan shows there. */
 	@Getter
 	private volatile boolean selected;
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
@@ -64,8 +67,10 @@ public class BgsBridge
 		long budget;
 		String locks;
 		Set<Integer> excluded;
-		/** The monster Best Gear Setup last searched, or empty. */
+		/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
 		String target;
+		/** Whether its Slayer task setting puts that monster on task. */
+		boolean onTask;
 	}
 
 	public Shared getAccount()
@@ -78,7 +83,7 @@ public class BgsBridge
 	{
 		offered = true;
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE,
-			"component", content.get(), "settings", settings.get())));
+			"component", content.get(), "settings", settings.get(), "targets", targets)));
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
 	}
 
@@ -97,15 +102,15 @@ public class BgsBridge
 	}
 
 	/**
-	 * While the entry is picked: the item ids the bank lays out, worn in the equipment cells and carried below, then
-	 * the supplies, each a count and its item ids.
+	 * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
+	 * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
+	 * antifire, 5 food) and its item ids, its own first.
 	 */
-	public void layout(List<Integer> worn, List<Integer> carried, List<List<Integer>> supplies)
+	public void layout(List<Integer> worn, List<List<Integer>> inventory)
 	{
 		if (hosted && selected)
 		{
-			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "carried", carried,
-				"supplies", supplies)));
+			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "inventory", inventory)));
 		}
 	}
 
@@ -234,7 +239,7 @@ public class BgsBridge
 	private Shared seen(Shared shared)
 	{
 		return new Shared(relevant.apply(shared.getOwned()), shared.getMode(), shared.getBudget(), shared.getLocks(),
-			shared.getExcluded(), shared.getTarget());
+			shared.getExcluded(), shared.getTarget(), shared.isOnTask());
 	}
 
 	private static void swing(Runnable r)
@@ -284,7 +289,8 @@ public class BgsBridge
 		try
 		{
 			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
-				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "");
+				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "",
+				Boolean.TRUE.equals(data.get("onTask")));
 		}
 		catch (IllegalArgumentException e)
 		{

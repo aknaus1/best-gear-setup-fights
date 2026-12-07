@@ -3,17 +3,20 @@ package com.bestgearsetupfights.ui;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.SearchResults;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.FightPlanner;
 import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.plan.Fights;
+import com.bestgearsetupfights.plan.Packing;
 import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
 import java.util.function.Consumer;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 
@@ -187,62 +190,95 @@ final class FightResult extends ResultView
 		return rows;
 	}
 
+	/** What a cell of the bank's inventory holds, as Best Gear Setup groups its alternatives. */
+	static final int GEAR = 0;
+	static final int SPELL = 1;
+	static final int BOOST = 2;
+	static final int RESTORE = 3;
+	static final int ANTI = 4;
+	static final int FOOD = 5;
+
 	/**
-	 * What the bank lays out after the fight's gear, each a count and its item ids: the rune pouch and runes its
-	 * spells cast with, then the boosts, restores and food Best Gear Setup brings for its targets, the most any one
-	 * of them needs, with the food cut to the room the carried gear leaves.
+	 * The inventory the bank lays out beside the fight's gear, by cell: empty, or what it holds ({@link #GEAR} and the
+	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it. The free cells then
+	 * fill from the top with the rune pouch and runes its spells cast with, then the boosts, restores, cures and food
+	 * Best Gear Setup brings for its targets, the most any one of them needs, with the food cut to the room left;
+	 * the gear alone before the panel is built.
 	 */
-	static List<List<Integer>> supplies(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan)
+	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
 		Map<Integer, Integer> counts = new HashMap<>();
-		for (FightPlanner.Row row : rows(plan))
+		Map<Integer, Integer> kinds = new HashMap<>();
+		for (FightPlanner.Row row : plugin == null ? List.<FightPlanner.Row>of() : rows(plan))
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			Setup setup = planned(engine, row, null, null);
 			SearchResults results = results(engine, Map.of(row.getTab(), List.of(setup)), account);
 			runes.addAll(Runes.required(setup));
-			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potionsFor(results, row.getTab(), row.getStyle())))
+			List<Potion> potions = potionsFor(results, row.getTab(), row.getStyle());
+			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))
 			{
 				int first = supply.getIds().get(0);
 				ids.putIfAbsent(first, supply.getIds());
 				counts.merge(first, supply.getCount(), Math::max);
+				kinds.put(first, Supplies.isFood(first) || supply.getIds().contains(ItemID._4DOSEPOTIONOFSARADOMIN) ? FOOD
+					: supply.getIds().contains(ItemID._4DOSEPRAYERRESTORE) ? RESTORE
+					: potions.stream().anyMatch(potion -> BoostAccess.itemIds(potion).contains(first)) ? BOOST : ANTI);
 			}
 		}
-		List<List<Integer>> out = new ArrayList<>();
+		List<List<Integer>> cells = new ArrayList<>();
+		for (Gear item : Packing.cells(plan))
+		{
+			cells.add(item == null ? List.of() : List.of(GEAR, item.getId()));
+		}
+		int at = 0;
 		if (!runes.isEmpty())
 		{
-			out.add(entry(1, Runes.POUCHES));
+			at = fill(cells, at, 1, SPELL, Runes.POUCHES);
 		}
 		for (int rune : runes)
 		{
 			List<Integer> any = new ArrayList<>(List.of(rune));
 			Runes.substitutes(rune).stream().filter(id -> id != rune).forEach(any::add);
-			out.add(entry(1, any));
+			at = fill(cells, at, 1, SPELL, any);
 		}
-		int free = 28 - plan.getCarried().size() - out.size();
+		int free = Packing.CELLS - plan.getCarried().size() - (runes.isEmpty() ? 0 : runes.size() + 1);
 		for (boolean food : new boolean[]{false, true})
 		{
 			for (Map.Entry<Integer, List<Integer>> supply : ids.entrySet())
 			{
 				int count = counts.get(supply.getKey());
-				if (Supplies.isFood(supply.getKey()) == food && (!food || free > 0))
+				if (kinds.get(supply.getKey()) == FOOD == food && (!food || free > 0))
 				{
 					count = food ? Math.min(count, free) : count;
 					free -= count;
-					out.add(entry(count, supply.getValue()));
+					at = fill(cells, at, count, kinds.get(supply.getKey()), supply.getValue());
 				}
 			}
 		}
-		return out;
+		while (!cells.isEmpty() && cells.get(cells.size() - 1).isEmpty())
+		{
+			cells.remove(cells.size() - 1);
+		}
+		return cells;
 	}
 
-	private static List<Integer> entry(int count, List<Integer> ids)
+	/** {@code count} of a supply into the free cells from {@code at}, what doesn't fit left out; where the next goes. */
+	private static int fill(List<List<Integer>> cells, int at, int count, int kind, List<Integer> ids)
 	{
-		List<Integer> entry = new ArrayList<>(List.of(count));
+		List<Integer> entry = new ArrayList<>(List.of(kind));
 		entry.addAll(ids);
-		return entry;
+		for (; count > 0 && at < cells.size(); at++)
+		{
+			if (cells.get(at).isEmpty())
+			{
+				cells.set(at, entry);
+				count--;
+			}
+		}
+		return at;
 	}
 
 	/** A setup worn without a search of its own, e.g. the gear going in. */

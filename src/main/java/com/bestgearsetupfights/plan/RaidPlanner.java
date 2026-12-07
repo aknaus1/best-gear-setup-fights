@@ -381,7 +381,7 @@ final class RaidPlanner
 			}
 			int group = g;
 			FightPlan.Search search = new FightPlan.Search(new ArrayList<>(new LinkedHashSet<>(pool)),
-				o -> time(group, o), groups.get(g).maxSwitches, locked, cancelled);
+				o -> time(group, o), groups.get(g).maxSwitches, locked, cancelled, null);
 			for (FightPlan.Option option : search.options(base))
 			{
 				Spell spell = option.getOutfit().getSpell();

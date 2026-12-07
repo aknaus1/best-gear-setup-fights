@@ -11,6 +11,7 @@ import com.google.inject.Provides;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +48,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private static final String LEVELS_KEY = "levels";
 	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
 	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode",
-		"excludedPrayers", "blockedSpells", "forcedSpells");
+		"excludedPrayers", "blockedSpells", "forcedSpells", "limitWildernessRisk", "maxExpensiveItems", "expensiveItemThreshold",
+		"maxTotalRisk");
 	/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
 	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "ammoCount", "sunfireRunes");
 
@@ -85,6 +87,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	volatile BgsBridge bridge;
 	volatile FightSearch search;
 	volatile Game data;
+	/** A second copy of the bundled data, waiting for the game cache to name its reskinned items; null once it has. */
+	private volatile Game unnamed;
 	/** Bumped on startup and shutdown, so loading queued by an earlier run can't publish into this one. */
 	private final AtomicInteger lifecycle = new AtomicInteger();
 	/** The RuneScape profile whose items are loaded; logged out there is none, and this one's stay in use. */
@@ -117,7 +121,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			.panel(panel).build();
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
-		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings, this::onHosted, this::onUnhosted, this::onAccount,
+		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings,
+			Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()), this::onHosted, this::onUnhosted, this::onAccount,
 			this::onSelected, ownedItems::relevant);
 		eventBus.register(bridge);
 		profile = configManager.getRSProfileKey();
@@ -131,14 +136,18 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				OwnershipRules.load();
 				ownedItems.catalogue(OwnedItems.readable(loaded));
 				clientThread.invokeLater(this::loadOwnedItems);
+				// Its own copy: the published one is read by searches while this one gains items.
+				Game copy = WikiData.get(gson).gameData(gson);
 				SwingUtilities.invokeLater(() ->
 				{
 					if (life == lifecycle.get())
 					{
 						data = loaded;
+						unnamed = copy;
 						panel.setLoaded();
 						// A plan asked for while the data loaded.
 						section.replan();
+						clientThread.invokeLater(this::nameVariants);
 					}
 				});
 			}
@@ -186,6 +195,54 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		section = null;
 		hostedSettings = null;
 		data = null;
+		unnamed = null;
+	}
+
+	/** A plugin enabled at client launch starts before the game cache has loaded. */
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		nameVariants();
+	}
+
+	/**
+	 * Client thread, once the game cache has loaded: each reskin the bundled data folds into its item (an ornament
+	 * kit, a recolour) becomes an item of its own, named by the cache, as in Best Gear Setup. Until then a held reskin
+	 * counts as nothing, and what that plugin locks or excludes by a reskin's id matches nothing.
+	 */
+	private void nameVariants()
+	{
+		Game game = unnamed;
+		if (game == null || client.getGameState().getState() < GameState.LOGIN_SCREEN.getState())
+		{
+			return;
+		}
+		unnamed = null;
+		int life = lifecycle.get();
+		int before = com.google.common.collect.Iterables.size(game.allItems());
+		try
+		{
+			game.addVariantItems(gson, id -> client.getItemDefinition(id).getName(), id -> client.getItemDefinition(id).isTradeable());
+		}
+		catch (RuntimeException e)
+		{
+			log.warn("Unable to name the reskinned items; plans use the bundled items until the game state next changes", e);
+			unnamed = game;
+			return;
+		}
+		log.debug("The game cache named {} reskinned items", com.google.common.collect.Iterables.size(game.allItems()) - before);
+		SwingUtilities.invokeLater(() ->
+		{
+			FightSearch searching = search;
+			if (life == lifecycle.get() && searching != null)
+			{
+				data = game;
+				// The kept searches read the other catalogue.
+				searching.cancel();
+				searching.clear();
+				section.replan();
+			}
+		});
 	}
 
 	/** Swing thread: Best Gear Setup shows the plan and the settings card, so the side-panel button goes. */
@@ -232,10 +289,19 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		SwingUtilities.invokeLater(this::target);
 	}
 
-	/** Swing thread: the plan's entry was picked in Best Gear Setup's Version picker, where the plan now shows, or left. */
+	/**
+	 * Swing thread: the plan now shows in Best Gear Setup, its entry picked in the Version picker or a raid searched,
+	 * or no longer.
+	 */
 	void onSelected()
 	{
 		if (section == null || bridge == null || !bridge.isSelected())
+		{
+			return;
+		}
+		// A raid just searched is said to show before its snapshot was followed: target() plans it.
+		BgsBridge.Shared shared = bridge.getAccount();
+		if (Fights.forTarget(shared == null ? null : shared.getTarget()) != section.getFight())
 		{
 			return;
 		}
@@ -245,8 +311,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	}
 
 	/**
-	 * Swing thread: the bank lays out the whole fight while its entry is picked: the gear worn going in, every
-	 * switch and special attack weapon carried, and the runes, boosts and food its targets need.
+	 * Swing thread: the bank lays out the whole fight while its entry is picked: the gear worn going in, and the
+	 * inventory with every switch and special attack weapon where it is clicked and the runes, boosts and food its
+	 * targets need.
 	 */
 	private void layout()
 	{
@@ -264,14 +331,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				worn.add(item.getId());
 			}
 		}
-		List<Integer> carried = new ArrayList<>();
-		result.getCarried().forEach(item -> carried.add(item.getId()));
-		bridge.layout(worn, carried, section.supplies());
+		bridge.layout(worn, section.inventory());
 	}
 
 	/**
-	 * Swing thread, while hosted: offer the fight of Best Gear Setup's target as its Version picker's entry, and plan
-	 * it while that is picked, as its search just ran.
+	 * Swing thread, while hosted: offer the boss fight of Best Gear Setup's target as its Version picker's entry, and
+	 * plan it while that is picked, as its search just ran. A raid is searched by its own name, shows with no entry
+	 * and is planned the same way.
 	 */
 	private void target()
 	{
@@ -283,9 +349,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		// Nothing shows until a target that is a fight was searched.
 		String name = shared == null ? null : shared.getTarget();
 		Fights.Fight fight = Fights.forTarget(name);
-		section.setFight(fight, fight == null ? -1 : Fights.groupOf(fight, name));
+		section.setFight(fight, -1);
 		planned = false;
-		bridge.entry(fight == null ? null : fight.isRaid() ? "Full raid" : "Full fight");
+		bridge.entry(fight == null || fight.isRaid() ? null : "Full fight");
 		// Picked by this offer, it is planned already.
 		if (!planned && bridge.isSelected())
 		{
@@ -418,6 +484,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		int pathLevel = theirs ? hostSetting("toaPathLevel", 0) : config.pathLevel();
 		boolean challengeMode = theirs ? Boolean.parseBoolean(configManager.getConfiguration(BgsBridge.HOST, "coxChallengeMode"))
 			: config.challengeMode();
+		long[] risk = wildernessRisk();
 		FightSearch searching = search;
 		clientThread.invokeLater(() ->
 		{
@@ -439,9 +506,10 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			FightSearch.Job job = FightSearch.Job.builder().data(game).account(account).fight(fight)
 				.party(FightSection.party(fight, party)).switchSlots(fight.isRaid() ? config.raidSwitchSlots() : config.switchSlots())
 				.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
-				.challengeMode(challengeMode).onTask(!fight.isRaid() && config.onTask()).ancientMagicks(config.ancientMagicks())
-				.arceuusSpells(config.arceuusSpells()).unlockedPrayers(config.unlockedPrayers())
-				.wildernessItems(config.wildernessItems()).build();
+				.challengeMode(challengeMode).onTask(!fight.isRaid() && onTask()).ancientMagicks(config.ancientMagicks())
+				.arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.isShared() || config.unlockedPrayers())
+				.wildernessItems(risk[0] > 0 ? (int) risk[1] : 0).wildernessLimited(risk[0] > 0).wildernessThreshold(risk[2])
+				.wildernessMaxRisk(risk[3]).build();
 			searching.start(job, generation -> new FightSearch.Listener()
 			{
 				@Override
@@ -479,6 +547,31 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				}
 			});
 		});
+	}
+
+	/**
+	 * A Wilderness fight's risk limit: whether there is one (1 or 0), the most expensive items, the GP an item is
+	 * expensive from and the most GP the rest may lose (0 for no cap). Best Gear Setup's Wilderness limit while
+	 * hosted, with its defaults for what isn't an amount; else this plugin's Wilderness items risked.
+	 */
+	long[] wildernessRisk()
+	{
+		if (bridge == null || !bridge.isHosted())
+		{
+			return new long[]{config.wildernessItems() > 0 ? 1 : 0, config.wildernessItems(), 1_000_000, 0};
+		}
+		long threshold = Budget.parse(configManager.getConfiguration(BgsBridge.HOST, "expensiveItemThreshold"));
+		long most = Budget.parse(configManager.getConfiguration(BgsBridge.HOST, "maxTotalRisk"));
+		return new long[]{Boolean.parseBoolean(configManager.getConfiguration(BgsBridge.HOST, "limitWildernessRisk")) ? 1 : 0,
+			Math.max(0, Math.min(11, hostSetting("maxExpensiveItems", 3))), threshold < 0 ? 1_000_000 : threshold, Math.max(0, most)};
+	}
+
+	/** Best Gear Setup's Slayer task setting, as its search of the target resolved it, while hosted; else this plugin's. */
+	boolean onTask()
+	{
+		BgsBridge hosting = bridge;
+		BgsBridge.Shared shared = hosting == null ? null : hosting.getAccount();
+		return shared != null ? shared.isOnTask() : config.onTask();
 	}
 
 	/** The failure's message, else its kind, e.g. OutOfMemoryError, also when wrapped in an ExecutionException. */
@@ -527,6 +620,14 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
 				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned())))
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
+			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
+			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");
+			if (unlocks != null)
+			{
+				Set<String> locked = new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
+				locked.removeAll(BestGearSetupPlugin.names(unlocks));
+				account.lockedPrayers(locked);
+			}
 		}
 		else
 		{

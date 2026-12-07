@@ -35,6 +35,7 @@ public class RaidsTest
 		scaling.put("cox", Scaling.Raid.COX);
 		scaling.put("toa", Scaling.Raid.TOA);
 		scaling.put("tob", Scaling.Raid.TOB);
+		scaling.put("tfa", Scaling.Raid.TFA);
 		int raidCount = 0;
 		for (Map.Entry<String, JsonElement> entry : raids.entrySet())
 		{
@@ -58,8 +59,9 @@ public class RaidsTest
 					String name = phase.get("target").getAsString();
 					Monster monster = monsters.monster(name);
 					assertNotNull("no bundled monster " + name, monster);
-					// Puzzle-room baboons keep their stats; everything else gets its raid's scaling.
-					if (!name.startsWith("baboon"))
+					// Puzzle-room baboons, Dreadnoth's jellies and Ocellus's Blade keep their stats; everything else
+					// gets its raid's scaling.
+					if (!name.startsWith("baboon") && !name.startsWith("jelly") && !name.equals("ocellus (phase 2)"))
 					{
 						assertEquals(name, kind, Scaling.raid(monster));
 					}
@@ -67,8 +69,8 @@ public class RaidsTest
 				}
 			}
 		}
-		assertEquals(3, raidCount);
-		assertEquals(3, Fights.raids().size());
+		assertEquals(4, raidCount);
+		assertEquals(4, Fights.raids().size());
 		Fights.raids().forEach(raid ->
 		{
 			assertTrue(raid.isRaid());

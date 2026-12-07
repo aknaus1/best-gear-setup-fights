@@ -8,8 +8,8 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 
 1. Install **Best Gear Setup: Fights** from the Plugin Hub, ideally next to **Best Gear Setup**.
 2. Log in and open your bank once so the plugin can see what you own.
-3. With Best Gear Setup: search a boss or raid boss there, and **Full fight** (or **Full raid**) is picked in its
-   Version picker, with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
+3. With Best Gear Setup: search a boss there and **Full fight** is picked in its Version picker, or search a raid
+   by its name (such as Chambers of Xeric), with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
    a fight or raid and click **Plan fight** (or **Plan raid**).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
@@ -62,7 +62,8 @@ isn't limited by Max switches; switching within the room is.
 - **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
 - **On a Slayer task** (default off, on the plan's first page): plan a boss fight with the slayer helmet's task bonus; raids never use it. Alchemical Hydra, Araxxor and the
-  Abyssal Sire can only be fought on task, so they are always planned with it.
+  Abyssal Sire can only be fought on task, so they are always planned with it. In Best Gear Setup's panel there is
+  no such tick: its own **Slayer task** setting (Auto, On or Off) decides.
 - **Ancient Magicks** and **Arceuus spells** (default on): the spellbooks a plan may cast from, besides the standard one.
 - **Unlocked prayers** (default on): plans may use the prayers that need unlocking (Chivalry, Piety, Rigour, Augury,
   Deadeye, Mystic Vigour, Zeal). Off, only the prayers every account has are used.
@@ -81,13 +82,19 @@ are only there.
 
 If you also run Best Gear Setup, the two work as one plugin and this plugin's own side panel button goes away:
 
-- **Search as usual.** When the target you search in Best Gear Setup is a boss or raid boss this plugin knows, its
-  **Version** picker gets a first entry, **Full fight** (or **Full raid**), picked by default. While it is picked
-  the plan shows in place of Best Gear Setup's result, and a raid opens at the room of the boss you searched. Pick
-  another version there for Best Gear Setup's own single-target result. Any other target is unchanged. There is no
-  second fight picker and no plan button.
-- **Bank layout.** While Full fight or Full raid is picked, Best Gear Setup's bank layout shows the whole plan:
-  the gear worn going in, and every switch and special attack weapon carried.
+- **Search as usual.** When the target you search in Best Gear Setup is a boss this plugin knows, its **Version**
+  picker gets a first entry, **Full fight**, picked by default. While it is picked the plan shows in place of Best
+  Gear Setup's result. Pick another version there for Best Gear Setup's own single-target result. Any other target
+  is unchanged. There is no second fight picker and no plan button.
+- **Raids are search items of their own.** Chambers of Xeric, Theatre of Blood, Tombs of Amascut and The
+  Fractured Archive are in Best Gear Setup's search list, above the monsters, and their initials find them too
+  (cox, tob, toa, tfa). Pick one and the raid's plan shows. A raid's bosses, such as
+  Sotetseg or the Great Olm, are searched as before and give Best Gear Setup's single-target result only.
+- **Bank layout.** While Full fight is picked or a raid is searched, Best Gear Setup's bank layout shows the whole plan:
+  the gear worn going in, and beside it the inventory as you'd pack it. Each combat style's switch is one block
+  you click through in order (down a pair of rows: slots 1, 5, 2, 6, 3, 7, 4, 8; down a pair of columns when a
+  switch is too large for that), weapon first and shield last. Special attack weapons and rarely used pieces
+  follow their style's block, and the runes, boosts, restores and food the fight needs fill the free slots.
 - **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
   Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
   raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card). A fight that
@@ -99,8 +106,14 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
 Turn Best Gear Setup off and this plugin's side panel comes back, with the fight picker, mode, budget and all the
 settings above the same plan.
 
-Best Gear Setup's other search settings aren't shared: the Slayer task, spellbooks, unlocked prayers and Wilderness
-limit are this plugin's own.
+Best Gear Setup's **Slayer task** setting, its **Wilderness limit** (expensive items allowed, the price an item is
+expensive from and the max total risk) and the prayer unlocks it read from your account are the plan's there, in
+place of this plugin's On a Slayer task, Wilderness items risked and Unlocked prayers. The spellbooks are still this
+plugin's own.
+
+In a boss fight, the setups of one combat style share one kit: every melee phase wears the same armour, as do every
+ranged and every magic phase, the gear worn going in included, and they differ only in the weapon, shield and
+ammunition. Raids are planned as before.
 
 ## Good to know
 

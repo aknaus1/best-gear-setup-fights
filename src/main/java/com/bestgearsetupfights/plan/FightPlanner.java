@@ -279,7 +279,7 @@ public final class FightPlanner
 			allowed = items -> (limits.getMode() != SearchMode.BUDGET
 				|| items.stream().mapToLong(costs::itemCost).sum() <= limits.getBudget())
 				&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
-				.count() <= Math.max(0, limits.getMaxExpensiveItems()));
+				.count() <= Math.max(0, limits.getMaxExpensiveItems()) && lost(items, costs::riskValue, limits) <= limits.getMaxTotalRisk());
 			model = new EngineModel(targets, searched, honoured, limits, specials(searched), cancelled);
 		}
 
@@ -298,7 +298,7 @@ public final class FightPlanner
 				{
 					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
 						request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
-						request.limits.getLocks().keySet(), allowed, cancelled);
+						request.limits.getLocks().keySet(), allowed, cancelled, !request.fight.isRaid());
 					if (cancelled.getAsBoolean())
 					{
 						return null;
@@ -359,6 +359,28 @@ public final class FightPlanner
 			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), plan.getSlots(), request.switchSlots,
 				rows, specs, plan.getEnergy(), notes, Collections.emptyList());
 		}
+	}
+
+	/**
+	 * GP lost dying with all of these, worn and carried: each different item's risk value but the most valuable ones
+	 * kept, counted only up to just past the limit's total risk; 0 when no total risk is set.
+	 */
+	static long lost(Collection<Gear> items, java.util.function.ToLongFunction<Gear> value, Limits limits)
+	{
+		long cap = limits.getMaxTotalRisk();
+		if (!limits.isWildernessRiskLimited() || cap <= 0)
+		{
+			return 0;
+		}
+		Map<Integer, Long> values = new HashMap<>();
+		items.forEach(item -> values.put(item.getId(), value.applyAsLong(item)));
+		long[] sorted = values.values().stream().mapToLong(v -> -v).sorted().map(v -> -v).toArray();
+		long lost = 0;
+		for (int i = Math.max(0, limits.getMaxExpensiveItems()); i < sorted.length && lost <= cap; i++)
+		{
+			lost = sorted[i] > cap - lost ? cap + 1 : lost + sorted[i];
+		}
+		return lost;
 	}
 
 	/**

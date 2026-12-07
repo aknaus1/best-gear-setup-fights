@@ -79,7 +79,7 @@ public interface FightsConfig extends Config
 	}
 
 	@ConfigItem(keyName = "onTask", name = "On a Slayer task", position = 9,
-		description = "Plan with the slayer helmet's task bonus; bosses fought only on a task always have it")
+		description = "Plan with the slayer helmet's task bonus; bosses fought only on a task always have it. In Best Gear Setup's panel, its Slayer task setting is used instead")
 	default boolean onTask()
 	{
 		return false;
@@ -101,7 +101,8 @@ public interface FightsConfig extends Config
 
 	@ConfigItem(keyName = "unlockedPrayers", name = "Unlocked prayers", position = 12,
 		description = "Piety, Chivalry, Rigour, Augury, Deadeye, Mystic Vigour and Zeal are unlocked; "
-			+ "off, plans pray only what every account has")
+			+ "off, plans pray only what every account has. In Best Gear Setup's panel, the unlocks it read "
+			+ "from your account are used instead")
 	default boolean unlockedPrayers()
 	{
 		return true;
@@ -110,7 +111,7 @@ public interface FightsConfig extends Config
 	@Range(max = 28)
 	@ConfigItem(keyName = "wildernessItems", name = "Wilderness items risked", position = 13,
 		description = "Most items worth 1m or more (or unpriced) a Wilderness boss's plan may take, e.g. 3 to keep "
-			+ "them all on death; 0 for no limit")
+			+ "them all on death; 0 for no limit. In Best Gear Setup's panel, its Wilderness limit is used instead")
 	default int wildernessItems()
 	{
 		return 0;

@@ -189,10 +189,10 @@ public class FightSection extends JPanel
 		render();
 	}
 
-	/** What the bank lays out after the plan's gear, each a count and its item ids; empty without a plan. */
-	public List<List<Integer>> supplies()
+	/** The inventory the bank lays out beside the plan's gear, by cell; empty without a plan. */
+	public List<List<Integer>> inventory()
 	{
-		return result == null || view == null ? Collections.emptyList() : FightResult.supplies(view, account, result);
+		return result == null ? Collections.emptyList() : FightResult.inventory(view, account, result);
 	}
 
 	public void showLoading()
@@ -378,10 +378,10 @@ public class FightSection extends JPanel
 		return warned;
 	}
 
-	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut 8), at least 1. */
+	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut and The Fractured Archive 8), at least 1. */
 	public static int party(Fights.Fight fight, int size)
 	{
-		return Math.max(1, Math.min("tob".equals(fight.getRaid()) ? 5 : "toa".equals(fight.getRaid()) ? 8 : 100, size));
+		return Math.max(1, Math.min("tob".equals(fight.getRaid()) ? 5 : "toa".equals(fight.getRaid()) || "tfa".equals(fight.getRaid()) ? 8 : 100, size));
 	}
 
 	/** Targets nothing the plan may use damages, in its rooms too. */
@@ -505,12 +505,12 @@ public class FightSection extends JPanel
 		into.add(hosted && !raid && fight.isPartySized() ? pair(max, Sidebar.captioned("Party size",
 			Sidebar.spinner("partySize", 1, 100, config.partySize(), v -> actions.save("partySize", String.valueOf(v))),
 			"Players in the fight, which scales with them")) : max);
-		// A boss fought only on a task always has the task bonus.
-		if (!raid && !fight.isTask())
+		// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
+		if (!raid && !fight.isTask() && !hosted)
 		{
 			into.add(tick("onTask", "On a Slayer task", config.onTask(), "Plan with the slayer helmet's task bonus"));
 		}
-		if (fight.isWilderness())
+		if (fight.isWilderness() && !hosted)
 		{
 			into.add(Sidebar.captioned("Wilderness items risked", Sidebar.spinner("wildernessItems", 0, 28, config.wildernessItems(),
 				v -> actions.save("wildernessItems", String.valueOf(v))),
@@ -543,8 +543,8 @@ public class FightSection extends JPanel
 		{
 			SearchMode mode = account.getMode();
 			pageLines.add("Mode: " + mode + (fight.isTask() || job.isOnTask() ? "; on a Slayer task" : "")
-				+ ". Assumes the strongest prayers your levels allow" + (job.isUnlockedPrayers() ? "" : " without unlocks")
-				+ " and the best potions" + (mode.isHeldOnly() ? " you have." : "."));
+				+ ". Assumes the strongest prayers your levels " + (!job.isUnlockedPrayers() ? "allow without unlocks"
+				: account.getLockedPrayers().isEmpty() ? "allow" : "and unlocks allow") + ", and the best potions" + (mode.isHeldOnly() ? " you have." : "."));
 		}
 		pageLines.add("Switch slots: " + result.getSlots() + " of " + result.getSlotLimit());
 		pageLines.add("Figures against " + against.getLabel() + ".");

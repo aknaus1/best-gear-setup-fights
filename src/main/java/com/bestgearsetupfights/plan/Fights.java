@@ -28,7 +28,7 @@ public final class Fights
 		/** A short fact shown with the fight, or null. */
 		String note;
 		List<Group> groups;
-		/** The raid scaling its targets get (cox, toa or tob); null for a boss fight. */
+		/** The raid scaling its targets get (cox, toa, tob or tfa); null for a boss fight. */
 		String raid;
 		/** Fought only on a Slayer task, so the slayer helmet always counts. */
 		boolean task;
@@ -199,33 +199,24 @@ public final class Fights
 	}
 
 	/**
-	 * The fight a target searched in Best Gear Setup belongs to, or null: the fight with that monster, else the one
-	 * fight with a monster of that name in another variant (so a variant the fight doesn't list still finds it).
+	 * The fight a target searched in Best Gear Setup names, or null: the raid of that name, else the boss fight with
+	 * that monster, else the one boss fight with a monster of that name in another variant (so a variant the fight
+	 * doesn't list still finds it). A raid's own monsters name none.
 	 */
 	public static Fight forTarget(String name)
 	{
-		Fight fight = of(name);
-		return fight != null || name == null ? fight : Catalog.BY_BASE.get(base(name.toLowerCase(Locale.ROOT)));
-	}
-
-	/** The fight's group with that target, by its monster and else by its name without the variant; -1 for none. */
-	public static int groupOf(Fight fight, String name)
-	{
-		String monster = name == null ? "" : name.toLowerCase(Locale.ROOT);
-		for (int pass = 0; pass < 2; pass++)
+		if (name == null)
 		{
-			for (int g = 0; g < fight.groups.size(); g++)
-			{
-				for (Target target : fight.groups.get(g).targets)
-				{
-					if (pass == 0 ? target.monster.equals(monster) : base(target.monster).equals(base(monster)))
-					{
-						return g;
-					}
-				}
-			}
+			return null;
 		}
-		return -1;
+		String key = name.toLowerCase(Locale.ROOT);
+		Fight fight = Catalog.RAIDS.get(key);
+		if (fight == null)
+		{
+			fight = Catalog.BY_MONSTER.getOrDefault(key, Catalog.BY_BASE.get(base(key)));
+			fight = fight == null || fight.isRaid() ? null : fight;
+		}
+		return fight;
 	}
 
 	private static String base(String monster)

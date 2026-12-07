@@ -60,8 +60,13 @@ public class FightSearch
 		boolean arceuusSpells = true;
 		@Builder.Default
 		boolean unlockedPrayers = true;
-		/** Most expensive items a Wilderness fight's plan may risk; 0 for no limit. */
+		/** Most expensive items a Wilderness fight's plan may risk; 0 for no limit, unless limited anyway. */
 		int wildernessItems;
+		boolean wildernessLimited;
+		/** GP from which an item is expensive, and the most the items beyond those may lose on death; 0 for no cap. */
+		@Builder.Default
+		long wildernessThreshold = 1_000_000;
+		long wildernessMaxRisk;
 	}
 
 	/** Told on the search thread, and only while its plan is the current one. */
@@ -93,7 +98,7 @@ public class FightSearch
 	}
 
 	/** Prayers a quest or prayer scroll unlocks, which levels alone don't give. */
-	private static final Set<String> UNLOCKED_PRAYERS = new HashSet<>(Arrays.asList("chivalry", "piety", "rigour", "augury",
+	public static final Set<String> UNLOCKED_PRAYERS = new HashSet<>(Arrays.asList("chivalry", "piety", "rigour", "augury",
 		"deadeye", "mystic vigour", "zeal"));
 
 	private final Gson gson;
@@ -202,11 +207,11 @@ public class FightSearch
 			{
 				Fights.Target target = targets.get(i);
 				Monster scaled = target == null ? null : monster(target, scaling);
-				// One search for the fight's targets with these stats, in every combat class any of them allows; raid
+				// One search per catalogue for the fight's targets with these stats, in every combat class any of them allows; raid
 				// scaling only changes raid targets' stats; prices only matter to a budget or a Wilderness risk limit.
-				List<Object> key = target == null ? null : Arrays.asList(target.getMonster(), target.getPhase(),
+				List<Object> key = target == null ? null : Arrays.asList(job.data, target.getMonster(), target.getPhase(),
 					classes(job.fight, target), Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : scaling, account.getLevels(),
-					limits, account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(), onTask,
+					limits, account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(), account.getLockedPrayers(), onTask,
 					job.unlockedPrayers);
 				keys.add(key);
 				monsters.add(scaled);
@@ -307,9 +312,11 @@ public class FightSearch
 		Account account = job.account;
 		Set<String> books = new HashSet<>(SPELLBOOKS);
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
-		boolean risked = job.fight != null && job.fight.isWilderness() && job.wildernessItems > 0;
+		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
 		return Limits.builder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books).killSpecials(true)
-			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3).locks(account.getLocks())
+			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3)
+			.expensiveItemThreshold(risked ? job.wildernessThreshold : 1_000_000).maxTotalRisk(risked ? job.wildernessMaxRisk : 0)
+			.locks(account.getLocks())
 			.excluded(account.getExcluded()).spellFilter(account.getSpells()).build();
 	}
 
@@ -334,8 +341,8 @@ public class FightSearch
 	}
 
 	/**
-	 * Each class's strongest prayer the levels allow, bar those the account excludes; those a quest or scroll unlocks
-	 * only if {@code unlocked}.
+	 * Each class's strongest prayer the levels allow, bar those the account excludes or hasn't unlocked; those a quest
+	 * or scroll unlocks only if {@code unlocked}.
 	 */
 	static Map<Combat, OffensivePrayer> prayers(Game data, Account account, boolean unlocked)
 	{
@@ -349,7 +356,8 @@ public class FightSearch
 				double score = (1 + p.getAccuracyPercent() / 100) * (1 + p.getDamagePercent() / 100);
 				String name = p.getName().toLowerCase(Locale.ROOT);
 				if (p.getPrayerLevel() <= levels.getPrayer() && p.getDefenceLevel() <= levels.getDefence() && score > bestScore
-					&& !account.getExcludedPrayers().contains(name) && (unlocked || !UNLOCKED_PRAYERS.contains(name)))
+					&& !account.getExcludedPrayers().contains(name) && !account.getLockedPrayers().contains(name)
+					&& (unlocked || !UNLOCKED_PRAYERS.contains(name)))
 				{
 					bestScore = score;
 					prayers.put(cls, p);
