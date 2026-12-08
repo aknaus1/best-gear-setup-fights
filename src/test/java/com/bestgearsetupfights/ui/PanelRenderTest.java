@@ -79,6 +79,21 @@ public class PanelRenderTest
 				hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
 				write(hosted, 196, new File(out, "hosted-" + ((String) shot[0]).replace(' ', '-') + ".png"));
 			}
+			// The Layout page of the raids whose rooms are chosen.
+			Object[][] layouts = {{"chambers of xeric", cox}, {"tombs of amascut", toa}, {"the fractured archive", null}};
+			for (Object[] shot : layouts)
+			{
+				hosted.setFight(Fights.get((String) shot[0]), -1);
+				if (shot[1] != null)
+				{
+					hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
+				}
+				hosted.show(-3, 0);
+				write(hosted, 196, new File(out, "hosted-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
+				view.setFight(Fights.get((String) shot[0]), -1);
+				view.show(-3, 0);
+				write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
+			}
 		});
 	}
 

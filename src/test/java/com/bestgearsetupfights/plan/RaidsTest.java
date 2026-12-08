@@ -14,8 +14,8 @@ import org.junit.Test;
 /** The raid catalog: every target is a bundled monster of its raid, with the documented fields and team counts. */
 public class RaidsTest
 {
-	private static final Set<String> RAID_FIELDS = new HashSet<>(Arrays.asList("raid", "groups", "note"));
-	private static final Set<String> GROUP_FIELDS = new HashSet<>(Arrays.asList("label", "phases"));
+	private static final Set<String> RAID_FIELDS = new HashSet<>(Arrays.asList("raid", "groups", "note", "layout"));
+	private static final Set<String> GROUP_FIELDS = new HashSet<>(Arrays.asList("label", "icon", "phases"));
 	private static final Set<String> PHASE_FIELDS = new HashSet<>(Arrays.asList("target", "label", "share", "count", "phase",
 		"styles", "hp", "split", "bar"));
 	private static JsonObject raids;

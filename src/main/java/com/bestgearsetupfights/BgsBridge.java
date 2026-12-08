@@ -1,7 +1,9 @@
 package com.bestgearsetupfights;
 
 import com.bestgearsetupfights.calc.SearchMode;
+import java.awt.Image;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import javax.swing.JComponent;
@@ -19,7 +21,8 @@ import net.runelite.client.events.PluginMessage;
  * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
  * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
  * The offer names the raids, which Best Gear Setup's search then lists as items of their own: one searched is the
- * snapshot's target and shows the plan at once. For a monster that is a boss fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
+ * snapshot's target and shows the plan at once; each has the picture of the monster the offer names for it, and
+ * "icon" asks for a monster's picture for this plugin's own page picker. For a monster that is a boss fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
  * picked ("selected") Best Gear Setup shows the plan in place of its result, and its bank lays out the plan's items
  * ("layout"). After each redraw it asks Best Gear Setup to theme the components again ("restyle"), since a theme only
  * reaches them there when it is applied.
@@ -36,6 +39,8 @@ public class BgsBridge
 	private final Supplier<JComponent> settings;
 	/** The names Best Gear Setup's search lists as items of this plugin's own: the raids. */
 	private final List<String> targets;
+	/** The bundled monster whose picture stands for each of them in that search. */
+	private final Map<String, String> icons;
 	/** Swing thread: Best Gear Setup now shows the content. */
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
@@ -83,7 +88,7 @@ public class BgsBridge
 	{
 		offered = true;
 		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE,
-			"component", content.get(), "settings", settings.get(), "targets", targets)));
+			"component", content.get(), "settings", settings.get(), "targets", targets, "icons", icons)));
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
 	}
 
@@ -130,6 +135,16 @@ public class BgsBridge
 	public void chooseLock(String slot)
 	{
 		send("chooseLock", Map.of("version", 1, "id", ID, "slot", slot));
+	}
+
+	/**
+	 * While hosted (else false): ask Best Gear Setup for the picture of the bundled monster of this name, handed over
+	 * on the Swing thread now or once it is drawn, and never for a monster the game has no model of.
+	 */
+	public boolean picture(String monster, Consumer<Image> to)
+	{
+		send("icon", Map.of("version", 1, "id", ID, "monster", monster, "to", to));
+		return hosted;
 	}
 
 	private void send(String name, Map<String, Object> data)

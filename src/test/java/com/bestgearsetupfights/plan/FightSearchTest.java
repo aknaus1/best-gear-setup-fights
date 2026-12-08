@@ -28,11 +28,17 @@ public class FightSearchTest
 	private final CountDownLatch entered = new CountDownLatch(1);
 	/** The last search's on-task and unlocked-prayers flags. */
 	private volatile List<Boolean> flags;
+	/** The hitpoints each monster was last searched with, by name. */
+	private final Map<String, Integer> health = new ConcurrentHashMap<>();
+	/** Whether each monster was last searched without the raid's potions, by name. */
+	private final Map<String, Boolean> plain = new ConcurrentHashMap<>();
 	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
-		prayers, cancelled, progress) ->
+		prayers, raidPotions, cancelled, progress) ->
 	{
+		plain.put(scaled.getName(), !raidPotions);
 		searches.incrementAndGet();
 		flags = Arrays.asList(onTask, prayers);
+		health.put(scaled.getName(), scaled.getHitpoints());
 		entered.countDown();
 		CountDownLatch latch = hold;
 		if (latch != null)
@@ -46,7 +52,7 @@ public class FightSearchTest
 				throw new IllegalStateException(e);
 			}
 		}
-		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, cancelled, progress);
+		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cancelled, progress);
 	});
 
 	@BeforeClass
@@ -282,7 +288,7 @@ public class FightSearchTest
 	public void anErrorIsToldAndAStoppedSearchTakesNoWork() throws Exception
 	{
 		FightSearch failing = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask, prayers,
-			cancelled, progress) ->
+			raidPotions, cancelled, progress) ->
 		{
 			throw new StackOverflowError();
 		});
@@ -300,6 +306,61 @@ public class FightSearchTest
 		failing.stop();
 		failing.submit(() -> { });
 		failing.start(job(queen, FEW).build(), gen -> listener(done));
+	}
+
+	/** Each Tombs of Amascut path after the first is searched a path level higher, in the order the paths are taken. */
+	@Test
+	public void laterPathsAreSearchedALevelHigher() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
+			toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba"))), "toa", false, false,
+			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
+		assertEquals(Arrays.asList(2, 6, 6, 3), Arrays.asList(FightSearch.pathLevel(2, 0), FightSearch.pathLevel(5, 1),
+			FightSearch.pathLevel(4, 3), FightSearch.pathLevel(-1, 3)));
+		FightChoices reversed = FightChoices.NONE.withOrder(Arrays.asList(1, 0));
+
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).build());
+		int zebakFirst = health("zebak");
+		int baBaSecond = health("ba-ba");
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).choices(reversed).build());
+		int zebakSecond = health("zebak");
+		assertTrue(zebakSecond + " after " + zebakFirst, zebakSecond > zebakFirst);
+		assertTrue(health("ba-ba") + " before " + baBaSecond, health("ba-ba") < baBaSecond);
+		// The second path at level 1 is the first at level 2.
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(2).build());
+		assertEquals(zebakSecond, health("zebak"));
+	}
+
+	/** A room set to go without the raid's potions is searched without them, and searched again when that changes. */
+	@Test
+	public void aRoomCanGoWithoutTheRaidsPotions() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
+			toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba"))), "toa", false, false,
+			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
+		plan(job(paths, FEW).party(1).raidLevel(300).build());
+		assertFalse(plain.toString(), plain.containsValue(true));
+		int before = searches.get();
+		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(0, false)).build());
+		assertTrue(searches.get() > before);
+		plain.forEach((name, without) -> assertEquals(name, name.toLowerCase(Locale.ROOT).startsWith("zebak"), without));
+		assertFalse(result.getGroups().get(0).getRows().isEmpty());
+		result.getGroups().get(0).getRows().forEach(row -> assertFalse(row.getLabel(), row.getSearched().isRaidPotions()));
+		result.getGroups().get(1).getRows().forEach(row -> assertTrue(row.getLabel(), row.getSearched().isRaidPotions()));
+		List<Potion> handed = new ArrayList<>(data.getPotions("attack"));
+		handed.removeIf(potion -> !potion.isRaidSupply());
+		assertFalse(handed.isEmpty());
+		assertTrue(handed.stream().noneMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), false)));
+		assertTrue(handed.stream().allMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), true)));
+	}
+
+	/** The most hitpoints a monster whose name starts so was last searched with. */
+	private int health(String name)
+	{
+		return health.entrySet().stream().filter(e -> e.getKey().toLowerCase(Locale.ROOT).startsWith(name))
+			.mapToInt(Map.Entry::getValue).max().orElseThrow(() -> new AssertionError(health.keySet().toString()));
 	}
 
 	@Test

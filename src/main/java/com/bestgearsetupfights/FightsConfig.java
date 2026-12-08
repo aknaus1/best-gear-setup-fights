@@ -65,7 +65,8 @@ public interface FightsConfig extends Config
 
 	@Range(max = 6)
 	@ConfigItem(keyName = "pathLevel", name = "ToA path level", position = 7,
-		description = "The Tombs of Amascut path level, which scales its path bosses' hitpoints")
+		description = "The Tombs of Amascut path level of the first path you take, which scales its path bosses' hitpoints; each later path is"
+			+ " planned a level higher, in the order on the raid's Layout page")
 	default int pathLevel()
 	{
 		return 0;

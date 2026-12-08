@@ -84,10 +84,24 @@ public class PanelLayoutTest
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
 				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
-				// The going-in gear, then a page for each target.
-				int pages = 1 + fight.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
-				assertFalse(fight.getName() + " starts at its first page", named(view, "pagePrev").isEnabled());
+				// A raid's layout where it has one, the going-in gear, then a page for each target of the rooms in the raid.
+				Layout layout = fight.getLayout();
+				Set<Integer> out = layout.excluded(Collections.emptySet());
+				int first = layout.isEditable() ? 2 : 1;
+				int pages = first;
+				for (int g = 0; g < fight.getGroups().size(); g++)
+				{
+					pages += out.contains(g) ? 0 : fight.getGroups().get(g).getTargets().size();
+				}
 				assertEquals("Going in", text(view, "pageTitle"));
+				assertEquals(fight.getName() + " starts at its going-in gear", first + " of " + pages, text(view, "pagePosition"));
+				if (layout.isEditable())
+				{
+					((AbstractButton) named(view, "pagePrev")).doClick();
+					assertEquals("Layout", text(view, "pageTitle"));
+					assertNotNull(named(view, "layoutRows"));
+				}
+				assertFalse(fight.getName() + " has no page before", named(view, "pagePrev").isEnabled());
 				int height = -1;
 				int hostedHeight = -1;
 				for (int page = 1; ; page++)
@@ -100,9 +114,14 @@ public class PanelLayoutTest
 					view.setHosted(true);
 					assertEquals(at + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
-					assertEquals(at, page == 1 && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
-					assertEquals(at, page == 1, named(view, "fightMax") != null);
-					assertEquals(at, page > 1 && fight.isRaid(), find(view, "include") != null);
+					assertEquals(at, page == first && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
+					assertEquals(at, page == first, named(view, "fightMax") != null);
+					assertEquals(at, page > first && fight.isRaid(), find(view, "include") != null);
+					if (layout.isRemovable())
+					{
+						// Rooms leave such a raid on its Layout page, not by a tick on their own.
+						assertFalse(at, find(view, "include") != null && find(view, "include").isVisible());
+					}
 					if (!named(view, "pageNext").isEnabled())
 					{
 						assertEquals(fight.getName() + " has a page for each target", pages, page);
@@ -111,6 +130,277 @@ public class PanelLayoutTest
 					((AbstractButton) named(view, "pageNext")).doClick();
 				}
 			}
+		});
+	}
+
+	private static int room(Fights.Fight raid, String label)
+	{
+		for (int g = 0; g < raid.getGroups().size(); g++)
+		{
+			if (raid.getGroups().get(g).getLabel().equals(label))
+			{
+				return g;
+			}
+		}
+		throw new AssertionError(label);
+	}
+
+	/** The Chambers of Xeric's Layout page leaves rooms out, puts them back last before the Great Olm and moves them. */
+	@Test
+	public void aRaidsRoomsLeaveReturnAndMove() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		FightSection[] view = new FightSection[1];
+		Fights.Fight cox = Fights.get("chambers of xeric");
+		String tekton = cox.getGroups().get(0).getLabel();
+		int olm = cox.getGroups().size() - 1;
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(saved, data);
+			view[0].setFight(cox, -1);
+			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertEquals(cox.getGroups().size(), count(view[0], "layoutRow") - 1);
+			assertNull(named(view[0], "addRoom"));
+			assertNull(named(view[0], "layoutReset"));
+			// The Great Olm stays where it is; the other rooms are dragged.
+			assertEquals(0, named(view[0], "layoutRow" + olm).getMouseMotionListeners().length);
+			assertNull(named(view[0], "remove" + olm));
+			assertTrue(named(view[0], "layoutRow0").getMouseMotionListeners().length > 0);
+			((AbstractButton) named(view[0], "remove0")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals("Layout", text(view[0], "pageTitle"));
+			assertEquals(Collections.singleton(0), view[0].choices().getExcluded());
+			assertNull(named(view[0], "layoutRow0"));
+			assertEquals("1.", ((JLabel) ((Container) named(view[0], "layoutRow1")).getComponent(0)).getText());
+			// The room's pages went with it.
+			int pages = 2 + cox.getGroups().stream().skip(1).mapToInt(g -> g.getTargets().size()).sum();
+			assertEquals("1 of " + pages, text(view[0], "pagePosition"));
+			JComboBox<?> add = (JComboBox<?>) named(view[0], "addRoom");
+			assertEquals(Arrays.asList("Add a room", tekton), Arrays.asList(add.getItemAt(0), add.getItemAt(1)));
+			add.setSelectedIndex(1);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			// Back in, after the others and before the Great Olm.
+			assertTrue(view[0].choices().getExcluded().isEmpty());
+			List<Integer> order = view[0].choices().order(cox);
+			assertEquals(Arrays.asList(0, olm), order.subList(order.size() - 2, order.size()));
+			// Dropped on itself it stays; dropped above the room before it, it goes there.
+			drag(view[0], 0, 0, true);
+			assertEquals(order, view[0].choices().order(cox));
+			drag(view[0], 0, olm - 1, false);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			List<Integer> order = view[0].choices().order(cox);
+			assertEquals(Arrays.asList(0, olm - 1, olm), order.subList(order.size() - 3, order.size()));
+			assertEquals(order, FightChoices.parse(saved.get("choices")).get(cox.getKey()).order(cox));
+			// The pages follow the order: the room after the layout and the going-in gear is the one now first.
+			((AbstractButton) named(view[0], "pageNext")).doClick();
+			((AbstractButton) named(view[0], "pageNext")).doClick();
+			assertTrue(text(view[0], "pageTitle").startsWith(cox.getGroups().get(1).getLabel()));
+			((AbstractButton) named(view[0], "pagePrev")).doClick();
+			((AbstractButton) named(view[0], "pagePrev")).doClick();
+			click(named(view[0], "layoutReset"));
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals(FightChoices.NONE, view[0].choices());
+			assertNull(named(view[0], "layoutReset"));
+		});
+	}
+
+	/**
+	 * The plan's first page has the switch slots its kind of fight is planned with, and the Chambers of Xeric's Layout
+	 * page its Challenge Mode: Best Gear Setup's where it shows the plan.
+	 */
+	@Test
+	public void theFirstPagesHaveTheSlotsAndChallengeMode() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		Map<String, String> theirs = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(Fights.get("zulrah"), -1);
+			assertNull(named(view, "raidSwitchSlots"));
+			((JSpinner) named(view, "switchSlots")).setValue(5);
+			assertEquals("5", saved.get("switchSlots"));
+			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH - 12));
+
+			view.setFight(Fights.get("theatre of blood"), -1);
+			assertNull(named(view, "challengeMode"));
+			view.setFight(Fights.get("chambers of xeric"), -1);
+			assertEquals("Layout", text(view, "pageTitle"));
+			((AbstractButton) named(view, "challengeMode")).doClick();
+			assertEquals("true", saved.get("challengeMode"));
+			((AbstractButton) named(view, "pageNext")).doClick();
+			assertNull(named(view, "switchSlots"));
+			((JSpinner) named(view, "raidSwitchSlots")).setValue(22);
+			assertEquals("22", saved.get("raidSwitchSlots"));
+
+			theirs.put("coxChallengeMode", "true");
+			FightSection hosted = new FightSection(Panels.config(new HashMap<>()), Panels.items(data),
+				org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class), new FightSection.Actions()
+				{
+					@Override
+					public void plan()
+					{
+					}
+
+					@Override
+					public void save(String key, String value)
+					{
+					}
+
+					@Override
+					public String setting(String key)
+					{
+						return theirs.get(key);
+					}
+
+					@Override
+					public void challengeMode(boolean on)
+					{
+						theirs.put("coxChallengeMode", String.valueOf(on));
+					}
+				});
+			hosted.setHosted(true);
+			hosted.setFight(Fights.get("chambers of xeric"), -1);
+			AbstractButton tick = (AbstractButton) named(hosted, "challengeMode");
+			assertTrue(tick.isSelected());
+			tick.doClick();
+			assertEquals("false", theirs.get("coxChallengeMode"));
+		});
+	}
+
+	/**
+	 * Each account keeps its own layout, one with none saved starting from the RuneLite profile's, and another
+	 * account's raid opens on the Layout page again.
+	 */
+	@Test
+	public void anAccountKeepsItsOwnLayout() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		Map<String, String> accounts = new HashMap<>();
+		String[] account = {"first"};
+		FightSection[] view = new FightSection[1];
+		Fights.Fight cox = Fights.get("chambers of xeric");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			saved.put("choices", FightChoices.format(Collections.singletonMap(cox.getKey(), FightChoices.NONE.withIncluded(1, false))));
+			view[0] = new FightSection(Panels.config(saved), Panels.items(data), org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class),
+				new FightSection.Actions()
+				{
+					@Override
+					public void plan()
+					{
+					}
+
+					@Override
+					public void save(String key, String value)
+					{
+						accounts.put(account[0], value);
+					}
+
+					@Override
+					public String choices()
+					{
+						return accounts.get(account[0]);
+					}
+				});
+			view[0].setFight(cox, -1);
+			assertEquals(Collections.singleton(1), view[0].choices().getExcluded());
+			((AbstractButton) named(view[0], "remove0")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals(new HashSet<>(Arrays.asList(0, 1)), view[0].choices().getExcluded());
+			assertEquals(Collections.singleton(1), FightChoices.parse(saved.get("choices")).get(cox.getKey()).getExcluded());
+			((AbstractButton) named(view[0], "pageNext")).doClick();
+			assertEquals("Going in", text(view[0], "pageTitle"));
+			account[0] = "second";
+			view[0].forget();
+			assertEquals("Layout", text(view[0], "pageTitle"));
+			assertEquals(Collections.singleton(1), view[0].choices().getExcluded());
+			account[0] = "first";
+			view[0].forget();
+			assertEquals(new HashSet<>(Arrays.asList(0, 1)), view[0].choices().getExcluded());
+		});
+	}
+
+	/** The Tombs of Amascut's paths move with their level shown, and The Fractured Archive's bosses are picked of each pair. */
+	@Test
+	public void pathsAreOrderedAndBossesPicked() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		saved.put("pathLevel", "2");
+		FightSection[] view = new FightSection[1];
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight tfa = Fights.get("the fractured archive");
+		int moia = room(tfa, "Moia");
+		int dreadnoth = room(tfa, "Dreadnoth");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(saved, data);
+			view[0].setFight(toa, -1);
+			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			// Four paths and the Wardens; the puzzle moves with its boss, and nothing leaves.
+			assertEquals(5, count(view[0], "layoutRow") - 1);
+			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
+			assertEquals("Zebak (level 5)", text(view[0], "layoutName4"));
+			assertEquals("Wardens", text(view[0], "layoutName5"));
+			// Each row has its boss's icon, the path's puzzle none of its own.
+			assertNotNull(((JLabel) named(view[0], "layoutName0")).getIcon());
+			assertNotNull(((JLabel) named(view[0], "layoutName5")).getIcon());
+			assertNull(named(view[0], "layoutName1"));
+			assertNull(find(view[0], "remove"));
+			assertEquals(0, named(view[0], "layoutRow5").getMouseMotionListeners().length);
+			// Dropped below the Wardens, a path is the last before them.
+			drag(view[0], 0, 5, true);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals(Arrays.asList(2, 3, 4, 0, 1, 5), view[0].choices().order(toa));
+			drag(view[0], 4, 2, false);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
+			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
+			assertEquals("Baboons \u00b7 Ba-Ba (level 5)", text(view[0], "layoutName0"));
+			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
+			view[0].setHosted(true);
+			assertEquals(Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));
+			view[0].setHosted(false);
+
+			view[0].setFight(tfa, -1);
+			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertEquals(5, count(view[0], "layoutRow") - 1);
+			assertEquals(0, named(view[0], "layoutRow0").getMouseMotionListeners().length);
+			assertNull(find(view[0], "remove"));
+			assertNull(named(view[0], "addRoom"));
+			JComboBox<?> pick = (JComboBox<?>) named(view[0], "pick" + moia);
+			assertEquals("Moia", pick.getSelectedItem());
+			assertNotNull(((JLabel) pick.getParent().getComponent(0)).getIcon());
+			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
+			pick.setSelectedIndex(1);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertFalse(view[0].choices().getExcluded().contains(dreadnoth));
+			assertTrue(view[0].choices().getExcluded().contains(moia));
+			assertEquals("Dreadnoth", text(view[0], "pick" + moia));
+			assertEquals(3, view[0].choices().getExcluded().size());
+			assertEquals("Layout", text(view[0], "pageTitle"));
+			// A picked boss has no tick of its own; a boss always fought does.
+			view[0].show(dreadnoth, 0);
+			assertTrue(text(view[0], "pageTitle").startsWith("Dreadnoth"));
+			assertFalse(named(view[0], "include" + dreadnoth).isVisible());
+			view[0].show(0, 0);
+			assertTrue(named(view[0], "include0").isVisible());
 		});
 	}
 
@@ -389,6 +679,24 @@ public class PanelLayoutTest
 			}
 		}
 		return false;
+	}
+
+	/** Drags a Layout row by its room and drops it at the top of another's, or the bottom. */
+	private static void drag(Container view, int from, int to, boolean below)
+	{
+		Panels.layOut(view, WIDTH);
+		Component row = named(view, "layoutRow" + from);
+		Component target = named(view, "layoutRow" + to);
+		int y = target.getY() - row.getY() + (below ? target.getHeight() - 1 : 1);
+		java.awt.event.MouseEvent moved = new java.awt.event.MouseEvent(row, java.awt.event.MouseEvent.MOUSE_DRAGGED, 0, 0, 5, y, 1, false);
+		for (java.awt.event.MouseMotionListener listener : row.getMouseMotionListeners())
+		{
+			listener.mouseDragged(moved);
+		}
+		for (java.awt.event.MouseListener listener : row.getMouseListeners())
+		{
+			listener.mouseReleased(moved);
+		}
 	}
 
 	private static void click(Component c)

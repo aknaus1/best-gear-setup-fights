@@ -8,9 +8,11 @@ import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.ui.*;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
+import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
@@ -122,7 +124,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		clientToolbar.addNavigation(navButton);
 		navShown = true;
 		bridge = new BgsBridge(eventBus, () -> section, () -> hostedSettings,
-			Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()), this::onHosted, this::onUnhosted, this::onAccount,
+			Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
+			Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName, Fights.Fight::boss)),
+			this::onHosted, this::onUnhosted, this::onAccount,
 			this::onSelected, ownedItems::relevant);
 		eventBus.register(bridge);
 		profile = configManager.getRSProfileKey();
@@ -391,7 +395,24 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public void save(String key, String value)
 	{
+		String account = profile;
+		if ("choices".equals(key) && account != null)
+		{
+			configManager.setConfiguration(FightsConfig.GROUP, account, key, value);
+			return;
+		}
 		configManager.setConfiguration(FightsConfig.GROUP, key, value);
+	}
+
+	/**
+	 * The choices of the account in use, which keeps its own whichever RuneLite profile is active. One with none saved
+	 * yet, and no account at all, reads the RuneLite profile's.
+	 */
+	@Override
+	public String choices()
+	{
+		String account = profile;
+		return account == null ? null : configManager.getConfiguration(FightsConfig.GROUP, account, "choices");
 	}
 
 	/** A rule or supply setting: Best Gear Setup's while it shows the plan, else this plugin's own copy of it. */
@@ -399,6 +420,19 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	public String setting(String key)
 	{
 		return configManager.getConfiguration(bridge != null && bridge.isHosted() ? BgsBridge.HOST : FightsConfig.GROUP, key);
+	}
+
+	@Override
+	public void challengeMode(boolean on)
+	{
+		if (bridge != null && bridge.isHosted())
+		{
+			configManager.setConfiguration(BgsBridge.HOST, "coxChallengeMode", on);
+		}
+		else
+		{
+			save("challengeMode", String.valueOf(on));
+		}
 	}
 
 	/** A rule the result's menus changed: Best Gear Setup stores its own, and the plan follows the change. */
@@ -447,6 +481,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	public OwnedItems ownedItems()
 	{
 		return ownedItems;
+	}
+
+	@Override
+	public boolean picture(String monster, Consumer<Image> to)
+	{
+		BgsBridge hosting = bridge;
+		return hosting != null && hosting.picture(monster, to);
 	}
 
 	@Override

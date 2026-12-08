@@ -5,8 +5,27 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
-- The Fractured Archive is a raid to plan: its eight bosses as rooms, with the three you skip to untick, for a party
-  of up to 8. Several of its fights are approximations, which the raid's note lists.
+- In Best Gear Setup, the page picker shows each boss, phase and room's monster picture, and a raid in the monster
+  search has its final boss's.
+- A raid's going-in gear is the first room's, as far as the switch slots allow, so you start dressed for the room
+  you meet first; what the other rooms wear instead is carried. Moving a room to the front changes it.
+- The plan's first page has **Switch slots** beside Max switches: a boss fight's Switch slots, or a raid's Raid switch slots.
+- The Chambers of Xeric's Layout page has a **Challenge Mode** tick. With Best Gear Setup it sets that plugin's CoX Challenge Mode.
+- A Chambers of Xeric room's page has an **Overloads** tick, and a Tombs of Amascut room's a **Smelling salts**
+  tick: off, that room is planned with the potions you bring instead of the raid's own. Remembered per raid.
+- Drop-downs, number boxes, the Budget box and tick boxes have rounded corners and more room around their values.
+  Their outline lights under the pointer, the arrows and the tick are in the accent colour, and so are a box's
+  caret and selection.
+- Raids with rooms to choose have a Layout page, the first of the result's pages and the one a raid opens on, each room a tile with an icon. Dragged, a tile follows the pointer while the others slide apart for it. In the Chambers of Xeric you
+  leave rooms out, put them back and drag them into your raid's order; in the Tombs of Amascut you drag the paths
+  into the order you take them; in The Fractured Archive you pick the boss you fight of each pair. The result's pages follow the
+  layout, and a room that isn't in it has no page. Each Tombs of Amascut path after the first is planned a path
+  level higher, up to 6, so **ToA path level** is now the level of the first path.
+- A fight's choices (styles, Max switches, a raid's layout and room settings) are kept for each account, whichever
+  RuneLite profile is active. An account with none saved yet starts from the ones the RuneLite profile had. When
+  another account logs in, a raid opens on its Layout page again.
+- The Fractured Archive is a raid to plan: its eight bosses as rooms, with the boss of each pair picked on its Layout
+  page, for a party of up to 8. Several of its fights are approximations, which the raid's note lists.
 - The bank layout packs the inventory for switching: each combat style's carried pieces form one block along a
   click path (two rows at a time, cells 1, 5, 2, 6, 3, 7, 4, 8; two columns at a time when a block is too large
   for a row pair), the main weapon first, then cape, the pieces that add most, and the shield last. Eight pieces

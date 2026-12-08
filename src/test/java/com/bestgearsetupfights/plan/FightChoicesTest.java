@@ -52,12 +52,12 @@ public class FightChoicesTest
 	{
 		Map<String, FightChoices> all = new LinkedHashMap<>();
 		all.put("theatre of blood", FightChoices.NONE.withStyle(1, Style.Type.SLASH).withIncluded(1, false).withGroupMax(2, 2)
-			.withGroupMax(1, 0));
-		all.put("tombs of amascut", FightChoices.NONE.withIncluded(3, false));
+			.withGroupMax(1, 0).withRaidPotions(2, false).withRaidPotions(3, false));
+		all.put("tombs of amascut", FightChoices.NONE.withIncluded(3, false).withRaidPotions(3, false));
 		String text = FightChoices.format(all);
-		assertEquals("theatre of blood:|bloat=x0,nylocas=2|maiden.nylocas=slash;tombs of amascut:|akkha=x|", text);
+		assertEquals("theatre of blood:|bloat=x0,nylocas=2n,sotetseg=n|maiden.nylocas=slash;tombs of amascut:|akkha=xn|", text);
 		assertEquals(all, FightChoices.parse(text));
-		assertEquals(FightChoices.NONE, all.get("tombs of amascut").withIncluded(3, true));
+		assertEquals(FightChoices.NONE, all.get("tombs of amascut").withIncluded(3, true).withRaidPotions(3, true));
 	}
 
 	/** Raid choices follow their rooms and targets by name, whatever their order, and names nothing else. */
@@ -138,6 +138,40 @@ public class FightChoicesTest
 		assertEquals(FightChoices.NONE.withMaxSwitches(1, 2), FightChoices.parse("zulrah:,magma=melee2,tanzanite=melee")
 			.get("zulrah"));
 		assertNull(FightChoices.parse("theatre of blood:|maiden.maiden=melee").get("theatre of blood"));
+	}
+
+	/** A raid's room order is saved by room name after its other choices, and only when it isn't the usual one. */
+	@Test
+	public void aRoomOrderRoundTrips()
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		int zebak = LayoutTest.room(toa, "Zebak");
+		FightChoices choices = FightChoices.NONE.withOrder(Arrays.asList(zebak, LayoutTest.room(toa, "Ba-Ba"))).in(toa);
+		assertEquals(Arrays.asList(zebak, 0, 1, 2, 3, 5), choices.getOrder());
+		String text = FightChoices.format(Collections.singletonMap(toa.getKey(), choices));
+		assertEquals("tombs of amascut:|||zebak,baboons,baba,kephri,akkha,wardens", text);
+		assertEquals(Collections.singletonMap(toa.getKey(), choices), FightChoices.parse(text));
+		// The usual order isn't stored, and rooms named twice or unknown are skipped.
+		assertEquals(FightChoices.NONE, choices.withOrder(Arrays.asList(0, 1, 2, 3, 4, 5)).in(toa));
+		assertEquals(choices, FightChoices.parse("tombs of amascut:|||zebak,gone,zebak").get(toa.getKey()));
+		assertEquals(Arrays.asList(0, 1, 2, 3, 4, 5), FightChoices.NONE.order(toa));
+		// A raid whose rooms don't move keeps no order.
+		assertNull(FightChoices.parse("theatre of blood:|||verzik,maiden").get("theatre of blood"));
+	}
+
+	/** The Fractured Archive always has one boss of each pair in, whatever was saved. */
+	@Test
+	public void onlyOneOfEachPickIsEverIn()
+	{
+		Fights.Fight tfa = Fights.get("the fractured archive");
+		int bork = LayoutTest.room(tfa, "Bork and the Smorks");
+		Set<Integer> usual = new HashSet<>(Arrays.asList(bork, LayoutTest.room(tfa, "Dreadnoth"), LayoutTest.room(tfa, "Xarth")));
+		assertEquals(usual, FightChoices.NONE.in(tfa).getExcluded());
+		FightChoices picked = FightChoices.parse("the fractured archive:|ezekiel=x,dreadnoth=x,xarth=x|").get(tfa.getKey());
+		usual.remove(bork);
+		usual.add(LayoutTest.room(tfa, "Ezekiel"));
+		assertEquals(usual, picked.getExcluded());
+		assertEquals(picked, picked.in(tfa));
 	}
 
 	private static int targetIndex(String raid, String key)

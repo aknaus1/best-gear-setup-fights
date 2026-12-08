@@ -167,7 +167,7 @@ final class Sidebar
 		spinner.setName(name);
 		spinner.setEditor(new JSpinner.NumberEditor(spinner, "#"));
 		((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(3);
-		Controls.field(spinner);
+		field(spinner);
 		spinner.addChangeListener(e -> onChange.accept(((Number) spinner.getValue()).intValue()));
 		return spinner;
 	}
@@ -181,12 +181,102 @@ final class Sidebar
 		box.setName(name);
 		box.setFocusable(false);
 		box.setFont(FontManager.getRunescapeSmallFont());
+		field(box);
 		// Sized by the column it is in, not by its longest entry.
 		box.setPrototypeDisplayValue(null);
 		box.setMinimumSize(new Dimension(0, box.getPreferredSize().height));
 		box.setPreferredSize(new Dimension(40, box.getPreferredSize().height));
-		Controls.field(box);
 		return box;
+	}
+
+	/** Set on a field while the pointer is over it. */
+	private static final String HOVERED = "bestgearsetupfights.hovered";
+
+	/**
+	 * A text field, drop-down or spinner as Best Gear Setup's well, with rounded corners, room around its value, an
+	 * outline and arrows that light under the pointer, and the theme's caret and selection.
+	 */
+	static void field(JComponent field)
+	{
+		rounded(field, () -> "; arc: 8" + (field.getClientProperty(HOVERED) == null ? "" : "; borderColor: #5C5C5C")
+			+ (field instanceof JTextField ? ""
+			: "; padding: 2,6,2,6; buttonArrowColor: " + Controls.hex(ColorScheme.LIGHT_GRAY_COLOR)
+			+ "; buttonHoverArrowColor: " + Controls.hex(Theme.color("accent"))
+			+ "; buttonPressedArrowColor: " + Controls.hex(Theme.color("focus"))));
+		lit(field, field);
+		skin(field);
+	}
+
+	private static void skin(JComponent field)
+	{
+		Controls.field(field);
+		JTextField text = field instanceof JTextField ? (JTextField) field
+			: field instanceof JSpinner ? ((JSpinner.DefaultEditor) ((JSpinner) field).getEditor()).getTextField() : null;
+		if (text != null)
+		{
+			text.setCaretColor(Theme.color("accent"));
+			text.setSelectionColor(Theme.color("accent"));
+			text.setSelectedTextColor(Theme.color("well"));
+		}
+		if (field instanceof JTextField)
+		{
+			field.putClientProperty("JTextField.padding", new Insets(2, 6, 2, 6));
+		}
+	}
+
+	/** Lights a field's outline while the pointer is over it or one of its parts. */
+	private static void lit(JComponent field, Component part)
+	{
+		part.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				field.putClientProperty(HOVERED, true);
+				skin(field);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				field.putClientProperty(HOVERED, null);
+				skin(field);
+			}
+		});
+		if (part instanceof Container)
+		{
+			for (Component child : ((Container) part).getComponents())
+			{
+				lit(field, child);
+			}
+		}
+	}
+
+	/** A tick box with Best Gear Setup's outlined square, its corners rounded and its tick and outline in the accent. */
+	static void checkBox(AbstractButton box)
+	{
+		rounded(box, () ->
+		{
+			String accent = Controls.hex(Theme.color("accent"));
+			return "; icon.arc: 6; icon.selectedBorderColor: " + accent + "; icon.hoverSelectedBorderColor: " + accent
+				+ "; icon.focusedBorderColor: " + Controls.hex(Theme.color("focus")) + "; icon.checkmarkColor: " + accent
+				+ "; icon.hoverBackground: #2C2C2C";
+		});
+		Controls.checkBox(box);
+	}
+
+	/** Ends the control's style with {@code more}, again whenever a theme change styles it afresh. */
+	private static void rounded(JComponent control, Supplier<String> more)
+	{
+		control.addPropertyChangeListener("FlatLaf.style", e ->
+		{
+			String style = String.valueOf(e.getNewValue());
+			String end = more.get();
+			if (e.getNewValue() != null && !style.endsWith(end))
+			{
+				control.putClientProperty("FlatLaf.style", style + end);
+			}
+		});
 	}
 
 	/** The hand cursor, over something that can be clicked. */

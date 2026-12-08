@@ -42,7 +42,7 @@ public class FightSettings extends JPanel
 			add("pathLevel", "ToA path level", 0, 6, config::pathLevel, 0, "The Tombs of Amascut path level");
 			challengeMode = new JCheckBox("CoX Challenge Mode", config.challengeMode());
 			challengeMode.setName("challengeMode");
-			Controls.checkBox(challengeMode);
+			Sidebar.checkBox(challengeMode);
 			challengeMode.setOpaque(false);
 			challengeMode.setForeground(java.awt.Color.WHITE);
 			challengeMode.setFont(net.runelite.client.ui.FontManager.getRunescapeSmallFont());

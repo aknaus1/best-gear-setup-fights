@@ -14,14 +14,15 @@ import lombok.Value;
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches), then {@code |} and
  * its targets' tokens, each named by its group and its own label, e.g.
- * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}. A boss fight's tokens saved by position, one per
+ * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}; one whose rooms were rearranged then has {@code |} and
+ * its groups' names in their order. A boss fight's tokens saved by position, one per
  * target in order ({@code zulrah:,,ranged,magic2}), are read by position once and saved by name; a raid's are dropped.
  */
 @Value
 public class FightChoices
 {
 	public static final FightChoices NONE = new FightChoices(null, Collections.emptyMap(), Collections.emptyMap(),
-		Collections.emptyMap(), Collections.emptySet());
+		Collections.emptyMap(), Collections.emptySet(), Collections.emptySet(), Collections.emptyList());
 	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)");
 
 	/** The boss's Max switches, or null for the default. */
@@ -34,25 +35,29 @@ public class FightChoices
 	Map<Integer, Integer> groupMax;
 	/** The raid's groups left out of the plan. */
 	Set<Integer> excluded;
+	/** The raid's groups planned without the potions the raid hands out. */
+	Set<Integer> plain;
+	/** The raid's groups in the order its rooms are met; empty for the catalog's. */
+	List<Integer> order;
 
 	public FightChoices withBoss(Integer max)
 	{
-		return new FightChoices(max, styles, maxSwitches, groupMax, excluded);
+		return new FightChoices(max, styles, maxSwitches, groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withStyle(int target, Style.Type style)
 	{
-		return new FightChoices(boss, put(styles, target, style), maxSwitches, groupMax, excluded);
+		return new FightChoices(boss, put(styles, target, style), maxSwitches, groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withMaxSwitches(int target, Integer max)
 	{
-		return new FightChoices(boss, styles, put(maxSwitches, target, max), groupMax, excluded);
+		return new FightChoices(boss, styles, put(maxSwitches, target, max), groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withGroupMax(int group, Integer max)
 	{
-		return new FightChoices(boss, styles, maxSwitches, put(groupMax, group, max), excluded);
+		return new FightChoices(boss, styles, maxSwitches, put(groupMax, group, max), excluded, plain, order);
 	}
 
 	public FightChoices withIncluded(int group, boolean included)
@@ -66,7 +71,46 @@ public class FightChoices
 		{
 			out.add(group);
 		}
-		return new FightChoices(boss, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out));
+		return new FightChoices(boss, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out), plain, order);
+	}
+
+	/** Whether a group is planned with the potions the raid hands out, as it is unless set otherwise. */
+	public FightChoices withRaidPotions(int group, boolean potions)
+	{
+		Set<Integer> without = new TreeSet<>(plain);
+		if (potions)
+		{
+			without.remove(group);
+		}
+		else
+		{
+			without.add(group);
+		}
+		return new FightChoices(boss, styles, maxSwitches, groupMax, excluded, Collections.unmodifiableSet(without), order);
+	}
+
+	public FightChoices withOrder(List<Integer> groups)
+	{
+		return new FightChoices(boss, styles, maxSwitches, groupMax, excluded, plain, Collections.unmodifiableList(new ArrayList<>(groups)));
+	}
+
+	/**
+	 * The choices as the fight's layout allows them: one room in of each it has a choice of, and its rooms in an order
+	 * they can have, which stays empty for the catalog's.
+	 */
+	public FightChoices in(Fights.Fight fight)
+	{
+		Layout layout = fight.getLayout();
+		List<Integer> full = order(fight);
+		List<Integer> catalog = layout.order(Collections.emptyList(), full.size());
+		return new FightChoices(boss, styles, maxSwitches, groupMax, layout.excluded(excluded), plain,
+			full.equals(catalog) ? Collections.emptyList() : Collections.unmodifiableList(full));
+	}
+
+	/** Every group of the fight in the order its rooms are met. */
+	public List<Integer> order(Fights.Fight fight)
+	{
+		return fight.getLayout().order(order, fight.getGroups().size());
 	}
 
 	private static <V> Map<Integer, V> put(Map<Integer, V> map, int key, V value)
@@ -110,7 +154,9 @@ public class FightChoices
 				{
 					int index = raid == null ? g : groupKeys.indexOf(name(groups[g]));
 					boolean out = token.startsWith("x");
-					choices = choices.withIncluded(index, !out).withGroupMax(index, number(out ? token.substring(1) : token));
+					boolean plain = token.endsWith("n");
+					choices = choices.withIncluded(index, !out).withRaidPotions(index, !plain)
+						.withGroupMax(index, number(token.substring(out ? 1 : 0, token.length() - (plain ? 1 : 0))));
 				}
 			}
 			String[] targets = raid == null ? Arrays.copyOfRange(tokens, 1, tokens.length)
@@ -126,6 +172,15 @@ public class FightChoices
 				{
 					choices = choices.withStyle(index, style(m.group(1))).withMaxSwitches(index, number(m.group(2)));
 				}
+			}
+			if (raid != null && parts.length > 3)
+			{
+				List<Integer> order = new ArrayList<>();
+				for (String room : parts[3].split(",", -1))
+				{
+					order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));
+				}
+				choices = choices.withOrder(order).in(raid);
 			}
 			if (!choices.equals(NONE))
 			{
@@ -168,14 +223,17 @@ public class FightChoices
 			for (int g = 0; g < groupKeys.size(); g++)
 			{
 				Integer max = choices.groupMax.get(g);
-				if (max != null || choices.excluded.contains(g))
+				if (max != null || choices.excluded.contains(g) || choices.plain.contains(g))
 				{
-					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max));
+					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max)
+						+ (choices.plain.contains(g) ? "n" : ""));
 				}
 			}
-			if (groups.length() > 0 || targets.length() > 0)
+			StringJoiner order = new StringJoiner(",");
+			choices.order.stream().filter(g -> g >= 0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
+			if (groups.length() > 0 || targets.length() > 0 || order.length() > 0)
 			{
-				entry.append('|').append(groups).append('|').append(targets);
+				entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 ? "|" : "").append(order);
 			}
 			out.add(entry);
 		});

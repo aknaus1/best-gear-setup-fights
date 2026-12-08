@@ -105,12 +105,13 @@ final class FightResult extends ResultView
 	}
 
 	/** One target's search as Best Gear Setup's results, with these setups per tab. */
-	static SearchResults results(EngineAccess engine, Map<Style.Type, List<Setup>> byType, Account account)
+	static SearchResults results(FightPlanner.Searched searched, Map<Style.Type, List<Setup>> byType, Account account)
 	{
+		EngineAccess engine = searched.getEngine();
 		Monster monster = engine.getMonster();
 		Levels levels = engine.getLevels();
 		return new SearchResults(monster, engine.getTargetHitpoints(), byType, Collections.emptyList(), engine.getPrayers(),
-			engine.potions(FightSearch.boosts(account, FightSearch.limits(account))), !account.isLevelsKnown(), engine.locks(), false,
+			engine.potions(FightSearch.boosts(account, FightSearch.limits(account), searched.isRaidPotions())), !account.isLevelsKnown(), engine.locks(), false,
 			false, Collections.emptyList(), null, null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
 			account.getExcludedPrayers(), Antifire.NONE, Collections.emptyList(), engine::recalculator, null);
 	}
@@ -215,7 +216,7 @@ final class FightResult extends ResultView
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			Setup setup = planned(engine, row, null, null);
-			SearchResults results = results(engine, Map.of(row.getTab(), List.of(setup)), account);
+			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account);
 			runes.addAll(Runes.required(setup));
 			List<Potion> potions = potionsFor(results, row.getTab(), row.getStyle());
 			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))

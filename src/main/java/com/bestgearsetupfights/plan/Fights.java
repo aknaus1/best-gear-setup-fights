@@ -34,6 +34,8 @@ public final class Fights
 		boolean task;
 		/** In the Wilderness, where the Wilderness items risked setting applies. */
 		boolean wilderness;
+		/** How a raid's rooms may be laid out. */
+		Layout layout;
 
 		public Fight(String key, String name, String note, List<Group> groups)
 		{
@@ -43,6 +45,18 @@ public final class Fights
 		public Fight(String key, String name, String note, List<Group> groups, String raid)
 		{
 			this(key, name, note, groups, raid, false, false);
+		}
+
+		public Fight(String key, String name, String note, List<Group> groups, String raid, boolean task, boolean wilderness)
+		{
+			this(key, name, note, groups, raid, task, wilderness, Layout.NONE);
+		}
+
+		/** The bundled monster fought last, which a raid is pictured by. */
+		public String boss()
+		{
+			List<Target> last = groups.get(groups.size() - 1).getTargets();
+			return last.get(last.size() - 1).getMonster();
 		}
 
 		/** Whether the fight's work depends on the party size. */
@@ -59,10 +73,18 @@ public final class Fights
 	}
 
 	@Value
+	@AllArgsConstructor
 	public static class Group
 	{
 		String label;
 		List<Target> targets;
+		/** The item whose icon stands for the room on a raid's Layout page, or 0. */
+		int icon;
+
+		public Group(String label, List<Target> targets)
+		{
+			this(label, targets, 0);
+		}
 	}
 
 	/** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
@@ -244,7 +266,8 @@ public final class Fights
 				{
 					JsonObject row = group.getAsJsonObject();
 					String label = row.get("label").getAsString();
-					groups.add(new Group(label, targets(key + ": " + label, row.getAsJsonArray("phases"))));
+					groups.add(new Group(label, targets(key + ": " + label, row.getAsJsonArray("phases")),
+						row.has("icon") ? row.get("icon").getAsInt() : 0));
 				}
 			}
 			else
@@ -253,7 +276,8 @@ public final class Fights
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
 				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null,
-				body.has("task") && body.get("task").getAsBoolean(), body.has("wilderness") && body.get("wilderness").getAsBoolean()));
+				body.has("task") && body.get("task").getAsBoolean(), body.has("wilderness") && body.get("wilderness").getAsBoolean(),
+				Layout.parse(key, body.has("layout") ? body.getAsJsonObject("layout") : null, groups)));
 		}
 		return fights;
 	}

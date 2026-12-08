@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
  * planned alone with the whole raid's switch slots; the going-in setup is then the group base that plans fastest,
  * and the carried items are dropped, least time lost per slot first, until they fit the raid's switch slots and the
  * mode's limits. A dropped item gives way to the going-in item or another carried one in that slot. Targets then take
- * the fastest switches the carried items allow, and up to two spec weapons are added for the whole raid. One
+ * the fastest switches the carried items allow. The same items are then worn as the first room's base, as far as
+ * the slots allow, so the raid starts dressed for it, and up to two spec weapons are added for the whole raid. One
  * spellbook serves the raid; locked slots keep the going-in item everywhere. A static pre-fight plan.
  */
 final class RaidPlanner
@@ -173,8 +174,55 @@ final class RaidPlanner
 				}
 			}
 		}
-		best = honour(best);
+		best = dressed(honour(best));
 		return cancelled.getAsBoolean() ? null : result(best);
+	}
+
+	/**
+	 * The same raid going in dressed for the first room met: its base worn where that takes no more slots, else each
+	 * of its items that can be worn without taking more. What was worn in their place is carried instead.
+	 */
+	private State dressed(State state)
+	{
+		List<Integer> order = new ArrayList<>(groups.get(0).request.getOrder());
+		groups.forEach(g -> order.add(g.index));
+		int first = 0;
+		for (int g = 1; g < groups.size(); g++)
+		{
+			first = order.indexOf(groups.get(g).index) < order.indexOf(groups.get(first).index) ? g : first;
+		}
+		Outfit base = state.bases[first];
+		State whole = wearing(state, base.copy());
+		if (slots(whole, null) <= slots(state, null))
+		{
+			return whole;
+		}
+		List<Set<Slot>> parts = new ArrayList<>();
+		parts.add(FightPlan.HELD);
+		Arrays.stream(Slot.values()).filter(slot -> !FightPlan.HELD.contains(slot)).forEach(slot -> parts.add(EnumSet.of(slot)));
+		for (Set<Slot> part : parts)
+		{
+			Outfit worn = FightPlan.switchTo(state.worn, base, part, locked);
+			State next = worn == null ? null : wearing(state, worn);
+			if (next != null && slots(next, null) <= slots(state, null))
+			{
+				state = next;
+			}
+		}
+		return state;
+	}
+
+	/** The state with another going-in setup: the same setups, the same items. */
+	private State wearing(State state, Outfit worn)
+	{
+		State next = new State(worn, groups.size());
+		for (int g = 0; g < groups.size(); g++)
+		{
+			next.bases[g] = state.bases[g];
+			next.used[g] = state.used[g];
+			next.totals[g] = state.totals[g];
+		}
+		return next;
 	}
 
 	/** The spellbooks a plan casts from. */

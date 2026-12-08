@@ -201,6 +201,24 @@ public class RaidPlannerTest
 		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
 	}
 
+	/** The raid starts dressed for the room met first: the first one planned, in the order the rooms are met. */
+	@Test
+	public void theFirstRoomsGearIsWornGoingIn() throws Exception
+	{
+		FightPlanner.Request cached = requestFromCache();
+		FightPlanner.Result raid = FightPlanner.plan(cached, () -> false);
+		check(raid, FightPlanner.DEFAULT_SWITCH_SLOTS, Collections.emptyMap());
+		assertEquals(items(raid.getGroups().get(0).getWorn()), items(raid.getWorn()));
+
+		FightPlanner.Result later = FightPlanner.plan(FightPlanner.Request.builder().fight(TOB).targets(cached.getTargets())
+			.limits(cached.getLimits()).excluded(Collections.singleton(0)).order(Arrays.asList(4, 1)).build(), () -> false);
+		assertEquals("Xarpus", later.getGroups().get(3).getGroup().getLabel());
+		assertEquals(items(later.getGroups().get(3).getWorn()), items(later.getWorn()));
+		assertEquals("the same raid, dressed otherwise", FightPlanner.plan(FightPlanner.Request.builder().fight(TOB)
+			.targets(cached.getTargets()).limits(cached.getLimits()).excluded(Collections.singleton(0)).build(), () -> false)
+			.getTotalSeconds(), later.getTotalSeconds(), 1e-6);
+	}
+
 	@Test
 	public void lockedSlotsNeverSwitch() throws Exception
 	{

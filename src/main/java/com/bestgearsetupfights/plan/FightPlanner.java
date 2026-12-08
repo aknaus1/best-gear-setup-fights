@@ -40,10 +40,12 @@ public final class FightPlanner
 		EngineAccess engine;
 		Map<Combat, List<Setup>> setups;
 		Map<Style.Type, List<Setup>> typed;
+		/** Whether it was searched with the potions a raid hands out. */
+		boolean raidPotions;
 
 		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups)
 		{
-			this(engine, setups, Collections.emptyMap());
+			this(engine, setups, Collections.emptyMap(), true);
 		}
 
 		/** Its setups attacking with this tab. */
@@ -88,6 +90,9 @@ public final class FightPlanner
 		/** A raid's groups left out of the plan. */
 		@Builder.Default
 		Set<Integer> excluded = Collections.emptySet();
+		/** A raid's groups in the order its rooms are met; those it lacks follow in the catalog's. */
+		@Builder.Default
+		List<Integer> order = Collections.emptyList();
 
 		/** The target's Max switches: its own override, else the boss's, else the default. */
 		public int maxSwitches(int target)

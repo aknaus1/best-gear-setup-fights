@@ -480,6 +480,49 @@ public class BgsBridgeTest
 		assertEquals("not hosted", 4, plans.size());
 	}
 
+	/** Hosted, the offer names the monster each raid is pictured by, and the page picker asks for its pages' pictures. */
+	@Test
+	public void picturesComeFromBestGearSetup() throws Exception
+	{
+		host();
+		Map<?, ?> icons = (Map<?, ?>) posted.get(0).getData().get("icons");
+		assertEquals(new HashSet<>((List<?>) posted.get(0).getData().get("targets")), icons.keySet());
+		assertEquals("great olm (head)", icons.get("Chambers of Xeric"));
+		planned();
+		List<PluginMessage> asked = new ArrayList<>();
+		posted.stream().filter(m -> "icon".equals(m.getName())).forEach(asked::add);
+		assertFalse(asked.isEmpty());
+		PluginMessage ask = asked.get(0);
+		assertEquals("bestgearsetup", ask.getNamespace());
+		assertEquals(Integer.valueOf(1), ask.getData().get("version"));
+		assertEquals("bestgearsetupfights", ask.getData().get("id"));
+		assertEquals("each monster is asked for once", asked.size(),
+			asked.stream().map(m -> m.getData().get("monster")).distinct().count());
+		java.awt.Image picture = new java.awt.image.BufferedImage(22, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			@SuppressWarnings("unchecked")
+			javax.swing.JComboBox<String> pages = (javax.swing.JComboBox<String>) find(plugin.section, "pageTitle");
+			int page = 0;
+			while (!String.valueOf(ask.getData().get("monster")).toLowerCase().contains(pages.getItemAt(page).toLowerCase()))
+			{
+				page++;
+			}
+			javax.swing.JLabel cell = (javax.swing.JLabel) pages.getRenderer().getListCellRendererComponent(
+				new javax.swing.JList<>(), pages.getItemAt(page), page, false, false);
+			assertEquals("room is kept for it", 22, cell.getIcon().getIconWidth());
+			@SuppressWarnings("unchecked")
+			java.util.function.Consumer<java.awt.Image> to = (java.util.function.Consumer<java.awt.Image>) ask.getData().get("to");
+			to.accept(picture);
+			cell = (javax.swing.JLabel) pages.getRenderer().getListCellRendererComponent(
+				new javax.swing.JList<>(), pages.getItemAt(page), page, false, false);
+			assertSame(picture, ((javax.swing.ImageIcon) cell.getIcon()).getImage());
+			cell = (javax.swing.JLabel) pages.getRenderer().getListCellRendererComponent(
+				new javax.swing.JList<>(), pages.getItemAt(0), -1, false, false);
+			assertNull("Going in has none", cell.getIcon());
+		});
+	}
+
 	private PluginMessage last()
 	{
 		return posted.get(posted.size() - 1);
