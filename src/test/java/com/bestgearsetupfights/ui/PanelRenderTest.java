@@ -18,9 +18,9 @@ import org.junit.Assume;
 import org.junit.Test;
 
 /**
- * Pictures of the real panel for review, at twice its size: before planning, with Best in slot plans of Zulrah, the
- * Alchemical Hydra and the three raids (party of four, raid level 300), and as Best Gear Setup would host
- * it. Runs only with {@code -Dbgsf.shots=<directory>}.
+ * Pictures for review, at twice their size: this plugin's own panel before, while and after planning, and the fight
+ * plan section at the width Best Gear Setup shows it, with Best in slot plans of Zulrah, the Alchemical Hydra and the
+ * three raids (party of four, raid level 300). Runs only with {@code -Dbgsf.shots=<directory>}.
  */
 public class PanelRenderTest
 {
@@ -42,54 +42,68 @@ public class PanelRenderTest
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
 		search.stop();
 
-		Map<String, String> saved = new HashMap<>();
-		saved.put("mode", SearchMode.UNLIMITED.name());
 		SwingUtilities.invokeAndWait(() ->
 		{
 			RuneLiteLAF.setup();
-			FightsView view = new FightsView(Panels.config(saved), Panels.items(data), Panels.saving(saved));
-			FightsPanel panel = new FightsPanel(view);
-			view.setLoaded();
+			// This plugin's own panel.
+			Map<String, String> saved = new HashMap<>();
+			saved.put("mode", SearchMode.BUDGET.name());
+			FightSection view = Panels.section(saved, data);
+			FightsPanel panel = new FightsPanel(Panels.config(saved), view, Panels.saving(saved));
+			panel.setLoaded();
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-before.png"));
-			view.showResult(zulrah, bis);
+			view.plan();
+			view.showSearching(2, 3);
+			view.showProgress(0.4);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-planning.png"));
+			view.showResult(zulrah, Panels.job(bis));
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah.png"));
-			saved.put("fight", "alchemical hydra");
-			view.showResult(hydra, bis);
-			view.rebuild();
-			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-hydra.png"));
-			panel.remove(view);
-			view.setHosted(true);
-			write(view, 196, new File(out, "hosted-hydra.png"));
-			saved.put("partySize", "4");
-			saved.put("fight", "tombs of amascut");
-			view.showResult(toa, bis);
-			view.rebuild();
-			write(view, 196, new File(out, "hosted-toa.png"));
-			saved.put("fight", "chambers of xeric");
-			view.showResult(cox, bis);
-			view.rebuild();
-			write(view, 196, new File(out, "hosted-cox.png"));
-			saved.put("fight", "theatre of blood");
-			view.showResult(tob, bis);
-			view.rebuild();
-			write(view, 196, new File(out, "hosted-tob.png"));
-			view.setHosted(false);
-			panel.add(view);
-			saved.put("fight", "theatre of blood");
-			view.showResult(tob, bis);
-			view.rebuild();
+			view.show(0, 0);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page2.png"));
+			view.show(0, 1);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page3.png"));
+			view.setFight(Fights.get("theatre of blood"), -1);
+			view.showResult(tob, Panels.job(bis));
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
-			saved.put("fight", "chambers of xeric");
-			saved.put("choices", "chambers of xeric:|icedemon=x,vespula=x,greatolm=2|");
-			view.showResult(cox, bis);
-			view.rebuild();
-			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-cox.png"));
+			view.show(2, 1);
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob-nylocas.png"));
+
+			// As Best Gear Setup shows the section, in place of its result.
+			FightSection hosted = Panels.section(new HashMap<>(), data);
+			hosted.setHosted(true);
+			Object[][] shots = {{"zulrah", zulrah, -1}, {"alchemical hydra", hydra, -1}, {"theatre of blood", tob, 3},
+				{"chambers of xeric", cox, 0}, {"tombs of amascut", toa, 2}};
+			for (Object[] shot : shots)
+			{
+				hosted.setFight(Fights.get((String) shot[0]), (Integer) shot[2]);
+				hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
+				write(hosted, 196, new File(out, "hosted-" + ((String) shot[0]).replace(' ', '-') + ".png"));
+			}
+			// The Layout page of the raids whose rooms are chosen.
+			Object[][] layouts = {{"chambers of xeric", cox}, {"tombs of amascut", toa}, {"the fractured archive", null}};
+			for (Object[] shot : layouts)
+			{
+				hosted.setFight(Fights.get((String) shot[0]), -1);
+				if (shot[1] != null)
+				{
+					hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
+				}
+				hosted.show(-3, 0);
+				write(hosted, 196, new File(out, "hosted-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
+				view.setFight(Fights.get((String) shot[0]), -1);
+				view.show(-3, 0);
+				write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
+			}
 		});
 	}
 
 	private static void write(JComponent c, int width, File file)
 	{
-		Panels.layOut(c, width);
+		// Again once wrapped text has its width, as the client's revalidation does.
+		for (int pass = 0; pass < 3; pass++)
+		{
+			Panels.layOut(c, width);
+		}
 		BufferedImage image = new BufferedImage(width * 2, c.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
 		g.scale(2, 2);

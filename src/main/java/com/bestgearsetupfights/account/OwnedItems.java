@@ -2,9 +2,9 @@ package com.bestgearsetupfights.account;
 
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.calc.SearchMode;
-import com.bestgearsetupfights.data.ItemCosts;
-import com.bestgearsetupfights.data.OwnershipRules;
+import com.bestgearsetupfights.data.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -19,8 +19,10 @@ import net.runelite.client.game.ItemVariationMapping;
 
 /**
  * The items this account holds in the bank, inventory, worn equipment and looting bag, by canonical id, saved per
- * RuneScape profile so the bank is remembered once opened. A deposit or equip arrives as one container event per
- * side, so the combined totals plans read are published only once they agree on two consecutive game ticks.
+ * RuneScape profile so the bank is remembered once opened. Only what the engine reads is kept, as owned or not: the
+ * catalogue's gear and the boosting potions (it reads stacks only for an Ammo quantity, which plans don't set), so
+ * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
+ * totals plans read are published only once they agree on two consecutive game ticks.
  */
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -59,12 +61,77 @@ public class OwnedItems
 	private boolean unsettled;
 	/** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
 	private volatile boolean ready;
+	/** Whether the profile's bank was ever read or saved. */
+	private volatile boolean bankKnown;
+	/** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
+	private volatile Set<Integer> readable;
+	private volatile Map<Integer, Set<Integer>> verdicts = new ConcurrentHashMap<>();
+
+	/** The catalogue's gear with its variants, and the boosting potions: what a search asks whether is owned. */
+	public static Set<Integer> readable(Game game)
+	{
+		Set<Integer> ids = new HashSet<>();
+		for (Gear item : game.allItems())
+		{
+			ids.add(item.getId());
+			ids.addAll(item.getVariants());
+		}
+		for (String skill : new String[]{"attack", "strength", "defence", "ranged", "magic"})
+		{
+			game.getPotions(skill).forEach(p -> ids.add(p.getId()));
+		}
+		return ids;
+	}
+
+	/** Any thread, once the ownership rules have loaded: from now on only these ids and their equivalents are kept. */
+	public void catalogue(Set<Integer> ids)
+	{
+		verdicts = new ConcurrentHashMap<>();
+		readable = Collections.unmodifiableSet(new HashSet<>(ids));
+	}
+
+	/**
+	 * Any thread: the ids a search asks about that the held ones stand for, each as one held, so another dose or
+	 * charge of the same item changes nothing; before the catalogue loads every held id, as the ownership rules can't
+	 * be asked yet.
+	 */
+	public Map<Integer, Long> relevant(Map<Integer, Long> held)
+	{
+		Set<Integer> ids = readable;
+		Map<Integer, Set<Integer>> known = verdicts;
+		Map<Integer, Long> out = new HashMap<>();
+		for (int id : held.keySet())
+		{
+			if (ids == null)
+			{
+				out.put(id, 1L);
+				continue;
+			}
+			known.computeIfAbsent(id, i -> expand(Collections.singleton(i)).stream().filter(ids::contains)
+				.collect(Collectors.toSet())).forEach(seen -> out.put(seen, 1L));
+		}
+		return out;
+	}
+
+	public boolean isBankKnown()
+	{
+		return bankKnown;
+	}
 
 	/** Reload the saved containers of the current profile and publish them. */
 	public synchronized void load()
 	{
 		containers.clear();
-		KEYS.forEach((id, key) -> containers.put(id, parse(configManager.getRSProfileConfiguration(FightsConfig.GROUP, key))));
+		KEYS.forEach((id, key) ->
+		{
+			// None saved stays unread, so the first read is saved even when empty: the bank is then known.
+			String saved = configManager.getRSProfileConfiguration(FightsConfig.GROUP, key);
+			if (saved != null)
+			{
+				containers.put(id, relevant(parse(saved)));
+			}
+		});
+		bankKnown = containers.containsKey(InventoryID.BANK);
 		publish();
 		ready = true;
 	}
@@ -80,7 +147,10 @@ public class OwnedItems
 		unsettled = false;
 	}
 
-	/** Client thread: take a container's new contents; saved at once if new, published by {@link #settle()}. */
+	/**
+	 * Client thread: take a container's new contents as a search sees them; saved at once if new, published by
+	 * {@link #settle()}. Before the catalogue loads all of it is kept and saved, so {@link #load()} reads it back.
+	 */
 	public synchronized void onContainerChanged(int containerId, ItemContainer container)
 	{
 		String key = KEYS.get(containerId);
@@ -98,6 +168,8 @@ public class OwnedItems
 				items.merge(itemManager.canonicalize(item.getId()), (long) item.getQuantity(), OwnedItems::add);
 			}
 		}
+		bankKnown |= containerId == InventoryID.BANK;
+		items = relevant(items);
 		if (items.equals(containers.put(containerId, items)))
 		{
 			return;
@@ -137,6 +209,49 @@ public class OwnedItems
 		return ownedBefore != owned || carriedBefore != carried;
 	}
 
+	/** A stack count that means "as many as needed", as Best Gear Setup's result view reads it. */
+	public static final long UNLIMITED = Long.MAX_VALUE;
+	/** Where an item is held, in the order a result names the places. */
+	private static final Map<Integer, String> PLACES = placeNames();
+
+	private static Map<Integer, String> placeNames()
+	{
+		Map<Integer, String> names = new LinkedHashMap<>();
+		names.put(InventoryID.WORN, "Equipment");
+		names.put(InventoryID.INV, "Inventory");
+		names.put(InventoryID.BANK, "Bank");
+		names.put(InventoryID.LOOTING_BAG, "Looting bag");
+		return names;
+	}
+
+	/** Items are never marked as owned by hand here; that is Best Gear Setup's. */
+	public boolean isManual(int itemId)
+	{
+		return false;
+	}
+
+	/** Whether the item, or one of these variants of it, is worn now. */
+	public synchronized boolean isWorn(int itemId, Collection<Integer> variants)
+	{
+		Map<Integer, Long> worn = containers.getOrDefault(InventoryID.WORN, Collections.emptyMap());
+		return worn.containsKey(itemId) || variants.stream().anyMatch(worn::containsKey);
+	}
+
+	/** The places the item, or one of these variants of it, is held. */
+	public synchronized Set<String> locations(int itemId, Collection<Integer> variants)
+	{
+		Set<String> out = new LinkedHashSet<>();
+		PLACES.forEach((container, name) ->
+		{
+			Map<Integer, Long> held = containers.getOrDefault(container, Collections.emptyMap());
+			if (held.containsKey(itemId) || variants.stream().anyMatch(held::containsKey))
+			{
+				out.add(name);
+			}
+		});
+		return out;
+	}
+
 	/** What a plan of this mode may use: the carried containers alone for Inventory + equipped only. */
 	public Snapshot capture(SearchMode mode)
 	{
@@ -148,7 +263,7 @@ public class OwnedItems
 		Map<Integer, Long> total = new HashMap<>();
 		for (int id : ids)
 		{
-			containers.getOrDefault(id, Collections.emptyMap()).forEach((item, qty) -> total.merge(item, qty, OwnedItems::add));
+			containers.getOrDefault(id, Collections.emptyMap()).keySet().forEach(item -> total.put(item, 1L));
 		}
 		return total;
 	}

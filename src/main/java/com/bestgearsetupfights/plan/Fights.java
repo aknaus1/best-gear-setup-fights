@@ -28,12 +28,35 @@ public final class Fights
 		/** A short fact shown with the fight, or null. */
 		String note;
 		List<Group> groups;
-		/** The raid scaling its targets get (cox, toa or tob); null for a boss fight. */
+		/** The raid scaling its targets get (cox, toa, tob or tfa); null for a boss fight. */
 		String raid;
+		/** Fought only on a Slayer task, so the slayer helmet always counts. */
+		boolean task;
+		/** In the Wilderness, where the Wilderness items risked setting applies. */
+		boolean wilderness;
+		/** How a raid's rooms may be laid out. */
+		Layout layout;
 
 		public Fight(String key, String name, String note, List<Group> groups)
 		{
 			this(key, name, note, groups, null);
+		}
+
+		public Fight(String key, String name, String note, List<Group> groups, String raid)
+		{
+			this(key, name, note, groups, raid, false, false);
+		}
+
+		public Fight(String key, String name, String note, List<Group> groups, String raid, boolean task, boolean wilderness)
+		{
+			this(key, name, note, groups, raid, task, wilderness, Layout.NONE);
+		}
+
+		/** The bundled monster fought last, which a raid is pictured by. */
+		public String boss()
+		{
+			List<Target> last = groups.get(groups.size() - 1).getTargets();
+			return last.get(last.size() - 1).getMonster();
 		}
 
 		/** Whether the fight's work depends on the party size. */
@@ -50,10 +73,18 @@ public final class Fights
 	}
 
 	@Value
+	@AllArgsConstructor
 	public static class Group
 	{
 		String label;
 		List<Target> targets;
+		/** The item whose icon stands for the room on a raid's Layout page, or 0. */
+		int icon;
+
+		public Group(String label, List<Target> targets)
+		{
+			this(label, targets, 0);
+		}
 	}
 
 	/** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
@@ -133,6 +164,8 @@ public final class Fights
 		static final Map<String, Fight> FIGHTS = parse(Names.load("/com/bestgearsetupfights/boss-fights.json"));
 		static final Map<String, Fight> RAIDS = parse(Names.load("/com/bestgearsetupfights/raids.json"));
 		static final Map<String, Fight> BY_MONSTER = new HashMap<>();
+		/** By a target's name without its variant in brackets, for the names only one fight has. */
+		static final Map<String, Fight> BY_BASE = new HashMap<>();
 
 		static
 		{
@@ -149,6 +182,16 @@ public final class Fights
 					}
 				}));
 			}
+			Set<String> shared = new HashSet<>();
+			BY_MONSTER.forEach((monster, fight) ->
+			{
+				Fight other = BY_BASE.put(base(monster), fight);
+				if (other != null && other != fight)
+				{
+					shared.add(base(monster));
+				}
+			});
+			BY_BASE.keySet().removeAll(shared);
 		}
 	}
 
@@ -177,6 +220,33 @@ public final class Fights
 		return monster == null ? null : Catalog.BY_MONSTER.get(monster.toLowerCase(Locale.ROOT));
 	}
 
+	/**
+	 * The fight a target searched in Best Gear Setup names, or null: the raid of that name, else the boss fight with
+	 * that monster, else the one boss fight with a monster of that name in another variant (so a variant the fight
+	 * doesn't list still finds it). A raid's own monsters name none.
+	 */
+	public static Fight forTarget(String name)
+	{
+		if (name == null)
+		{
+			return null;
+		}
+		String key = name.toLowerCase(Locale.ROOT);
+		Fight fight = Catalog.RAIDS.get(key);
+		if (fight == null)
+		{
+			fight = Catalog.BY_MONSTER.getOrDefault(key, Catalog.BY_BASE.get(base(key)));
+			fight = fight == null || fight.isRaid() ? null : fight;
+		}
+		return fight;
+	}
+
+	private static String base(String monster)
+	{
+		int variant = monster.indexOf(" (");
+		return variant < 0 ? monster : monster.substring(0, variant);
+	}
+
 	static Map<String, Fight> parse(JsonObject json)
 	{
 		Map<String, Fight> fights = new LinkedHashMap<>();
@@ -196,7 +266,8 @@ public final class Fights
 				{
 					JsonObject row = group.getAsJsonObject();
 					String label = row.get("label").getAsString();
-					groups.add(new Group(label, targets(key + ": " + label, row.getAsJsonArray("phases"))));
+					groups.add(new Group(label, targets(key + ": " + label, row.getAsJsonArray("phases")),
+						row.has("icon") ? row.get("icon").getAsInt() : 0));
 				}
 			}
 			else
@@ -204,7 +275,9 @@ public final class Fights
 				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases"))));
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
-				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null));
+				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null,
+				body.has("task") && body.get("task").getAsBoolean(), body.has("wilderness") && body.get("wilderness").getAsBoolean(),
+				Layout.parse(key, body.has("layout") ? body.getAsJsonObject("layout") : null, groups)));
 		}
 		return fights;
 	}

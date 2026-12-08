@@ -40,7 +40,7 @@ public class EngineMirrorTest
 	private static String sha256(Path path) throws Exception
 	{
 		byte[] bytes = Files.readAllBytes(path);
-		if (!path.toString().endsWith(".gz"))
+		if (!path.toString().endsWith(".gz") && !path.toString().endsWith(".png"))
 		{
 			// The tool writes LF; a checkout with CRLF line endings is the same file.
 			bytes = new String(bytes, StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);

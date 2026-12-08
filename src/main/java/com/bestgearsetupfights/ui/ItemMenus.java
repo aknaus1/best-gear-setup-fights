@@ -1,0 +1,111 @@
+package com.bestgearsetupfights.ui;
+
+import com.bestgearsetupfights.BestGearSetupPlugin;
+import com.bestgearsetupfights.calc.Lock;
+import com.bestgearsetupfights.data.*;
+import java.util.*;
+import java.util.stream.Collectors;
+import javax.swing.*;
+import javax.swing.event.*;
+
+/**
+ * Right-click menus for an item, slot or boost in a result.
+ */
+final class ItemMenus
+{
+	private ItemMenus()
+	{
+	}
+
+	/**
+	 * @param item the item shown (null for an empty slot)
+	 * @param slot the equipment slot, or null for blowpipe darts and special attack items
+	 */
+	static JPopupMenu create(Gear item, Slot slot, boolean locked, BestGearSetupPlugin plugin)
+	{
+		JPopupMenu menu = new JPopupMenu();
+		String slotName = slot == null ? "" : slot.getDisplayName().toLowerCase(Locale.ROOT);
+		if (slot != null)
+		{
+			if (locked)
+			{
+				add(menu, "Unlock " + slotName + " slot", () -> plugin.setLock(slot, null));
+			}
+			else if (item != null)
+			{
+				add(menu, "Lock " + slotName + " to " + Game.titleCase(item.getName()),
+					() -> plugin.setLock(slot, Lock.item(item.getId())));
+			}
+			add(menu, "Lock " + slotName + " to another item...", () -> plugin.chooseLockItem(slot));
+			if (slot != Slot.WEAPON && !locked)
+			{
+				add(menu, "Keep " + slotName + " slot empty", () -> plugin.setLock(slot, Lock.empty()));
+				add(menu, "Always fill " + slotName + " for defence / prayer", () -> plugin.setLock(slot, Lock.fill()));
+			}
+		}
+		if (item != null)
+		{
+			String name = Game.titleCase(item.getName());
+			Game data = plugin.getGameData();
+			List<Integer> family = data == null ? Collections.emptyList() : data.variantFamily(item).stream()
+				.map(Gear::getId).collect(Collectors.toList());
+			if (family.size() > 1)
+			{
+				// Variants are separate entries ("(b)", "(e)"); offer the whole family so it can't simply reappear.
+				add(menu, "Exclude all " + Game.titleCase(Game.familyName(item.getName())) + " variants ("
+					+ family.size() + ")", () -> plugin.setExcluded(family, true));
+			}
+			add(menu, (family.size() > 1 ? "Exclude only " : "Exclude ") + name, () -> plugin.setExcluded(item.getId(), true));
+			if (plugin.getOwnedItems().isManual(item.getId()))
+			{
+				add(menu, "Unmark as owned", () -> plugin.setManualOwned(item.getId(), false));
+			}
+			else if (!plugin.owns(item))
+			{
+				add(menu, "Mark as owned", () -> plugin.setManualOwned(item.getId(), true));
+			}
+			withFieldGuide(menu, item.getId(), plugin);
+		}
+		return menu;
+	}
+
+	/** Adds "Look up in Field Guide" for the item, shown only while that plugin is on as the menu opens. */
+	static JPopupMenu withFieldGuide(JPopupMenu menu, int itemId, BestGearSetupPlugin plugin)
+	{
+		JMenuItem lookUp = menu.add("Look up in Field Guide");
+		lookUp.addActionListener(e -> plugin.lookUpInFieldGuide(itemId));
+		lookUp.setVisible(false);
+		menu.addPopupMenuListener(new PopupMenuListener()
+		{
+			@Override
+			public void popupMenuWillBecomeVisible(PopupMenuEvent e)
+			{
+				lookUp.setVisible(plugin.fieldGuideActive());
+			}
+
+			@Override
+			public void popupMenuWillBecomeInvisible(PopupMenuEvent e)
+			{
+			}
+
+			@Override
+			public void popupMenuCanceled(PopupMenuEvent e)
+			{
+			}
+		});
+		return menu;
+	}
+
+	/** A menu of one entry, such as "Exclude Piety" on a boost icon. */
+	static JPopupMenu of(String text, Runnable action)
+	{
+		JPopupMenu menu = new JPopupMenu();
+		add(menu, text, action);
+		return menu;
+	}
+
+	static void add(JPopupMenu menu, String text, Runnable action)
+	{
+		menu.add(text).addActionListener(e -> action.run());
+	}
+}

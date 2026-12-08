@@ -1,8 +1,11 @@
 package com.bestgearsetupfights.calc;
 
+import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import lombok.Getter;
 import net.runelite.api.gameval.ItemID;
 
@@ -12,6 +15,7 @@ import net.runelite.api.gameval.ItemID;
  */
 public final class EngineAccess
 {
+	@Getter
 	private final Game data;
 	private final Limits limits;
 	@Getter
@@ -19,7 +23,11 @@ public final class EngineAccess
 	/** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */
 	private final Context ctx;
 	private final Context specCtx;
+	@Getter
 	private final Monster monster;
+	/** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
+	private final Function<Limits, Optimizer> maker;
+	private final Map<Style.Type, Optimizer> recalculators = new EnumMap<>(Style.Type.class);
 	private final boolean slayerEquipment;
 	private Boolean recovery;
 	/** Per combat class, each usable spec weapon's strongest way to attack with its special on this target. */
@@ -28,9 +36,21 @@ public final class EngineAccess
 	/** For the target the optimizer was made with, from the same data, context and limits. */
 	public EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer)
 	{
+		this(data, ctx, limits, optimizer, null);
+	}
+
+	/** For the target of the optimizers this makes, from the same data and context. */
+	public EngineAccess(Game data, Context ctx, Limits limits, Function<Limits, Optimizer> maker)
+	{
+		this(data, ctx, limits, maker.apply(limits), maker);
+	}
+
+	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, Function<Limits, Optimizer> maker)
+	{
 		this.data = data;
 		this.limits = limits;
 		this.optimizer = optimizer;
+		this.maker = maker;
 		this.ctx = ctx.withFightOptions(ctx.getAoeTargets(), limits.getTargetDistance());
 		specCtx = this.ctx.withModifiers(this.ctx.getModifiers().toBuilder().specialAttack(true).build());
 		monster = ctx.getMonster();
@@ -42,10 +62,129 @@ public final class EngineAccess
 		return ctx.getTargetHitpoints();
 	}
 
+	/**
+	 * The boosts each class's setups assume, as a result shows them: each skill's strongest allowed potion, a combat
+	 * potion in place of the attack and strength potions it matches.
+	 */
+	public Map<Combat, List<Potion>> potions(Predicate<Potion> boosts)
+	{
+		String[] skills = {"attack", "strength", "ranged", "magic"};
+		Combat[] classes = {Combat.MELEE, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
+		Levels levels = ctx.getLevels();
+		int[] base = {levels.getAttack(), levels.getStrength(), levels.getRanged(), levels.getMagic()};
+		Potion[] picks = new Potion[base.length];
+		for (int i = 0; i < base.length; i++)
+		{
+			picks[i] = PotionChoice.resolve(data, skills[i], base[i], boosts, monster);
+		}
+		Integer combo = picks[0] == null || picks[1] == null ? null : BoostAccess.combined(picks[0].getId(), picks[1].getId());
+		if (combo != null)
+		{
+			Potion attack = data.getPotions(skills[0]).stream().filter(p -> p.getId() == combo).findFirst().orElse(null);
+			Potion strength = data.getPotions(skills[1]).stream().filter(p -> p.getId() == combo).findFirst().orElse(null);
+			if (attack != null && strength != null && boosts.test(attack) && boosts.test(strength)
+				&& attack.boost(base[0]) >= picks[0].boost(base[0]) && strength.boost(base[1]) >= picks[1].boost(base[1]))
+			{
+				picks[0] = attack;
+				picks[1] = strength;
+			}
+		}
+		Map<Combat, List<Potion>> out = new EnumMap<>(Combat.class);
+		for (int i = 0; i < base.length; i++)
+		{
+			Potion p = picks[i];
+			List<Potion> list = out.computeIfAbsent(classes[i], k -> new ArrayList<>());
+			if (p == null)
+			{
+				continue;
+			}
+			int same = -1;
+			for (int n = 0; n < list.size(); n++)
+			{
+				same = list.get(n).getId() == p.getId() ? n : same;
+			}
+			if (same < 0)
+			{
+				list.add(p);
+			}
+			else if (i == 1)
+			{
+				// A combat potion stays as its Strength boost, the one the atlatl uses.
+				list.set(same, p);
+			}
+		}
+		return out;
+	}
+
+	/** {GP to buy what the account lacks of the setup, items among those without a price}, as a result's row says it. */
+	public long[] cost(Outfit l)
+	{
+		long total = 0;
+		int unpriced = 0;
+		List<Gear> items = new ArrayList<>();
+		for (Slot slot : Slot.values())
+		{
+			items.add(l.get(slot));
+		}
+		items.add(l.getLoadedAmmo());
+		for (Gear item : items)
+		{
+			if (item != null && !optimizer.getAccess().owns(item))
+			{
+				long price = optimizer.getAccess().itemCost(item);
+				unpriced += optimizer.getAccess().unpriced(item) ? 1 : 0;
+				total += price;
+			}
+		}
+		return new long[]{total, unpriced};
+	}
+
+	/** The offensive prayer each class's setups were scored with. */
+	public Map<Combat, OffensivePrayer> getPrayers()
+	{
+		return ctx.getPrayers();
+	}
+
+	public Levels getLevels()
+	{
+		return ctx.getLevels();
+	}
+
+	/** The boosted Magic level the search used. */
+	public int getMagic()
+	{
+		return ctx.getMagic();
+	}
+
+	/** One special attack with the held setup, as a result shows it. */
+	public Dps specStats(Outfit held)
+	{
+		return Calc.calculate(held, specCtx);
+	}
+
+	/** Search thread: the optimizer a result tab's what-if swaps are worked out with; the search's own without a maker. */
+	public Optimizer recalculator(Style.Type type)
+	{
+		return maker == null ? optimizer : recalculators.computeIfAbsent(type,
+			t -> maker.apply(limits.toBuilder().styles(EnumSet.of(t)).build()));
+	}
+
+	/** How each locked slot fared in this target's search. */
+	public List<LockStatus> locks()
+	{
+		return LockStatus.check(data, optimizer, limits.getLocks());
+	}
+
 	/** The setup's DPS on this target after these drains landed; 0 when it breaks the target's protection rules. */
 	public double dps(Outfit outfit, Specials drains)
 	{
 		return protectedSetup(outfit) ? Calc.calculate(outfit, ctx.withDrains(drains)).getPrimaryDps() : 0;
+	}
+
+	/** The setup's attacks on this target, as a result shows them. */
+	public Dps stats(Outfit outfit)
+	{
+		return Calc.calculate(outfit, ctx);
 	}
 
 	/** One special attack with the held setup: {seconds, expected damage, accuracy}; zeros when it can't be used. */
@@ -152,6 +291,12 @@ public final class EngineAccess
 	public long itemCost(Gear item)
 	{
 		return optimizer.getAccess().itemCost(item);
+	}
+
+	/** GP the item weighs against the Wilderness limit's total risk. */
+	public long riskValue(Gear item)
+	{
+		return optimizer.getAccess().riskValue(item);
 	}
 
 	/** Whether the item counts against the Wilderness risk limit. */

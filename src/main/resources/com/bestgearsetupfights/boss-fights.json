@@ -1,17 +1,17 @@
 {
-"_format": "One entry per full fight, keyed by the lower-case boss name. Fields: phases (list, at least two; each target belongs to one fight only), or groups (list; each {label, phases}: one base setup per group, for raids with several bosses) in place of phases; note (optional, short fact shown with the fight). Each phase: target (required; a bundled monster name exactly as in the monster data), label (optional; shown name, default the title-cased target), share (optional, default 1; fraction of the target's hitpoints dealt in this phase, a number or an a/b fraction; forms sharing one health bar split it, separate health bars use 1), count (optional, default 1; times the target is fought per kill), phase (optional; a data.Phase name applied to that target), styles (optional; the combat classes that may attack it, from melee, ranged and magic, e.g. ranged and magic for a target attacked from a distance; default any). Work in a phase = count x share x the target's hitpoints. hp (optional): the damage to deal per count in place of the target's hitpoints, either a number or a team formula {base, per, from, cap} = min(cap, base + per x max(0, party - from)), with party = the Party size setting (from defaults to 1; no cap when absent); share still multiplies it. split (optional, default false): the party shares this damage, so your work is divided by the party size (also right for adds that pick a random player, whose expected share is 1/party). Pre-fight drains and landed specs carry to phases with share below 1 (one shared health bar, so the same NPC); a phase with share 1 is a separate or reborn target and is planned undrained. Planned special attacks are paid from one fight's energy walking the phases in the listed order (an estimate where forms alternate); a planned drain counts on its phase and the later-listed ones on the same health bar, and none is planned on a phase with count above 1. bar (optional): the name of the phase's health bar, for a fight with more than one shared health bar; by default every phase with share below 1 is on the fight's one shared bar and any other phase has its own.",
+"_format": "One entry per full fight, keyed by the lower-case boss name. Fields: phases (list, at least two; each target belongs to one fight only), or groups (list; each {label, phases}: one base setup per group, for raids with several bosses) in place of phases; note (optional, short fact shown with the fight); task (optional, default false; true for a boss fought only on a Slayer task, so the slayer helmet always counts); wilderness (optional, default false; true for a Wilderness boss, which the Wilderness items risked setting limits). Each phase: target (required; a bundled monster name exactly as in the monster data), label (optional; shown name, default the title-cased target), share (optional, default 1; fraction of the target's hitpoints dealt in this phase, a number or an a/b fraction; forms sharing one health bar split it, separate health bars use 1), count (optional, default 1; times the target is fought per kill), phase (optional; a data.Phase name applied to that target), styles (optional; the combat classes that may attack it, from melee, ranged and magic, e.g. ranged and magic for a target attacked from a distance; default any). Work in a phase = count x share x the target's hitpoints. hp (optional): the damage to deal per count in place of the target's hitpoints, either a number or a team formula {base, per, from, cap} = min(cap, base + per x max(0, party - from)), with party = the Party size setting (from defaults to 1; no cap when absent); share still multiplies it. split (optional, default false): the party shares this damage, so your work is divided by the party size (also right for adds that pick a random player, whose expected share is 1/party). Pre-fight drains and landed specs carry to phases with share below 1 (one shared health bar, so the same NPC); a phase with share 1 is a separate or reborn target and is planned undrained. Planned special attacks are paid from one fight's energy walking the phases in the listed order (an estimate where forms alternate); a planned drain counts on its phase and the later-listed ones on the same health bar, and none is planned on a phase with count above 1. bar (optional): the name of the phase's health bar, for a fight with more than one shared health bar; by default every phase with share below 1 is on the fight's one shared bar and any other phase has its own.",
 "zulrah": {"note": "Forms by how often each appears over the four rotations (Wiki); the rotation may end in any form.",
 	"phases": [
 	{"label": "Serpentine", "target": "zulrah (serpentine)", "share": "24/47"},
 	{"label": "Magma", "target": "zulrah (magma)", "share": "8/47"},
 	{"label": "Tanzanite", "target": "zulrah (tanzanite)", "share": "15/47"}]},
-"alchemical hydra": {"note": "A phase change at each of 75%, 50% and 25% of its health (Wiki).",
+"alchemical hydra": {"task": true, "note": "A phase change at each of 75%, 50% and 25% of its health (Wiki).",
 	"phases": [
 	{"label": "Serpentine", "target": "alchemical hydra (serpentine)", "share": 0.25},
 	{"label": "Electric", "target": "alchemical hydra (electric)", "share": 0.25},
 	{"label": "Fire", "target": "alchemical hydra (fire)", "share": 0.25},
 	{"label": "Extinguished", "target": "alchemical hydra (extinguished)", "share": 0.25}]},
-"araxxor": {"note": "Enrages at 25% (Wiki). One araxyte of each attacked kind per kill is an estimate; ruptura araxytes are lured to explode, not attacked.",
+"araxxor": {"task": true, "note":"Enrages at 25% (Wiki). One araxyte of each attacked kind per kill is an estimate; ruptura araxytes are lured to explode, not attacked.",
 	"phases": [
 	{"label": "In combat", "target": "araxxor (in combat)", "share": 0.75},
 	{"label": "Mirrorback araxyte", "target": "mirrorback araxyte"},
@@ -21,13 +21,13 @@
 	"phases": [
 	{"label": "Crawling", "target": "kalphite queen (crawling)"},
 	{"label": "Airborne", "target": "kalphite queen (airborne)"}]},
-"vet'ion": {"note": "Two hellhounds in each form make him immune until they die; he is reborn enraged with full HP (Wiki).",
+"vet'ion": {"wilderness": true, "note":"Two hellhounds in each form make him immune until they die; he is reborn enraged with full HP (Wiki).",
 	"phases": [
 	{"label": "Normal", "target": "vet'ion (normal)"},
 	{"label": "Skeleton hellhound", "target": "skeleton hellhound (vet'ion)", "count": 2},
 	{"label": "Enraged", "target": "vet'ion (enraged)"},
 	{"label": "Greater hellhound", "target": "greater skeleton hellhound (vet'ion)", "count": 2}]},
-"calvar'ion": {"note": "As Vet'ion.",
+"calvar'ion": {"wilderness": true, "note":"As Vet'ion.",
 	"phases": [
 	{"label": "Normal", "target": "calvar'ion (normal)"},
 	{"label": "Skeleton hellhound", "target": "skeleton hellhound (calvar'ion)", "count": 2},
@@ -38,7 +38,7 @@
 	{"label": "Ranged", "target": "phantom muspah (ranged)", "share": "241/510"},
 	{"label": "Melee", "target": "phantom muspah (melee)", "share": "482/1275"},
 	{"label": "Post-shield", "target": "phantom muspah (post-shield)", "share": "127/850"}]},
-"abyssal sire": {"note": "Phase 1 is spent on the four respiratory systems while the Sire is disoriented. Phase 3 starts below 210 of 425 HP, its second stage below 140 (Wiki).",
+"abyssal sire": {"task": true, "note":"Phase 1 is spent on the four respiratory systems while the Sire is disoriented. Phase 3 starts below 210 of 425 HP, its second stage below 140 (Wiki).",
 	"phases": [
 	{"label": "Respiratory system", "target": "respiratory system", "count": 4},
 	{"label": "Phase 2", "target": "abyssal sire (phase 2)", "share": "215/425"},

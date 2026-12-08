@@ -6,33 +6,63 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 
 ## Getting started
 
-1. Install **Best Gear Setup: Fights** from the Plugin Hub.
+1. Install **Best Gear Setup: Fights** from the Plugin Hub, ideally next to **Best Gear Setup**.
 2. Log in and open your bank once so the plugin can see what you own.
-3. Open the **Best Gear Setup: Fights** side panel, pick a fight or raid and click **Plan the fight** (or raid).
+3. With Best Gear Setup: search a boss there and **Full fight** is picked in its Version picker, or search a raid
+   by its name (such as Chambers of Xeric), with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
+   a fight or raid and click **Plan fight** (or **Plan raid**).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
-a style, Max switches or Switch slots plans again straight away from the searches already made.
+a style, Max switches or Switch slots plans again straight away from the searches already made. So does a change to
+your items that isn't gear or a boosting potion: food, coins and loot never start a search.
 
 ## What a plan shows
 
-- **Wear going in:** the gear to wear, in the game's equipment layout. Hover an item for its name.
-- **Carry:** the switch items and any special attack weapon to bring.
-- **One row per phase:** its attack style, the seconds it takes per kill, and the items to switch to, or "As worn".
-- **The total** time per kill, the switch slots used, the special attacks planned and notes about the fight.
+A plan is one card of pages, stepped through with the arrows beside the page's name, or picked from its list. The
+card keeps one height whichever page shows. In Best Gear Setup the list shows each page's monster, and its monster
+search each raid's final boss.
+
+Every page is Best Gear Setup's own result view: the style tabs, the equipment, the attack style, potions and
+prayers, the DPS box (click it for max hit, accuracy and the rest), the cost of the fight's gear, worn and carried,
+the other setups found, and a folded **Search details**.
+
+- **Going in**, the first page: the fight's **Max switches** and **Switch slots**, the gear to wear, and under
+  **Carried** the switch items and any special attack weapon to bring. Search details has the time per kill and the
+  switch slots used.
+- **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
+  it. The selected style tab is the style planned; pick another tab to plan the phase with that style, and **Auto**
+  to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.
+  Search details names the items switched. The seconds the phase takes are beside the page number.
 
 ## Raids
 
 The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
-- **Wear going in**, and one **Carry** list shared by every room, within **Raid switch slots**.
-- **Each room** (or boss): the items to **change to** from the going-in gear when it starts, made only of worn and
-  carried items, then each target's switches from that room's setup, its time and the room's subtotal.
-- **The raid total**, the carried items' slots and the special attacks planned (at most two spec weapons for the raid).
+- **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
+  (the page's **Switch slots** box). The gear worn is the first room's, as far as the slots allow.
+- **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
+  Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
+  the items that differ from the going-in gear outlined.
+- The special attacks planned (at most two spec weapons for the raid).
 
-Each room has a tick to include it, its own **Max switches**, and a button that shows its targets' styles and Max
-switches. Chambers of Xeric rooms vary per raid, so untick the ones yours doesn't have. Changing into a room's setup
-isn't limited by Max switches; switching within the room is.
+Each page of a room has the room's own **Max switches**, above the target's Max switches, and in a raid whose rooms
+are always the same a tick to include it. A Chambers of Xeric room also has an **Overloads** tick and a Tombs of
+Amascut room a **Smelling salts** tick: untick it to plan that room with the potions you bring instead of the
+raid's own. The page stays where you left it when a setting changes the plan.
+Changing into a room's setup isn't limited by Max switches; switching within the room is.
+
+A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
+
+- **Chambers of Xeric**: rooms vary per raid, so leave out the ones yours doesn't have with a room's cross, put one
+  back with **Add a room**, and drag rooms into your raid's order. The Great Olm stays last. Tick **Challenge Mode**
+  there to plan the raid with its scaling.
+- **Tombs of Amascut**: drag the paths into the order you take them. The first path is planned at **ToA path level**, and
+  each later one a level higher, up to 6. The Wardens stay last.
+- **The Fractured Archive**: pick the boss you fight of each pair.
+
+The result's pages follow the layout, and a room that isn't in it has no page and nothing carried for it.
+**Reset the layout** brings back every room in the usual order.
 
 ## Settings
 
@@ -45,23 +75,64 @@ isn't limited by Max switches; switching within the room is.
 - **Switch slots** (default 8): the inventory slots the whole fight's switch gear may take.
 - **Raid switch slots** (default 20): the inventory slots a raid's carried items may take, for every room together.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
-- **ToA raid level** (default 300) and **ToA path level** (default 0), and **CoX Challenge Mode**, which scale those
+- **ToA raid level** (default 300) and **ToA path level** (default 0, the first path's), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
-- **Per phase:** a **Style** (Auto, or one of Best Gear Setup's result tabs the phase can be attacked with: Stab,
-  Slash, Crush, Ranged, Magic or Atlatl) and its own **Max switches**. A picked style is kept through the plan's
+- **On a Slayer task** (default off, on the plan's first page): plan a boss fight with the slayer helmet's task bonus; raids never use it. Alchemical Hydra, Araxxor and the
+  Abyssal Sire can only be fought on task, so they are always planned with it. In Best Gear Setup's panel there is
+  no such tick: its own **Slayer task** setting (Auto, On or Off) decides.
+- **Ancient Magicks** and **Arceuus spells** (default on): the spellbooks a plan may cast from, besides the standard one.
+- **Unlocked prayers** (default on): plans may use the prayers that need unlocking (Chivalry, Piety, Rigour, Augury,
+  Deadeye, Mystic Vigour, Zeal). Off, only the prayers every account has are used.
+- **Wilderness items risked** (default 0, no limit, on the plan's first page): the most items worth 1m or more, or without a price, a Vet'ion or
+  Calvar'ion plan may take.
+- **Per phase:** a style, picked with the page's style tabs (those the phase can be attacked with: Stab,
+  Slash, Crush, Ranged, Magic or Atlatl), and its own **Max switches**. A picked style is kept through the plan's
   switches, or noted and planned on Auto when nothing fits; a picked melee type or Atlatl gets a search of its own.
-  These are remembered for each fight, as are a raid's room ticks and room Max switches, which stay with
-  their room or target by name.
+  These are remembered for each fight, as are a raid's layout, room ticks (potions included) and room Max switches. All of them stay
+  with their phase, room or target by name. Each account keeps its own, whichever RuneLite profile is active;
+  logged out, they are those of the account last loaded.
 
-Mode, Budget, Max switches, the switch slots, Party size and the raid settings are also in RuneLite's configuration
-panel.
+Every setting but the per-fight ones is also in RuneLite's configuration panel; the spellbook and prayer settings
+are only there.
 
 ## With Best Gear Setup
 
-If you also run Best Gear Setup, this plugin's button leaves the sidebar and **Fights** appears inside Best Gear
-Setup's panel instead. Plans then use Best Gear Setup's owned items (including the other storage it tracks), its
-mode, budget, item locks and excluded items, so they match its own searches. Turn Best Gear Setup off and the
-button comes back.
+If you also run Best Gear Setup, the two work as one plugin and this plugin's own side panel button goes away:
+
+- **Search as usual.** When the target you search in Best Gear Setup is a boss this plugin knows, its **Version**
+  picker gets a first entry, **Full fight**, picked by default. While it is picked the plan shows in place of Best
+  Gear Setup's result. Pick another version there for Best Gear Setup's own single-target result. Any other target
+  is unchanged. There is no second fight picker and no plan button.
+- **Raids are search items of their own.** Chambers of Xeric, Theatre of Blood, Tombs of Amascut and The
+  Fractured Archive are in Best Gear Setup's search list, above the monsters, and their initials find them too
+  (cox, tob, toa, tfa). Pick one and the raid's plan shows. A raid's bosses, such as
+  Sotetseg or the Great Olm, are searched as before and give Best Gear Setup's single-target result only.
+- **Bank layout.** While Full fight is picked or a raid is searched, Best Gear Setup's bank layout shows the whole plan:
+  the gear worn going in, and beside it the inventory as you'd pack it. Each combat style's switch is one block
+  you click through in order (down a pair of rows: slots 1, 5, 2, 6, 3, 7, 4, 8; down a pair of columns when a
+  switch is too large for that), weapon first and shield last. Special attack weapons and rarely used pieces
+  follow their style's block, and the runes, boosts, restores and food the fight needs fill the free slots.
+- **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
+  Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
+  raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card). The plan's first
+  page has the switch slots too, and the Chambers of Xeric's Layout page a Challenge Mode tick that sets Best Gear
+  Setup's. A fight that
+  scales with the party but isn't a raid, such as The Nightmare, has its Party size in the section.
+- **One look.** The section and card use Best Gear Setup's controls and follow its theme.
+- Plans use the items Best Gear Setup tracks (including its other storage), and are made again when they or a
+  setting change.
+
+Turn Best Gear Setup off and this plugin's side panel comes back, with the fight picker, mode, budget and all the
+settings above the same plan.
+
+Best Gear Setup's **Slayer task** setting, its **Wilderness limit** (expensive items allowed, the price an item is
+expensive from and the max total risk) and the prayer unlocks it read from your account are the plan's there, in
+place of this plugin's On a Slayer task, Wilderness items risked and Unlocked prayers. The spellbooks are still this
+plugin's own.
+
+In a boss fight, the setups of one combat style share one kit: every melee phase wears the same armour, as do every
+ranged and every magic phase, the gear worn going in included, and they differ only in the weapon, shield and
+ammunition. Raids are planned as before.
 
 ## Good to know
 
@@ -69,7 +140,7 @@ button comes back.
   when to switch.
 - Times are expected values, like Best Gear Setup's: switch timing, overkill and movement aren't modelled. Phase
   shares come from each boss's Wiki page and are listed in the fight's note.
-- Offensive prayers are the strongest your levels allow, assumed unlocked. Potions are the best you own (any
+- Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from

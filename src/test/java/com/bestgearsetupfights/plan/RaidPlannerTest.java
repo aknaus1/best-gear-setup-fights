@@ -68,7 +68,7 @@ public class RaidPlannerTest
 			}
 
 			@Override
-			public void failed(Exception e)
+			public void failed(Throwable e)
 			{
 				done.completeExceptionally(e);
 			}
@@ -92,6 +92,11 @@ public class RaidPlannerTest
 		assertEquals(slots, raid.getSlotLimit());
 		assertTrue(raid.getCarried().size() <= raid.getSlots());
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
+		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
+		assertEquals(Packing.CELLS, cells.size());
+		cells.removeIf(Objects::isNull);
+		assertEquals("each carried item has one inventory cell", raid.getCarried().size(), cells.size());
+		assertEquals(new HashSet<>(raid.getCarried()), new HashSet<>(cells));
 		Set<String> books = new HashSet<>();
 		Optional.ofNullable(raid.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 		loaded(raid.getWorn());
@@ -196,6 +201,24 @@ public class RaidPlannerTest
 		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
 	}
 
+	/** The raid starts dressed for the room met first: the first one planned, in the order the rooms are met. */
+	@Test
+	public void theFirstRoomsGearIsWornGoingIn() throws Exception
+	{
+		FightPlanner.Request cached = requestFromCache();
+		FightPlanner.Result raid = FightPlanner.plan(cached, () -> false);
+		check(raid, FightPlanner.DEFAULT_SWITCH_SLOTS, Collections.emptyMap());
+		assertEquals(items(raid.getGroups().get(0).getWorn()), items(raid.getWorn()));
+
+		FightPlanner.Result later = FightPlanner.plan(FightPlanner.Request.builder().fight(TOB).targets(cached.getTargets())
+			.limits(cached.getLimits()).excluded(Collections.singleton(0)).order(Arrays.asList(4, 1)).build(), () -> false);
+		assertEquals("Xarpus", later.getGroups().get(3).getGroup().getLabel());
+		assertEquals(items(later.getGroups().get(3).getWorn()), items(later.getWorn()));
+		assertEquals("the same raid, dressed otherwise", FightPlanner.plan(FightPlanner.Request.builder().fight(TOB)
+			.targets(cached.getTargets()).limits(cached.getLimits()).excluded(Collections.singleton(0)).build(), () -> false)
+			.getTotalSeconds(), later.getTotalSeconds(), 1e-6);
+	}
+
 	@Test
 	public void lockedSlotsNeverSwitch() throws Exception
 	{
@@ -231,6 +254,81 @@ public class RaidPlannerTest
 		FightPlanner.Result result = RaidPlanner.plan(requestFromCache(), () -> asked.add(true));
 		assertNull(result);
 		assertFalse(asked.isEmpty());
+	}
+
+	/**
+	 * A room's Magic pick casts from the ancient spellbook while another room's plan casts from the standard one. The
+	 * raid also tries each room within the other's spellbook, where the pick can't fit; that try must neither drop the
+	 * pick for the whole raid nor note it.
+	 */
+	@Test
+	public void aPickOnlyAnotherSpellbooksTryCantFitIsKept() throws Exception
+	{
+		FightPlanner.Result result = twoBooks(Collections.singletonMap(0, Style.Type.MAGIC), 20);
+		FightPlanner.Row crawling = result.getGroups().get(0).getRows().get(0);
+		assertEquals(result.getNotes().toString(), Style.Type.MAGIC, crawling.getPicked());
+		assertEquals(Style.Type.MAGIC, crawling.getTab());
+		assertTrue(result.getNotes().toString(), result.getNotes().isEmpty());
+	}
+
+	/**
+	 * With no switch slots the raid wears one set of items: a Magic pick in one room and a Slash pick in the other each
+	 * fit their room alone, but not the one raid, so one is planned on Auto with a note why, not left undamaged.
+	 */
+	@Test
+	public void aPickTheChosenRaidCantHonourIsPlannedOnAuto() throws Exception
+	{
+		Map<Integer, Style.Type> picks = new HashMap<>();
+		picks.put(0, Style.Type.MAGIC);
+		picks.put(1, Style.Type.SLASH);
+		FightPlanner.Result result = twoBooks(picks, 0);
+		List<FightPlanner.Row> rows = new ArrayList<>();
+		result.getGroups().forEach(g -> rows.addAll(g.getRows()));
+		rows.forEach(row -> assertTrue(row.getLabel(), Double.isFinite(row.getSeconds())));
+		FightPlanner.Row auto = rows.stream().filter(row -> row.getPicked() == null).findFirst().get();
+		FightPlanner.Row kept = rows.get(1 - rows.indexOf(auto));
+		assertEquals(picks.get(rows.indexOf(kept)), kept.getPicked());
+		assertEquals(kept.getTab(), auto.getTab());
+		String pick = auto == rows.get(0) ? "Magic" : "Slash";
+		assertEquals(Collections.singletonList(auto.getLabel() + ": " + auto.getLabel() + ": no " + pick
+			+ " setup fits the raid's carried items, so it is planned on Auto."), result.getNotes());
+	}
+
+	/** Two rooms, a Kalphite Queen form each: the first one's Magic setups cast from the ancient spellbook, the other's not. */
+	private static FightPlanner.Result twoBooks(Map<Integer, Style.Type> picks, int slots) throws Exception
+	{
+		Set<Integer> owned = new HashSet<>(Arrays.asList(4151, 12954, 10551, 4091, 4093, 4675));
+		Limits limits = Limits.builder().mode(SearchMode.OWNED_ONLY).spellbooks(new HashSet<>(Arrays.asList("standard",
+			"ancient"))).build();
+		Spell barrage = data.getSpells().stream().filter(spell -> "ancient".equals(spell.getSpellbook()))
+			.max(Comparator.comparingInt(Spell::getMaxHit)).get();
+		List<Fights.Group> groups = new ArrayList<>();
+		List<FightPlanner.Searched> searched = new ArrayList<>();
+		for (Fights.Target target : Fights.get("kalphite queen").getGroups().get(0).getTargets())
+		{
+			groups.add(new Fights.Group(target.getLabel(), Collections.singletonList(target)));
+			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+			monster.setPhase(target.getPhase());
+			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
+			Optimizer optimizer = Optimizers.of(data, ctx, limits, owned::contains, Gear::getPrice);
+			Map<Combat, List<Setup>> setups = new EnumMap<>(Combat.class);
+			for (Combat cls : Combat.values())
+			{
+				setups.put(cls, optimizer.optimize(cls, () -> false, done -> { }));
+			}
+			if (searched.isEmpty())
+			{
+				// The first room's Magic setups cast from the ancient spellbook only.
+				Outfit ancient = setups.get(Combat.MAGIC).get(0).getLoadout().copy();
+				ancient.setSpell(barrage);
+				setups.put(Combat.MAGIC, Collections.singletonList(new Setup(Combat.MAGIC, ancient, null, 0, 0,
+					Collections.emptySet(), Collections.emptySet(), null, null)));
+			}
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups));
+		}
+		Fights.Fight raid = new Fights.Fight("test raid", "Test raid", null, groups, "tob");
+		return FightPlanner.plan(FightPlanner.Request.builder().fight(raid).targets(searched).limits(limits).switchSlots(slots)
+			.styles(picks).build(), () -> false);
 	}
 
 	/** A request whose searches come from the engine directly, for the planner alone. */

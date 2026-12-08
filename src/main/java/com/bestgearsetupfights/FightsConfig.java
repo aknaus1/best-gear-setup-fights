@@ -65,7 +65,8 @@ public interface FightsConfig extends Config
 
 	@Range(max = 6)
 	@ConfigItem(keyName = "pathLevel", name = "ToA path level", position = 7,
-		description = "The Tombs of Amascut path level, which scales its path bosses' hitpoints")
+		description = "The Tombs of Amascut path level of the first path you take, which scales its path bosses' hitpoints; each later path is"
+			+ " planned a level higher, in the order on the raid's Layout page")
 	default int pathLevel()
 	{
 		return 0;
@@ -76,6 +77,45 @@ public interface FightsConfig extends Config
 	default boolean challengeMode()
 	{
 		return false;
+	}
+
+	@ConfigItem(keyName = "onTask", name = "On a Slayer task", position = 9,
+		description = "Plan with the slayer helmet's task bonus; bosses fought only on a task always have it. In Best Gear Setup's panel, its Slayer task setting is used instead")
+	default boolean onTask()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "ancientMagicks", name = "Ancient Magicks", position = 10,
+		description = "Plans may cast from the Ancient spellbook; the standard spellbook is always allowed")
+	default boolean ancientMagicks()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "arceuusSpells", name = "Arceuus spells", position = 11,
+		description = "Plans may cast from the Arceuus spellbook")
+	default boolean arceuusSpells()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "unlockedPrayers", name = "Unlocked prayers", position = 12,
+		description = "Piety, Chivalry, Rigour, Augury, Deadeye, Mystic Vigour and Zeal are unlocked; "
+			+ "off, plans pray only what every account has. In Best Gear Setup's panel, the unlocks it read "
+			+ "from your account are used instead")
+	default boolean unlockedPrayers()
+	{
+		return true;
+	}
+
+	@Range(max = 28)
+	@ConfigItem(keyName = "wildernessItems", name = "Wilderness items risked", position = 13,
+		description = "Most items worth 1m or more (or unpriced) a Wilderness boss's plan may take, e.g. 3 to keep "
+			+ "them all on death; 0 for no limit. In Best Gear Setup's panel, its Wilderness limit is used instead")
+	default int wildernessItems()
+	{
+		return 0;
 	}
 
 	@ConfigItem(keyName = "fight", name = "Fight", hidden = true, description = "The fight shown in the panel")

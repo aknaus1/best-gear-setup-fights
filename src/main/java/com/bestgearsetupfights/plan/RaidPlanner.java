@@ -1,7 +1,9 @@
 package com.bestgearsetupfights.plan;
 
+import com.bestgearsetupfights.calc.EngineAccess;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.SpecEnergy;
+import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Slot;
 import com.bestgearsetupfights.data.Spell;
@@ -16,7 +18,8 @@ import java.util.stream.Collectors;
  * planned alone with the whole raid's switch slots; the going-in setup is then the group base that plans fastest,
  * and the carried items are dropped, least time lost per slot first, until they fit the raid's switch slots and the
  * mode's limits. A dropped item gives way to the going-in item or another carried one in that slot. Targets then take
- * the fastest switches the carried items allow, and up to two spec weapons are added for the whole raid. One
+ * the fastest switches the carried items allow. The same items are then worn as the first room's base, as far as
+ * the slots allow, so the raid starts dressed for it, and up to two spec weapons are added for the whole raid. One
  * spellbook serves the raid; locked slots keep the going-in item everywhere. A static pre-fight plan.
  */
 final class RaidPlanner
@@ -27,6 +30,8 @@ final class RaidPlanner
 	private static final int SPECS_KEPT = 4;
 	/** At or above this, a target's seconds are FightPlan's placeholder for "nothing damages it". */
 	private static final double NEVER = 1e8;
+	/** More than any group's targets: a group and target index as one number. */
+	private static final int TARGETS = 1000;
 
 	private final List<FightPlanner.Prepared> groups;
 	private final List<FightPlan.Specs> specs = new ArrayList<>();
@@ -41,12 +46,17 @@ final class RaidPlanner
 		this.cancelled = cancelled;
 		locked = request.getLimits().getLocks().keySet();
 		limit = request.getSwitchSlots();
-		boolean full = request.getLimits().getSpecEnergy() == SpecEnergy.FULL_BAR;
-		for (FightPlanner.Prepared g : groups)
-		{
-			specs.add(new FightPlan.Specs(g.work, g.bar, g.cap, g.model, full, g.maxSwitches));
-			times.add(new HashMap<>());
-		}
+		groups.forEach(g -> times.add(new HashMap<>()));
+		forget();
+	}
+
+	/** Each group's times scored afresh, as after its picks change: the phase times keep the damage they found. */
+	private void forget()
+	{
+		boolean full = groups.get(0).request.getLimits().getSpecEnergy() == SpecEnergy.FULL_BAR;
+		specs.clear();
+		groups.forEach(g -> specs.add(new FightPlan.Specs(g.work, g.bar, g.cap, g.model, full, g.maxSwitches)));
+		times.forEach(Map::clear);
 	}
 
 	/** The going-in setup, each group's base and each target's setup. */
@@ -104,7 +114,8 @@ final class RaidPlanner
 	{
 		// Each group alone with the whole raid's slots, within its Max switches and within at most two (fewer items to
 		// share, often faster once the raid's slots are shared), then again within each spellbook another group needs;
-		// the fastest raid of them all. Switches within the Max switches are added from the carried items later.
+		// the fastest raid of them all. Switches within the Max switches are added from the carried items later. Only the
+		// first, within the player's own limits, may drop a style pick that can't fit; the others are tries.
 		List<List<FightPlan.Plan>> options = new ArrayList<>();
 		for (int most : new int[]{Integer.MAX_VALUE, 2})
 		{
@@ -112,7 +123,8 @@ final class RaidPlanner
 			Set<String> books = new TreeSet<>();
 			for (FightPlanner.Prepared g : groups)
 			{
-				FightPlan.Plan plan = g.plan(limit, new ArrayList<>(g.candidates.keySet()), most, cancelled);
+				FightPlan.Plan plan = g.plan(limit, new ArrayList<>(g.candidates.keySet()), most,
+					most != Integer.MAX_VALUE, cancelled);
 				if (cancelled.getAsBoolean())
 				{
 					return null;
@@ -134,7 +146,7 @@ final class RaidPlanner
 					{
 						List<Outfit> pool = groups.get(g).candidates.keySet().stream().filter(o -> o.getSpell() == null
 							|| book.equals(o.getSpell().getSpellbook())).collect(Collectors.toList());
-						plan = groups.get(g).plan(limit, pool, most, cancelled);
+						plan = groups.get(g).plan(limit, pool, most, true, cancelled);
 					}
 					if (cancelled.getAsBoolean())
 					{
@@ -162,7 +174,55 @@ final class RaidPlanner
 				}
 			}
 		}
-		return result(best);
+		best = dressed(honour(best));
+		return cancelled.getAsBoolean() ? null : result(best);
+	}
+
+	/**
+	 * The same raid going in dressed for the first room met: its base worn where that takes no more slots, else each
+	 * of its items that can be worn without taking more. What was worn in their place is carried instead.
+	 */
+	private State dressed(State state)
+	{
+		List<Integer> order = new ArrayList<>(groups.get(0).request.getOrder());
+		groups.forEach(g -> order.add(g.index));
+		int first = 0;
+		for (int g = 1; g < groups.size(); g++)
+		{
+			first = order.indexOf(groups.get(g).index) < order.indexOf(groups.get(first).index) ? g : first;
+		}
+		Outfit base = state.bases[first];
+		State whole = wearing(state, base.copy());
+		if (slots(whole, null) <= slots(state, null))
+		{
+			return whole;
+		}
+		List<Set<Slot>> parts = new ArrayList<>();
+		parts.add(FightPlan.HELD);
+		Arrays.stream(Slot.values()).filter(slot -> !FightPlan.HELD.contains(slot)).forEach(slot -> parts.add(EnumSet.of(slot)));
+		for (Set<Slot> part : parts)
+		{
+			Outfit worn = FightPlan.switchTo(state.worn, base, part, locked);
+			State next = worn == null ? null : wearing(state, worn);
+			if (next != null && slots(next, null) <= slots(state, null))
+			{
+				state = next;
+			}
+		}
+		return state;
+	}
+
+	/** The state with another going-in setup: the same setups, the same items. */
+	private State wearing(State state, Outfit worn)
+	{
+		State next = new State(worn, groups.size());
+		for (int g = 0; g < groups.size(); g++)
+		{
+			next.bases[g] = state.bases[g];
+			next.used[g] = state.used[g];
+			next.totals[g] = state.totals[g];
+		}
+		return next;
 	}
 
 	/** The spellbooks a plan casts from. */
@@ -347,10 +407,7 @@ final class RaidPlanner
 		// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
 		Set<Gear> have = new HashSet<>(FightPlan.items(state.worn));
 		state.outfits().forEach(o -> have.addAll(FightPlan.items(o)));
-		List<Outfit> setups = new ArrayList<>(state.outfits());
-		setups.add(state.worn);
-		String book = setups.stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook)
-			.findFirst().orElse(null);
+		String book = book(state);
 		List<Outfit> sources = new ArrayList<>(state.outfits());
 		groups.forEach(g -> sources.addAll(g.candidates.keySet()));
 		int room = limit - pool(state).size();
@@ -372,7 +429,7 @@ final class RaidPlanner
 			}
 			int group = g;
 			FightPlan.Search search = new FightPlan.Search(new ArrayList<>(new LinkedHashSet<>(pool)),
-				o -> time(group, o), groups.get(g).maxSwitches, locked, cancelled);
+				o -> time(group, o), groups.get(g).maxSwitches, locked, cancelled, null);
 			for (FightPlan.Option option : search.options(base))
 			{
 				Spell spell = option.getOutfit().getSpell();
@@ -403,6 +460,67 @@ final class RaidPlanner
 					state.bases[g] = or(FightPlan.switchTo(state.bases[g], used[0], EnumSet.of(slot), locked), state.bases[g]);
 				}
 			}
+			state.totals[g] = total(g, state.used[g]);
+		}
+		return state;
+	}
+
+	/** The spellbook the raid's setups cast from, or null. */
+	private static String book(State state)
+	{
+		List<Outfit> setups = new ArrayList<>(state.outfits());
+		setups.add(state.worn);
+		return setups.stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook).findFirst()
+			.orElse(null);
+	}
+
+	/**
+	 * Picks the chosen raid can't honour (their targets would deal no damage, e.g. needing another spellbook or items
+	 * not carried) are planned on Auto with a note why, when Auto damages them; otherwise they are kept.
+	 */
+	private State honour(State state)
+	{
+		String book = book(state);
+		Map<Integer, Style.Type> dropped = new HashMap<>();
+		for (int g = 0; g < groups.size(); g++)
+		{
+			FightPlanner.Prepared group = groups.get(g);
+			for (int t : new ArrayList<>(group.honoured.keySet()))
+			{
+				if (time(g, state.used[g][t])[t] >= NEVER)
+				{
+					dropped.put(g * TARGETS + t, group.honoured.remove(t));
+				}
+			}
+		}
+		if (dropped.isEmpty())
+		{
+			return state;
+		}
+		forget();
+		improve(state);
+		dropped.forEach((at, pick) ->
+		{
+			int g = at / TARGETS;
+			int t = at % TARGETS;
+			FightPlanner.Prepared group = groups.get(g);
+			if (time(g, state.used[g][t])[t] >= NEVER)
+			{
+				group.honoured.put(t, pick);
+				return;
+			}
+			// Only setups of another spellbook attack with the pick: the raid's one spellbook rules it out.
+			List<Spell> spells = groups.stream().flatMap(o -> o.candidates.keySet().stream())
+				.filter(o -> EngineAccess.tabType(o) == pick).map(Outfit::getSpell).collect(Collectors.toList());
+			String other = book == null || spells.isEmpty() || spells.stream().anyMatch(s -> s == null
+				|| book.equals(s.getSpellbook())) ? null : spells.get(0).getSpellbook();
+			group.notes.add(group.group.getTargets().get(t).getLabel() + ": " + (other != null ? FightPlanner.name(pick)
+				+ " needs the " + other + " spellbook, but the raid casts from the " + book + " one"
+				: "no " + FightPlanner.name(pick) + " setup fits the raid's carried items") + ", so it is planned on Auto.");
+		});
+		forget();
+		for (int g = 0; g < groups.size(); g++)
+		{
 			state.totals[g] = total(g, state.used[g]);
 		}
 		return state;

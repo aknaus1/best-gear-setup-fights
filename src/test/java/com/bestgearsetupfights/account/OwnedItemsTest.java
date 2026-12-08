@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.OwnershipRules;
+import com.bestgearsetupfights.data.WikiData;
 import java.util.*;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
@@ -25,6 +26,8 @@ public class OwnedItemsTest
 	private static final int DEFENDER = 12954;
 	/** A bank placeholder of the whip. */
 	private static final int PLACEHOLDER = 99999;
+	private static final int SHARK = 385;
+	private static final int COINS = 995;
 
 	/** The RuneScape profile's saved values. */
 	private final Map<String, String> profile = new HashMap<>();
@@ -99,13 +102,13 @@ public class OwnedItemsTest
 		owned.onContainerChanged(InventoryID.LOOTING_BAG, container(DEFENDER, 2, DEFENDER, 1));
 		owned.onContainerChanged(123, container(11802, 1));
 		assertEquals("4151:1", profile.get("ownedBank"));
-		assertEquals("12954:3", profile.get("ownedLootingBag"));
+		assertEquals("owned or not: a search reads no stacks", "12954:1", profile.get("ownedLootingBag"));
 		assertEquals(2, profile.size());
 
 		owned.load();
 		Map<Integer, Long> expected = new HashMap<>();
 		expected.put(WHIP, 1L);
-		expected.put(DEFENDER, 3L);
+		expected.put(DEFENDER, 1L);
 		assertEquals(expected, owned.capture(SearchMode.UNLIMITED).getQuantities());
 		assertTrue("carried only", owned.capture(SearchMode.INVENTORY_ONLY).getIds().isEmpty());
 	}
@@ -122,7 +125,7 @@ public class OwnedItemsTest
 		ItemComposition plain = mock(ItemComposition.class);
 		when(plain.getPlaceholderTemplateId()).thenReturn(-1);
 		when(items.getItemComposition(anyInt())).thenReturn(plain);
-		profile.put("ownedBank", "4151:1,12954:2");
+		profile.put("ownedBank", "4151:1,12954:1");
 		OwnedItems fresh = new OwnedItems(config, items);
 
 		// Read before the saved containers load, e.g. the first event after a start: the profile already holds it.
@@ -132,6 +135,72 @@ public class OwnedItemsTest
 		verify(config, times(1)).setRSProfileConfiguration(FightsConfig.GROUP, "ownedBank", "4151:1");
 		fresh.onContainerChanged(InventoryID.BANK, container(WHIP, 1));
 		verify(config, times(1)).setRSProfileConfiguration(anyString(), anyString(), any());
+	}
+
+	/** Food, coins and loot change nothing a search reads, so they are neither saved nor published. */
+	@Test
+	public void onlyWhatASearchReadsIsKeptSavedAndPublished()
+	{
+		// Saved before the catalogue loaded, with everything in it: still read, and kept until the catalogue is known.
+		profile.put("ownedBank", "4151:1,385:20,995:1000000");
+		owned.onContainerChanged(InventoryID.INV, container(SHARK, 3));
+		assertEquals("385:1", profile.get("ownedInventory"));
+		owned.catalogue(new HashSet<>(Arrays.asList(WHIP, DEFENDER)));
+		owned.load();
+		assertEquals(Collections.singletonMap(WHIP, 1L), owned.capture(SearchMode.OWNED_ONLY).getQuantities());
+
+		owned.onContainerChanged(InventoryID.INV, container(SHARK, 2, COINS, 50));
+		owned.onContainerChanged(InventoryID.INV, container(SHARK, 1, COINS, 75, WHIP, 1));
+		owned.settle();
+		assertTrue(owned.settle());
+		Map<String, String> saved = new HashMap<>(profile);
+		owned.onContainerChanged(InventoryID.INV, container(COINS, 99, WHIP, 1));
+		owned.onContainerChanged(InventoryID.BANK, container(SHARK, 4, WHIP, 1));
+		assertEquals("nothing new to save", saved, profile);
+		assertFalse("nothing moved", owned.settle());
+		assertFalse(owned.settle());
+	}
+
+	@Test
+	public void anotherDoseOrChargeOfAnItemChangesNothingASearchSees() throws Exception
+	{
+		owned.catalogue(OwnedItems.readable(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON)));
+		// Attack potion(3) and (4), amulet of glory(1) and (4).
+		Map<Integer, Long> some = owned.relevant(held(WHIP, 121, 1706, SHARK, COINS));
+		Map<Integer, Long> more = owned.relevant(held(WHIP, 2428, 1712, SHARK));
+		assertEquals("a sip or a teleport is no change", some, more);
+		assertTrue(some.containsKey(WHIP));
+		assertFalse(some.containsKey(SHARK));
+		assertFalse(some.containsKey(COINS));
+		assertEquals(Collections.singleton(1L), new HashSet<>(some.values()));
+		assertFalse("the potion counts", owned.relevant(held(121)).isEmpty());
+		assertFalse("the amulet counts", owned.relevant(held(1706)).isEmpty());
+		assertNotEquals("gear gained is a change", some, owned.relevant(held(WHIP, 121)));
+	}
+
+	private static Map<Integer, Long> held(int... ids)
+	{
+		Map<Integer, Long> held = new HashMap<>();
+		for (int id : ids)
+		{
+			held.put(id, 5L);
+		}
+		return held;
+	}
+
+	@Test
+	public void theBankIsKnownOnceReadOrSaved()
+	{
+		assertFalse(owned.isBankKnown());
+		owned.onContainerChanged(InventoryID.INV, container(WHIP, 1));
+		assertFalse(owned.isBankKnown());
+		owned.onContainerChanged(InventoryID.BANK, container());
+		assertTrue(owned.isBankKnown());
+		owned.load();
+		assertTrue("saved for the profile", owned.isBankKnown());
+		profile.clear();
+		owned.load();
+		assertFalse("another profile's", owned.isBankKnown());
 	}
 
 	@Test

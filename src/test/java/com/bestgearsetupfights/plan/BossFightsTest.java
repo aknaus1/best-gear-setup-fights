@@ -25,7 +25,7 @@ import org.junit.Test;
 /** The fight catalog: every target is a bundled monster, and only the documented fields are used. */
 public class BossFightsTest
 {
-	private static final Set<String> FIGHT_FIELDS = new HashSet<>(Arrays.asList("phases", "groups", "note"));
+	private static final Set<String> FIGHT_FIELDS = new HashSet<>(Arrays.asList("phases", "groups", "note", "task", "wilderness"));
 	private static final Set<String> PHASE_FIELDS = new HashSet<>(Arrays.asList("target", "label", "share", "count", "phase",
 		"styles", "hp", "split", "bar"));
 	private static JsonObject fights;
@@ -104,6 +104,10 @@ public class BossFightsTest
 			JsonObject body = fight.getValue().getAsJsonObject();
 			assertTrue(key + " has an unknown field", FIGHT_FIELDS.containsAll(body.keySet()));
 			assertTrue(key + " has both phases and groups", !body.has("phases") || !body.has("groups"));
+			for (String flag : new String[]{"task", "wilderness"})
+			{
+				assertTrue(key + " " + flag + " isn't true", !body.has(flag) || body.get(flag).getAsBoolean());
+			}
 			if (body.has("groups"))
 			{
 				body.getAsJsonArray("groups").forEach(group -> checkPhases(key, group.getAsJsonObject().getAsJsonArray("phases")));
@@ -113,6 +117,20 @@ public class BossFightsTest
 				checkPhases(key, body.getAsJsonArray("phases"));
 			}
 		}
+	}
+
+	@Test
+	public void taskOnlyAndWildernessBossesAreFlagged()
+	{
+		for (String key : new String[]{"alchemical hydra", "araxxor", "abyssal sire"})
+		{
+			assertTrue(key, Fights.get(key).isTask());
+		}
+		for (String key : new String[]{"vet'ion", "calvar'ion"})
+		{
+			assertTrue(key, Fights.get(key).isWilderness());
+		}
+		assertTrue(!Fights.get("zulrah").isTask() && !Fights.get("zulrah").isWilderness());
 	}
 
 	/** The catalog as the planner reads it: every target leads back to its fight, with its phases in order. */

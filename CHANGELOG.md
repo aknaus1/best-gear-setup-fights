@@ -5,6 +5,58 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- In Best Gear Setup, the page picker shows each boss, phase and room's monster picture, and a raid in the monster
+  search has its final boss's.
+- A raid's going-in gear is the first room's, as far as the switch slots allow, so you start dressed for the room
+  you meet first; what the other rooms wear instead is carried. Moving a room to the front changes it.
+- The plan's first page has **Switch slots** beside Max switches: a boss fight's Switch slots, or a raid's Raid switch slots.
+- The Chambers of Xeric's Layout page has a **Challenge Mode** tick. With Best Gear Setup it sets that plugin's CoX Challenge Mode.
+- A Chambers of Xeric room's page has an **Overloads** tick, and a Tombs of Amascut room's a **Smelling salts**
+  tick: off, that room is planned with the potions you bring instead of the raid's own. Remembered per raid.
+- Drop-downs, number boxes, the Budget box and tick boxes have rounded corners and more room around their values.
+  Their outline lights under the pointer, the arrows and the tick are in the accent colour, and so are a box's
+  caret and selection.
+- Raids with rooms to choose have a Layout page, the first of the result's pages and the one a raid opens on, each room a tile with an icon. Dragged, a tile follows the pointer while the others slide apart for it. In the Chambers of Xeric you
+  leave rooms out, put them back and drag them into your raid's order; in the Tombs of Amascut you drag the paths
+  into the order you take them; in The Fractured Archive you pick the boss you fight of each pair. The result's pages follow the
+  layout, and a room that isn't in it has no page. Each Tombs of Amascut path after the first is planned a path
+  level higher, up to 6, so **ToA path level** is now the level of the first path.
+- A fight's choices (styles, Max switches, a raid's layout and room settings) are kept for each account, whichever
+  RuneLite profile is active. An account with none saved yet starts from the ones the RuneLite profile had. When
+  another account logs in, a raid opens on its Layout page again.
+- The Fractured Archive is a raid to plan: its eight bosses as rooms, with the boss of each pair picked on its Layout
+  page, for a party of up to 8. Several of its fights are approximations, which the raid's note lists.
+- The bank layout packs the inventory for switching: each combat style's carried pieces form one block along a
+  click path (two rows at a time, cells 1, 5, 2, 6, 3, 7, 4, 8; two columns at a time when a block is too large
+  for a row pair), the main weapon first, then cape, the pieces that add most, and the shield last. Eight pieces
+  or fewer share one block; rarely used pieces and special attack weapons follow their style's block. Runes,
+  boosts, restores and food then fill the free slots from the top.
+- The bank layout's alternatives (other doses, potions and foods you own) sit in Best Gear Setup's four blocks:
+  boosts, prayer restores, cures and antifires, food.
+- A boss fight's phases of one combat style (melee, ranged, magic) share one kit: the same armour in every phase,
+  the gear worn going in included, with only the weapon, shield and ammunition changing. A plan could carry part
+  of one set for one phase and part of another for the next. Raids are unchanged.
+- A Wilderness fight's max total risk counts the whole plan, worn and carried, not each phase's setup alone.
+- In Best Gear Setup's panel a plan follows that plugin's Slayer task setting (Auto, On or Off) for the searched
+  target, and the Going in page no longer has an On a Slayer task tick of its own there.
+- In Best Gear Setup's panel a Wilderness fight's plan follows that plugin's Wilderness limit (items, the price an
+  item is expensive from, max total risk) in place of Wilderness items risked, whose spinner is gone there, and
+  prays only the unlocked prayers that plugin read from the account, in place of the Unlocked prayers setting.
+- A held reskin of an item (an ornament kit, a recolour such as twisted ancestral) now counts as that item in a
+  plan. Fights listed only the plain items, so a plan passed over a reskin for weaker gear.
+- The phases of a fight, or the targets of a raid, are pages of one card with arrows to step through them, in place
+  of a card each. The first page, Going in, has the gear to wear and carry; each other page shows the whole setup
+  worn there. The card keeps one height whichever page shows, and the page stays when a setting changes the plan.
+- Every page is Best Gear Setup's own result view: its style tabs, equipment, attack style, potions, DPS box, the
+  cost of the fight's gear, the other setups found and Search details. Picking a style tab plans that phase with
+  the style, in place of the Style picker.
+- A phase is no longer switched to a bow or crossbow without ammunition it can fire.
+- With Best Gear Setup, a boss fight is the first entry of its Version picker for the boss searched ("Full fight"),
+  picked by default. While it is picked the plan shows in place of that plugin's result, and its bank layout shows
+  the gear worn going in and everything carried.
+- With Best Gear Setup, each raid is an item of its own in that plugin's search list (Chambers of Xeric, Theatre of
+  Blood, Tombs of Amascut, The Fractured Archive), found by name or initials (cox, tob, toa, tfa), and picking it shows the raid's plan. A raid's bosses no longer offer the raid in the
+  Version picker.
 - First version: plans the gear to wear going in and the switches for each phase of 13 boss fights, with Max
   switches (default, per boss and per phase, special attack switches included), Switch slots, a style per phase,
   and the Owned items, Inventory + equipped, Owned + budget and Best in slot modes.
@@ -31,5 +83,36 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - The fight picker lists the raids below a line, by name, with the full name in its tooltip; the switch slots line
   shows the limit the plan was made with.
 - Searched targets keep a fresh optimizer rather than the one that searched, so a raid's searches stay small in memory.
+- Only gear and boosting potions count as the account's items: food, coins, ammunition counts and loot neither start
+  a search again nor rewrite the saved items, standalone or inside Best Gear Setup. Inside Best Gear Setup a plan's
+  supplies and cost still read everything it tracks.
+- New settings: **On a Slayer task** (Alchemical Hydra, Araxxor and the Abyssal Sire always plan on task),
+  **Ancient Magicks** and **Arceuus spells**, **Unlocked prayers**, and **Wilderness items risked** for Vet'ion and
+  Calvar'ion.
+- A boss fight's style and Max switches picks are saved by phase name, like a raid's, so they stay with their phase
+  when a fight's phases change; picks saved by position are kept and saved by name at the next change.
+- A raid keeps a target's style pick that fits your limits but not one of the planner's own tries (such as another
+  room's spellbook); a pick the finished raid can't use is planned on Auto with a note saying why.
+- A budget that isn't an amount fails the plan with a message instead of planning with 0; prices are read at most
+  every few minutes; a plan that crashes says so instead of staying on "Searching...".
+- A setting changed in RuneLite's configuration panel plans the shown fight again.
+- A plan says which mode it used and what it assumed (Slayer task, prayers, potions) in its Search details, says to
+  open the bank when it has never been read, and says when nothing damages the fight, when some targets are left out
+  of the total, or when every room of a raid is left out.
+- The plan's Going in page has an **On a Slayer task** tick for bosses not only fought on task and **Wilderness
+  items risked** for Wilderness bosses; a plan's party stays within a raid's limit (Theatre of Blood 5, Tombs of
+  Amascut 8).
+- The status line shows only the shown fight's progress and errors.
+- CI estimates the comment-free source size against the Plugin Hub's cap.
 - The combat engine is mirrored from Best Gear Setup by `tools/sync_engine.py`; `EngineMirrorTest` keeps the
   mirror unedited.
+- With Best Gear Setup, there is no Fights page any more: the fight plan is a section under Best Gear Setup's result
+  for the boss or raid boss searched there, planned with that search and hidden for other targets, and Max switches,
+  Switch slots and Raid switch slots are a card in its Assumptions. A raid's party size, ToA levels and CoX Challenge
+  Mode are then Best Gear Setup's raid settings.
+- The plan is laid out with Best Gear Setup's own controls (mirrored with the engine): a card per phase or raid room
+  with its Style and Max switches next to its gear, raid rooms closed until opened, the time and switch slots in a
+  box, and the carried items as a strip of icons. This plugin's own panel, shown without Best Gear Setup, uses the
+  same section under its fight picker, mode, budget and a Fight settings card.
+- `ENGINE_VERSION` names the Best Gear Setup commit with the section and settings card hosting (its
+  `inline-extension` branch) until that is merged there.

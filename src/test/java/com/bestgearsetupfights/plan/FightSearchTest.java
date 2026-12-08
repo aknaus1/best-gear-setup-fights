@@ -4,6 +4,8 @@ import static org.junit.Assert.*;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Levels;
+import com.bestgearsetupfights.calc.Limits;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
@@ -24,9 +26,19 @@ public class FightSearchTest
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
 	private final CountDownLatch entered = new CountDownLatch(1);
-	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, cancelled, progress) ->
+	/** The last search's on-task and unlocked-prayers flags. */
+	private volatile List<Boolean> flags;
+	/** The hitpoints each monster was last searched with, by name. */
+	private final Map<String, Integer> health = new ConcurrentHashMap<>();
+	/** Whether each monster was last searched without the raid's potions, by name. */
+	private final Map<String, Boolean> plain = new ConcurrentHashMap<>();
+	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
+		prayers, raidPotions, cancelled, progress) ->
 	{
+		plain.put(scaled.getName(), !raidPotions);
 		searches.incrementAndGet();
+		flags = Arrays.asList(onTask, prayers);
+		health.put(scaled.getName(), scaled.getHitpoints());
 		entered.countDown();
 		CountDownLatch latch = hold;
 		if (latch != null)
@@ -40,7 +52,7 @@ public class FightSearchTest
 				throw new IllegalStateException(e);
 			}
 		}
-		return FightSearch.searchTarget(game, scaled, styles, account, limits, cancelled, progress);
+		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cancelled, progress);
 	});
 
 	@BeforeClass
@@ -99,7 +111,7 @@ public class FightSearchTest
 			}
 
 			@Override
-			public void failed(Exception e)
+			public void failed(Throwable e)
 			{
 				done.completeExceptionally(e);
 			}
@@ -132,23 +144,223 @@ public class FightSearchTest
 		assertEquals(6, searches.get());
 	}
 
-	/** A picked melee type or atlatl gets its own search, as a Best Gear Setup tab, and is honoured or explained. */
+	/** A picked melee type or atlatl is among its target's searched tabs, and is honoured or explained. */
 	@Test
 	public void aPickedTabIsSearchedAndHonoured() throws Exception
 	{
 		Account account = owning(4151, 12954, 9185, 9144, 13576, 29000, 28991);
 		FightPlanner.Result result = plan(job(queen, account)
 			.choices(FightChoices.NONE.withStyle(0, Style.Type.CRUSH).withStyle(1, Style.Type.ATLATL)).build());
-		assertEquals("a class search per target and one per picked tab", 4, searches.get());
+		assertEquals("each target's search finds every tab", 2, searches.get());
 		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getTab());
 		assertEquals(Style.Type.CRUSH, result.getRows().get(0).getPicked());
 		assertEquals(Style.Type.ATLATL, result.getRows().get(1).getTab());
 		assertTrue(result.getNotes().toString(), result.getNotes().isEmpty());
 
 		FightPlanner.Result stab = plan(job(queen, account).choices(FightChoices.NONE.withStyle(0, Style.Type.STAB)).build());
-		assertEquals(5, searches.get());
+		assertEquals(2, searches.get());
 		assertNull(stab.getRows().get(0).getPicked());
 		assertEquals(Collections.singletonList("Crawling: no Stab setup was found, so it is planned on Auto."), stab.getNotes());
+	}
+
+	/** A Slayer task, unlocked prayers and spellbooks change what a search finds, so each is searched apart. */
+	@Test
+	public void taskPrayersAndSpellbooksAreSearchedApart() throws Exception
+	{
+		plan(job(queen, FEW).build());
+		assertEquals(2, searches.get());
+		assertEquals(Arrays.asList(false, true), flags);
+
+		Fights.Fight taskOnly = new Fights.Fight("q", "Q", null, queen.getGroups(), null, true, false);
+		plan(job(taskOnly, FEW).build());
+		assertEquals(4, searches.get());
+		assertEquals(Arrays.asList(true, true), flags);
+		plan(job(queen, FEW).onTask(true).build());
+		assertEquals("on a task: the task-only fight's searches", 4, searches.get());
+
+		plan(job(queen, FEW).unlockedPrayers(false).build());
+		assertEquals(6, searches.get());
+		assertEquals(Arrays.asList(false, false), flags);
+		plan(job(queen, FEW).ancientMagicks(false).build());
+		assertEquals(8, searches.get());
+	}
+
+	@Test
+	public void limitsFollowTheSpellbooksAndTheWildernessLimit()
+	{
+		assertEquals(new HashSet<>(FightSearch.SPELLBOOKS), FightSearch.limits(job(queen, FEW).build()).getSpellbooks());
+		assertEquals(Collections.singleton("standard"),
+			FightSearch.limits(job(queen, FEW).ancientMagicks(false).arceuusSpells(false).build()).getSpellbooks());
+		assertEquals(new HashSet<>(Arrays.asList("standard", "ancient")),
+			FightSearch.limits(job(queen, FEW).arceuusSpells(false).build()).getSpellbooks());
+
+		Fights.Fight vetion = Fights.get("vet'ion");
+		Limits risked = FightSearch.limits(job(vetion, FEW).wildernessItems(2).build());
+		assertTrue(risked.isWildernessRiskLimited());
+		assertEquals(2, risked.getMaxExpensiveItems());
+		assertTrue("expensive items are known by price", FightSearch.priced(risked));
+		assertFalse("no limit", FightSearch.limits(job(vetion, FEW).build()).isWildernessRiskLimited());
+		assertFalse("not in the Wilderness", FightSearch.limits(job(queen, FEW).wildernessItems(2).build()).isWildernessRiskLimited());
+		Limits theirs = FightSearch.limits(job(vetion, FEW).wildernessLimited(true).wildernessThreshold(500_000)
+			.wildernessMaxRisk(2_000_000).build());
+		assertTrue("limited to no expensive items at all", theirs.isWildernessRiskLimited());
+		assertEquals(0, theirs.getMaxExpensiveItems());
+		assertEquals(500_000, theirs.getExpensiveItemThreshold());
+		assertEquals(2_000_000, theirs.getMaxTotalRisk());
+
+		// The whole plan's risk: worn and carried together, each item once, but for the most valuable items kept.
+		Map<Integer, Long> values = new HashMap<>(Map.of(1, 5_000_000L, 2, 900_000L, 3, 600_000L, 4, Long.MAX_VALUE));
+		List<Gear> items = new ArrayList<>();
+		for (int id : new int[]{1, 2, 3, 2})
+		{
+			Gear item = new Gear();
+			item.setId(id);
+			items.add(item);
+		}
+		java.util.function.ToLongFunction<Gear> value = item -> values.get(item.getId());
+		Limits capped = FightSearch.limits(job(vetion, FEW).wildernessItems(1).wildernessMaxRisk(1_500_000).build());
+		assertEquals("all but the one kept", 1_500_000, FightPlanner.lost(items, value, capped));
+		assertTrue("over the cap", FightPlanner.lost(items, value,
+			FightSearch.limits(job(vetion, FEW).wildernessItems(1).wildernessMaxRisk(1_499_999).build())) > 1_499_999);
+		assertEquals("all kept", 0, FightPlanner.lost(items, value,
+			FightSearch.limits(job(vetion, FEW).wildernessItems(3).wildernessMaxRisk(1).build())));
+		assertEquals("no total risk set", 0, FightPlanner.lost(items, value, risked));
+		Gear unpriced = new Gear();
+		unpriced.setId(4);
+		items.add(unpriced);
+		Limits two = FightSearch.limits(job(vetion, FEW).wildernessItems(2).wildernessMaxRisk(1_500_000).build());
+		assertEquals("an unpriced item is kept first", 1_500_000, FightPlanner.lost(items, value, two));
+		values.put(5, Long.MAX_VALUE);
+		Gear another = new Gear();
+		another.setId(5);
+		items.add(another);
+		assertTrue("one lost is over any cap, without overflowing", FightPlanner.lost(items, value, two) > 1_500_000);
+		assertFalse(FightSearch.priced(FightSearch.limits(job(queen, FEW).build())));
+	}
+
+	/** A Wilderness fight's plan takes at most the risked items worth 1m or unpriced: the whip or the defender here. */
+	@Test
+	public void aWildernessPlanRisksAtMostTheItemsAllowed() throws Exception
+	{
+		Fights.Fight wild = new Fights.Fight("q", "Q", null, queen.getGroups(), null, false, true);
+		Map<Integer, Long> prices = new HashMap<>();
+		prices.put(4151, 2_000_000L);
+		prices.put(9185, 10_000L);
+		prices.put(9144, 100L);
+		Account priced = FEW.toBuilder().prices(prices).build();
+		Set<Integer> free = items(plan(job(wild, priced).build()));
+		assertTrue(free.toString(), free.containsAll(Arrays.asList(4151, 12954)));
+		Set<Integer> risked = items(plan(job(wild, priced).wildernessItems(1).build()));
+		assertFalse(risked.toString(), risked.containsAll(Arrays.asList(4151, 12954)));
+		assertFalse(risked.toString(), risked.isEmpty());
+	}
+
+	/** The ids of everything a plan wears going in or carries. */
+	private static Set<Integer> items(FightPlanner.Result result)
+	{
+		Set<Integer> items = new HashSet<>();
+		result.getCarried().forEach(g -> items.add(g.getId()));
+		for (Slot slot : Slot.values())
+		{
+			Optional.ofNullable(result.getWorn() == null ? null : result.getWorn().get(slot)).ifPresent(g -> items.add(g.getId()));
+		}
+		return items;
+	}
+
+	@Test
+	public void unlockedPrayersArePrayedOnlyWhenAssumed()
+	{
+		Set<String> unlocked = new HashSet<>(Arrays.asList("chivalry", "piety", "rigour", "augury", "deadeye", "mystic vigour",
+			"zeal"));
+		Map<Combat, OffensivePrayer> assumed = FightSearch.prayers(data, Account.builder().build(), true);
+		Map<Combat, OffensivePrayer> not = FightSearch.prayers(data, Account.builder().build(), false);
+		for (Combat cls : Combat.values())
+		{
+			assertTrue(cls + ": " + assumed.get(cls).getName(), unlocked.contains(assumed.get(cls).getName()));
+			assertFalse(cls + ": " + not.get(cls).getName(), unlocked.contains(not.get(cls).getName()));
+		}
+		assertEquals("eagle eye", not.get(Combat.RANGED).getName());
+		assertEquals("mystic might", not.get(Combat.MAGIC).getName());
+	}
+
+	/** An Error such as a stack overflow is told as a failure, not left searching; a stopped search takes no work. */
+	@Test
+	public void anErrorIsToldAndAStoppedSearchTakesNoWork() throws Exception
+	{
+		FightSearch failing = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask, prayers,
+			raidPotions, cancelled, progress) ->
+		{
+			throw new StackOverflowError();
+		});
+		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
+		failing.start(job(queen, FEW).build(), gen -> listener(done));
+		try
+		{
+			done.get(60, TimeUnit.SECONDS);
+			fail("planned");
+		}
+		catch (ExecutionException e)
+		{
+			assertTrue(String.valueOf(e.getCause()), e.getCause() instanceof StackOverflowError);
+		}
+		failing.stop();
+		failing.submit(() -> { });
+		failing.start(job(queen, FEW).build(), gen -> listener(done));
+	}
+
+	/** Each Tombs of Amascut path after the first is searched a path level higher, in the order the paths are taken. */
+	@Test
+	public void laterPathsAreSearchedALevelHigher() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
+			toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba"))), "toa", false, false,
+			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
+		assertEquals(Arrays.asList(2, 6, 6, 3), Arrays.asList(FightSearch.pathLevel(2, 0), FightSearch.pathLevel(5, 1),
+			FightSearch.pathLevel(4, 3), FightSearch.pathLevel(-1, 3)));
+		FightChoices reversed = FightChoices.NONE.withOrder(Arrays.asList(1, 0));
+
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).build());
+		int zebakFirst = health("zebak");
+		int baBaSecond = health("ba-ba");
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).choices(reversed).build());
+		int zebakSecond = health("zebak");
+		assertTrue(zebakSecond + " after " + zebakFirst, zebakSecond > zebakFirst);
+		assertTrue(health("ba-ba") + " before " + baBaSecond, health("ba-ba") < baBaSecond);
+		// The second path at level 1 is the first at level 2.
+		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(2).build());
+		assertEquals(zebakSecond, health("zebak"));
+	}
+
+	/** A room set to go without the raid's potions is searched without them, and searched again when that changes. */
+	@Test
+	public void aRoomCanGoWithoutTheRaidsPotions() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
+			toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba"))), "toa", false, false,
+			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
+		plan(job(paths, FEW).party(1).raidLevel(300).build());
+		assertFalse(plain.toString(), plain.containsValue(true));
+		int before = searches.get();
+		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(0, false)).build());
+		assertTrue(searches.get() > before);
+		plain.forEach((name, without) -> assertEquals(name, name.toLowerCase(Locale.ROOT).startsWith("zebak"), without));
+		assertFalse(result.getGroups().get(0).getRows().isEmpty());
+		result.getGroups().get(0).getRows().forEach(row -> assertFalse(row.getLabel(), row.getSearched().isRaidPotions()));
+		result.getGroups().get(1).getRows().forEach(row -> assertTrue(row.getLabel(), row.getSearched().isRaidPotions()));
+		List<Potion> handed = new ArrayList<>(data.getPotions("attack"));
+		handed.removeIf(potion -> !potion.isRaidSupply());
+		assertFalse(handed.isEmpty());
+		assertTrue(handed.stream().noneMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), false)));
+		assertTrue(handed.stream().allMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), true)));
+	}
+
+	/** The most hitpoints a monster whose name starts so was last searched with. */
+	private int health(String name)
+	{
+		return health.entrySet().stream().filter(e -> e.getKey().toLowerCase(Locale.ROOT).startsWith(name))
+			.mapToInt(Map.Entry::getValue).max().orElseThrow(() -> new AssertionError(health.keySet().toString()));
 	}
 
 	@Test
@@ -196,7 +408,7 @@ public class FightSearchTest
 			}
 
 			@Override
-			public void failed(Exception e)
+			public void failed(Throwable e)
 			{
 				done.completeExceptionally(e);
 			}

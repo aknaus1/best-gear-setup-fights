@@ -8,19 +8,21 @@ import lombok.Value;
 
 /**
  * The player's choices for one fight: the boss's Max switches, and each target's style and Max switches. Stored for
- * every fight in one setting, e.g. {@code zulrah:,ranged,magic2,1;kalphite queen:2}: the fight key, then the boss's
- * Max switches and one token per target (a result tab's name, a Max switches number, both or neither for the defaults;
- * {@code melee}, saved before the tabs, reads as Auto).
- * A raid numbers its targets across its groups in memory, but stores its groups and targets by name, so rooms can be
- * added or reordered: the raid's Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then
- * Max switches), then {@code |} and its targets' tokens, e.g.
- * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}. Raid choices stored by position are dropped.
+ * every fight in one setting, e.g. {@code zulrah:,magma=ranged,tanzanite=magic2;kalphite queen:2}: the fight key, then
+ * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
+ * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
+ * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
+ * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches), then {@code |} and
+ * its targets' tokens, each named by its group and its own label, e.g.
+ * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}; one whose rooms were rearranged then has {@code |} and
+ * its groups' names in their order. A boss fight's tokens saved by position, one per
+ * target in order ({@code zulrah:,,ranged,magic2}), are read by position once and saved by name; a raid's are dropped.
  */
 @Value
 public class FightChoices
 {
 	public static final FightChoices NONE = new FightChoices(null, Collections.emptyMap(), Collections.emptyMap(),
-		Collections.emptyMap(), Collections.emptySet());
+		Collections.emptyMap(), Collections.emptySet(), Collections.emptySet(), Collections.emptyList());
 	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)");
 
 	/** The boss's Max switches, or null for the default. */
@@ -33,25 +35,29 @@ public class FightChoices
 	Map<Integer, Integer> groupMax;
 	/** The raid's groups left out of the plan. */
 	Set<Integer> excluded;
+	/** The raid's groups planned without the potions the raid hands out. */
+	Set<Integer> plain;
+	/** The raid's groups in the order its rooms are met; empty for the catalog's. */
+	List<Integer> order;
 
 	public FightChoices withBoss(Integer max)
 	{
-		return new FightChoices(max, styles, maxSwitches, groupMax, excluded);
+		return new FightChoices(max, styles, maxSwitches, groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withStyle(int target, Style.Type style)
 	{
-		return new FightChoices(boss, put(styles, target, style), maxSwitches, groupMax, excluded);
+		return new FightChoices(boss, put(styles, target, style), maxSwitches, groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withMaxSwitches(int target, Integer max)
 	{
-		return new FightChoices(boss, styles, put(maxSwitches, target, max), groupMax, excluded);
+		return new FightChoices(boss, styles, put(maxSwitches, target, max), groupMax, excluded, plain, order);
 	}
 
 	public FightChoices withGroupMax(int group, Integer max)
 	{
-		return new FightChoices(boss, styles, maxSwitches, put(groupMax, group, max), excluded);
+		return new FightChoices(boss, styles, maxSwitches, put(groupMax, group, max), excluded, plain, order);
 	}
 
 	public FightChoices withIncluded(int group, boolean included)
@@ -65,7 +71,46 @@ public class FightChoices
 		{
 			out.add(group);
 		}
-		return new FightChoices(boss, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out));
+		return new FightChoices(boss, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out), plain, order);
+	}
+
+	/** Whether a group is planned with the potions the raid hands out, as it is unless set otherwise. */
+	public FightChoices withRaidPotions(int group, boolean potions)
+	{
+		Set<Integer> without = new TreeSet<>(plain);
+		if (potions)
+		{
+			without.remove(group);
+		}
+		else
+		{
+			without.add(group);
+		}
+		return new FightChoices(boss, styles, maxSwitches, groupMax, excluded, Collections.unmodifiableSet(without), order);
+	}
+
+	public FightChoices withOrder(List<Integer> groups)
+	{
+		return new FightChoices(boss, styles, maxSwitches, groupMax, excluded, plain, Collections.unmodifiableList(new ArrayList<>(groups)));
+	}
+
+	/**
+	 * The choices as the fight's layout allows them: one room in of each it has a choice of, and its rooms in an order
+	 * they can have, which stays empty for the catalog's.
+	 */
+	public FightChoices in(Fights.Fight fight)
+	{
+		Layout layout = fight.getLayout();
+		List<Integer> full = order(fight);
+		List<Integer> catalog = layout.order(Collections.emptyList(), full.size());
+		return new FightChoices(boss, styles, maxSwitches, groupMax, layout.excluded(excluded), plain,
+			full.equals(catalog) ? Collections.emptyList() : Collections.unmodifiableList(full));
+	}
+
+	/** Every group of the fight in the order its rooms are met. */
+	public List<Integer> order(Fights.Fight fight)
+	{
+		return fight.getLayout().order(order, fight.getGroups().size());
 	}
 
 	private static <V> Map<Integer, V> put(Map<Integer, V> map, int key, V value)
@@ -94,9 +139,10 @@ public class FightChoices
 				continue;
 			}
 			String key = entry.substring(0, colon).trim();
-			Fights.Fight raid = raid(key);
+			Fights.Fight fight = Fights.get(key);
+			Fights.Fight raid = fight != null && fight.isRaid() ? fight : null;
 			List<String> groupKeys = raid == null ? null : groupKeys(raid);
-			List<String> targetKeys = raid == null ? null : targetKeys(raid);
+			List<String> targetKeys = fight == null ? null : targetKeys(fight);
 			String[] parts = entry.substring(colon + 1).split("\\|", -1);
 			String[] tokens = parts[0].split(",", -1);
 			FightChoices choices = NONE.withBoss(number(tokens[0]));
@@ -108,20 +154,33 @@ public class FightChoices
 				{
 					int index = raid == null ? g : groupKeys.indexOf(name(groups[g]));
 					boolean out = token.startsWith("x");
-					choices = choices.withIncluded(index, !out).withGroupMax(index, number(out ? token.substring(1) : token));
+					boolean plain = token.endsWith("n");
+					choices = choices.withIncluded(index, !out).withRaidPotions(index, !plain)
+						.withGroupMax(index, number(token.substring(out ? 1 : 0, token.length() - (plain ? 1 : 0))));
 				}
 			}
 			String[] targets = raid == null ? Arrays.copyOfRange(tokens, 1, tokens.length)
 				: parts.length > 2 ? parts[2].split(",", -1) : new String[0];
 			for (int i = 0; i < targets.length; i++)
 			{
-				String token = value(targets[i], targetKeys);
-				Matcher m = token == null ? null : TOKEN.matcher(token);
-				if (m != null && m.matches())
+				// A named token follows its target; a boss fight's token without a name is its position.
+				String token = targets[i].trim().toLowerCase(Locale.ROOT);
+				boolean named = token.contains("=");
+				int index = !named ? raid == null ? i : -1 : targetKeys == null ? -1 : targetKeys.indexOf(name(token));
+				Matcher m = TOKEN.matcher(token.substring(token.indexOf('=') + 1));
+				if (index >= 0 && m.matches())
 				{
-					int index = raid == null ? i : targetKeys.indexOf(name(targets[i]));
 					choices = choices.withStyle(index, style(m.group(1))).withMaxSwitches(index, number(m.group(2)));
 				}
+			}
+			if (raid != null && parts.length > 3)
+			{
+				List<Integer> order = new ArrayList<>();
+				for (String room : parts[3].split(",", -1))
+				{
+					order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));
+				}
+				choices = choices.withOrder(order).in(raid);
 			}
 			if (!choices.equals(NONE))
 			{
@@ -141,50 +200,44 @@ public class FightChoices
 				return;
 			}
 			StringBuilder entry = new StringBuilder(fight).append(':').append(choices.boss == null ? "" : choices.boss);
-			Fights.Fight raid = raid(fight);
-			if (raid == null)
+			Fights.Fight known = Fights.get(fight);
+			List<String> targetKeys = known == null ? null : targetKeys(known);
+			StringJoiner targets = new StringJoiner(",");
+			int count = Math.max(choices.styles.keySet().stream().max(Integer::compare).orElse(-1),
+				choices.maxSwitches.keySet().stream().max(Integer::compare).orElse(-1)) + 1;
+			for (int i = 0; i < (targetKeys == null ? count : targetKeys.size()); i++)
 			{
-				int targets = Math.max(choices.styles.keySet().stream().max(Integer::compare).orElse(-1),
-					choices.maxSwitches.keySet().stream().max(Integer::compare).orElse(-1)) + 1;
-				for (int i = 0; i < targets; i++)
+				// An unknown fight's targets can only be stored by position.
+				if (targetKeys == null || !token(choices, i).isEmpty())
 				{
-					entry.append(',').append(token(choices, i));
+					targets.add((targetKeys == null ? "" : targetKeys.get(i) + "=") + token(choices, i));
 				}
-				out.add(entry);
+			}
+			if (known == null || !known.isRaid())
+			{
+				out.add(entry.append(targets.length() > 0 ? "," : "").append(targets));
 				return;
 			}
 			StringJoiner groups = new StringJoiner(",");
-			List<String> groupKeys = groupKeys(raid);
+			List<String> groupKeys = groupKeys(known);
 			for (int g = 0; g < groupKeys.size(); g++)
 			{
 				Integer max = choices.groupMax.get(g);
-				if (max != null || choices.excluded.contains(g))
+				if (max != null || choices.excluded.contains(g) || choices.plain.contains(g))
 				{
-					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max));
+					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max)
+						+ (choices.plain.contains(g) ? "n" : ""));
 				}
 			}
-			StringJoiner targets = new StringJoiner(",");
-			List<String> targetKeys = targetKeys(raid);
-			for (int i = 0; i < targetKeys.size(); i++)
+			StringJoiner order = new StringJoiner(",");
+			choices.order.stream().filter(g -> g >= 0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
+			if (groups.length() > 0 || targets.length() > 0 || order.length() > 0)
 			{
-				if (!token(choices, i).isEmpty())
-				{
-					targets.add(targetKeys.get(i) + "=" + token(choices, i));
-				}
-			}
-			if (groups.length() > 0 || targets.length() > 0)
-			{
-				entry.append('|').append(groups).append('|').append(targets);
+				entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 ? "|" : "").append(order);
 			}
 			out.add(entry);
 		});
 		return out.toString();
-	}
-
-	private static Fights.Fight raid(String key)
-	{
-		Fights.Fight fight = Fights.get(key);
-		return fight != null && fight.isRaid() ? fight : null;
 	}
 
 	/** A raid's groups by name (lower-case letters and digits), in order. */
@@ -195,12 +248,23 @@ public class FightChoices
 		return keys;
 	}
 
-	/** A raid's targets in order across its groups, each named by its group's name and its own. */
-	static List<String> targetKeys(Fights.Fight raid)
+	/**
+	 * A fight's targets in order across its groups, each named by its own label, after its group's in a raid; a name
+	 * already taken gets {@code ~2}, {@code ~3} and so on.
+	 */
+	static List<String> targetKeys(Fights.Fight fight)
 	{
 		List<String> keys = new ArrayList<>();
-		raid.getGroups().forEach(group -> group.getTargets().forEach(target -> keys.add(key(group.getLabel()) + "."
-			+ key(target.getLabel()))));
+		fight.getGroups().forEach(group -> group.getTargets().forEach(target ->
+		{
+			String key = (fight.isRaid() ? key(group.getLabel()) + "." : "") + key(target.getLabel());
+			int n = 1;
+			while (keys.contains(n == 1 ? key : key + "~" + n))
+			{
+				n++;
+			}
+			keys.add(n == 1 ? key : key + "~" + n);
+		}));
 		return keys;
 	}
 
@@ -217,8 +281,8 @@ public class FightChoices
 	}
 
 	/**
-	 * The token's value: a boss fight's whole token, or a raid's after {@code name=} when the name is one of the keys;
-	 * null for a raid token that names nothing of the raid, such as one stored by position.
+	 * A group token's value: a boss fight's whole token, or a raid's after {@code name=} when the name is one of the
+	 * keys; null for a raid token that names nothing of the raid, such as one stored by position.
 	 */
 	private static String value(String token, List<String> keys)
 	{
