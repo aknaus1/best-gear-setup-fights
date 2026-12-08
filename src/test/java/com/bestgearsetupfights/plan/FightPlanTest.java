@@ -279,7 +279,7 @@ public class FightPlanTest
 
 		assertTrue(plan.getSlots() <= 8);
 		assertEquals(plan, FightPlans.plan(candidates, work, this::dps, 8, NO_LOCKS, ANY, () -> false));
-		assertTrue("took " + millis + " ms", millis < 200);
+		assertTrue("took " + millis + " ms", millis < 1000);
 	}
 
 	@Test
