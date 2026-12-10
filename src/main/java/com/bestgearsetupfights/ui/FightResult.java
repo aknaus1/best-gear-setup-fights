@@ -381,7 +381,8 @@ final class FightResult extends ResultView
 				spec.getUses(), 0, 0);
 			special = special.getSpecial() == null ? null : special;
 		}
-		long[] cost = found == null ? engine.cost(worn) : new long[]{found.getBuyCost(), found.getUnpricedItems()};
+		// At the prices read for this plan: a kept search's own setups are costed at the prices of their search.
+		long[] cost = engine.cost(worn);
 		return new Setup(row.getStyle(), worn, row.getStats(), cost[0], (int) cost[1],
 			found == null ? EnumSet.noneOf(Slot.class) : found.getFilledSlots(),
 			found == null || found.getSupportSpells() == null ? Collections.emptySet() : found.getSupportSpells(), special, null);

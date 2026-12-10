@@ -156,6 +156,8 @@ public class FightSection extends JPanel
 	public void setHosted(boolean hosted)
 	{
 		this.hosted = hosted;
+		// A Best Gear Setup started again answers afresh the pictures still asked of it.
+		pictures.values().removeIf(Objects::isNull);
 		render();
 	}
 
@@ -453,7 +455,7 @@ public class FightSection extends JPanel
 	{
 		JCheckBox box = new JCheckBox(text, value);
 		box.setName(key);
-		Sidebar.checkBox(box);
+		Controls.checkBox(box);
 		box.setFont(FontManager.getRunescapeSmallFont());
 		box.setForeground(Color.WHITE);
 		box.setOpaque(false);
@@ -1269,7 +1271,7 @@ public class FightSection extends JPanel
 			JCheckBox in = new JCheckBox("In the plan", included);
 			in.setVisible(ticked(g));
 			in.setName("include" + g);
-			Sidebar.checkBox(in);
+			Controls.checkBox(in);
 			in.setFont(FontManager.getRunescapeSmallFont());
 			in.setForeground(Color.WHITE);
 			in.setOpaque(false);

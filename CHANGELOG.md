@@ -5,6 +5,23 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Text fields, drop-downs and tick boxes take Best Gear Setup's rounded, hover-lit style from its controls, styled once.
+- Ticking CoX Challenge Mode while Best Gear Setup shows the plan asks Best Gear Setup to store it, rather than writing
+  its settings.
+- Excluding or locking a second item before the plan follows the first keeps both.
+- A raid room going without the raid's potions is searched again for targets raid scaling leaves alone, such as the
+  Baboons.
+- Searches kept for the next plan are safe to show while that plan is made, and show costs at the latest prices.
+- Standalone, "Mark as owned" marks the item in this plugin, and "Lock to another item..." picks from the slot's items.
+- Best Gear Setup's Version picker gets the "Full fight" entry back when it is rebuilt for the same boss.
+- The specials stage reuses each switch search when no budget or Wilderness limit applies.
+- A special attack against a target a party splits can deal the whole target, not one player's share of it.
+- A plan nothing allowed can damage says so, and is not planned a second time.
+- Without a plan, Best Gear Setup's bank shows no layout rather than the last plan's.
+- Turning the plugin off resets its theme and forgets its prices and levels.
+- Monster pictures Best Gear Setup didn't draw are asked for again when it shows the plan next.
+- The bank and other containers are saved whole, so gear a data update adds is found in a save made before it.
+
 - A target that needs no overhead shows the Prayer icon crossed out in red, and the Going in page
   shows one for the phases that need none.
 - Zebak can be planned with melee.

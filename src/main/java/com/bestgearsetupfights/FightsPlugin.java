@@ -184,6 +184,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	protected void shutDown()
 	{
 		lifecycle.incrementAndGet();
+		Theme.setCustom("");
+		Theme.use(Theme.CLASSIC);
+		prices = null;
+		pricedGame = null;
+		remembered = null;
+		ownedItems.setHosted(false);
 		bridge.withdraw();
 		eventBus.unregister(bridge);
 		bridge = null;
@@ -257,6 +263,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			return;
 		}
 		theme();
+		ownedItems.setHosted(true);
 		section.setHosted(true);
 		target();
 		if (navShown)
@@ -278,6 +285,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		Theme.setCustom("");
 		Theme.use(Theme.CLASSIC);
+		ownedItems.setHosted(false);
 		hostedSettings = new FightSettings(config, this, false);
 		panel.takeBack();
 		if (!navShown)
@@ -287,10 +295,24 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 	}
 
-	/** Any thread: Best Gear Setup searched a target, or its items or settings changed. */
-	void onAccount()
+	/**
+	 * Any thread: Best Gear Setup searched a target, or its items or settings changed; else it sent the same snapshot,
+	 * maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
+	 */
+	void onAccount(boolean changed)
 	{
-		SwingUtilities.invokeLater(this::target);
+		SwingUtilities.invokeLater(changed ? this::target : this::entry);
+	}
+
+	/** Swing thread, while hosted: the shown fight's entry, offered again. */
+	private void entry()
+	{
+		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
+		Fights.Fight fight = Fights.forTarget(shared == null ? null : shared.getTarget());
+		if (section != null && fight != null && !fight.isRaid() && fight == section.getFight())
+		{
+			bridge.entry("Full fight");
+		}
 	}
 
 	/**
@@ -309,9 +331,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		{
 			return;
 		}
-		planned = true;
 		layout();
-		section.plan();
+		// Picked again with nothing changed since its plan (a change plans it again anyway): that plan stays.
+		if (!planned || section.getResult() == null)
+		{
+			planned = true;
+			section.plan();
+		}
 	}
 
 	/**
@@ -322,12 +348,14 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private void layout()
 	{
 		FightPlanner.Result result = section == null ? null : section.getResult();
-		if (bridge == null || result == null || result.getWorn() == null)
+		if (bridge == null)
 		{
 			return;
 		}
+		// Without a plan's gear an empty layout, so the bank doesn't keep the last plan's.
+		boolean gear = result != null && result.getWorn() != null;
 		List<Integer> worn = new ArrayList<>();
-		for (Slot slot : Slot.values())
+		for (Slot slot : gear ? Slot.values() : new Slot[0])
 		{
 			Gear item = result.getWorn().get(slot);
 			if (item != null)
@@ -335,7 +363,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				worn.add(item.getId());
 			}
 		}
-		bridge.layout(worn, section.inventory());
+		bridge.layout(worn, gear ? section.inventory() : List.of());
 	}
 
 	/**
@@ -359,6 +387,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		// Picked by this offer, it is planned already.
 		if (!planned && bridge.isSelected())
 		{
+			planned = true;
 			section.plan();
 		}
 	}
@@ -427,7 +456,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	{
 		if (bridge != null && bridge.isHosted())
 		{
-			configManager.setConfiguration(BgsBridge.HOST, "coxChallengeMode", on);
+			bridge.set("coxChallengeMode", String.valueOf(on));
 		}
 		else
 		{
@@ -449,22 +478,39 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 	}
 
+	/** Best Gear Setup's mark while it shows the plan, else this plugin's own; the plan follows the change. */
 	@Override
 	public void owned(int itemId, boolean owned)
 	{
-		if (bridge != null)
+		if (bridge != null && bridge.isHosted())
 		{
 			bridge.owned(itemId, owned);
+		}
+		else
+		{
+			clientThread.invokeLater(() ->
+			{
+				ownedItems.setManual(itemId, owned);
+				SwingUtilities.invokeLater(() ->
+				{
+					if (section != null)
+					{
+						section.replan();
+					}
+				});
+			});
 		}
 	}
 
 	@Override
-	public void chooseLock(Slot slot)
+	public boolean chooseLock(Slot slot)
 	{
-		if (bridge != null)
+		if (bridge == null || !bridge.isHosted())
 		{
-			bridge.chooseLock(slot.name());
+			return false;
 		}
+		bridge.chooseLock(slot.name());
+		return true;
 	}
 
 	@Override
@@ -681,19 +727,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				.bankKnown(ownedItems.isBankKnown());
 			String locks = setting("locks");
 			account.locks(Lock.parse(locks == null ? "" : locks));
-			Set<Integer> excluded = new HashSet<>();
-			for (String id : BestGearSetupPlugin.names(setting("excluded")))
-			{
-				try
-				{
-					excluded.add(Integer.parseInt(id));
-				}
-				catch (NumberFormatException e)
-				{
-					// Not an item id: left out.
-				}
-			}
-			account.excluded(excluded);
+			account.excluded(BestGearSetupPlugin.ids(setting("excluded")));
 		}
 		String blocked = setting("blockedSpells");
 		String forced = setting("forcedSpells");
@@ -829,6 +863,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			if (panel != null)
 			{
 				section.forget();
+				planned = false;
 			}
 		});
 	}

@@ -8,6 +8,8 @@ import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
 import java.util.stream.Collectors;
+import javax.swing.JComboBox;
+import javax.swing.JOptionPane;
 import lombok.Setter;
 
 /**
@@ -42,9 +44,10 @@ public class BestGearSetupPlugin
 		{
 		}
 
-		/** Open the item search that locks this slot. */
-		default void chooseLock(Slot slot)
+		/** Open Best Gear Setup's item search that locks this slot; false when it can't, as this plugin stands alone. */
+		default boolean chooseLock(Slot slot)
 		{
+			return false;
 		}
 
 		default boolean fieldGuideActive()
@@ -70,6 +73,8 @@ public class BestGearSetupPlugin
 	/** The account the shown plan was made for. */
 	@Setter
 	private volatile Account account = Account.builder().build();
+	/** Swing thread: rule settings asked for by key, as the value asked and the value stored when it was asked. */
+	private final Map<String, String[]> asked = new HashMap<>();
 
 	public BestGearSetupPlugin(Game data, Host host)
 	{
@@ -176,10 +181,42 @@ public class BestGearSetupPlugin
 	{
 	}
 
+	/**
+	 * A rule setting as last asked for, until what is stored changes since: a change asked of Best Gear Setup may not be
+	 * stored yet when the next one builds on it.
+	 */
+	private String latest(String key)
+	{
+		String stored = host.setting(key);
+		String[] mine = asked.get(key);
+		if (mine != null && Objects.equals(mine[1], stored))
+		{
+			return mine[0];
+		}
+		asked.remove(key);
+		return stored;
+	}
+
+	private void ask(String key, String value)
+	{
+		String before = host.setting(key);
+		host.set(key, value);
+		// Kept only until it is stored: standalone that is at once.
+		if (Objects.equals(host.setting(key), value))
+		{
+			asked.remove(key);
+		}
+		else
+		{
+			asked.put(key, new String[]{value, before});
+		}
+	}
+
 	public void setLock(Slot slot, Lock lock)
 	{
 		Map<Slot, Lock> locks = new EnumMap<>(Slot.class);
-		locks.putAll(account.getLocks());
+		String last = latest("locks");
+		locks.putAll(Lock.parse(last == null ? "" : last));
 		if (lock == null)
 		{
 			locks.remove(slot);
@@ -188,17 +225,48 @@ public class BestGearSetupPlugin
 		{
 			locks.put(slot, lock);
 		}
-		host.set("locks", Lock.format(locks));
+		ask("locks", Lock.format(locks));
 	}
 
+	/** Best Gear Setup's item search, else a list of the slot's items. */
 	public void chooseLockItem(Slot slot)
 	{
-		host.chooseLock(slot);
+		if (host.chooseLock(slot))
+		{
+			return;
+		}
+		Map<String, Integer> items = new TreeMap<>();
+		data.getItems(slot).forEach(item -> items.putIfAbsent(Game.titleCase(item.getName()), item.getId()));
+		JComboBox<String> box = new JComboBox<>(items.keySet().toArray(new String[0]));
+		if (JOptionPane.showConfirmDialog(null, box, "Lock " + slot.getDisplayName().toLowerCase(Locale.ROOT) + " slot to",
+			JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && box.getSelectedItem() != null)
+		{
+			setLock(slot, Lock.item(items.get(box.getSelectedItem())));
+		}
 	}
 
+	/** The items excluded as last asked for, else as stored. */
 	public Set<Integer> getExcluded()
 	{
-		return new TreeSet<>(account.getExcluded());
+		return ids(latest("excluded"));
+	}
+
+	/** The item ids of a comma-separated list, leaving out what isn't one. */
+	public static Set<Integer> ids(String csv)
+	{
+		Set<Integer> ids = new TreeSet<>();
+		for (String id : names(csv))
+		{
+			try
+			{
+				ids.add(Integer.parseInt(id));
+			}
+			catch (NumberFormatException e)
+			{
+				// Not an item id: left out.
+			}
+		}
+		return ids;
 	}
 
 	public void setExcluded(int itemId, boolean excluded)
@@ -211,7 +279,7 @@ public class BestGearSetupPlugin
 		Set<Integer> ids = getExcluded();
 		if (excluded ? ids.addAll(itemIds) : ids.removeAll(itemIds))
 		{
-			host.set("excluded", ids.stream().map(String::valueOf).collect(Collectors.joining(",")));
+			ask("excluded", ids.stream().map(String::valueOf).collect(Collectors.joining(",")));
 		}
 	}
 

@@ -134,6 +134,12 @@ public final class Fights
 			return work / count * count(players) * each / (split ? players : 1);
 		}
 
+		/** The most one special attack can deal to it per fight of it: its whole share, though a party splits it. */
+		public double cap(int party, double hitpoints)
+		{
+			return work(party, hitpoints) / count(party) * (split ? Math.max(1, party) : 1);
+		}
+
 		/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
 		public boolean isShared()
 		{
