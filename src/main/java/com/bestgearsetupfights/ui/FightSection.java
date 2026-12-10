@@ -617,12 +617,29 @@ public class FightSection extends JPanel
 		}
 		into.add(Sidebar.spacer(4));
 		Outfit worn = result == null ? null : result.getWorn();
+		// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
+		// and in a raid those of every target in the first room met, with any that moves with it (a Tombs of Amascut
+		// path's puzzle and boss).
 		FightPlanner.Row against = null;
+		List<FightPlanner.Row> drunk = new ArrayList<>();
 		if (worn != null)
 		{
-			for (FightPlanner.Row row : FightResult.rows(result))
+			List<FightPlanner.Row> rows = FightResult.rows(result);
+			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
 			{
-				against = against == null || !worn.equals(against.getOutfit()) && worn.equals(row.getOutfit()) ? row : against;
+				Fights.Group group = fight.getGroups().get(g);
+				against = against != null ? against : rows.stream().filter(row -> result.getGroups().stream()
+					.anyMatch(r -> r.getGroup() == group && r.getRows().contains(row))).findFirst().orElse(null);
+			}
+			against = against != null || rows.isEmpty() ? against : rows.get(0);
+			FightPlanner.Row first = against;
+			List<Integer> unit = result.getGroups().stream().filter(r -> r.getRows().contains(first)).findFirst()
+				.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(Collections.emptyList());
+			result.getGroups().stream().filter(r -> unit.contains(fight.getGroups().indexOf(r.getGroup())))
+				.forEach(r -> r.getRows().stream().filter(rows::contains).forEach(drunk::add));
+			if (!raid)
+			{
+				drunk.addAll(rows);
 			}
 		}
 		if (against == null || view == null)
@@ -651,10 +668,10 @@ public class FightSection extends JPanel
 		into.add(statusLine("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>" + levelsLine()));
 		into.add(Sidebar.spacer(4));
 		into.add(Sidebar.left(new FightResult(FightResult.results(against.getSearched(),
-			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account),
+			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, FightResult.prepots(drunk, account)),
 			view, items, sprites, skillIcons, null, type ->
 			{
-			}, FightResult.gear(result))));
+			}, FightResult.gear(result)).goingIn(FightResult.overheads(result, account))));
 		List<Gear> carried = result.getCarried();
 		if (!carried.isEmpty())
 		{
@@ -665,7 +682,11 @@ public class FightSection extends JPanel
 			Controls.ownColours(strip);
 			for (Gear item : carried)
 			{
-				strip.add(icon(item));
+				// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
+				JLabel cell = icon(item);
+				cell.setToolTipText("<html>" + Game.titleCase(item.getName()) + "<br><i>Right-click: options</i></html>");
+				cell.setComponentPopupMenu(ItemMenus.create(item, null, false, view));
+				strip.add(cell);
 			}
 			for (int i = carried.size(); i % CARRY_COLUMNS != 0; i++)
 			{
@@ -1259,9 +1280,9 @@ public class FightSection extends JPanel
 			inRow.setOpaque(false);
 			into.add(inRow);
 			String potions = "cox".equals(fight.getRaid()) ? "Overloads" : "toa".equals(fight.getRaid()) ? "Smelling salts" : null;
-			if (included && potions != null)
+			if (included && potions != null && choices.handsOut(fight, g))
 			{
-				into.add(tick("raidPotions" + g, potions, !choices.getPlain().contains(g),
+				into.add(tick("raidPotions" + g, potions, choices.raidPotions(fight, g),
 					"Plan " + group.getLabel() + " boosted by the raid's own " + potions.toLowerCase(Locale.ROOT)
 						+ "; without it, by the potions you bring",
 					on -> choose(c -> c.withRaidPotions(g, on), true)));

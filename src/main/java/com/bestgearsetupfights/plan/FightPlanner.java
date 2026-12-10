@@ -281,10 +281,12 @@ public final class FightPlanner
 				}
 			}
 			EngineAccess costs = searched.get(0).engine;
-			allowed = items -> (limits.getMode() != SearchMode.BUDGET
+			Predicate<Collection<Gear>> mode = items -> (limits.getMode() != SearchMode.BUDGET
 				|| items.stream().mapToLong(costs::itemCost).sum() <= limits.getBudget())
 				&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
 				.count() <= Math.max(0, limits.getMaxExpensiveItems()) && lost(items, costs::riskValue, limits) <= limits.getMaxTotalRisk());
+			// What the fight hands out costs and risks nothing.
+			allowed = items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(Collectors.toList()));
 			model = new EngineModel(targets, searched, honoured, limits, specials(searched), cancelled);
 		}
 

@@ -586,6 +586,89 @@ public class PanelLayoutTest
 	}
 
 	/**
+	 * The going-in page shows no prayer lines and no offensive prayer: each overhead the phases advise, named by phase,
+	 * and the first phase's potions as prepots, kept when the view rebuilds.
+	 */
+	@Test
+	public void goingInShowsTheFightsOverheadsAndPrepots() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("kalphite queen"), -1);
+			// Best in slot assumes the best potions, so the page has some to show.
+			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder()
+				.account(Account.builder().mode(SearchMode.UNLIMITED).build()).build());
+			assertEquals("Going in", text(view, "pageTitle"));
+			goingIn(view);
+			((FightResult) of(view, FightResult.class)).refreshSupplies();
+			goingIn(view);
+		});
+	}
+
+	private static void goingIn(Container view)
+	{
+		assertNull(named(view, "prayerPerKill"));
+		assertNull(named(view, "protectionPrayer"));
+		List<String> tips = new ArrayList<>();
+		tips(view, tips);
+		Map<com.bestgearsetupfights.calc.Overheads.Overhead, List<String>> advised =
+			FightResult.overheads(queen, Account.builder().build());
+		assertFalse("the Kalphite Queen advises an overhead", advised.isEmpty());
+		assertEquals(advised.size(), count(view, "overheadIcon"));
+		advised.forEach((overhead, phases) -> assertTrue(tips.toString(), tips.contains((overhead == null ? "No overhead needed"
+			: overhead.toString()) + ": " + String.join(", ", phases))));
+		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Prepot: ")));
+		// Each target's potions once, none the raid hands out.
+		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
+		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
+		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
+		Container carried = (Container) named(view, "carried");
+		if (carried != null)
+		{
+			for (Component cell : carried.getComponents())
+			{
+				assertTrue("a carried item has Best Gear Setup's item options", !(cell instanceof JLabel)
+					|| ((JLabel) cell).getToolTipText() == null || ((JLabel) cell).getComponentPopupMenu() != null);
+			}
+		}
+		queen.getRows().forEach(row -> row.getSearched().getEngine().getPrayers().values().forEach(prayer ->
+			assertFalse(tips.toString(), tips.contains(Game.titleCase(prayer.getName())))));
+	}
+
+	private static void tips(Container in, List<String> into)
+	{
+		for (Component c : in.getComponents())
+		{
+			if (turned(c))
+			{
+				continue;
+			}
+			if (c instanceof JComponent && ((JComponent) c).getToolTipText() != null)
+			{
+				into.add(((JComponent) c).getToolTipText());
+			}
+			if (c instanceof Container)
+			{
+				tips((Container) c, into);
+			}
+		}
+	}
+
+	private static Component of(Container in, Class<?> type)
+	{
+		for (Component c : in.getComponents())
+		{
+			Component found = turned(c) ? null : type.isInstance(c) ? c : c instanceof Container ? of((Container) c, type) : null;
+			if (found != null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Every page is Best Gear Setup's own result view: the going-in setup first with what is carried, then each phase's
 	 * setup under its style tabs, with its switches named. The section is as tall on every page.
 	 */

@@ -14,11 +14,22 @@ import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
 import java.util.function.Consumer;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.BasicStroke;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
+import net.runelite.client.ui.ColorScheme;
 
 /**
  * Not mirrored: one page of a fight plan shown by Best Gear Setup's own result view, so a phase looks as a search of
@@ -30,6 +41,10 @@ final class FightResult extends ResultView
 	private transient BestGearSetupPlugin account;
 	private transient Collection<Gear> gear;
 	private int ammo;
+	/** Set when it shows the gear worn going in: the overheads to show, see {@link #goingIn}. */
+	private transient Map<Overheads.Overhead, List<String>> overheads;
+	private transient SearchResults shown;
+	private transient SpriteCache icons;
 
 	FightResult(SearchResults results, BestGearSetupPlugin plugin, ItemManager items, SpriteCache sprites, SkillIconManager skillIcons,
 		Style.Type kept, Consumer<Style.Type> onPick, Collection<Gear> gear)
@@ -38,7 +53,175 @@ final class FightResult extends ResultView
 		this.account = plugin;
 		this.gear = gear;
 		this.ammo = plugin.getAmmoCount();
+		this.shown = results;
+		this.icons = sprites;
 		refreshSupplies();
+	}
+
+	/**
+	 * Shows the setup as the gear worn going in, from results without an offensive prayer: each overhead the fight's
+	 * phases advise, by the phases it is for, in place of the target's (none for a raid); no prayer lines; its potions
+	 * as the ones to drink before.
+	 */
+	FightResult goingIn(Map<Overheads.Overhead, List<String>> overheads)
+	{
+		this.overheads = overheads;
+		refreshSupplies();
+		return this;
+	}
+
+	/** The going-in page's changes to Best Gear Setup's view, once its rows are built (see {@link #goingIn}). */
+	private void dressGoingIn(Outfit worn)
+	{
+		List<Component> all = new ArrayList<>();
+		collect(this, all);
+		Set<String> potions = new HashSet<>();
+		potionsFor(shown, EngineAccess.tabType(worn), EngineAccess.classOf(worn)).forEach(p -> potions.add(Game.titleCase(p.getName())));
+		Set<String> prayers = new HashSet<>();
+		shown.getPrayers().values().forEach(p -> prayers.add(Game.titleCase(p.getName())));
+		Container boosts = null;
+		for (Component c : all)
+		{
+			String name = c.getName();
+			Container parent = c.getParent();
+			String tip = c instanceof JComponent ? ((JComponent) c).getToolTipText() : null;
+			String text = c instanceof JLabel ? ((JLabel) c).getText() : null;
+			if ("overheadIcon".equals(name) || prayers.contains(tip) || prayers.contains(text))
+			{
+				boosts = parent;
+				parent.remove(c);
+			}
+			else if ("prayerPerKill".equals(name) || "protectionPrayer".equals(name))
+			{
+				// A divided line hands its divider to the next one.
+				int at = parent.getComponentZOrder(c);
+				if (at + 1 < parent.getComponentCount() && ((JComponent) c).getBorder() != null)
+				{
+					((JComponent) parent.getComponent(at + 1)).setBorder(((JComponent) c).getBorder());
+				}
+				parent.remove(c);
+			}
+			else if (c instanceof JLabel && potions.contains(tip))
+			{
+				boosts = boosts != null ? boosts : parent;
+				((JLabel) c).setToolTipText("Prepot: " + tip);
+			}
+			else if ("thrallIcon".equals(name) || "antifireIcon".equals(name) || "cureIcon".equals(name))
+			{
+				boosts = boosts != null ? boosts : parent;
+			}
+		}
+		if (boosts == null)
+		{
+			return;
+		}
+		int at = 0;
+		for (Map.Entry<Overheads.Overhead, List<String>> entry : overheads.entrySet())
+		{
+			String phases = String.join(", ", entry.getValue());
+			Integer sprite = entry.getKey() == null ? null : PrayerBook.SPRITES.get(entry.getKey().toString().toLowerCase(Locale.ROOT));
+			if (entry.getKey() == null)
+			{
+				boosts.add(new Sprite(SpriteID.Staticons.PRAYER, "No overhead needed: " + phases, true), at++);
+			}
+			else if (sprite != null)
+			{
+				boosts.add(new Sprite(sprite, entry.getKey() + ": " + phases, false), at++);
+			}
+		}
+	}
+
+	private static void collect(Container from, List<Component> into)
+	{
+		for (Component c : from.getComponents())
+		{
+			into.add(c);
+			if (c instanceof Container)
+			{
+				collect((Container) c, into);
+			}
+		}
+	}
+
+	/** Where no overhead is needed, Best Gear Setup's Prayer icon crossed out in red. */
+	@Override
+	JComponent overheadIcon(Overheads.Advice advice)
+	{
+		JComponent icon = super.overheadIcon(advice);
+		if (advice.getPrayer() != null || !advice.getSwitches().isEmpty() || !advice.getExcluded().isEmpty())
+		{
+			return icon;
+		}
+		Sprite none = new Sprite(SpriteID.Staticons.PRAYER, null, true);
+		none.setToolTipText(icon.getToolTipText());
+		none.setComponentPopupMenu(icon.getComponentPopupMenu());
+		return none;
+	}
+
+	/** A game sprite, centred, with hover text, and if {@code crossed} a red crossed-out circle over it. */
+	private final class Sprite extends JComponent
+	{
+		private final int id;
+		private final boolean crossed;
+
+		Sprite(int id, String tip, boolean crossed)
+		{
+			this.id = id;
+			this.crossed = crossed;
+			setName("overheadIcon");
+			setPreferredSize(new Dimension(30, 32));
+			setToolTipText(tip);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g)
+		{
+			BufferedImage img = icons.get(id, this::repaint);
+			if (img != null)
+			{
+				g.drawImage(img, (getWidth() - img.getWidth()) / 2, (getHeight() - img.getHeight()) / 2, null);
+			}
+			if (crossed)
+			{
+				Graphics2D g2 = (Graphics2D) g.create();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g2.setColor(ColorScheme.PROGRESS_ERROR_COLOR);
+				g2.setStroke(new BasicStroke(2.5f));
+				int d = 22;
+				int x = (getWidth() - d) / 2;
+				int y = (getHeight() - d) / 2;
+				g2.drawOval(x, y, d, d);
+				double r = d / 2.0;
+				double off = r / Math.sqrt(2);
+				int cx = x + d / 2;
+				int cy = y + d / 2;
+				g2.drawLine((int) Math.round(cx - off), (int) Math.round(cy - off), (int) Math.round(cx + off), (int) Math.round(cy + off));
+				g2.dispose();
+			}
+		}
+	}
+
+	/**
+	 * Each overhead a boss fight's phases advise, by the labels of the phases it is advised for, and under null those
+	 * that need none; none for a raid.
+	 */
+	static Map<Overheads.Overhead, List<String>> overheads(FightPlanner.Result plan, Account account)
+	{
+		Map<Overheads.Overhead, List<String>> found = new LinkedHashMap<>();
+		if (plan.getGroups().isEmpty())
+		{
+			for (FightPlanner.Row row : rows(plan))
+			{
+				Overheads.Advice advice = Overheads.recommend(row.getSearched().getEngine().getMonster(), row.getStyle());
+				Overheads.Advice left = advice == null ? null : advice.without(account.getExcludedPrayers());
+				// A phase that needs none is listed under null; one whose advised overheads are all excluded, nowhere.
+				if (left != null && (left.getPrayer() != null || left.getSwitches().isEmpty() && left.getExcluded().isEmpty()))
+				{
+					found.computeIfAbsent(left.getPrayer(), p -> new ArrayList<>()).add(row.getLabel());
+				}
+			}
+		}
+		return found;
 	}
 
 	/** Best Gear Setup's cost box, saying the fight's gear in place of the one setup's. */
@@ -49,6 +232,10 @@ final class FightResult extends ResultView
 		if (gear == null)
 		{
 			return box;
+		}
+		if (overheads != null)
+		{
+			dressGoingIn(l);
 		}
 		long total = 0;
 		long owned = 0;
@@ -107,11 +294,29 @@ final class FightResult extends ResultView
 	/** One target's search as Best Gear Setup's results, with these setups per tab. */
 	static SearchResults results(FightPlanner.Searched searched, Map<Style.Type, List<Setup>> byType, Account account)
 	{
+		return results(searched, byType, account, null);
+	}
+
+	/**
+	 * As above; with {@code prepots}, every class assumes that class's potions but those the raid hands out, as the gear
+	 * going in does.
+	 */
+	static SearchResults results(FightPlanner.Searched searched, Map<Style.Type, List<Setup>> byType, Account account,
+		List<Potion> prepots)
+	{
 		EngineAccess engine = searched.getEngine();
 		Monster monster = engine.getMonster();
 		Levels levels = engine.getLevels();
-		return new SearchResults(monster, engine.getTargetHitpoints(), byType, Collections.emptyList(), engine.getPrayers(),
-			engine.potions(FightSearch.boosts(account, FightSearch.limits(account), searched.isRaidPotions())), !account.isLevelsKnown(), engine.locks(), false,
+		Map<Combat, List<Potion>> potions = engine.potions(FightSearch.boosts(account, FightSearch.limits(account), searched.isRaidPotions()));
+		if (prepots != null)
+		{
+			potions = new EnumMap<>(Combat.class);
+			for (Combat cls : Combat.values())
+			{
+				potions.put(cls, prepots);
+			}
+		}
+		return new SearchResults(monster, engine.getTargetHitpoints(), byType, Collections.emptyList(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), false,
 			false, Collections.emptyList(), null, null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
 			account.getExcludedPrayers(), Antifire.NONE, Collections.emptyList(), engine::recalculator, null);
 	}
@@ -182,6 +387,22 @@ final class FightResult extends ResultView
 			found == null || found.getSupportSpells() == null ? Collections.emptySet() : found.getSupportSpells(), special, null);
 	}
 
+	/**
+	 * The potions drunk before going in: each of these targets' own, once, but those the raid hands out inside.
+	 */
+	static List<Potion> prepots(List<FightPlanner.Row> against, Account account)
+	{
+		Map<Integer, Potion> drunk = new LinkedHashMap<>();
+		for (FightPlanner.Row row : against)
+		{
+			FightPlanner.Searched searched = row.getSearched();
+			searched.getEngine().potions(FightSearch.boosts(account, FightSearch.limits(account), searched.isRaidPotions()))
+				.getOrDefault(row.getStyle(), Collections.emptyList()).stream().filter(potion -> !potion.isRaidSupply())
+				.forEach(potion -> drunk.putIfAbsent(potion.getId(), potion));
+		}
+		return new ArrayList<>(drunk.values());
+	}
+
 	/** Every target the plan attacks, a raid's rooms included. */
 	static List<FightPlanner.Row> rows(FightPlanner.Result plan)
 	{
@@ -201,8 +422,8 @@ final class FightResult extends ResultView
 
 	/**
 	 * The inventory the bank lays out beside the fight's gear, by cell: empty, or what it holds ({@link #GEAR} and the
-	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it. The free cells then
-	 * fill from the top with the rune pouch and runes its spells cast with, then the boosts, restores, cures and food
+	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it, with the rune pouch
+	 * and runes its spells cast with below it. The free cells then fill from the top with the boosts, restores, cures and food
 	 * Best Gear Setup brings for its targets, the most any one of them needs, with the food cut to the room left;
 	 * the gear alone before the panel is built.
 	 */
@@ -234,7 +455,13 @@ final class FightResult extends ResultView
 		{
 			cells.add(item == null ? List.of() : List.of(GEAR, item.getId()));
 		}
-		int at = 0;
+		// The runes go below the carried gear when they fit there, the supplies into the free cells from the top.
+		int below = 0;
+		for (int i = 0; i < cells.size(); i++)
+		{
+			below = cells.get(i).isEmpty() ? below : i + 1;
+		}
+		int at = below + runes.size() + 1 <= cells.size() ? below : 0;
 		if (!runes.isEmpty())
 		{
 			at = fill(cells, at, 1, SPELL, Runes.POUCHES);
@@ -245,6 +472,7 @@ final class FightResult extends ResultView
 			Runes.substitutes(rune).stream().filter(id -> id != rune).forEach(any::add);
 			at = fill(cells, at, 1, SPELL, any);
 		}
+		at = 0;
 		int free = Packing.CELLS - plan.getCarried().size() - (runes.isEmpty() ? 0 : runes.size() + 1);
 		for (boolean food : new boolean[]{false, true})
 		{

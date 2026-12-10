@@ -13,6 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import lombok.Builder;
 import lombok.Value;
@@ -198,7 +199,7 @@ public class FightSearch
 			List<Boolean> potions = new ArrayList<>();
 			for (int g = 0; g < job.fight.getGroups().size(); g++)
 			{
-				boolean handed = !choices.getPlain().contains(g);
+				boolean handed = choices.raidPotions(job.fight, g);
 				boolean in = !job.fight.isRaid() ? g == 0 : !choices.getExcluded().contains(g);
 				int paths = "toa".equals(job.fight.getRaid()) ? job.fight.getLayout().place(order, g) : 0;
 				job.fight.getGroups().get(g).getTargets().forEach(t ->
@@ -422,7 +423,9 @@ public class FightSearch
 		Context ctx = new Context(monster, levels, onTask, boosted[0], boosted[1], boosted[2], boosted[3],
 			prayers(data, account, unlockedPrayers), false).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
 		Map<Integer, Long> prices = account.getPrices();
-		Function<Limits, Optimizer> made = l -> new Optimizer(data, ctx, l, owned::contains, id -> quantities.getOrDefault(id, 0L),
+		// What the fight hands out is had in every mode.
+		IntPredicate had = id -> owned.contains(id) || FightPlan.given(data.findItem(id));
+		Function<Limits, Optimizer> made = l -> new Optimizer(data, ctx, l, had, id -> quantities.getOrDefault(id, 0L),
 			item -> prices.getOrDefault(item.getId(), ItemCosts.UNKNOWN));
 		List<Style.Type> types = new ArrayList<>();
 		for (Style.Type type : Style.Type.values())

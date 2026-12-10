@@ -60,6 +60,40 @@ public class FightChoicesTest
 		assertEquals(FightChoices.NONE, all.get("tombs of amascut").withIncluded(3, true).withRaidPotions(3, true));
 	}
 
+	/**
+	 * The rooms met before a raid hands out its potions go without them whatever is set: the Chambers' first and the
+	 * Tombs' first two, following the path order.
+	 */
+	@Test
+	public void theFirstRoomsMetGoWithoutTheRaidsPotions()
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		List<Integer> met = FightChoices.NONE.order(toa);
+		for (int g = 0; g < toa.getGroups().size(); g++)
+		{
+			assertEquals(toa.getGroups().get(g).getLabel(), met.indexOf(g) >= 2, FightChoices.NONE.raidPotions(toa, g));
+		}
+		assertFalse(FightChoices.NONE.withRaidPotions(met.get(0), true).raidPotions(toa, met.get(0)));
+		assertFalse(FightChoices.NONE.withRaidPotions(met.get(2), false).raidPotions(toa, met.get(2)));
+		List<Integer> moved = new ArrayList<>(met);
+		int later = met.get(2);
+		moved.remove(Integer.valueOf(later));
+		moved.add(0, later);
+		FightChoices reordered = FightChoices.NONE.withOrder(moved).in(toa);
+		List<Integer> now = reordered.order(toa);
+		assertFalse(reordered.raidPotions(toa, now.get(0)));
+		assertFalse(reordered.raidPotions(toa, now.get(1)));
+		assertTrue(reordered.raidPotions(toa, now.get(2)));
+
+		Fights.Fight cox = Fights.get("chambers of xeric");
+		FightChoices in = FightChoices.NONE.in(cox);
+		List<Integer> rooms = new ArrayList<>(in.order(cox));
+		rooms.removeAll(in.getExcluded());
+		assertFalse(in.raidPotions(cox, rooms.get(0)));
+		assertTrue(in.raidPotions(cox, rooms.get(1)));
+		assertTrue("other raids hand out none", FightChoices.NONE.raidPotions(Fights.get("theatre of blood"), 0));
+	}
+
 	/** Raid choices follow their rooms and targets by name, whatever their order, and names nothing else. */
 	@Test
 	public void raidChoicesAreKeptByName()
@@ -68,7 +102,8 @@ public class FightChoicesTest
 			+ "maiden.nylocas=slash,verzik.p1=ranged").get("theatre of blood");
 		assertEquals(FightChoices.NONE.withBoss(3).withStyle(1, Style.Type.SLASH).withIncluded(1, false).withGroupMax(1, 0)
 			.withGroupMax(2, 2).withStyle(targetIndex("theatre of blood", "verzik.p3"), Style.Type.MAGIC)
-			.withMaxSwitches(targetIndex("theatre of blood", "verzik.p3"), 1), reordered);
+			.withMaxSwitches(targetIndex("theatre of blood", "verzik.p3"), 1)
+			.withStyle(targetIndex("theatre of blood", "verzik.p1"), Style.Type.RANGED), reordered);
 		for (Fights.Fight raid : Fights.raids())
 		{
 			List<String> groups = FightChoices.groupKeys(raid);

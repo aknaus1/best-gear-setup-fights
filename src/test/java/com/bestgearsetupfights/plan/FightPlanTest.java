@@ -95,17 +95,17 @@ public class FightPlanTest
 		Outfit swordAndShield = outfit(sword, shield);
 		double[] work = {120, 10};
 
-		// The bow comes out of the inventory, but the sword and shield both go in: in one slot, the sword alone.
+		// Switching to the bow from the sword and shield needs room for both, so in one slot the sword goes in alone.
 		FightPlan.Plan tight = plan(1, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(outfit(bow), tight.getWorn());
-		assertEquals(Collections.singletonList(sword), tight.getCarried());
+		assertEquals(outfit(sword), tight.getWorn());
+		assertEquals(Collections.singletonList(bow), tight.getCarried());
 		assertEquals(outfit(sword), tight.getUsed().get(0));
 		assertEquals(12 + 2, tight.getTotal(), 1e-9);
 
-		// Wearing either and carrying the other ties; both need two slots.
+		// Wearing either and carrying the other ties at two slots; the fight starts in the first phase's.
 		FightPlan.Plan room = plan(2, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(outfit(bow), room.getWorn());
-		assertEquals(Arrays.asList(sword, shield), room.getCarried());
+		assertEquals(swordAndShield, room.getWorn());
+		assertEquals(Collections.singletonList(bow), room.getCarried());
 		assertEquals(2, room.getSlots());
 		assertEquals(swordAndShield, room.getUsed().get(0));
 		assertEquals(12, room.getTotal(), 1e-9);
@@ -288,22 +288,22 @@ public class FightPlanTest
 		// Phase 1 takes the wand first (best per slot), then the mage set replaces it, which leaves room for the axe.
 		Gear wand = gear(Slot.WEAPON, 0, 8, 0);
 		Outfit mage = outfit(gear(Slot.WEAPON, 0, 5, 0), gear(Slot.BODY, 0, 5, 0));
-		Gear axe = gear(Slot.WEAPON, 12, 0, 0);
+		Gear axe = gear(Slot.WEAPON, 0, 0, 12);
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 1, 1), gear(Slot.SHIELD, 0, 0, 0));
 		Map<Outfit, double[]> table = new HashMap<>();
 		table.put(worn, new double[]{10, 1, 1});
 		table.put(outfit(wand, worn.get(Slot.SHIELD)), new double[]{0, 8, 0});
 		table.put(mage, new double[]{0, 10, 0});
 		table.put(outfit(mage.getWeapon(), mage.get(Slot.BODY), worn.get(Slot.SHIELD)), new double[]{0, 10, 0});
-		table.put(outfit(axe, worn.get(Slot.SHIELD)), new double[]{10.5, 0, 0});
-		FightPlan.Plan plan = FightPlans.plan(Arrays.asList(worn, outfit(wand), mage, outfit(axe)), new double[]{150, 120, 1},
+		table.put(outfit(axe, worn.get(Slot.SHIELD)), new double[]{0, 0, 10.5});
+		FightPlan.Plan plan = FightPlans.plan(Arrays.asList(worn, outfit(wand), mage, outfit(axe)), new double[]{10, 120, 150},
 			(outfit, phase) -> table.getOrDefault(outfit, new double[3])[phase], 3, NO_LOCKS, ANY, () -> false);
 
 		assertEquals(worn, plan.getWorn());
 		assertFalse(plan.getCarried().contains(wand));
 		assertTrue(plan.getCarried().contains(axe));
 		assertEquals(3, plan.getSlots());
-		assertEquals(150 / 10.5 + 12 + 1, plan.getTotal(), 1e-9);
+		assertEquals(1 + 12 + 150 / 10.5, plan.getTotal(), 1e-9);
 	}
 
 	@Test
@@ -428,5 +428,41 @@ public class FightPlanTest
 		assertEquals("the target's hitpoints, shared", 2 * 70 / 4.0, own.work(4, 70), 1e-9);
 		assertTrue(Fights.get("the nightmare").isPartySized());
 		assertFalse(Fights.get("zulrah").isPartySized());
+	}
+
+	/** Wearing either kit and switching to the other ties, and the fight starts in the first phase's. */
+	@Test
+	public void goesInDressedForTheFirstPhase()
+	{
+		Outfit melee = outfit(gear(Slot.HEAD, 10, 1), gear(Slot.WEAPON, 10, 1));
+		Outfit ranged = outfit(gear(Slot.HEAD, 1, 10), gear(Slot.WEAPON, 1, 10));
+		FightPlan.Plan plan = plan(2, NO_LOCKS, ANY, new double[]{10, 1000}, ranged, melee);
+
+		assertEquals(melee, plan.getWorn());
+		assertEquals(Arrays.asList(melee, ranged), plan.getUsed());
+		assertEquals(0.5 + 50, plan.getTotal(), 1e-9);
+	}
+
+	/** Every slot as the first phase's, except an offhand worn going in that its two-handed weapon takes off. */
+	@Test
+	public void dressedAllowsAWornOffhandOnly()
+	{
+		Gear helm = gear(Slot.HEAD, 1);
+		Gear sword = gear(Slot.WEAPON, 1);
+		Gear shield = gear(Slot.SHIELD, 1);
+		Gear godsword = gear(Slot.WEAPON, 1);
+		godsword.setTwoHanded(true);
+		Outfit twoHanded = outfit(helm, godsword);
+		assertTrue(FightPlan.dressed(dressedIn(twoHanded, twoHanded)));
+		assertTrue("an offhand worn going in", FightPlan.dressed(dressedIn(outfit(helm, sword, shield), twoHanded)));
+		assertFalse("another weapon, no offhand", FightPlan.dressed(dressedIn(outfit(helm, sword), twoHanded)));
+		assertFalse("other armour", FightPlan.dressed(dressedIn(outfit(sword, shield), twoHanded)));
+		assertFalse("the first phase's offhand left off", FightPlan.dressed(dressedIn(outfit(helm, sword), outfit(helm, sword, shield))));
+	}
+
+	private static FightPlan.Plan dressedIn(Outfit worn, Outfit first)
+	{
+		return new FightPlan.Plan(worn, Collections.emptyList(), 0, Collections.singletonList(first), new double[]{1},
+			Collections.emptyList(), 100);
 	}
 }

@@ -54,8 +54,8 @@
 		{"label": "Last stand", "target": "akkha", "share": 0.2, "split": true},
 		{"label": "Shadows", "target": "akkha's shadow", "count": 4, "split": true}]},
 	{"label": "Zebak", "icon": 27385, "phases": [
-		{"label": "Zebak", "target": "zebak (normal)", "share": 0.75, "styles": ["ranged", "magic"], "split": true},
-		{"label": "Enraged", "target": "zebak (enraged)", "share": 0.25, "styles": ["ranged", "magic"], "split": true}]},
+		{"label": "Zebak", "target": "zebak (normal)", "share": 0.75, "split": true},
+		{"label": "Enraged", "target": "zebak (enraged)", "share": 0.25, "split": true}]},
 	{"label": "Wardens", "icon": 27352, "phases": [
 		{"label": "Obelisk", "target": "obelisk (tombs of amascut)", "split": true},
 		{"label": "P2 shield, ranged", "target": "elidinis' warden (phase 2)", "styles": ["ranged"], "split": true},
@@ -81,6 +81,7 @@
 	{"label": "Xarpus", "phases": [
 		{"label": "Xarpus", "target": "xarpus", "split": true}]},
 	{"label": "Verzik", "phases": [
+		{"label": "P1", "target": "verzik vitur (phase 1)", "split": true},
 		{"label": "P2", "target": "verzik vitur (phase 2)", "split": true},
 		{"label": "P3", "target": "verzik vitur (phase 3)", "split": true}]}]},
 "the fractured archive": {"raid": "tfa", "layout": {"pick": [["Ezekiel", "Bork and the Smorks"], ["Moia", "Dreadnoth"], ["Dagon'hai", "Xarth"]]}, "note": "Five of the eight bosses are fought: the Archive Guardian, one of each pair you choose (Ezekiel or Bork and the Smorks, Moia or Dreadnoth, the Dagon'hai or Xarth) and Ocellus, picked on the Layout page. A solo raid has a duo's boss health. Several fights are approximations: the Archive Guardian is planned as two shield breaks from range and one grounded health bar; Moia's first two thirds without melee, which needs a halberd there, and one set of eight binders; Dreadnoth with the seven half-health jellies he leaves; the Dagon'hai as five breaks of the elder's shield; Xarth as half behind his fire shield, which melee can't pass, and half open. Inert guardians, animated swords, Xarth's corpses and Ocellus's void bombs aren't planned, and one player needs the standard spellbook for the Dagon'hai.",

@@ -332,23 +332,25 @@ public class FightSearchTest
 		assertEquals(zebakSecond, health("zebak"));
 	}
 
-	/** A room set to go without the raid's potions is searched without them, and searched again when that changes. */
+	/**
+	 * The first two rooms met go without the raid's potions; a later one set to go without them is searched without
+	 * them, and searched again when that changes.
+	 */
 	@Test
 	public void aRoomCanGoWithoutTheRaidsPotions() throws Exception
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
-		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
-			toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba"))), "toa", false, false,
+		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba")),
+			toa.getGroups().get(LayoutTest.room(toa, "Baboons")), toa.getGroups().get(LayoutTest.room(toa, "Zebak"))), "toa", false, false,
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
 		plan(job(paths, FEW).party(1).raidLevel(300).build());
-		assertFalse(plain.toString(), plain.containsValue(true));
+		plain.forEach((name, without) -> assertEquals(name, !name.toLowerCase(Locale.ROOT).startsWith("zebak"), without));
 		int before = searches.get();
-		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(0, false)).build());
+		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(2, false)).build());
 		assertTrue(searches.get() > before);
-		plain.forEach((name, without) -> assertEquals(name, name.toLowerCase(Locale.ROOT).startsWith("zebak"), without));
-		assertFalse(result.getGroups().get(0).getRows().isEmpty());
-		result.getGroups().get(0).getRows().forEach(row -> assertFalse(row.getLabel(), row.getSearched().isRaidPotions()));
-		result.getGroups().get(1).getRows().forEach(row -> assertTrue(row.getLabel(), row.getSearched().isRaidPotions()));
+		assertFalse(plain.toString(), plain.containsValue(false));
+		assertFalse(result.getGroups().get(2).getRows().isEmpty());
+		result.getGroups().forEach(group -> group.getRows().forEach(row -> assertFalse(row.getLabel(), row.getSearched().isRaidPotions())));
 		List<Potion> handed = new ArrayList<>(data.getPotions("attack"));
 		handed.removeIf(potion -> !potion.isRaidSupply());
 		assertFalse(handed.isEmpty());
