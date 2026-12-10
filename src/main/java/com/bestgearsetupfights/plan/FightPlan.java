@@ -23,7 +23,9 @@ public final class FightPlan
 	private static final int SPEC_WORN = 2;
 	/** A plan going in dressed for its first phase is kept while at most this much slower than the fastest. */
 	private static final double DRESSED_SLACK = 1.05;
-	static final Set<Slot> HELD =Collections.unmodifiableSet(EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO));
+	static final Set<Slot> HELD = Collections.unmodifiableSet(EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO));
+	/** Allows any items: no budget or risk limit, so a plan's switches depend only on its slots. */
+	public static final Predicate<Collection<Gear>> ANY = items -> true;
 
 	private FightPlan()
 	{
@@ -193,6 +195,8 @@ public final class FightPlan
 			List<Outfit> weapons = new ArrayList<>(new LinkedHashSet<>(model.specs(plain.worn)));
 			weapons.removeIf(held -> specs.allocate(plain, Collections.singletonList(held)).isEmpty());
 			Plan current = plain.withEnergy(specs.energy(plain));
+			// Without a limit on the items the switches depend only on the slots left and the room kept.
+			Map<List<Integer>, Plan> switched = new HashMap<>();
 			List<Outfit> chosen = new ArrayList<>();
 			for (int round = 0; round < 2; round++)
 			{
@@ -223,7 +227,9 @@ public final class FightPlan
 						continue;
 					}
 					// The switches' room covers the spec weapons' too: they are never held at once.
-					Plan gear = search.best(plain.worn, left, both, room);
+					int kept = room;
+					Plan gear = allowed == ANY ? switched.computeIfAbsent(Arrays.asList(left, room), k -> search.best(plain.worn, left, both, kept))
+						: search.best(plain.worn, left, both, room);
 					List<Spec> uses = specs.allocate(gear, held);
 					extra.addAll(gear.carried);
 					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.slots - gear.carried.size() + extra.size(),
@@ -732,7 +738,6 @@ public final class FightPlan
 		return outfit;
 	}
 
-	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
 	/**
 	 * An item the fight hands out, as Verzik's P1 does the Dawnbringer: had without owning or carrying it, and never
 	 * worn going in. The engine allows it only where it is handed out.
@@ -742,6 +747,7 @@ public final class FightPlan
 		return item != null && item.getName().equalsIgnoreCase("dawnbringer");
 	}
 
+	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
 	static List<Gear> items(Outfit outfit)
 	{
 		List<Gear> items = changed(new Outfit(), outfit);

@@ -255,7 +255,7 @@ public final class FightPlanner
 				Searched one = searched.get(i);
 				work[i] = target.work(request.party, one.engine.getTargetHitpoints());
 				bar[i] = target.getBar();
-				cap[i] = work[i] / target.count(request.party);
+				cap[i] = target.cap(request.party, one.engine.getTargetHitpoints());
 				maxSwitches[i] = request.maxSwitches(offset + i, request.fight.isRaid() ? index : -1);
 				one.setups.forEach((cls, setups) ->
 				{
@@ -286,7 +286,8 @@ public final class FightPlanner
 				&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
 				.count() <= Math.max(0, limits.getMaxExpensiveItems()) && lost(items, costs::riskValue, limits) <= limits.getMaxTotalRisk());
 			// What the fight hands out costs and risks nothing.
-			allowed = items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(Collectors.toList()));
+			allowed = limits.getMode() != SearchMode.BUDGET && !limits.isWildernessRiskLimited() ? FightPlan.ANY
+				: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(Collectors.toList()));
 			model = new EngineModel(targets, searched, honoured, limits, specials(searched), cancelled);
 		}
 
@@ -306,7 +307,9 @@ public final class FightPlanner
 					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
 						request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
 						request.limits.getLocks().keySet(), allowed, cancelled, !request.fight.isRaid());
-					if (cancelled.getAsBoolean())
+					// None, and no pick to blame: nothing allowed damages any target, as the rows say.
+					if (cancelled.getAsBoolean() || plan == null && (honoured.isEmpty()
+						|| pool.stream().noneMatch(outfit -> allowed.test(FightPlan.items(outfit)))))
 					{
 						return null;
 					}
@@ -321,8 +324,9 @@ public final class FightPlanner
 						Style.Type pick = honoured.remove(i);
 						if (!trial)
 						{
-							notes.add(group.getTargets().get(i).getLabel() + ": no " + name(pick) + " setup fits " + slots
-								+ " switch slots and " + maxSwitches[i] + " Max switches, so it is planned on Auto.");
+							notes.add(group.getTargets().get(i).getLabel() + ": no " + name(pick) + (plan == null
+								? " setup allowed damages it" : " setup fits " + slots + " switch slots and " + maxSwitches[i]
+								+ " Max switches") + ", so it is planned on Auto.");
 						}
 					}
 				}

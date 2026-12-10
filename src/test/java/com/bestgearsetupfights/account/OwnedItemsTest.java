@@ -153,6 +153,9 @@ public class OwnedItemsTest
 		owned.onContainerChanged(InventoryID.INV, container(SHARK, 1, COINS, 75, WHIP, 1));
 		owned.settle();
 		assertTrue(owned.settle());
+		// The first read since the load saves the bank whole, an older save having been cut.
+		owned.onContainerChanged(InventoryID.BANK, container(SHARK, 3, WHIP, 1));
+		assertEquals("385:1,4151:1", profile.get("ownedBank"));
 		Map<String, String> saved = new HashMap<>(profile);
 		owned.onContainerChanged(InventoryID.INV, container(COINS, 99, WHIP, 1));
 		owned.onContainerChanged(InventoryID.BANK, container(SHARK, 4, WHIP, 1));
@@ -201,6 +204,46 @@ public class OwnedItemsTest
 		profile.clear();
 		owned.load();
 		assertFalse("another profile's", owned.isBankKnown());
+	}
+
+	/** Saved whole: gear a data update adds to the catalogue is found in what was saved before it. */
+	@Test
+	public void gearTheCatalogueGainsIsFoundInTheSave()
+	{
+		owned.catalogue(Collections.singleton(WHIP));
+		owned.onContainerChanged(InventoryID.BANK, container(WHIP, 1, DEFENDER, 1));
+		assertEquals("4151:1,12954:1", profile.get("ownedBank"));
+		owned.catalogue(new HashSet<>(Arrays.asList(WHIP, DEFENDER)));
+		owned.load();
+		assertEquals(Set.of(WHIP, DEFENDER), owned.capture(SearchMode.OWNED_ONLY).getQuantities().keySet());
+	}
+
+	@Test
+	public void itemsMarkedOwnedByHandAreOwnedAndSaved()
+	{
+		owned.setManual(WHIP, true);
+		assertTrue(owned.isManual(WHIP));
+		assertEquals(Set.of(WHIP), owned.capture(SearchMode.OWNED_ONLY).getQuantities().keySet());
+		assertTrue("not carried", owned.capture(SearchMode.INVENTORY_ONLY).getIds().isEmpty());
+		owned.load();
+		assertTrue("saved for the profile", owned.isManual(WHIP));
+		owned.setHosted(true);
+		assertFalse("Best Gear Setup's marks are in use", owned.isManual(WHIP));
+		owned.setHosted(false);
+		owned.setManual(WHIP, false);
+		assertFalse(owned.isManual(WHIP));
+		assertTrue(owned.capture(SearchMode.OWNED_ONLY).getIds().isEmpty());
+	}
+
+	/** Glory (4) marked: after a restart, taking the mark back leaves no other charge owned. */
+	@Test
+	public void aMarkTakenBackAfterARestartIsGone() throws Exception
+	{
+		owned.catalogue(OwnedItems.readable(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON)));
+		owned.setManual(1712, true);
+		owned.load();
+		owned.setManual(1712, false);
+		assertTrue(owned.capture(SearchMode.OWNED_ONLY).getQuantities().isEmpty());
 	}
 
 	@Test

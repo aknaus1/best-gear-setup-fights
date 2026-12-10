@@ -96,7 +96,7 @@ public class FightsPanel extends PluginPanel
 		budget.setName("budget");
 		budget.setText(config.budget());
 		budget.setFont(FontManager.getRunescapeSmallFont());
-		Sidebar.field(budget);
+		Controls.field(budget);
 		Runnable commit = () ->
 		{
 			String text = budget.getText().trim();

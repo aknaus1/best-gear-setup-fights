@@ -556,7 +556,8 @@ public class BgsBridgeTest
 		assertEquals(Collections.singletonList("zulrah"), plans);
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		assertEquals("said again", 1, plans.size());
-		assertEquals("nothing to lay out before the plan", "offer", last().getName());
+		assertEquals("no gear to lay out before the plan", Map.of("version", 1, "id", "bestgearsetupfights", "worn", List.of(),
+			"inventory", List.of()), last().getData());
 
 		// The plan arrives: the bank gets the whole fight, worn and carried.
 		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
@@ -602,6 +603,82 @@ public class BgsBridgeTest
 		plugin.bridge.entry("Full fight");
 		plugin.bridge.layout(List.of(1), List.of());
 		assertEquals("neither is said unless hosted", before, posted.size());
+	}
+
+	/** Best Gear Setup rebuilt its Version picker, then sent the same snapshot: the entry is offered again, the plan kept. */
+	@Test
+	public void theSameSnapshotOffersTheEntryAgain() throws Exception
+	{
+		host();
+		planned();
+		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
+		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
+		com.bestgearsetupfights.plan.FightPlanner.Result result = new com.bestgearsetupfights.plan.FightPlanner.Result(
+			plugin.section.getFight(), null, worn, Collections.emptyList(), 0, 5, Collections.emptyList(), Collections.emptyList(),
+			100, Collections.emptyList(), Collections.emptyList());
+		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
+			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
+		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build()));
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", false);
+		int before = posted.size();
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertTrue(posted.subList(before, posted.size()).stream()
+			.anyMatch(m -> "offer".equals(m.getName()) && "Full fight".equals(m.getData().get("entry"))));
+		assertTrue("picked again", plugin.bridge.isSelected());
+		assertEquals("nothing a search sees changed", 1, plans.size());
+		assertEquals("laid out again", List.of(12926), last().getData().get("worn"));
+	}
+
+	/** Two exclusions or locks made before Best Gear Setup stores the first are both kept; a newer stored one wins. */
+	@Test
+	public void ruleChangesBuildOnTheLastOneAsked()
+	{
+		Map<String, String> stored = new HashMap<>();
+		Map<String, String> sent = new HashMap<>();
+		BestGearSetupPlugin view = new BestGearSetupPlugin(null, new BestGearSetupPlugin.Host()
+		{
+			@Override
+			public String setting(String key)
+			{
+				return stored.get(key);
+			}
+
+			@Override
+			public void set(String key, String value)
+			{
+				sent.put(key, value);
+			}
+		});
+		view.setExcluded(11802, true);
+		view.setExcluded(4151, true);
+		assertEquals("4151,11802", sent.get("excluded"));
+		assertEquals(Set.of(4151, 11802), view.getExcluded());
+		view.setLock(Slot.HEAD, com.bestgearsetupfights.calc.Lock.empty());
+		view.setLock(Slot.CAPE, com.bestgearsetupfights.calc.Lock.empty());
+		assertEquals(Set.of(Slot.HEAD, Slot.CAPE), com.bestgearsetupfights.calc.Lock.parse(sent.get("locks")).keySet());
+		// Stored since, and changed elsewhere after: what is stored is newer.
+		stored.put("excluded", "4151");
+		view.setExcluded(1, true);
+		assertEquals("1,4151", sent.get("excluded"));
+		// Stored, then taken back elsewhere: the ask is not brought back.
+		stored.put("excluded", "1,4151");
+		assertEquals(Set.of(1, 4151), view.getExcluded());
+		stored.put("excluded", "4151");
+		assertEquals(Set.of(4151), view.getExcluded());
+	}
+
+	/** Best Gear Setup's Challenge Mode is asked of it, never written to its settings from here. */
+	@Test
+	public void challengeModeIsAskedOfTheHost() throws Exception
+	{
+		host();
+		plugin.challengeMode(true);
+		assertEquals("bestgearsetup", last().getNamespace());
+		assertEquals("set", last().getName());
+		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "key", "coxChallengeMode", "value", "true"), last().getData());
+		verify(plugin.configManager, never()).setConfiguration(eq("bestgearsetup"), anyString(), anyString());
+		verify(plugin.configManager, never()).setConfiguration(eq("bestgearsetup"), anyString(), (Object) any());
 	}
 
 	private static com.bestgearsetupfights.data.Gear gear(int id, Slot slot)

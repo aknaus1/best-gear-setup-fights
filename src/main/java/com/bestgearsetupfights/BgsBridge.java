@@ -45,8 +45,11 @@ public class BgsBridge
 	private final Runnable onHosted;
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
-	/** Any thread: an account snapshot that a search sees differently from the last one arrived. */
-	private final Runnable onAccount;
+	/**
+	 * Any thread: an account snapshot arrived, true when a search sees it differently from the last one. The same one
+	 * again can follow Best Gear Setup rebuilding its Version picker, which drops the entry.
+	 */
+	private final Consumer<Boolean> onAccount;
 	/** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
 	private final Runnable onSelected;
 	/** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
@@ -243,10 +246,7 @@ public class BgsBridge
 			{
 				// Kept either way: the next plan shows the food and stacks held now.
 				account = shared;
-				if (!seen(shared).equals(last == null ? null : seen(last)))
-				{
-					onAccount.run();
-				}
+				onAccount.accept(!seen(shared).equals(last == null ? null : seen(last)));
 			}
 		}
 	}

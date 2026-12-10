@@ -3,15 +3,16 @@ package com.bestgearsetupfights.calc;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.*;
 import lombok.Getter;
 import net.runelite.api.gameval.ItemID;
 
 /**
  * Not mirrored: this plugin's own window onto the engine for one fight target, made public here because the
  * mirrored classes keep these calls package-private (or private, re-done here in a few lines) and are never edited.
+ * A kept search's engine is planned with on the search thread while a shown result reads it on the Swing thread, so
+ * what the Swing thread reads is worked out when it is made ({@link #locks()}) or kept apart ({@link #cost}).
  */
 public final class EngineAccess
 {
@@ -29,32 +30,70 @@ public final class EngineAccess
 	private final Function<Limits, Optimizer> maker;
 	private final Map<Style.Type, Optimizer> recalculators = new EnumMap<>(Style.Type.class);
 	private final boolean slayerEquipment;
-	private Boolean recovery;
+	private final boolean recovery;
+	private final List<LockStatus> lockStatus;
+	/** The Swing thread's own, for {@link #cost}: the optimizers' caches are the search thread's. */
+	private final Access shown;
+	/** The prices costs are read at, made newer when a kept search is planned again; null for a fixed optimizer. */
+	private final AtomicReference<Map<Integer, Long>> prices;
 	/** Per combat class, each usable spec weapon's strongest way to attack with its special on this target. */
 	private final Map<Combat, Map<Gear, Optimizer.Option>> specOptions = new EnumMap<>(Combat.class);
 
 	/** For the target the optimizer was made with, from the same data, context and limits. */
 	public EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer)
 	{
-		this(data, ctx, limits, optimizer, null);
+		this(data, ctx, limits, optimizer, null, optimizer.getAccess(), null);
 	}
 
-	/** For the target of the optimizers this makes, from the same data and context. */
-	public EngineAccess(Game data, Context ctx, Limits limits, Function<Limits, Optimizer> maker)
-	{
-		this(data, ctx, limits, maker.apply(limits), maker);
-	}
-
-	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, Function<Limits, Optimizer> maker)
+	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, Function<Limits, Optimizer> maker,
+		Access shown, AtomicReference<Map<Integer, Long>> prices)
 	{
 		this.data = data;
 		this.limits = limits;
 		this.optimizer = optimizer;
 		this.maker = maker;
+		this.shown = shown;
+		this.prices = prices;
 		this.ctx = ctx.withFightOptions(ctx.getAoeTargets(), limits.getTargetDistance());
 		specCtx = this.ctx.withModifiers(this.ctx.getModifiers().toBuilder().specialAttack(true).build());
 		monster = ctx.getMonster();
 		slayerEquipment = SlayerEquipment.applies(monster, limits);
+		// Settled here, on the thread that makes it, so nothing is filled in later while two threads read it.
+		optimizer.isFireProtectionRequired();
+		Lock lock = limits.getLocks().get(Slot.CAPE);
+		recovery = limits.isRequireAtlatlAmmoRecovery() && data.getItems(Slot.CAPE).stream().anyMatch(cape ->
+			Weapons.isAmmoRecoveryCape(cape) && optimizer.getAccess().usable(cape) && (lock == null
+				|| lock.getKind() == Lock.Kind.FILL || lock.getKind() == Lock.Kind.ITEM && lock.getItemId() == cape.getId()));
+		lockStatus = LockStatus.check(data, optimizer, limits.getLocks());
+	}
+
+	/**
+	 * For the target of the optimizers this makes, from the same data and context, for an account holding what
+	 * {@code had} and {@code held} say, at these prices.
+	 */
+	public static EngineAccess of(Game data, Context ctx, Limits limits, IntPredicate had, IntToLongFunction held,
+		Map<Integer, Long> prices)
+	{
+		AtomicReference<Map<Integer, Long>> priced = new AtomicReference<>(prices);
+		ToLongFunction<Gear> price = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
+		Function<Limits, Optimizer> maker = l -> new Optimizer(data, ctx, l, had, held, price);
+		return new EngineAccess(data, ctx, limits, maker.apply(limits), maker,
+			new Access(data, limits, ctx.getLevels(), ctx.getMonster(), had, held, price), priced);
+	}
+
+	/** An optimizer of this target for other limits. */
+	public Optimizer optimizer(Limits other)
+	{
+		return maker.apply(other);
+	}
+
+	/** Costs from now on read these prices, which no search unpriced by them reads. */
+	public void prices(Map<Integer, Long> now)
+	{
+		if (prices != null)
+		{
+			prices.set(now);
+		}
 	}
 
 	public int getTargetHitpoints()
@@ -116,27 +155,13 @@ public final class EngineAccess
 		return out;
 	}
 
-	/** {GP to buy what the account lacks of the setup, items among those without a price}, as a result's row says it. */
+	/**
+	 * Swing thread: {GP to buy what the account lacks of the setup, items among those without a price}, as a result's
+	 * row says it (as the search costs its setups), at the latest prices.
+	 */
 	public long[] cost(Outfit l)
 	{
-		long total = 0;
-		int unpriced = 0;
-		List<Gear> items = new ArrayList<>();
-		for (Slot slot : Slot.values())
-		{
-			items.add(l.get(slot));
-		}
-		items.add(l.getLoadedAmmo());
-		for (Gear item : items)
-		{
-			if (item != null && !optimizer.getAccess().owns(item))
-			{
-				long price = optimizer.getAccess().itemCost(item);
-				unpriced += optimizer.getAccess().unpriced(item) ? 1 : 0;
-				total += price;
-			}
-		}
-		return new long[]{total, unpriced};
+		return new long[]{shown.cost(l), shown.unpricedItems(l)};
 	}
 
 	/** The offensive prayer each class's setups were scored with. */
@@ -172,7 +197,7 @@ public final class EngineAccess
 	/** How each locked slot fared in this target's search. */
 	public List<LockStatus> locks()
 	{
-		return LockStatus.check(data, optimizer, limits.getLocks());
+		return lockStatus;
 	}
 
 	/** The setup's DPS on this target after these drains landed; 0 when it breaks the target's protection rules. */
@@ -261,7 +286,7 @@ public final class EngineAccess
 	/** Required protection (dragonfire, Slayer equipment) and, when required, an ammunition recovery cape. */
 	public boolean protectedSetup(Outfit l)
 	{
-		return protectedEquipment(l) && (!recoveryRequired() || l.getStyle() == null
+		return protectedEquipment(l) && (!recovery || l.getStyle() == null
 			|| !Weapons.firesRecoverableAmmo(l.getWeapon(), Weapons.classOf(l.getStyle()))
 			|| Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));
 	}
@@ -272,19 +297,6 @@ public final class EngineAccess
 		boolean fire = optimizer.isFireProtectionRequired() ? Dragonfire.protects(monster, l, limits, ctx.getLevels())
 			: !optimizer.isFireShieldRequired() || Dragonfire.cutsBreath(monster, l);
 		return fire && (!slayerEquipment || SlayerEquipment.allowed(monster, limits, l));
-	}
-
-	/** As the optimizer decides it: the setting is on and a usable recovery cape fits the cape lock. */
-	private boolean recoveryRequired()
-	{
-		if (recovery == null)
-		{
-			Lock lock = limits.getLocks().get(Slot.CAPE);
-			recovery = limits.isRequireAtlatlAmmoRecovery() && data.getItems(Slot.CAPE).stream().anyMatch(cape ->
-				Weapons.isAmmoRecoveryCape(cape) && optimizer.getAccess().usable(cape) && (lock == null
-					|| lock.getKind() == Lock.Kind.FILL || lock.getKind() == Lock.Kind.ITEM && lock.getItemId() == cape.getId()));
-		}
-		return recovery;
 	}
 
 	/** GP to get the item for this search: nothing when owned, ammunition by the stack. */

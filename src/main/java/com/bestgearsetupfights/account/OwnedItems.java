@@ -28,9 +28,11 @@ import net.runelite.client.game.ItemVariationMapping;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class OwnedItems
 {
+	/** The items marked as owned by hand, kept as a container of their own. */
+	private static final int MARKED = -1;
 	/** Containers read, with the profile keys they are saved under. */
 	private static final Map<Integer, String> KEYS = Map.of(InventoryID.BANK, "ownedBank", InventoryID.INV,
-		"ownedInventory", InventoryID.WORN, "ownedWorn", InventoryID.LOOTING_BAG, "ownedLootingBag");
+		"ownedInventory", InventoryID.WORN, "ownedWorn", InventoryID.LOOTING_BAG, "ownedLootingBag", MARKED, "ownedMarked");
 
 	private final ConfigManager configManager;
 	private final ItemManager itemManager;
@@ -61,6 +63,11 @@ public class OwnedItems
 	private boolean unsettled;
 	/** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
 	private volatile boolean ready;
+	/** Best Gear Setup shows the plan, with its own owned items and marks. */
+	@lombok.Setter
+	private volatile boolean hosted;
+	/** Containers saved since the last load. */
+	private final Set<Integer> saved = new HashSet<>();
 	/** Whether the profile's bank was ever read or saved. */
 	private volatile boolean bankKnown;
 	/** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
@@ -122,13 +129,15 @@ public class OwnedItems
 	public synchronized void load()
 	{
 		containers.clear();
+		saved.clear();
 		KEYS.forEach((id, key) ->
 		{
 			// None saved stays unread, so the first read is saved even when empty: the bank is then known.
 			String saved = configManager.getRSProfileConfiguration(FightsConfig.GROUP, key);
 			if (saved != null)
 			{
-				containers.put(id, relevant(parse(saved)));
+				// Marks stay as marked, so taking one back takes it all back.
+				containers.put(id, id == MARKED ? parse(saved) : relevant(parse(saved)));
 			}
 		});
 		bankKnown = containers.containsKey(InventoryID.BANK);
@@ -169,18 +178,27 @@ public class OwnedItems
 			}
 		}
 		bankKnown |= containerId == InventoryID.BANK;
-		items = relevant(items);
-		if (items.equals(containers.put(containerId, items)))
+		Map<Integer, Long> seen = relevant(items);
+		boolean changed = !seen.equals(containers.put(containerId, seen));
+		// Saved whole and read through the catalogue, so gear a data update adds is found in it: when what a search sees
+		// changed, and on the first read since a load, whose save an older catalogue may have cut.
+		if (changed || saved.add(containerId))
 		{
-			return;
+			// Owned or not: a search reads no stacks.
+			items.replaceAll((id, n) -> 1L);
+			save(key, items);
 		}
-		// Written only when it differs from what the profile holds, e.g. not for the first read after a start.
+		moved |= changed;
+	}
+
+	/** Written only when it differs from what the profile holds. */
+	private void save(String key, Map<Integer, Long> items)
+	{
 		String value = format(items);
 		if (!value.equals(configManager.getRSProfileConfiguration(FightsConfig.GROUP, key)))
 		{
 			configManager.setRSProfileConfiguration(FightsConfig.GROUP, key, value);
 		}
-		moved = true;
 	}
 
 	/** Client thread, once per game tick: publish totals unchanged since the last tick. Returns whether any were. */
@@ -224,10 +242,25 @@ public class OwnedItems
 		return names;
 	}
 
-	/** Items are never marked as owned by hand here; that is Best Gear Setup's. */
-	public boolean isManual(int itemId)
+	/** Whether the item is marked as owned by hand in this plugin; never while Best Gear Setup's marks are in use. */
+	public synchronized boolean isManual(int itemId)
 	{
-		return false;
+		return !hosted && containers.getOrDefault(MARKED, Collections.emptyMap()).containsKey(itemId);
+	}
+
+	/**
+	 * Client thread: mark an item as owned by hand, or take the mark back; owned from now on, in every mode but
+	 * carried only.
+	 */
+	public synchronized void setManual(int itemId, boolean owned)
+	{
+		Map<Integer, Long> marks = new HashMap<>(containers.getOrDefault(MARKED, Collections.emptyMap()));
+		if (owned ? marks.put(itemId, 1L) == null : marks.remove(itemId) != null)
+		{
+			containers.put(MARKED, marks);
+			save(KEYS.get(MARKED), marks);
+			publish();
+		}
 	}
 
 	/** Whether the item, or one of these variants of it, is worn now. */

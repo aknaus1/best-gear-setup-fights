@@ -225,11 +225,12 @@ public class FightSearch
 					: scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel, earlier.get(i))).build();
 				Monster scaled = target == null ? null : scaled(base, target, own);
 				// One search per catalogue for the fight's targets with these stats, in every combat class any of them allows; raid
-				// scaling only changes raid targets' stats; prices only matter to a budget or a Wilderness risk limit.
+				// scaling only changes raid targets' stats; prices only matter to a budget or a Wilderness risk limit;
+				// the raid's potions also boost against raid targets its scaling leaves alone.
 				List<Object> key = target == null ? null : Arrays.asList(job.data, target.getMonster(), target.getPhase(),
 					classes(job.fight, target), Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : own, account.getLevels(),
 					limits, account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(), account.getLockedPrayers(), onTask,
-					job.unlockedPrayers, Scaling.raid(scaled) == Scaling.Raid.NONE || potions.get(i));
+					job.unlockedPrayers, potions.get(i));
 				keys.add(key);
 				monsters.add(scaled);
 				FightPlanner.Searched cached;
@@ -239,6 +240,8 @@ public class FightSearch
 				}
 				if (cached != null)
 				{
+					// Its costs show at the prices read now, which its search didn't read unless they are in the key.
+					cached.getEngine().prices(account.getPrices());
 					found.put(key, cached);
 				}
 				else if (key != null)
@@ -422,11 +425,11 @@ public class FightSearch
 		}
 		Context ctx = new Context(monster, levels, onTask, boosted[0], boosted[1], boosted[2], boosted[3],
 			prayers(data, account, unlockedPrayers), false).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
-		Map<Integer, Long> prices = account.getPrices();
-		// What the fight hands out is had in every mode.
+		// What the fight hands out is had in every mode. The kept engine starts afresh: a search's optimizer holds every
+		// special attack it scored, too much to keep for a raid's targets.
 		IntPredicate had = id -> owned.contains(id) || FightPlan.given(data.findItem(id));
-		Function<Limits, Optimizer> made = l -> new Optimizer(data, ctx, l, had, id -> quantities.getOrDefault(id, 0L),
-			item -> prices.getOrDefault(item.getId(), ItemCosts.UNKNOWN));
+		EngineAccess engine = EngineAccess.of(data, ctx, limits, had, id -> quantities.getOrDefault(id, 0L), account.getPrices());
+		Function<Limits, Optimizer> made = engine::optimizer;
 		List<Style.Type> types = new ArrayList<>();
 		for (Style.Type type : Style.Type.values())
 		{
@@ -455,9 +458,7 @@ public class FightSearch
 				all.subList(Math.min(most, all.size()), all.size()).clear();
 			}
 		}
-		// The kept engine starts afresh: the search's optimizer holds every special attack it scored, too much to keep
-		// for a raid's targets.
-		return new FightPlanner.Searched(new EngineAccess(data, ctx, limits, made), setups, typed, raidPotions);
+		return new FightPlanner.Searched(engine, setups, typed, raidPotions);
 	}
 
 	/** The stat boosts a plan of this account may assume, as its searches do. */

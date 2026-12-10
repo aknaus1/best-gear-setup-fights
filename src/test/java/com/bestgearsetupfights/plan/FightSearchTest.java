@@ -358,6 +358,21 @@ public class FightSearchTest
 		assertTrue(handed.stream().allMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), true)));
 	}
 
+	/** Raid scaling leaves the Baboons alone, but the raid's potions boost against them, so the tick searches them apart. */
+	@Test
+	public void anUnscaledRaidTargetIsSearchedApartWithoutTheRaidsPotions() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Fights.Fight rooms = new Fights.Fight("rooms", "Rooms", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba")),
+			toa.getGroups().get(LayoutTest.room(toa, "Zebak")), toa.getGroups().get(LayoutTest.room(toa, "Baboons"))), "toa", false, false,
+			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
+		plan(job(rooms, FEW).party(1).raidLevel(300).build());
+		assertTrue(plain.toString(), plain.entrySet().stream().anyMatch(e -> e.getKey().toLowerCase(Locale.ROOT).contains("baboon") && !e.getValue()));
+		plain.clear();
+		plan(job(rooms, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(2, false)).build());
+		assertTrue(plain.toString(), plain.entrySet().stream().anyMatch(e -> e.getKey().toLowerCase(Locale.ROOT).contains("baboon") && e.getValue()));
+	}
+
 	/** The most hitpoints a monster whose name starts so was last searched with. */
 	private int health(String name)
 	{
