@@ -11,6 +11,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - A raid's layout rows: the button that leaves a room out is quiet until pointed at.
 - A raid room's two switch limits are captioned *Room max* and *Target max*, which fit side by side.
 - This plugin's own panel: the note about Best Gear Setup is a card with its points ticked and where to find it.
+- The style tabs over a result sit centred in even rows, as in Best Gear Setup.
 - Text fields, drop-downs and tick boxes take Best Gear Setup's rounded, hover-lit style from its controls, styled once.
 - Ticking CoX Challenge Mode while Best Gear Setup shows the plan asks Best Gear Setup to store it, rather than writing
   its settings.
