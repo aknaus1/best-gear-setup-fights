@@ -83,6 +83,8 @@ public class PanelLayoutTest
 				view.setHosted(false);
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
+				assertNotNull("before a plan, a card says what the plan will show", named(view, "unplanned"));
+				assertTrue("the card says there is no plan while none is searched for", texts(view).contains("No plan yet"));
 				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
 				// A raid's layout where it has one, the going-in gear, then a page for each target of the rooms in the raid.
 				Layout layout = fight.getLayout();
@@ -435,6 +437,7 @@ public class PanelLayoutTest
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pagePrev")).doClick();
 			assertEquals("Going in", text(view, "pageTitle"));
+			assertNotNull("a mark for each page sits over the pager", named(view, "pageMarks"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
 			assertNull(named(view, "fightMax"));

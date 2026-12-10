@@ -124,6 +124,8 @@ public class FightSection extends JPanel
 	private transient Account account;
 	/** The job the shown plan was made for, or null. */
 	private transient FightSearch.Job job;
+	/** The title and the text of each card shown in a plan's place. */
+	private final List<JLabel[]> waiting = new ArrayList<>();
 	/** A plan was asked for this fight, so a change to its settings plans it again. */
 	private boolean active;
 	@Getter
@@ -310,8 +312,22 @@ public class FightSection extends JPanel
 		bar.setVisible(progress >= 0);
 		bar.setValue(Math.max(0, progress));
 		statusRow.setVisible(!text.isEmpty());
+		awaited();
 		revalidate();
 		repaint();
+	}
+
+	/** The cards in a plan's place say what the plan will show, or while one is searched for, that it is on its way. */
+	private void awaited()
+	{
+		boolean busy = percent >= 0 && !failed;
+		for (JLabel[] card : waiting)
+		{
+			card[0].setText(busy ? "Planning..." : "No plan yet");
+			card[1].setText("<html><div style='text-align:center;width:118px'>" + (busy ? "The gear, the carried items and the switches"
+				+ " show here as soon as the search is done." : "What to wear, what to carry and when to switch show here once the "
+				+ (fight != null && fight.isRaid() ? "raid" : "fight") + " is planned.") + "</div></html>");
+		}
 	}
 
 	/** Rebuild everything from the saved settings and the plan; new components also carry no theme's colours. */
@@ -321,6 +337,7 @@ public class FightSection extends JPanel
 		content = null;
 		details.clear();
 		detailToggles.clear();
+		waiting.clear();
 		statusText = Sidebar.text(status, ColorScheme.LIGHT_GRAY_COLOR);
 		bar = new JProgressBar(0, 100);
 		bar.setName("fightProgress");
@@ -537,13 +554,63 @@ public class FightSection extends JPanel
 		});
 		JPanel picker = Sidebar.clearPanel(new BorderLayout(4, 2));
 		picker.setBorder(new EmptyBorder(3, 0, 4, 0));
-		picker.add(position, BorderLayout.NORTH);
+		JPanel place = Sidebar.clearPanel(new BorderLayout(0, 3));
+		place.add(position);
+		place.add(new Marks(at), BorderLayout.SOUTH);
+		picker.add(place, BorderLayout.NORTH);
 		picker.add(arrow("pagePrev", Controls.Chevron.LEFT, at > 0 ? pages.get(at - 1) : null), BorderLayout.WEST);
 		picker.add(title);
 		picker.add(arrow("pageNext", Controls.Chevron.RIGHT, at + 1 < pages.size() ? pages.get(at + 1) : null), BorderLayout.EAST);
 		pagerRow.removeAll();
 		pagerRow.add(picker);
 		((CardLayout) content.getLayout()).show(content, "page" + at);
+	}
+
+	/** A mark for each page over the pager, the shown page's in the accent: where it is in the fight. A click turns to a page. */
+	private final class Marks extends JComponent
+	{
+		private final int shown;
+
+		Marks(int shown)
+		{
+			this.shown = shown;
+			setName("pageMarks");
+			setPreferredSize(new Dimension(10, 4));
+			setToolTipText("");
+			Sidebar.hand(this);
+			addMouseListener(new MouseAdapter()
+			{
+				@Override
+				public void mousePressed(MouseEvent e)
+				{
+					Page to = pages.get(page(e.getX()));
+					SwingUtilities.invokeLater(() -> FightSection.this.show(to.group, to.target));
+				}
+			});
+		}
+
+		private int page(int x)
+		{
+			return Math.max(0, Math.min(pages.size() - 1, x * pages.size() / Math.max(1, getWidth())));
+		}
+
+		@Override
+		public String getToolTipText(MouseEvent e)
+		{
+			return pages.get(page(e.getX())).title;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g)
+		{
+			int count = pages.size();
+			for (int i = 0; i < count; i++)
+			{
+				int from = i * getWidth() / count;
+				g.setColor(Theme.color(i == shown ? "accent" : "cardRim"));
+				g.fillRect(from, 0, (i + 1) * getWidth() / count - from - (i + 1 < count ? 2 : 0), getHeight());
+			}
+		}
 	}
 
 	/** The picture of a page's monster for the page picker; none drawn is an empty one in its list, so the names line up. */
@@ -576,6 +643,31 @@ public class FightSection extends JPanel
 	private String levelsLine()
 	{
 		return account != null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : "";
+	}
+
+	/** The card in a plan's place before there is one: what the plan will show. */
+	private JPanel unplanned()
+	{
+		JPanel card = Controls.framed(null, 8, 8, Theme.color("cardRim"));
+		Sidebar.clearColumn(card);
+		card.setName("unplanned");
+		JLabel picture = new JLabel(new ImageIcon(FightsPanel.icon(2, Theme.color("accent"))));
+		JLabel title = new JLabel();
+		title.setFont(FontManager.getRunescapeBoldFont());
+		title.setForeground(Color.WHITE);
+		JLabel text = Sidebar.small("", ColorScheme.LIGHT_GRAY_COLOR);
+		waiting.add(new JLabel[]{title, text});
+		awaited();
+		for (JLabel line : new JLabel[]{picture, title, text})
+		{
+			JPanel row = Sidebar.centred(line);
+			row.setAlignmentX(Component.LEFT_ALIGNMENT);
+			row.setBorder(new EmptyBorder(line == picture ? 0 : 3, 0, 0, 0));
+			card.add(row);
+		}
+		JPanel row = Sidebar.left(card);
+		row.setOpaque(false);
+		return row;
 	}
 
 	/** Two controls side by side, each under its caption. */
@@ -644,11 +736,16 @@ public class FightSection extends JPanel
 				drunk.addAll(rows);
 			}
 		}
+		if (result == null)
+		{
+			into.add(Sidebar.spacer(4));
+			into.add(unplanned());
+			return;
+		}
 		if (against == null || view == null)
 		{
 			SearchMode mode = account == null ? SearchMode.UNLIMITED : account.getMode();
-			into.add(Sidebar.note(result == null ? "The gear to wear and carry shows here once the " + (raid ? "raid" : "fight")
-				+ " is planned." : raid && result.getGroups().isEmpty() ? "Every room is left out: put one in the plan to plan the raid."
+			into.add(Sidebar.note(raid && result.getGroups().isEmpty() ? "Every room is left out: put one in the plan to plan the raid."
 				: "Nothing the plan may use damages its targets." + (mode == SearchMode.UNLIMITED ? ""
 				: " Its Mode (" + mode + ") limits the items: try another" + (mode == SearchMode.INVENTORY_ONLY || account.isShared()
 				? "." : ", or open your bank so its gear counts."))));
@@ -677,7 +774,13 @@ public class FightSection extends JPanel
 		List<Gear> carried = result.getCarried();
 		if (!carried.isEmpty())
 		{
-			into.add(Sidebar.heading("Carried"));
+			JPanel heading = Sidebar.heading("Carried");
+			JLabel used = Sidebar.small(result.getSlots() + " of " + result.getSlotLimit() + " slots", ColorScheme.LIGHT_GRAY_COLOR);
+			used.setName("carriedSlots");
+			used.setToolTipText("Inventory slots the carried gear takes, with room for what it swaps out, of the Switch slots allowed");
+			used.setBorder(new EmptyBorder(8, 4, 2, 0));
+			heading.add(used, BorderLayout.EAST);
+			into.add(heading);
 			JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
 			strip.setName("carried");
 			strip.setBackground(Theme.color("rowFill"));
@@ -1222,9 +1325,10 @@ public class FightSection extends JPanel
 	/** A small button of a Layout row. */
 	private JButton layoutButton(String name, int icon, String tip, UnaryOperator<FightChoices> change)
 	{
-		JButton button = new JButton(new Controls.Chevron(icon, "accent"));
+		// Quiet until pointed at: a row of bright buttons would outweigh the rooms' names.
+		JButton button = new JButton(new Controls.Chevron(icon, null));
 		button.setName(name);
-		Controls.secondary(button);
+		Controls.ghost(button);
 		button.setMargin(new Insets(3, 5, 3, 5));
 		button.setFocusable(false);
 		button.setToolTipText(tip);
@@ -1292,7 +1396,7 @@ public class FightSection extends JPanel
 			Integer own = choices.getGroupMax().get(g);
 			JComboBox<String> roomMax = maxCombo("roomMax" + g, fallback, own);
 			roomMax.addActionListener(e -> choose(c -> c.withGroupMax(g, picked(roomMax)), true));
-			roomRow = Sidebar.captioned("Room max switches", roomMax, "Max switches for " + group.getLabel() + "; Default is the raid's");
+			roomRow = Sidebar.captioned("Room max", roomMax, "Max switches for " + group.getLabel() + "; Default is the raid's");
 			inherited = own != null ? own : fallback;
 		}
 		if (!included)
@@ -1307,6 +1411,10 @@ public class FightSection extends JPanel
 		into.add(Sidebar.spacer(4));
 		if (row == null)
 		{
+			if (result == null)
+			{
+				into.add(unplanned());
+			}
 			return;
 		}
 		Style.Type forced = choices.getStyles().get(index);

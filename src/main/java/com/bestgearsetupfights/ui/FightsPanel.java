@@ -139,15 +139,43 @@ public class FightsPanel extends PluginPanel
 		holder.setAlignmentX(LEFT_ALIGNMENT);
 		content.add(holder);
 
-		JPanel tip = Controls.framed(new BorderLayout(), 2, 3, Theme.color("accent"));
+		JPanel tip = Controls.framed(null, 5, 7, Theme.color("accent"));
+		Sidebar.clearColumn(tip);
 		tip.setName("recommendation");
+		JLabel kicker = Sidebar.small("COMPANION PLUGIN", Theme.color("accent"));
+		Controls.ownColours(kicker);
 		JLabel name = new JLabel("Best Gear Setup");
 		name.setFont(FontManager.getRunescapeBoldFont());
-		name.setForeground(ColorScheme.BRAND_ORANGE);
-		tip.add(name, BorderLayout.NORTH);
-		tip.add(Sidebar.text("With the Best Gear Setup plugin, the fight plan shows under its result for the boss or raid you"
-			+ " search there, and plans with its storage tracking, item locks, gear rules and settings. To get it, search"
-			+ " the Plugin Hub for \"Best Gear Setup\".", ColorScheme.LIGHT_GRAY_COLOR));
+		name.setForeground(Color.WHITE);
+		name.setBorder(new EmptyBorder(3, 0, 0, 0));
+		tip.add(clear(kicker));
+		tip.add(clear(name));
+		tip.add(clear(Sidebar.text("Search a boss or raid there and this plan shows under its result.",
+			ColorScheme.LIGHT_GRAY_COLOR)));
+		for (String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"})
+		{
+			JLabel line = Sidebar.small(point, Color.WHITE);
+			line.setIcon(new Tick());
+			line.setIconTextGap(6);
+			line.setBorder(new EmptyBorder(2, 0, 1, 0));
+			tip.add(clear(line));
+		}
+		JPanel where = new JPanel(new BorderLayout())
+		{
+			@Override
+			protected void paintComponent(Graphics g)
+			{
+				g.setColor(Theme.color("well"));
+				g.fillRect(0, 0, getWidth(), getHeight());
+				g.setColor(Theme.color("accent"));
+				g.fillRect(0, 0, 2, getHeight());
+			}
+		};
+		where.setOpaque(false);
+		where.setBorder(new EmptyBorder(3, 8, 3, 4));
+		where.add(Sidebar.text("Free in RuneLite's Plugin Hub. Search for Best Gear Setup.", Color.WHITE));
+		tip.add(Sidebar.spacer(5));
+		tip.add(clear(where));
 		JPanel tipRow = Sidebar.left(tip);
 		tipRow.setOpaque(false);
 		tipRow.setBorder(new EmptyBorder(10, 0, 0, 0));
@@ -219,14 +247,56 @@ public class FightsPanel extends PluginPanel
 		follow();
 	}
 
+	/** A row of the card that lets the card's fill show through. */
+	private static JPanel clear(Component c)
+	{
+		JPanel row = Sidebar.left(c);
+		row.setOpaque(false);
+		return row;
+	}
+
+	/** A small tick in the theme's accent, before a point of the card. */
+	private static final class Tick implements Icon
+	{
+		@Override
+		public void paintIcon(Component c, Graphics graphics, int x, int y)
+		{
+			Graphics2D g = (Graphics2D) graphics.create();
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g.setColor(Theme.color("accent"));
+			g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.drawPolyline(new int[]{x + 1, x + 4, x + 9}, new int[]{y + 5, y + 8, y + 2}, 3);
+			g.dispose();
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return 10;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return 10;
+		}
+	}
+
 	/** The side-panel button: a plain shield with two crossed blades. */
 	public static BufferedImage icon()
 	{
-		BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		return icon(1, ColorScheme.BRAND_ORANGE);
+	}
+
+	/** The same picture, {@code scale} times the size, its shield in this colour. */
+	static BufferedImage icon(int scale, Color fill)
+	{
+		BufferedImage icon = new BufferedImage(16 * scale, 16 * scale, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = icon.createGraphics();
+		g.scale(scale, scale);
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		Polygon shield = new Polygon(new int[]{2, 13, 13, 7, 2}, new int[]{2, 2, 8, 14, 8}, 5);
-		g.setColor(ColorScheme.BRAND_ORANGE);
+		g.setColor(fill);
 		g.fillPolygon(shield);
 		g.setColor(ColorScheme.DARKER_GRAY_COLOR);
 		g.setStroke(new BasicStroke(1.6f));

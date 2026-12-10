@@ -45,6 +45,7 @@ public class PanelRenderTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			RuneLiteLAF.setup();
+			Theme.use(Theme.valueOf(System.getProperty("bgsf.theme", "CLASSIC")));
 			// This plugin's own panel.
 			Map<String, String> saved = new HashMap<>();
 			saved.put("mode", SearchMode.BUDGET.name());
