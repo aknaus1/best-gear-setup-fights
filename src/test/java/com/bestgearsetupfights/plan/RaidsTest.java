@@ -121,7 +121,7 @@ public class RaidsTest
 		assertEquals("p3 warden", target(toa, "Wardens", "P3").getBar());
 	}
 
-	/** Styles follow the engine's rules for these targets, and Verzik's capped P1 isn't planned. */
+	/** Styles follow the engine's rules for these targets, and Verzik's P1 is planned, with the Dawnbringer it hands out. */
 	@Test
 	public void stylesFollowTheEngine()
 	{
@@ -135,9 +135,12 @@ public class RaidsTest
 		}
 		assertTrue(target(cox, "Mystics", "Mystics").allows(Combat.MELEE));
 		assertFalse(target(cox, "Vespula", "Portal").allows(Combat.MELEE));
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		assertTrue("Zebak can be meleed", target(toa, "Zebak", "Zebak").allows(Combat.MELEE));
+		assertTrue(target(toa, "Zebak", "Enraged").allows(Combat.MELEE));
 		Fights.Group verzik = Fights.get("theatre of blood").getGroups().stream().filter(g -> g.getLabel().equals("Verzik"))
 			.findFirst().get();
-		assertTrue(verzik.getTargets().stream().noneMatch(t -> t.getMonster().contains("phase 1")));
+		assertTrue(verzik.getTargets().stream().anyMatch(t -> t.getMonster().equals("verzik vitur (phase 1)")));
 	}
 
 	private static Fights.Target target(Fights.Fight fight, String group, String label)

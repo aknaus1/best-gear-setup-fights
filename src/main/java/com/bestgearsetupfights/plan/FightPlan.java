@@ -21,7 +21,9 @@ public final class FightPlan
 	private static final int WORN_TRIED = 40;
 	/** Worn setups, the fastest without specials, that specials are planned for. */
 	private static final int SPEC_WORN = 2;
-	static final Set<Slot> HELD = Collections.unmodifiableSet(EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO));
+	/** A plan going in dressed for its first phase is kept while at most this much slower than the fastest. */
+	private static final double DRESSED_SLACK = 1.05;
+	static final Set<Slot> HELD =Collections.unmodifiableSet(EnumSet.of(Slot.WEAPON, Slot.SHIELD, Slot.AMMO));
 
 	private FightPlan()
 	{
@@ -115,8 +117,10 @@ public final class FightPlan
 	 * nothing damages any phase or it was cancelled. From each, greedily carry the switch saving the most seconds per
 	 * inventory slot, and again the most seconds, until none fits or helps. A switch is all of another candidate, its
 	 * weapon, shield and ammunition, or the best few of its items put on the worn setup (see {@link Search#options});
-	 * a phase uses a switch only if it changes at most that phase's Max switches items. A switch every phase uses is
-	 * planned as worn too. Ties keep the faster worn setup, after fewer slots. The fastest of those then carry up to
+	 * a phase uses a switch only if it changes at most that phase's Max switches items. Each plan's first-phase setup is
+	 * planned as worn too, and when a plan goes in dressed for its first phase (see {@link #dressed}) at most
+	 * {@link #DRESSED_SLACK} times the fastest plan's time, only those are kept. Ties keep the faster worn setup,
+	 * after fewer slots. The fastest of those then carry up to
 	 * two spec weapons, each in the slots it needs and only when it saves a second: uses are added where they save the
 	 * most while the energy lasts, walking the phases in their listed order. A spec weapon is used in a phase only if
 	 * its switch from the worn setup changes at most that phase's Max switches items, so none where it is 0 unless the
@@ -167,13 +171,19 @@ public final class FightPlan
 			{
 				Plan plan = search.best(outfit, slots, allowed, 0);
 				plans.add(plan);
-				// A switch every phase uses is better worn: no slots, and the switches planned from it.
-				Outfit all = plan.used.get(0);
-				if (!all.equals(outfit) && plan.used.stream().allMatch(all::equals))
+				// The fight starts in the first phase's setup, so it is tried worn too.
+				Outfit first = plan.used.get(0);
+				if (!first.equals(outfit) && allowed.test(items(first)))
 				{
-					plans.add(search.best(all, slots, allowed, 0));
+					plans.add(search.best(first, slots, allowed, 0));
 				}
 			}
+		}
+		// Going in dressed for the first phase, when a plan is and costs little more time; the fastest of those.
+		double limit = plans.stream().mapToDouble(Plan::getTotal).min().orElse(0) * DRESSED_SLACK;
+		if (plans.stream().anyMatch(plan -> dressed(plan) && plan.getTotal() <= limit))
+		{
+			plans.removeIf(plan -> !dressed(plan) || plan.getTotal() > limit);
 		}
 		plans.sort(Comparator.comparingDouble(Plan::getTotal).thenComparingInt(Plan::getSlots));
 		Plan best = null;
@@ -218,7 +228,7 @@ public final class FightPlan
 					extra.addAll(gear.carried);
 					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.slots - gear.carried.size() + extra.size(),
 						gear.used, specs.seconds(gear.used, uses), uses, specs.energy(gear));
-					if (!uses.isEmpty() && (found == null || faster(found, plan) == plan))
+					if (!uses.isEmpty() && (dressed(plan) || !dressed(plain)) && (found == null || faster(found, plan) == plan))
 					{
 						found = plan;
 						add = weapon;
@@ -242,6 +252,18 @@ public final class FightPlan
 			best.seconds[i] = real(best.seconds[i]) > 0 ? best.seconds[i] : Double.POSITIVE_INFINITY;
 		}
 		return best;
+	}
+
+	/**
+	 * Whether the plan goes in wearing its first phase's setup: every slot the same, except the weapon and ammunition
+	 * when the worn setup holds an offhand that the first phase's (two-handed) weapon takes off, so it isn't carried.
+	 */
+	static boolean dressed(Plan plan)
+	{
+		Outfit first = plan.used.get(0);
+		boolean offhand = plan.worn.get(Slot.SHIELD) != null && first.get(Slot.SHIELD) == null;
+		return Arrays.stream(Slot.values()).allMatch(slot -> Objects.equals(plan.worn.get(slot), first.get(slot))
+			|| offhand && HELD.contains(slot));
 	}
 
 	/** The plan with the lower total, the first on ties unless the other needs fewer slots. */
@@ -711,6 +733,15 @@ public final class FightPlan
 	}
 
 	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
+	/**
+	 * An item the fight hands out, as Verzik's P1 does the Dawnbringer: had without owning or carrying it, and never
+	 * worn going in. The engine allows it only where it is handed out.
+	 */
+	static boolean given(Gear item)
+	{
+		return item != null && item.getName().equalsIgnoreCase("dawnbringer");
+	}
+
 	static List<Gear> items(Outfit outfit)
 	{
 		List<Gear> items = changed(new Outfit(), outfit);

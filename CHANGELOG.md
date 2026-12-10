@@ -5,14 +5,29 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- A target that needs no overhead shows the Prayer icon crossed out in red, and the Going in page
+  shows one for the phases that need none.
+- Zebak can be planned with melee.
+- Best Gear Setup's bank view puts the rune pouch and runes below the carried gear, not in the gaps between it.
+- The Theatre of Blood plans Verzik's P1 again, with the Dawnbringer the room hands out and its special attack. The
+  Dawnbringer is had in every mode and is never worn going in, carried or counted against the switch slots.
+- A raid no longer leaves switch slots unused when fitting it to the slots drops an item whose setup also needed a
+  slot to take an item off: the freed slots are filled again with the dropped items that save the most time.
 - In Best Gear Setup, the page picker shows each boss, phase and room's monster picture, and a raid in the monster
   search has its final boss's.
-- A raid's going-in gear is the first room's, as far as the switch slots allow, so you start dressed for the room
-  you meet first; what the other rooms wear instead is carried. Moving a room to the front changes it.
+- The going-in gear is the first encounter's setup: a boss fight's first phase while that costs at most 5% more
+  time (a later phase with Max switches 0 can make it cost more), or the first target of the room a raid meets first
+  (as far as its switch slots allow; moving a room to the front changes it). Only the weapon may
+  differ, when going in with an offhand the first encounter's two-handed weapon takes off saves carrying it. What
+  the other phases or rooms wear instead is carried.
+- The Going in page shows no offensive prayer or prayer lines. A boss fight's shows each overhead its phases advise,
+  named by phase on hover, and a raid's none. Its potions, marked as prepots, are those of a boss fight's every phase, or of every target in the room a raid meets first (in the Tombs of Amascut, the first path's puzzle and boss), without any the raid hands out inside (smelling salts, overloads). Its carried items have the item options on right-click, as the worn ones do.
 - The plan's first page has **Switch slots** beside Max switches: a boss fight's Switch slots, or a raid's Raid switch slots.
 - The Chambers of Xeric's Layout page has a **Challenge Mode** tick. With Best Gear Setup it sets that plugin's CoX Challenge Mode.
 - A Chambers of Xeric room's page has an **Overloads** tick, and a Tombs of Amascut room's a **Smelling salts**
-  tick: off, that room is planned with the potions you bring instead of the raid's own. Remembered per raid.
+  tick: off, that room is planned with the potions you bring instead of the raid's own. Remembered per raid. The
+  rooms met before the raid hands any out, the Chambers of Xeric's first and the Tombs of Amascut's first two
+  (following the path order), are always planned without them and show no tick.
 - Drop-downs, number boxes, the Budget box and tick boxes have rounded corners and more room around their values.
   Their outline lights under the pointer, the arrows and the tick are in the accent colour, and so are a box's
   caret and selection.

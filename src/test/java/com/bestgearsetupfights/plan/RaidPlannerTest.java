@@ -81,6 +81,14 @@ public class RaidPlannerTest
 		return FightPlan.changed(new Outfit(), outfit);
 	}
 
+	/** The items, but what the fight hands out: those are had without being worn or carried. */
+	private static List<Gear> brought(Outfit outfit)
+	{
+		List<Gear> items = items(outfit);
+		items.removeIf(FightPlan::given);
+		return items;
+	}
+
 	/** The raid's invariants, whatever it planned. */
 	private static void check(FightPlanner.Result raid, int slots, Map<Integer, Integer> groupMax)
 	{
@@ -91,6 +99,7 @@ public class RaidPlannerTest
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
 		assertEquals(slots, raid.getSlotLimit());
 		assertTrue(raid.getCarried().size() <= raid.getSlots());
+		assertTrue("nothing handed out is brought", have.stream().noneMatch(FightPlan::given));
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
 		assertEquals(Packing.CELLS, cells.size());
@@ -105,13 +114,13 @@ public class RaidPlannerTest
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
 			loaded(group.getWorn());
 			Optional.ofNullable(group.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
-			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(items(group.getWorn())));
+			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(brought(group.getWorn())));
 			for (FightPlanner.Row row : group.getRows())
 			{
 				assertTrue(row.getLabel(), Double.isFinite(row.getSeconds()));
 				assertTrue(row.getLabel() + " within its Max switches", row.getSwitchedIn().size() <= row.getMaxSwitches());
 				assertEquals(row.getSwitchedIn(), FightPlan.changed(group.getWorn(), row.getOutfit()));
-				assertTrue(row.getLabel() + " from the raid's items", have.containsAll(items(row.getOutfit())));
+				assertTrue(row.getLabel() + " from the raid's items", have.containsAll(brought(row.getOutfit())));
 				loaded(row.getOutfit());
 				Optional.ofNullable(row.getOutfit().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			}
@@ -120,7 +129,7 @@ public class RaidPlannerTest
 				row.getMaxSwitches(), 0));
 			for (FightPlanner.SpecUse spec : group.getSpecs())
 			{
-				assertTrue(spec.getSpecial(), have.containsAll(items(spec.getHeld())));
+				assertTrue(spec.getSpecial(), have.containsAll(brought(spec.getHeld())));
 			}
 		}
 		assertTrue("one spellbook: " + books, books.size() <= 1);
@@ -146,6 +155,28 @@ public class RaidPlannerTest
 		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
 	}
 
+	/**
+	 * Verzik's P1 is fought with the Dawnbringer the room hands out, and its special: never worn going in, carried or
+	 * held anywhere else.
+	 */
+	@Test
+	public void verzikHandsOutTheDawnbringer() throws Exception
+	{
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).party(4));
+		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
+		for (FightPlanner.Result group : raid.getGroups())
+		{
+			for (FightPlanner.Row row : group.getRows())
+			{
+				boolean p1 = group.getGroup().getLabel().equals("Verzik") && row.getLabel().equals("P1");
+				assertEquals(row.getLabel(), p1, FightPlan.given(row.getOutfit().getWeapon()));
+			}
+		}
+		FightPlanner.Result verzik = raid.getGroups().get(raid.getGroups().size() - 1);
+		assertTrue(verzik.getSpecs().stream().anyMatch(spec -> spec.getRow() == 0 && spec.getSpecial().equals("Dawnbringer")));
+	}
+
 	@Test
 	public void fewSlotsAndGroupLimitsAreKept() throws Exception
 	{
@@ -157,6 +188,26 @@ public class RaidPlannerTest
 		max.put(5, 0);
 		check(raid, 2, max);
 		raid.getGroups().get(5).getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
+	}
+
+	/**
+	 * A drop that frees more slots than were over, taking with it the setup that needed room to take an item off,
+	 * leaves room that a dropped item fills again: with these owned items the Chambers of Xeric carries one item per
+	 * switch slot.
+	 */
+	@Test
+	public void aRaidCarriesWhatItsSlotsAllow() throws Exception
+	{
+		int[] owned = {1273, 12954, 13652, 20997, 21295, 22324, 22978, 22981, 24417, 24419, 24420, 24421, 24423, 26235, 26243,
+			26245, 27235, 27238, 27241, 27253, 27374, 28307, 28310, 28313, 28316, 29796, 29801, 31097, 31106, 31113, 33595,
+			33639, 34681, 34696, 34725};
+		Map<Integer, Long> held = new HashMap<>();
+		Arrays.stream(owned).forEach(id -> held.put(id, 1L));
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(Fights.get("chambers of xeric")).party(1).raidLevel(300)
+			.switchSlots(14).account(Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held)).build()));
+		check(raid, 14, Collections.emptyMap());
+		assertEquals(14, raid.getSlots());
+		assertEquals(14, raid.getCarried().size());
 	}
 
 	@Test
@@ -201,19 +252,19 @@ public class RaidPlannerTest
 		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
 	}
 
-	/** The raid starts dressed for the room met first: the first one planned, in the order the rooms are met. */
+	/** The raid starts dressed for the first target met: the first room planned, in the order the rooms are met. */
 	@Test
 	public void theFirstRoomsGearIsWornGoingIn() throws Exception
 	{
 		FightPlanner.Request cached = requestFromCache();
 		FightPlanner.Result raid = FightPlanner.plan(cached, () -> false);
 		check(raid, FightPlanner.DEFAULT_SWITCH_SLOTS, Collections.emptyMap());
-		assertEquals(items(raid.getGroups().get(0).getWorn()), items(raid.getWorn()));
+		assertEquals(items(raid.getGroups().get(0).getRows().get(0).getOutfit()), items(raid.getWorn()));
 
 		FightPlanner.Result later = FightPlanner.plan(FightPlanner.Request.builder().fight(TOB).targets(cached.getTargets())
 			.limits(cached.getLimits()).excluded(Collections.singleton(0)).order(Arrays.asList(4, 1)).build(), () -> false);
 		assertEquals("Xarpus", later.getGroups().get(3).getGroup().getLabel());
-		assertEquals(items(later.getGroups().get(3).getWorn()), items(later.getWorn()));
+		assertEquals(items(later.getGroups().get(3).getRows().get(0).getOutfit()), items(later.getWorn()));
 		assertEquals("the same raid, dressed otherwise", FightPlanner.plan(FightPlanner.Request.builder().fight(TOB)
 			.targets(cached.getTargets()).limits(cached.getLimits()).excluded(Collections.singleton(0)).build(), () -> false)
 			.getTotalSeconds(), later.getTotalSeconds(), 1e-6);

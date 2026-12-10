@@ -74,6 +74,27 @@ public class FightChoices
 		return new FightChoices(boss, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out), plain, order);
 	}
 
+	/**
+	 * Whether a group is planned with the potions the raid hands out: never in the rooms met before the raid hands any
+	 * out (see {@link #handsOut}), else unless set otherwise.
+	 */
+	public boolean raidPotions(Fights.Fight fight, int group)
+	{
+		return handsOut(fight, group) && !plain.contains(group);
+	}
+
+	/**
+	 * Whether the raid has handed out its potions by this group: not in the Chambers of Xeric's first room met nor the
+	 * Tombs of Amascut's first two, which come before any overloads or smelling salts.
+	 */
+	public boolean handsOut(Fights.Fight fight, int group)
+	{
+		int before = "cox".equals(fight.getRaid()) ? 1 : "toa".equals(fight.getRaid()) ? 2 : 0;
+		List<Integer> met = new ArrayList<>(order(fight));
+		met.removeAll(fight.getLayout().excluded(excluded));
+		return met.indexOf(group) < 0 || met.indexOf(group) >= before;
+	}
+
 	/** Whether a group is planned with the potions the raid hands out, as it is unless set otherwise. */
 	public FightChoices withRaidPotions(int group, boolean potions)
 	{
