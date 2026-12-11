@@ -182,7 +182,9 @@ public final class FightPlan
 			}
 		}
 		// Going in dressed for the first phase, when a plan is and costs little more time; the fastest of those.
-		double limit = plans.stream().mapToDouble(Plan::getTotal).min().orElse(0) * DRESSED_SLACK;
+		// The slack is on the time of the phases something damages, not on a dead phase's placeholder.
+		double limit = plans.stream().min(Comparator.comparingDouble(Plan::getTotal)).map(plan -> plan.getTotal()
+			+ Arrays.stream(plan.seconds).map(FightPlan::real).sum() * (DRESSED_SLACK - 1)).orElse(0.0);
 		if (plans.stream().anyMatch(plan -> dressed(plan) && plan.getTotal() <= limit))
 		{
 			plans.removeIf(plan -> !dressed(plan) || plan.getTotal() > limit);
