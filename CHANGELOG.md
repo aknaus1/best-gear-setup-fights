@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- A phase nothing can damage no longer lets a much slower plan dressed for the first phase win.
+- Turned on while logged in, the panel opens on the account's saved layout and limits rather than the defaults.
 - Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.
 - The pager has a mark for each page above it, the shown page's lit; a click on a mark turns to its page.
 - *Carried* shows how many of the Switch slots the carried gear takes.

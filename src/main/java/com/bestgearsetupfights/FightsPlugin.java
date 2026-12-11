@@ -116,6 +116,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		int life = lifecycle.incrementAndGet();
 		OwnershipRules.init(gson);
 		search = new FightSearch(gson);
+		// Before the panels: they draw the account's saved choices as they are built.
+		profile = configManager.getRSProfileKey();
 		section = new FightSection(config, itemManager, spriteManager, this);
 		hostedSettings = new FightSettings(config, this, false);
 		panel = new FightsPanel(config, section, this);
@@ -129,7 +131,6 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			this::onHosted, this::onUnhosted, this::onAccount,
 			this::onSelected, ownedItems::relevant);
 		eventBus.register(bridge);
-		profile = configManager.getRSProfileKey();
 		FightSearch loading = search;
 		loading.submit(() ->
 		{

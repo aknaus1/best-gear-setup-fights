@@ -430,6 +430,21 @@ public class FightPlanTest
 		assertFalse(Fights.get("zulrah").isPartySized());
 	}
 
+	/** A phase nothing damages doesn't stretch the time a plan dressed for the first phase may cost. */
+	@Test
+	public void aDeadPhaseDoesntLetAMuchSlowerDressedPlanWin()
+	{
+		Gear first = gear(Slot.WEAPON, 10, 0, 0);
+		Gear second = gear(Slot.WEAPON, 1, 10, 0);
+		Gear weak = gear(Slot.WEAPON, 1, 1, 0);
+		// The first phase's weapon can't be worn going in, so no plan dressed for that phase comes of it.
+		FightPlan.Plan plan = plan(1, NO_LOCKS, items -> items.contains(second) || items.contains(weak),
+			new double[]{100, 1000, 10}, outfit(second), outfit(weak), outfit(first));
+
+		assertEquals(outfit(second), plan.getWorn());
+		assertEquals(10 + 100, plan.getTotal(), 1e-9);
+	}
+
 	/** Wearing either kit and switching to the other ties, and the fight starts in the first phase's. */
 	@Test
 	public void goesInDressedForTheFirstPhase()
