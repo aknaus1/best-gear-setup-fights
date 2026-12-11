@@ -5,6 +5,13 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.
+- The pager has a mark for each page above it, the shown page's lit; a click on a mark turns to its page.
+- *Carried* shows how many of the Switch slots the carried gear takes.
+- A raid's layout rows: the button that leaves a room out is quiet until pointed at.
+- A raid room's two switch limits are captioned *Room max* and *Target max*, which fit side by side.
+- This plugin's own panel: the note about Best Gear Setup is a card with its points ticked and where to find it.
+- The style tabs over a result sit centred in even rows, as in Best Gear Setup.
 - Text fields, drop-downs and tick boxes take Best Gear Setup's rounded, hover-lit style from its controls, styled once.
 - Ticking CoX Challenge Mode while Best Gear Setup shows the plan asks Best Gear Setup to store it, rather than writing
   its settings.
