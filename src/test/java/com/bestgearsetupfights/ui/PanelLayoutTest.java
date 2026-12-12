@@ -147,6 +147,80 @@ public class PanelLayoutTest
 		throw new AssertionError(label);
 	}
 
+	@Test
+	public void replanningKeepsLayoutRowsInPlace() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setHosted(true);
+			for (String raid : Arrays.asList("chambers of xeric", "tombs of amascut", "the fractured archive"))
+			{
+				view.setFight(Fights.get(raid), -1);
+				int y = rowsTop(view);
+				view.plan();
+				assertEquals(raid, y, rowsTop(view));
+				view.render();
+				assertEquals(raid, 1, ((Container) named(view, "pageContent")).getComponentCount());
+				view.showSearching(1, 3);
+				view.showProgress(0.75);
+				assertEquals(raid, y, rowsTop(view));
+				JProgressBar bar = (JProgressBar) named(view, "fightProgress");
+				assertTrue(bar.isVisible() && bar.getWidth() > 0);
+				assertEquals(75, bar.getValue());
+				view.showPlanning();
+				assertEquals(raid, y, rowsTop(view));
+				((AbstractButton) named(view, "pageNext")).doClick(0);
+				assertNotNull(named(view, "fightMax"));
+				assertFalse(named(view, "fightStatus").isVisible());
+				Panels.layOut(view, HOSTED_WIDTH);
+				assertTrue(named(view, "fightProgress").isVisible());
+			}
+		});
+	}
+
+	private static int rowsTop(FightSection view)
+	{
+		// Let wrapped text settle at the hosted width before measuring the room positions.
+		Panels.layOut(view, HOSTED_WIDTH);
+		Panels.layOut(view, HOSTED_WIDTH);
+		return SwingUtilities.convertPoint(named(view, "layoutRows"), 0, 0, view).y;
+	}
+
+	@Test
+	public void aScoutIsBuiltInClickOrder() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		FightSection[] view = new FightSection[1];
+		Fights.Fight cox = Fights.get("chambers of xeric");
+		int olm = cox.getGroups().size() - 1;
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(saved, data);
+			view[0].setFight(cox, -1);
+			((AbstractButton) named(view[0], "layoutClear")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertFalse(named(view[0], "layoutClear").isEnabled());
+			assertEquals(olm, view[0].choices().getExcluded().size());
+			assertNotNull(named(view[0], "layoutRow" + olm));
+		});
+		for (int room : new int[]{7, 2, 0, 2})
+		{
+			SwingUtilities.invokeAndWait(() -> ((AbstractButton) named(view[0], "roomPick" + room)).doClick());
+		}
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightChoices choices = FightChoices.parse(saved.get("choices")).get(cox.getKey());
+			List<Integer> route = new ArrayList<>(choices.order(cox));
+			route.removeAll(choices.getExcluded());
+			assertEquals(Arrays.asList(7, 0, olm), route);
+			assertEquals("2. Tekton", ((AbstractButton) named(view[0], "roomPick0")).getText());
+			assertNull(named(view[0], "layoutRow2"));
+		});
+	}
+
 	/** The Chambers of Xeric's Layout page leaves rooms out, puts them back last before the Great Olm and moves them. */
 	@Test
 	public void aRaidsRoomsLeaveReturnAndMove() throws Exception
@@ -162,8 +236,11 @@ public class PanelLayoutTest
 			view[0].setFight(cox, -1);
 			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
 			assertEquals(cox.getGroups().size(), count(view[0], "layoutRow") - 1);
-			assertNull(named(view[0], "addRoom"));
-			assertNull(named(view[0], "layoutReset"));
+			assertNull(named(view[0], "roomPick" + olm));
+			assertFalse(named(view[0], "layoutReset").isEnabled());
+			Container tools = named(view[0], "layoutClear").getParent();
+			assertSame(tools, named(view[0], "layoutReset").getParent());
+			assertNotSame(tools, named(view[0], "roomPick0").getParent());
 			// The Great Olm stays where it is; the other rooms are dragged.
 			assertEquals(0, named(view[0], "layoutRow" + olm).getMouseMotionListeners().length);
 			assertNull(named(view[0], "remove" + olm));
@@ -179,9 +256,9 @@ public class PanelLayoutTest
 			// The room's pages went with it.
 			int pages = 2 + cox.getGroups().stream().skip(1).mapToInt(g -> g.getTargets().size()).sum();
 			assertEquals("1 of " + pages, text(view[0], "pagePosition"));
-			JComboBox<?> add = (JComboBox<?>) named(view[0], "addRoom");
-			assertEquals(Arrays.asList("Add a room", tekton), Arrays.asList(add.getItemAt(0), add.getItemAt(1)));
-			add.setSelectedIndex(1);
+			AbstractButton add = (AbstractButton) named(view[0], "roomPick0");
+			assertEquals("+ " + tekton, add.getText());
+			add.doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
@@ -205,12 +282,12 @@ public class PanelLayoutTest
 			assertTrue(text(view[0], "pageTitle").startsWith(cox.getGroups().get(1).getLabel()));
 			((AbstractButton) named(view[0], "pagePrev")).doClick();
 			((AbstractButton) named(view[0], "pagePrev")).doClick();
-			click(named(view[0], "layoutReset"));
+			((AbstractButton) named(view[0], "layoutReset")).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertEquals(FightChoices.NONE, view[0].choices());
-			assertNull(named(view[0], "layoutReset"));
+			assertFalse(named(view[0], "layoutReset").isEnabled());
 		});
 	}
 
@@ -383,7 +460,7 @@ public class PanelLayoutTest
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals(0, named(view[0], "layoutRow0").getMouseMotionListeners().length);
 			assertNull(find(view[0], "remove"));
-			assertNull(named(view[0], "addRoom"));
+			assertNull(named(view[0], "layoutClear"));
 			JComboBox<?> pick = (JComboBox<?>) named(view[0], "pick" + moia);
 			assertEquals("Moia", pick.getSelectedItem());
 			assertNotNull(((JLabel) pick.getParent().getComponent(0)).getIcon());
@@ -854,24 +931,28 @@ public class PanelLayoutTest
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("kalphite queen"), -1);
 			assertFalse(named(view, "fightStatus").isVisible());
+			Panels.layOut(view, HOSTED_WIDTH);
+			int y = SwingUtilities.convertPoint(named(view, "pageTitle"), 0, 0, view).y;
 			view.showLoading();
 			assertTrue(texts(view).contains("Loading game data..."));
 			assertFalse(named(view, "fightProgress").isVisible());
 			view.showSearching(2, 3);
 			view.showProgress(0.5);
-			assertTrue(texts(view).contains("Search 2 of 3"));
+			Panels.layOut(view, HOSTED_WIDTH);
+			assertEquals(y, SwingUtilities.convertPoint(named(view, "pageTitle"), 0, 0, view).y);
+			assertEquals("Search 2 of 3", ((JProgressBar) named(view, "fightProgress")).getToolTipText());
 			assertEquals(50, ((JProgressBar) named(view, "fightProgress")).getValue());
 			view.showPlanning();
-			assertTrue(texts(view).contains("Planning from the searches..."));
+			assertTrue("Planning from the searches...".equals(((JProgressBar) named(view, "fightProgress")).getToolTipText()));
 			view.showSearching(1, 3);
 			view.forget();
 			assertFalse(named(view, "fightStatus").isVisible());
 			view.showProgress(0.25);
-			assertTrue("a later plan's progress, not the cancelled search", texts(view).contains("Searching the targets"));
+			assertTrue("a later plan's progress, not the cancelled search", "Searching the targets".equals(((JProgressBar) named(view, "fightProgress")).getToolTipText()));
 			assertEquals(25, ((JProgressBar) named(view, "fightProgress")).getValue());
 			// A redraw keeps the status.
 			view.render();
-			assertTrue(texts(view).contains("Searching the targets"));
+			assertTrue("Searching the targets".equals(((JProgressBar) named(view, "fightProgress")).getToolTipText()));
 		});
 	}
 
@@ -1049,6 +1130,34 @@ public class PanelLayoutTest
 				Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()), Panels.job(Account.builder().build()));
 			assertTrue(said(view, "Every room is left out"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+		});
+	}
+
+	@Test
+	public void emptyInventoryShowsOneHintInsteadOfRoomWarnings() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setHosted(true);
+			Fights.Fight raid = Fights.get("chambers of xeric");
+			view.setFight(raid, -1);
+			List<String> notes = List.of("Room A: Target: nothing allowed damages it.",
+				"Room B: Target: no Magic setup was found, so it is planned on Auto.");
+			FightPlanner.Result room = new FightPlanner.Result(raid, raid.getGroups().get(0), null, List.of(),
+				0, 8, List.of(), List.of(), 0, notes, List.of());
+			FightPlanner.Result empty = new FightPlanner.Result(raid, null, null, List.of(), 0, 8,
+				List.of(), List.of(), 0, notes, List.of(room));
+			Account carried = Account.builder().mode(SearchMode.INVENTORY_ONLY).build();
+			view.showResult(empty, Panels.job(carried));
+			assertTrue(said(view, "Equip or carry gear"));
+			assertFalse(said(view, "Room A:"));
+			assertFalse(said(view, "Room B:"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertFalse(said(view, "Nothing the plan may use"));
+			view.showResult(empty, Panels.job(Account.builder().build()));
+			assertTrue(said(view, "Room A:"));
+			assertTrue(said(view, "Room B:"));
 		});
 	}
 
