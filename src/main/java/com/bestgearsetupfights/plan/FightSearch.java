@@ -75,12 +75,12 @@ public class FightSearch
 		{
 		}
 
-		/** The searches are done and the plan is being made from them. */
-		default void planning()
+		/** The layout now being planned, from 1, and the fraction of searches and layouts completed. */
+		default void planning(int layout, int layouts, double fraction)
 		{
 		}
 
-		void done(FightPlanner.Result result);
+		void done(FightPlanner.Result result, FightChoices layout);
 
 		/** An {@link Error} too, e.g. out of memory. */
 		void failed(Throwable e);
@@ -191,7 +191,9 @@ public class FightSearch
 				&& Thrall.forLevel(account.getLevels().getMagic()) != null;
 			Limits arceuus = summon ? normal.toBuilder().spellbooks(Set.of("arceuus")).build() : null;
 			boolean onTask = job.fight.isTask() || job.onTask;
-			List<FightChoices> layouts = List.of(job.choices.in(job.fight));
+			FightChoices baseChoices = job.choices.in(job.fight);
+			List<FightChoices> layouts = baseChoices.automatic(job.fight)
+				? job.fight.getLayout().alternatives(job.fight, baseChoices) : List.of(baseChoices);
 			int firstThrall = summon && normal.getSpellbooks().size() == 1 ? 0 : layouts.size();
 			if (summon && firstThrall > 0)
 			{
@@ -264,6 +266,7 @@ public class FightSearch
 			}
 			Account plain = account.isThrall() ? account.toBuilder().thrall(false).build() : account;
 			List<List<Object>> pending = new ArrayList<>(todo.keySet());
+			int steps = pending.size() + layouts.size();
 			for (int n = 0; n < pending.size() && !cancelled.getAsBoolean(); n++)
 			{
 				List<Object> key = pending.get(n);
@@ -276,7 +279,7 @@ public class FightSearch
 					{
 						if (!cancelled.getAsBoolean())
 						{
-							listener.progress((step + f) / pending.size());
+							listener.progress((step + f) / steps);
 						}
 					});
 				if (cancelled.getAsBoolean())
@@ -296,7 +299,7 @@ public class FightSearch
 			Map<FightChoices, FightPlanner.Result> plans = new LinkedHashMap<>();
 			for (int n = 0; n < layouts.size() && !cancelled.getAsBoolean(); n++)
 			{
-				listener.planning();
+				listener.planning(n + 1, layouts.size(), (pending.size() + n) / (double) steps);
 				FightChoices choices = layouts.get(n);
 				List<FightPlanner.Searched> searched = new ArrayList<>();
 				for (int i = n * count; i < (n + 1) * count; i++)
@@ -312,8 +315,7 @@ public class FightSearch
 				FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(job.fight).targets(searched)
 					.limits(n >= firstThrall ? arceuus : normal).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 					.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles())
-					.noMelee(choices.getNoMelee())
-					.groupMaxSwitches(choices.getGroupMax()).excluded(choices.getExcluded()).order(choices.order(job.fight)).build(), cancelled);
+					.noMelee(choices.getNoMelee()).groupMaxSwitches(choices.getGroupMax()).excluded(choices.getExcluded()).order(choices.order(job.fight)).build(), cancelled);
 				if (result != null)
 				{
 					plans.merge(choices, result, BinaryOperator.minBy(BY_STYLE));
@@ -322,7 +324,7 @@ public class FightSearch
 			if (!cancelled.getAsBoolean())
 			{
 				plans.entrySet().stream().min(Map.Entry.comparingByValue(BY_TIME))
-					.ifPresent(best -> listener.done(best.getValue()));
+					.ifPresent(best -> listener.done(best.getValue(), best.getKey().in(job.fight)));
 			}
 		}
 		catch (Throwable e)

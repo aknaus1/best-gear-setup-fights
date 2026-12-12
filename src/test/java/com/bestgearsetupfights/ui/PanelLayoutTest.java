@@ -65,6 +65,26 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void requireSaltsCanMoveAnOpeningPathInAuto() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			view.show(0, 0);
+			assertNull(named(view, "raidPotions0"));
+			JCheckBox box = (JCheckBox) named(view, "requireSalts0");
+			assertFalse(box.isSelected());
+			box.doClick();
+			assertEquals(Set.of(0), view.choices().getRequiredSalts());
+			box.doClick();
+			assertTrue(view.choices().getRequiredSalts().isEmpty());
+			view.show(5, 0);
+			assertNull(named(view, "requireSalts5"));
+		});
+	}
+
+	@Test
 	public void goingInShowsLaterSpellsOnce() throws Exception
 	{
 		FightPlanner.Row later = queen.getRows().get(1);
@@ -327,7 +347,9 @@ public class PanelLayoutTest
 				JProgressBar bar = (JProgressBar) named(view, "fightProgress");
 				assertTrue(bar.isVisible() && bar.getWidth() > 0);
 				assertEquals(75, bar.getValue());
-				view.showPlanning();
+				view.showPlanning(23, 24, 0.95);
+				assertEquals("Layout 23/24", bar.getString());
+				assertEquals(95, bar.getValue());
 				assertEquals(raid, y, rowsTop(view));
 				((AbstractButton) named(view, "pageNext")).doClick(0);
 				assertNotNull(named(view, "fightMax"));
@@ -340,7 +362,7 @@ public class PanelLayoutTest
 
 	private static int rowsTop(FightSection view)
 	{
-		// Let wrapped text settle at the hosted width before measuring the room positions.
+		// Let wrapping text settle at the hosted width before measuring.
 		Panels.layOut(view, HOSTED_WIDTH);
 		Panels.layOut(view, HOSTED_WIDTH);
 		return SwingUtilities.convertPoint(named(view, "layoutRows"), 0, 0, view).y;
@@ -569,6 +591,25 @@ public class PanelLayoutTest
 		});
 	}
 
+	@Test
+	public void autoShowsTheWinningOrderWithoutSavingItUntilPinned() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		FightChoices winner = FightChoices.NONE.withOrder(List.of(room(toa, "Zebak"))).in(toa);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(toa, -1);
+			view.showResult(new FightPlanner.Result(toa, null, null, List.of(), 0, 8, List.of(), List.of(), 0,
+				List.of(), List.of()), Panels.job(Account.builder().build()), winner);
+			assertTrue(text(view, "layoutName4").startsWith("Zebak (level 0)"));
+			assertTrue(view.choices().automatic(toa));
+			((JCheckBox) named(view, "autoLayout")).doClick();
+			assertEquals(winner.withManual(true), view.choices());
+		});
+	}
+
 	/** The Tombs of Amascut's paths move with their level shown, and The Fractured Archive's bosses are picked of each pair. */
 	@Test
 	public void pathsAreOrderedAndBossesPicked() throws Exception
@@ -586,6 +627,7 @@ public class PanelLayoutTest
 			view[0].setFight(toa, -1);
 			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
 			// Four paths and the Wardens; the puzzle moves with its boss, and nothing leaves.
+			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
 			assertEquals("Zebak (level 5)", text(view[0], "layoutName4"));
@@ -607,6 +649,7 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
+			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
 			assertEquals("Baboons \u00b7 Ba-Ba (level 5)", text(view[0], "layoutName0"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
@@ -616,6 +659,7 @@ public class PanelLayoutTest
 
 			view[0].setFight(tfa, -1);
 			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals(0, named(view[0], "layoutRow0").getMouseMotionListeners().length);
 			assertNull(find(view[0], "remove"));
@@ -630,6 +674,7 @@ public class PanelLayoutTest
 		{
 			assertFalse(view[0].choices().getExcluded().contains(dreadnoth));
 			assertTrue(view[0].choices().getExcluded().contains(moia));
+			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Dreadnoth", text(view[0], "pick" + moia));
 			assertEquals(3, view[0].choices().getExcluded().size());
 			assertEquals("Layout", text(view[0], "pageTitle"));
@@ -1101,7 +1146,8 @@ public class PanelLayoutTest
 			assertEquals(y, SwingUtilities.convertPoint(named(view, "pageTitle"), 0, 0, view).y);
 			assertEquals("Search 2 of 3", ((JProgressBar) named(view, "fightProgress")).getToolTipText());
 			assertEquals(50, ((JProgressBar) named(view, "fightProgress")).getValue());
-			view.showPlanning();
+			view.showPlanning(1, 1, 0.75);
+			assertEquals(75, ((JProgressBar) named(view, "fightProgress")).getValue());
 			assertTrue("Planning from the searches...".equals(((JProgressBar) named(view, "fightProgress")).getToolTipText()));
 			view.showSearching(1, 3);
 			view.forget();

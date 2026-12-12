@@ -134,6 +134,71 @@ public class Layout
 		return Collections.unmodifiableSet(out);
 	}
 
+	/** One stable key per path that still has a room in the plan. */
+	List<Integer> includedPaths(List<Integer> order, Set<Integer> excluded)
+	{
+		List<Integer> paths = new ArrayList<>();
+		for (List<Integer> path : units(order))
+		{
+			if (!excluded.containsAll(path))
+			{
+				paths.add(path.get(0));
+			}
+		}
+		return paths;
+	}
+
+	/** All path permutations or combinations of boss picks, catalog first for ties. */
+	List<FightChoices> alternatives(Fights.Fight fight, FightChoices base)
+	{
+		List<FightChoices> options = new ArrayList<>();
+		if (ordered)
+		{
+			permute(units(base.order(fight)), new ArrayList<>(), base, options);
+			if (!base.getRequiredSalts().isEmpty())
+			{
+				options.removeIf(route -> base.getRequiredSalts().stream().anyMatch(g -> !route.handsOut(fight, g)));
+			}
+			return options;
+		}
+		options.add(base);
+		for (List<Integer> pair : picks)
+		{
+			List<FightChoices> next = new ArrayList<>();
+			for (FightChoices option : options)
+			{
+				for (int chosen : pair)
+				{
+					FightChoices picked = option;
+					for (int room : pair)
+					{
+						picked = picked.withIncluded(room, room == chosen);
+					}
+					next.add(picked);
+				}
+			}
+			options = next;
+		}
+		return options;
+	}
+
+	private void permute(List<List<Integer>> paths, List<Integer> prefix, FightChoices base, List<FightChoices> options)
+	{
+		if (paths.isEmpty())
+		{
+			options.add(base.withOrder(prefix));
+			return;
+		}
+		for (List<Integer> path : paths)
+		{
+			List<List<Integer>> rest = new ArrayList<>(paths);
+			rest.remove(path);
+			List<Integer> next = new ArrayList<>(prefix);
+			next.addAll(path);
+			permute(rest, next, base, options);
+		}
+	}
+
 	/** A raid's layout from raids.json, its rooms named by their groups' labels. */
 	static Layout parse(String raid, JsonObject json, List<Fights.Group> groups)
 	{

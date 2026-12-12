@@ -96,19 +96,30 @@ public class FightSearchTest
 		return done.get(60, TimeUnit.SECONDS);
 	}
 
-	private static FightSearch.Listener listener(CompletableFuture<FightPlanner.Result> done)
+	private FightChoices selected;
+	private int lastLayout;
+
+	private FightSearch.Listener listener(CompletableFuture<FightPlanner.Result> done)
 	{
 		return new FightSearch.Listener()
 		{
 			@Override
 			public void progress(double fraction)
 			{
-				assertTrue(fraction >= 0 && fraction <= 1);
+				assertTrue(fraction >= 0 && fraction < 1);
 			}
 
 			@Override
-			public void done(FightPlanner.Result result)
+			public void planning(int layout, int layouts, double fraction)
 			{
+				assertTrue(fraction >= 0 && fraction < 1);
+				lastLayout = layout;
+			}
+
+			@Override
+			public void done(FightPlanner.Result result, FightChoices resolved)
+			{
+				selected = resolved;
 				done.complete(result);
 			}
 
@@ -352,10 +363,53 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void warningForAnUnavailableStyleDoesNotMakeAutoTakeASlowerRoute() throws Exception
+	{
+		Fights.Fight raid = Fights.get("the fractured archive");
+		int bork = LayoutTest.room(raid, "Bork and the Smorks");
+		int smorks = raid.getGroups().subList(0, bork).stream().mapToInt(g -> g.getTargets().size()).sum();
+		FightChoices pick = FightChoices.NONE.withStyle(smorks, Style.Type.ATLATL);
+		FightPlanner.Result reference = plan(job(raid, FEW).build());
+		assertFalse(selected.getExcluded().contains(bork));
+		FightPlanner.Result auto = plan(job(raid, FEW).choices(pick).build());
+		assertFalse(auto.getNotes().isEmpty());
+		assertEquals(reference.getTotalSeconds(), auto.getTotalSeconds(), 1e-8);
+	}
+
+	@Test
+	public void autoMatchesTheFastestManualRaidAndReusesSearches() throws Exception
+	{
+		for (String name : List.of("tombs of amascut", "the fractured archive"))
+		{
+			Fights.Fight raid = Fights.get(name);
+			FightChoices base = FightChoices.NONE.in(raid);
+			FightPlanner.Result auto = plan(job(raid, FEW).build());
+			FightChoices winner = selected;
+			int calls = searches.get();
+			List<FightChoices> routes = raid.getLayout().alternatives(raid, base);
+			assertEquals(routes.size(), lastLayout);
+			assertEquals(name, "toa".equals(raid.getRaid()) ? 24 : 8, new HashSet<>(routes).size());
+			boolean matched = false;
+			for (FightChoices route : routes)
+			{
+				FightPlanner.Result manual = plan(job(raid, FEW).choices(route.withManual(true)).build());
+				assertTrue(name, FightSearch.BY_TIME.compare(auto, manual) <= 0);
+				if (route.in(raid).equals(winner))
+				{
+					matched = true;
+					assertEquals(name, manual.getTotalSeconds(), auto.getTotalSeconds(), 1e-6);
+				}
+			}
+			assertTrue(name, matched);
+			assertEquals(name, calls, searches.get());
+		}
+	}
+
+	@Test
 	public void movingAnExcludedPathDoesNotRescaleTheOtherPaths() throws Exception
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
-		FightChoices skipped = FightChoices.NONE
+		FightChoices skipped = FightChoices.NONE.withManual(true)
 			.withIncluded(LayoutTest.room(toa, "Baboons"), false).withIncluded(LayoutTest.room(toa, "Ba-Ba"), false);
 		FightPlanner.Result first = plan(job(toa, FEW).choices(skipped).build());
 		int calls = searches.get();
@@ -375,9 +429,9 @@ public class FightSearchTest
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
 		assertEquals(Arrays.asList(2, 6, 6, 3), Arrays.asList(FightSearch.pathLevel(2, 0), FightSearch.pathLevel(5, 1),
 			FightSearch.pathLevel(4, 3), FightSearch.pathLevel(-1, 3)));
-		FightChoices reversed = FightChoices.NONE.withOrder(Arrays.asList(1, 0));
+		FightChoices reversed = FightChoices.NONE.withOrder(Arrays.asList(1, 0)).withManual(true);
 
-		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).build());
+		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).pathLevel(1).build());
 		int zebakFirst = health("zebak");
 		int baBaSecond = health("ba-ba");
 		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).choices(reversed).build());
@@ -385,7 +439,7 @@ public class FightSearchTest
 		assertTrue(zebakSecond + " after " + zebakFirst, zebakSecond > zebakFirst);
 		assertTrue(health("ba-ba") + " before " + baBaSecond, health("ba-ba") < baBaSecond);
 		// The second path at level 1 is the first at level 2.
-		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(2).build());
+		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).pathLevel(2).build());
 		assertEquals(zebakSecond, health("zebak"));
 	}
 
@@ -400,10 +454,10 @@ public class FightSearchTest
 		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba")),
 			toa.getGroups().get(LayoutTest.room(toa, "Baboons")), toa.getGroups().get(LayoutTest.room(toa, "Zebak"))), "toa", false, false,
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
-		plan(job(paths, FEW).party(1).raidLevel(300).build());
+		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).build());
 		plain.forEach((name, without) -> assertEquals(name, !name.toLowerCase(Locale.ROOT).startsWith("zebak"), without));
 		int before = searches.get();
-		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(2, false)).build());
+		FightPlanner.Result result = plan(job(paths, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withManual(true).withRaidPotions(2, false)).build());
 		assertTrue(searches.get() > before);
 		assertFalse(plain.toString(), plain.containsValue(false));
 		assertFalse(result.getGroups().get(2).getRows().isEmpty());
@@ -423,10 +477,10 @@ public class FightSearchTest
 		Fights.Fight rooms = new Fights.Fight("rooms", "Rooms", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Ba-Ba")),
 			toa.getGroups().get(LayoutTest.room(toa, "Zebak")), toa.getGroups().get(LayoutTest.room(toa, "Baboons"))), "toa", false, false,
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
-		plan(job(rooms, FEW).party(1).raidLevel(300).build());
+		plan(job(rooms, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withManual(true)).build());
 		assertTrue(plain.toString(), plain.entrySet().stream().anyMatch(e -> e.getKey().toLowerCase(Locale.ROOT).contains("baboon") && !e.getValue()));
 		plain.clear();
-		plan(job(rooms, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withRaidPotions(2, false)).build());
+		plan(job(rooms, FEW).party(1).raidLevel(300).choices(FightChoices.NONE.withManual(true).withRaidPotions(2, false)).build());
 		assertTrue(plain.toString(), plain.entrySet().stream().anyMatch(e -> e.getKey().toLowerCase(Locale.ROOT).contains("baboon") && e.getValue()));
 	}
 
@@ -469,13 +523,14 @@ public class FightSearchTest
 			}
 
 			@Override
-			public void planning()
+			public void planning(int layout, int layouts, double fraction)
 			{
+				assertEquals(2.0 / 3, fraction, 1e-9);
 				told.add("planning");
 			}
 
 			@Override
-			public void done(FightPlanner.Result result)
+			public void done(FightPlanner.Result result, FightChoices resolved)
 			{
 				told.add("done");
 				done.complete(result);

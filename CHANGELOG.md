@@ -21,6 +21,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Prevent melee excludes melee attacks and specials for a target that can also be fought with ranged or magic.
 - Smelling salts now sits beside In the plan on Tombs of Amascut room pages.
 - Tombs of Amascut counts Baboons and Ba-Ba as one path, so smelling salts are only offered and used after two paths.
+- Require salts reserves a Tombs of Amascut path for after the first two paths in Auto. Baboons and Ba-Ba count as one path.
+- Raid progress includes each layout comparison so Auto no longer sits at 100% while planning.
+- Auto prioritizes damageable targets and then combat time, regardless of warning count.
+- Auto compares estimated combat times across Tombs of Amascut path orders and The Fractured Archive boss choices by default, including for older saved layouts. Explicit manual choices still persist.
 - A phase nothing can damage no longer lets a much slower plan dressed for the first phase win.
 - Turned on while logged in, the panel opens on the account's saved layout and limits rather than the defaults.
 - Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.

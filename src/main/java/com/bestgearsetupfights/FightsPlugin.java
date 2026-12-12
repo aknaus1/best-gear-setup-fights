@@ -634,17 +634,17 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				}
 
 				@Override
-				public void planning()
+				public void planning(int layout, int layouts, double fraction)
 				{
-					onView(generation, () -> shown(view, fight, view::showPlanning));
+					onView(generation, () -> shown(view, fight, () -> view.showPlanning(layout, layouts, fraction)));
 				}
 
 				@Override
-				public void done(FightPlanner.Result result)
+				public void done(FightPlanner.Result result, FightChoices resolved)
 				{
 					onView(generation, () ->
 					{
-						view.showResult(result, job);
+						view.showResult(result, job, resolved);
 						layout();
 					});
 				}

@@ -16,17 +16,17 @@ import lombok.With;
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * A trailing ! prevents melee for that target.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
- * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches), then {@code |} and
+ * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
  * its targets' tokens, each named by its group and its own label, e.g.
  * {@code theatre of blood:|bloat=x,nylocas=2|maiden.nylocas=slash}; one whose rooms were rearranged then has {@code |} and
- * its groups' names in their order. A boss fight's tokens saved by position, one per
+ * its groups' names in their order. A fifth field, {@code manual}, pins even the default layout. A boss fight's tokens saved by position, one per
  * target in order ({@code zulrah:,,ranged,magic2}), are read by position once and saved by name; a raid's are dropped.
  */
 @Value
 public class FightChoices
 {
 	public static final FightChoices NONE = new FightChoices(null, Collections.emptySet(), Collections.emptyMap(), Collections.emptyMap(),
-		Collections.emptyMap(), Collections.emptySet(), Collections.emptySet(), Collections.emptyList());
+		Collections.emptyMap(), Collections.emptySet(), Collections.emptySet(), Collections.emptyList(), false, Collections.emptySet());
 	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)(!?)");
 
 	/** The boss's Max switches, or null for the default. */
@@ -46,6 +46,12 @@ public class FightChoices
 	Set<Integer> plain;
 	/** The raid's groups in the order its rooms are met; empty for the catalog's. */
 	List<Integer> order;
+	/** Explicit manual mode, including when the player keeps the catalog layout. */
+	@With
+	boolean manual;
+	/** First group of each path that Auto must schedule after the supply drop. */
+	@With
+	Set<Integer> requiredSalts;
 
 	/** Exclude melee for this target, clearing a conflicting style pick. */
 	public FightChoices withPreventMelee(int target, boolean prevent)
@@ -62,22 +68,22 @@ public class FightChoices
 		Style.Type pick = styles.get(target);
 		return new FightChoices(boss, Collections.unmodifiableSet(next),
 			prevent && pick != null && EngineAccess.classOf(pick) == Combat.MELEE ? put(styles, target, null) : styles,
-			maxSwitches, groupMax, excluded, plain, order);
+			maxSwitches, groupMax, excluded, plain, order, manual, requiredSalts);
 	}
 
 	public FightChoices withStyle(int target, Style.Type style)
 	{
-		return new FightChoices(boss, noMelee, put(styles, target, style), maxSwitches, groupMax, excluded, plain, order);
+		return new FightChoices(boss, noMelee, put(styles, target, style), maxSwitches, groupMax, excluded, plain, order, manual, requiredSalts);
 	}
 
 	public FightChoices withMaxSwitches(int target, Integer max)
 	{
-		return new FightChoices(boss, noMelee, styles, put(maxSwitches, target, max), groupMax, excluded, plain, order);
+		return new FightChoices(boss, noMelee, styles, put(maxSwitches, target, max), groupMax, excluded, plain, order, manual, requiredSalts);
 	}
 
 	public FightChoices withGroupMax(int group, Integer max)
 	{
-		return new FightChoices(boss, noMelee, styles, maxSwitches, put(groupMax, group, max), excluded, plain, order);
+		return new FightChoices(boss, noMelee, styles, maxSwitches, put(groupMax, group, max), excluded, plain, order, manual, requiredSalts);
 	}
 
 	public FightChoices withIncluded(int group, boolean included)
@@ -91,7 +97,7 @@ public class FightChoices
 		{
 			out.add(group);
 		}
-		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out), plain, order);
+		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, Collections.unmodifiableSet(out), plain, order, manual, requiredSalts);
 	}
 
 	/**
@@ -115,6 +121,36 @@ public class FightChoices
 		return position < 0 || position >= before;
 	}
 
+	/** Require the whole path to be salted in Auto, including its puzzle. */
+	public FightChoices requireSalts(Fights.Fight fight, int group, boolean required)
+	{
+		List<Integer> path = fight.getLayout().unit(group);
+		Set<Integer> next = new TreeSet<>(requiredSalts);
+		FightChoices choices = this;
+		if (required)
+		{
+			next.add(path.get(0));
+			for (int room : path)
+			{
+				choices = choices.withRaidPotions(room, true);
+			}
+		}
+		else
+		{
+			next.remove(path.get(0));
+		}
+		return choices.withRequiredSalts(Collections.unmodifiableSet(next));
+	}
+
+	/** Only included, movable paths can be reserved. Leave two paths for the unsalted opening. */
+	public boolean canRequireSalts(Fights.Fight fight, int group)
+	{
+		Layout layout = fight.getLayout();
+		return "toa".equals(fight.getRaid()) && !manual && !layout.getFixed().contains(group)
+			&& !excluded.contains(group) && (requiredSalts.contains(layout.unit(group).get(0))
+				|| layout.includedPaths(order(fight), excluded).size() > requiredSalts.size() + 2);
+	}
+
 	/** Whether a group is planned with the potions the raid hands out, as it is unless set otherwise. */
 	public FightChoices withRaidPotions(int group, boolean potions)
 	{
@@ -127,12 +163,12 @@ public class FightChoices
 		{
 			without.add(group);
 		}
-		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, excluded, Collections.unmodifiableSet(without), order);
+		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, excluded, Collections.unmodifiableSet(without), order, manual, requiredSalts);
 	}
 
 	public FightChoices withOrder(List<Integer> groups)
 	{
-		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, excluded, plain, Collections.unmodifiableList(new ArrayList<>(groups)));
+		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, excluded, plain, Collections.unmodifiableList(new ArrayList<>(groups)), manual, requiredSalts);
 	}
 
 	/**
@@ -144,8 +180,47 @@ public class FightChoices
 		Layout layout = fight.getLayout();
 		List<Integer> full = order(fight);
 		List<Integer> catalog = layout.order(Collections.emptyList(), full.size());
+		Set<Integer> valid = requiredSalts;
+		if (!requiredSalts.isEmpty())
+		{
+			List<Integer> paths = layout.includedPaths(catalog, excluded);
+			valid = new TreeSet<>();
+			for (int path : paths)
+			{
+				if ("toa".equals(fight.getRaid()) && requiredSalts.contains(path) && valid.size() < paths.size() - 2)
+				{
+					valid.add(path);
+				}
+			}
+		}
 		return new FightChoices(boss, noMelee, styles, maxSwitches, groupMax, layout.excluded(excluded), plain,
-			full.equals(catalog) ? Collections.emptyList() : Collections.unmodifiableList(full));
+			full.equals(catalog) ? Collections.emptyList() : Collections.unmodifiableList(full), manual, Collections.unmodifiableSet(valid));
+	}
+
+	/** Only raids whose route the player can choose before entering. */
+	public static boolean supportsAuto(Fights.Fight fight)
+	{
+		return "toa".equals(fight.getRaid()) || "tfa".equals(fight.getRaid());
+	}
+
+	/** A saved route alone is not an explicit choice to turn off Auto. */
+	public boolean automatic(Fights.Fight fight)
+	{
+		return supportsAuto(fight) && !manual;
+	}
+
+	/** Reset only the order and boss picks, keeping room settings and optional exclusions. */
+	public FightChoices defaultLayout(Fights.Fight fight)
+	{
+		FightChoices next = withOrder(Collections.emptyList()).withManual(false);
+		for (List<Integer> pair : fight.getLayout().getPicks())
+		{
+			for (int room : pair)
+			{
+				next = next.withIncluded(room, true);
+			}
+		}
+		return next.in(fight);
 	}
 
 	/** Every group of the fight in the order its rooms are met. */
@@ -195,6 +270,12 @@ public class FightChoices
 				{
 					int index = raid == null ? g : groupKeys.indexOf(name(groups[g]));
 					boolean out = token.startsWith("x");
+					boolean required = raid != null && "toa".equals(raid.getRaid()) && token.endsWith("s");
+					if (required)
+					{
+						token = token.substring(0, token.length() - 1);
+						choices = choices.requireSalts(raid, index, true);
+					}
 					boolean plain = token.endsWith("n");
 					choices = choices.withIncluded(index, !out).withRaidPotions(index, !plain)
 						.withGroupMax(index, number(token.substring(out ? 1 : 0, token.length() - (plain ? 1 : 0))));
@@ -223,6 +304,10 @@ public class FightChoices
 					order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));
 				}
 				choices = choices.withOrder(order).in(raid);
+			}
+			if (parts.length > 4 && "manual".equals(parts[4]))
+			{
+				choices = choices.withManual(true);
 			}
 			if (!choices.equals(NONE))
 			{
@@ -266,17 +351,21 @@ public class FightChoices
 			for (int g = 0; g < groupKeys.size(); g++)
 			{
 				Integer max = choices.groupMax.get(g);
-				if (max != null || choices.excluded.contains(g) || choices.plain.contains(g))
+				if (max != null || choices.excluded.contains(g) || choices.plain.contains(g) || choices.requiredSalts.contains(g))
 				{
 					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max)
-						+ (choices.plain.contains(g) ? "n" : ""));
+						+ (choices.plain.contains(g) ? "n" : "") + (choices.requiredSalts.contains(g) ? "s" : ""));
 				}
 			}
 			StringJoiner order = new StringJoiner(",");
 			choices.order.stream().filter(g -> g >= 0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
-			if (groups.length() > 0 || targets.length() > 0 || order.length() > 0)
+			if (groups.length() > 0 || targets.length() > 0 || order.length() > 0 || choices.manual)
 			{
-				entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 ? "|" : "").append(order);
+				entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || choices.manual ? "|" : "").append(order);
+				if (choices.manual)
+				{
+					entry.append("|manual");
+				}
 			}
 			out.add(entry);
 		});

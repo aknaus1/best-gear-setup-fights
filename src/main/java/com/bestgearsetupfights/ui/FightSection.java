@@ -117,6 +117,8 @@ public class FightSection extends JPanel
 	private transient Account account;
 	/** The job the shown plan was made for, or null. */
 	private transient FightSearch.Job job;
+	/** The route shown by Auto, separate from the saved choices used to replan. */
+	private transient FightChoices recommendation;
 	/** The title and the text of each card shown in a plan's place. */
 	private final List<JLabel[]> waiting = new ArrayList<>();
 	/** A plan was asked for this fight, so a change to its settings plans it again. */
@@ -178,6 +180,13 @@ public class FightSection extends JPanel
 	{
 		return fight == null ? FightChoices.NONE
 			: FightChoices.parse(saved()).getOrDefault(fight.getKey(), FightChoices.NONE).in(fight);
+	}
+
+	private FightChoices displayedChoices()
+	{
+		FightChoices saved = choices();
+		return result != null && recommendation != null && saved.automatic(fight) && saved.equals(job.getChoices().in(fight))
+			? recommendation : saved;
 	}
 
 	private String saved()
@@ -263,11 +272,12 @@ public class FightSection extends JPanel
 		status(searching, Math.max(0, percent), false);
 	}
 
-	/** The searches are done: the plan is made from them. */
-	public void showPlanning()
+	/** Show which layout is being evaluated after the gear searches. */
+	public void showPlanning(int layout, int layouts, double fraction)
 	{
 		searching = null;
-		status("Planning from the searches...", 100, false);
+		String label = pageGroup == LAYOUT ? "Planning..." : "Planning from the searches...";
+		status(layouts > 1 ? "Layout " + layout + "/" + layouts : label, (int) (fraction * 100), false);
 	}
 
 	public void showError(String message)
@@ -278,12 +288,18 @@ public class FightSection extends JPanel
 
 	public void showResult(FightPlanner.Result planned, FightSearch.Job plannedWith)
 	{
+		showResult(planned, plannedWith, plannedWith.getChoices());
+	}
+
+	public void showResult(FightPlanner.Result planned, FightSearch.Job plannedWith, FightChoices resolved)
+	{
 		if (fight == null || !planned.getFight().getKey().equals(fight.getKey()))
 		{
 			return;
 		}
 		Account plannedFor = plannedWith.getAccount();
 		result = planned;
+		recommendation = resolved;
 		job = plannedWith;
 		account = plannedFor;
 		view = null;
@@ -307,6 +323,7 @@ public class FightSection extends JPanel
 		failed = error;
 		boolean busy = progress >= 0;
 		bar.setValue(Math.max(0, progress));
+		bar.setString(busy && (text.startsWith("Layout ") || text.equals("Planning...")) ? text : null);
 		bar.setVisible(busy);
 		bar.setToolTipText(busy ? text : null);
 		statusText.setText(busy ? "" : text);
@@ -364,7 +381,7 @@ public class FightSection extends JPanel
 
 	private void build()
 	{
-		FightChoices choices = choices();
+		FightChoices choices = displayedChoices();
 		// Where Best Gear Setup shows the plan, its Version picker names it.
 		if (!hosted)
 		{
@@ -556,7 +573,7 @@ public class FightSection extends JPanel
 		Page page = pages.get(at);
 		pageGroup = page.group;
 		pageTarget = page.target;
-		FightChoices choices = choices();
+		FightChoices choices = displayedChoices();
 		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
 		FightPlanner.Row row = row(page, choices);
 		String time = page.group == LAYOUT ? "" : page.group == GOING_IN ? result == null ? "" : " · " + time(result.getTotalSeconds())
@@ -930,7 +947,15 @@ public class FightSection extends JPanel
 		Set<Integer> out = choices.getExcluded();
 		boolean paths = "toa".equals(fight.getRaid());
 		IntPredicate shown = g -> ticked(g) || !out.contains(g);
-		into.add(Sidebar.note(paths ? "Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
+		boolean auto = choices().automatic(fight);
+		if (FightChoices.supportsAuto(fight))
+		{
+			into.add(tick("autoLayout", "Auto", auto, "Compare estimated combat time across all layouts",
+				on -> choose(c -> on ? c.defaultLayout(fight) : choices.withManual(true), true)));
+		}
+		into.add(Sidebar.note(auto ? (result == null || !job.getChoices().in(fight).automatic(fight) ? "Plan to find the fastest layout for your gear."
+			: "Estimated combat time: " + time(result.getTotalSeconds()) + ".") + (paths ? " Drag to set a manual order." : " Pick a boss to switch to manual.")
+			: paths ? "Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
 			: layout.isRemovable() ? "Clear rooms, then click in scout order. Click again to remove or drag rows to reorder."
 			: "The boss you fight of each pair."));
 		if ("cox".equals(fight.getRaid()))
@@ -988,7 +1013,7 @@ public class FightSection extends JPanel
 					int in = pick.get(Math.max(0, picked.getSelectedIndex()));
 					choose(c ->
 					{
-						FightChoices next = c;
+						FightChoices next = choices.withManual(true);
 						for (int room : pick)
 						{
 							next = next.withIncluded(room, room == in);
@@ -1041,7 +1066,7 @@ public class FightSection extends JPanel
 		}
 		rows.at.keySet().retainAll(rows.rooms);
 		into.add(rows);
-		if (!layout.isRemovable() && !choices.getOrder().isEmpty())
+		if (!auto && !layout.isRemovable() && !choices.getOrder().isEmpty())
 		{
 			into.add(Sidebar.spacer(4));
 			into.add(Sidebar.left(layoutAction("layoutReset", "Reset layout", "Restore the usual order",
@@ -1182,7 +1207,7 @@ public class FightSection extends JPanel
 					List<Integer> next = fight.getLayout().before(order, group, slot < rows.groups.size() ? rows.groups.get(slot) : -1);
 					if (!next.equals(order))
 					{
-						choose(c -> c.withOrder(next), true);
+						choose(c -> c.withOrder(next).withManual(FightChoices.supportsAuto(fight)), true);
 					}
 				}
 			}
@@ -1477,14 +1502,21 @@ public class FightSection extends JPanel
 			{
 				into.add(inRow);
 			}
+			boolean required = choices.getRequiredSalts().contains(fight.getLayout().unit(g).get(0));
 			String potions = "cox".equals(fight.getRaid()) ? "Overloads" : "toa".equals(fight.getRaid()) ? "Smelling salts" : null;
 			if (included && potions != null && choices.handsOut(fight, g))
 			{
 				JPanel boost = tick("raidPotions" + g, potions, choices.raidPotions(fight, g),
 					"Plan " + group.getLabel() + " boosted by the raid's own " + potions.toLowerCase(Locale.ROOT)
 						+ "; without it, by the potions you bring",
-					on -> choose(c -> c.withRaidPotions(g, on), true));
+					on -> choose(c -> (required && !on ? c.requireSalts(fight, g, false) : c).withRaidPotions(g, on), true));
 				checks.add(boost);
+			}
+			if (choices.canRequireSalts(fight, g))
+			{
+				checks.add(tick("requireSalts" + g, "Require salts", required,
+					"Auto will place this path after two other paths and use smelling salts.",
+					on -> choose(c -> c.requireSalts(fight, g, on), true)));
 			}
 			Integer own = choices.getGroupMax().get(g);
 			JComboBox<String> roomMax = maxCombo("roomMax" + g, fallback, own);
