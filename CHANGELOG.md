@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Sync the shared sidebar with Best Gear Setup's searchable Settings.
 - Enlarge the previous and next arrows and their click areas on fight and raid pages.
 - Chambers of Xeric puts Clear rooms and Reset layout in a separate action row above the room picker.
 - Inventory + Equipped shows one gear hint instead of a warning for each target when there is no usable setup.
