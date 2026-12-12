@@ -296,8 +296,9 @@ final class FightResult extends ResultView
 			}
 		}
 		return new SearchResults(monster, engine.getTargetHitpoints(), byType, Collections.emptyList(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), false,
-			false, Collections.emptyList(), null, null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
-			account.getExcludedPrayers(), Antifire.NONE, Collections.emptyList(), engine::recalculator, null);
+			false, Collections.emptyList(), engine.thrall(), null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
+			account.getExcludedPrayers(), Antifire.NONE, Collections.emptyList(),
+			type -> searched.tab(type).getEngine().recalculator(type), null);
 	}
 
 	/**
@@ -312,7 +313,7 @@ final class FightResult extends ResultView
 		Setup found = null;
 		for (Style.Type type : Style.Type.values())
 		{
-			List<Setup> list = new ArrayList<>(row.getSearched().getTyped().getOrDefault(type, Collections.emptyList()));
+			List<Setup> list = new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type, Collections.emptyList()));
 			if (type == row.getTab())
 			{
 				for (Setup s : list)
@@ -364,7 +365,7 @@ final class FightResult extends ResultView
 		long[] cost = engine.cost(worn);
 		return new Setup(row.getStyle(), worn, row.getStats(), cost[0], (int) cost[1],
 			found == null ? EnumSet.noneOf(Slot.class) : found.getFilledSlots(),
-			found == null || found.getSupportSpells() == null ? Collections.emptySet() : found.getSupportSpells(), special, null);
+			engine.support(worn), special, engine.thrall());
 	}
 
 	/**
@@ -381,6 +382,41 @@ final class FightResult extends ResultView
 				.forEach(potion -> drunk.putIfAbsent(potion.getId(), potion));
 		}
 		return new ArrayList<>(drunk.values());
+	}
+
+	/** Summons used anywhere in the plan, including on melee and ranged targets. */
+	static Set<String> summons(FightPlanner.Result plan)
+	{
+		Set<String> names = new LinkedHashSet<>();
+		for (FightPlanner.Row row : rows(plan))
+		{
+			EngineAccess engine = row.getSearched().getEngine();
+			if (engine.support(row.getOutfit()).contains(SupportSpell.THRALL))
+			{
+				names.add(engine.thrall().displayName(Thrall.eligibleType(engine.getMonster())));
+			}
+		}
+		return names;
+	}
+
+	/** Combat spells actually cast, in order of first use, with the targets for each. */
+	static Map<Spell, Set<String>> spells(FightPlanner.Result plan)
+	{
+		Map<Spell, Set<String>> casts = new LinkedHashMap<>();
+		for (FightPlanner.Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups())
+		{
+			for (FightPlanner.Row row : rows(part))
+			{
+				Spell spell = row.getOutfit().getSpell();
+				if (spell != null)
+				{
+					String room = part.getGroup() == null ? "" : part.getGroup().getLabel();
+					String target = room.isEmpty() || room.equals(row.getLabel()) ? row.getLabel() : room + ": " + row.getLabel();
+					casts.computeIfAbsent(spell, key -> new LinkedHashSet<>()).add(target);
+				}
+			}
+		}
+		return casts;
 	}
 
 	/** Every target the plan attacks, a raid's rooms included. */
@@ -495,6 +531,6 @@ final class FightResult extends ResultView
 	{
 		long[] cost = engine.cost(worn);
 		return new Setup(EngineAccess.classOf(worn), worn, engine.stats(worn), cost[0], (int) cost[1], EnumSet.noneOf(Slot.class),
-			Collections.emptySet(), null, null);
+			engine.support(worn), null, engine.thrall());
 	}
 }

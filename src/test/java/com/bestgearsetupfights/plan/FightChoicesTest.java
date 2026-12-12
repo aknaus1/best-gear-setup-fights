@@ -9,6 +9,17 @@ import org.junit.Test;
 public class FightChoicesTest
 {
 	@Test
+	public void preventMeleeFollowsTheTargetAndClearsOnlyMeleePicks()
+	{
+		FightChoices choices = FightChoices.NONE.withStyle(0, Style.Type.SLASH).withPreventMelee(0, true)
+			.withStyle(1, Style.Type.RANGED).withMaxSwitches(1, 2).withPreventMelee(1, true);
+		assertEquals(Map.of(1, Style.Type.RANGED), choices.getStyles());
+		Map<String, FightChoices> saved = Map.of("kalphite queen", choices, "tombs of amascut", choices);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		assertEquals(Set.of(1), choices.withPreventMelee(0, false).getNoMelee());
+	}
+
+	@Test
 	public void choicesRoundTrip()
 	{
 		Map<String, FightChoices> all = new LinkedHashMap<>();
@@ -68,22 +79,25 @@ public class FightChoicesTest
 	public void theFirstRoomsMetGoWithoutTheRaidsPotions()
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
-		List<Integer> met = FightChoices.NONE.order(toa);
-		for (int g = 0; g < toa.getGroups().size(); g++)
-		{
-			assertEquals(toa.getGroups().get(g).getLabel(), met.indexOf(g) >= 2, FightChoices.NONE.raidPotions(toa, g));
-		}
-		assertFalse(FightChoices.NONE.withRaidPotions(met.get(0), true).raidPotions(toa, met.get(0)));
-		assertFalse(FightChoices.NONE.withRaidPotions(met.get(2), false).raidPotions(toa, met.get(2)));
-		List<Integer> moved = new ArrayList<>(met);
-		int later = met.get(2);
-		moved.remove(Integer.valueOf(later));
-		moved.add(0, later);
-		FightChoices reordered = FightChoices.NONE.withOrder(moved).in(toa);
-		List<Integer> now = reordered.order(toa);
-		assertFalse(reordered.raidPotions(toa, now.get(0)));
-		assertFalse(reordered.raidPotions(toa, now.get(1)));
-		assertTrue(reordered.raidPotions(toa, now.get(2)));
+		int baboons = LayoutTest.room(toa, "Baboons");
+		int baba = LayoutTest.room(toa, "Ba-Ba");
+		int kephri = LayoutTest.room(toa, "Kephri");
+		int akkha = LayoutTest.room(toa, "Akkha");
+		assertFalse(FightChoices.NONE.raidPotions(toa, baboons));
+		assertFalse(FightChoices.NONE.raidPotions(toa, baba));
+		assertFalse(FightChoices.NONE.withRaidPotions(kephri, true).raidPotions(toa, kephri));
+		assertTrue(FightChoices.NONE.raidPotions(toa, akkha));
+		assertFalse(FightChoices.NONE.withRaidPotions(akkha, false).raidPotions(toa, akkha));
+		assertTrue(FightChoices.NONE.raidPotions(toa, LayoutTest.room(toa, "Wardens")));
+
+		FightChoices reordered = FightChoices.NONE.withOrder(List.of(kephri, baboons, baba, akkha)).in(toa);
+		assertFalse(reordered.raidPotions(toa, kephri));
+		assertFalse(reordered.raidPotions(toa, baboons));
+		assertFalse(reordered.raidPotions(toa, baba));
+		assertTrue(reordered.raidPotions(toa, akkha));
+		FightChoices third = FightChoices.NONE.withOrder(List.of(kephri, akkha, baboons, baba)).in(toa);
+		assertTrue(third.raidPotions(toa, baboons));
+		assertTrue(third.raidPotions(toa, baba));
 
 		Fights.Fight cox = Fights.get("chambers of xeric");
 		FightChoices in = FightChoices.NONE.in(cox);

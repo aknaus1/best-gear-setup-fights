@@ -6,15 +6,21 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Enlarge the previous and next arrows and their click areas on fight and raid pages.
-
 - Chambers of Xeric puts Clear rooms and Reset layout in a separate action row above the room picker.
-
 - Inventory + Equipped shows one gear hint instead of a warning for each target when there is no usable setup.
-
 - Show search progress beside the page number on every fight and raid page so controls stay in place. Hidden gear pages wait until you leave the editor.
-
 - Chambers of Xeric: clear the optional rooms and click rooms in scout order. Numbered buttons show each room's place, with Great Olm always last.
-
+- Compare Arceuus thralls only when the mode and exclusions allow the Book of the dead. Going in shows the summon and packs its runes and book.
+- Keep other spellbooks' Magic tabs available when a thrall plan wins, and respect the chosen style when replanning.
+- Skipped Tombs of Amascut paths no longer raise later bosses' path levels.
+- Going in spell menus can exclude all combat spellbooks in one action.
+- Right-click a spell in Going in to exclude it or its spellbook from future plans.
+- Show one red plan message across every page and search mode. Click it to see individual issues.
+- Going in lists the combat spells used throughout the plan. Hover over a spell to see its targets.
+- Room and target checkboxes fill two columns and take at most two rows.
+- Prevent melee excludes melee attacks and specials for a target that can also be fought with ranged or magic.
+- Smelling salts now sits beside In the plan on Tombs of Amascut room pages.
+- Tombs of Amascut counts Baboons and Ba-Ba as one path, so smelling salts are only offered and used after two paths.
 - A phase nothing can damage no longer lets a much slower plan dressed for the first phase win.
 - Turned on while logged in, the panel opens on the account's saved layout and limits rather than the defaults.
 - Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.

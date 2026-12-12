@@ -100,9 +100,17 @@ public class LayoutTest
 		assertEquals(Arrays.asList("Kephri", "Akkha", "Zebak", "Baboons", "Ba-Ba", "Wardens"), names(TOA, last));
 		assertEquals(last, toa.before(order, room(TOA, "Ba-Ba"), -1));
 		assertSame(order, toa.before(order, room(TOA, "Wardens"), 0));
-		assertEquals(Arrays.asList(1, 0, 0, 2, 3, 0), Arrays.asList(toa.place(first, baboons),
-			toa.place(first, akkha), toa.place(first, room(TOA, "Wardens")), toa.place(first, room(TOA, "Kephri")),
-			toa.place(first, room(TOA, "Zebak")), toa.place(order, room(TOA, "Ba-Ba"))));
+		Set<Integer> allIn = Collections.emptySet();
+		assertEquals(Arrays.asList(1, 0, 4, 2, 3, 0), Arrays.asList(toa.place(first, baboons, allIn),
+			toa.place(first, akkha, allIn), toa.place(first, room(TOA, "Wardens"), allIn),
+			toa.place(first, room(TOA, "Kephri"), allIn), toa.place(first, room(TOA, "Zebak"), allIn),
+			toa.place(order, room(TOA, "Ba-Ba"), allIn)));
+		int baba = room(TOA, "Ba-Ba");
+		int kephri = room(TOA, "Kephri");
+		assertEquals(2, toa.place(first, kephri, Set.of(baboons)));
+		assertEquals(2, toa.place(first, kephri, Set.of(baba)));
+		assertEquals(1, toa.place(first, kephri, Set.of(baboons, baba)));
+		assertEquals(-1, toa.place(first, baba, Set.of(baboons, baba)));
 
 		Layout cox = COX.getLayout();
 		List<Integer> all = cox.order(Collections.emptyList(), COX.getGroups().size());

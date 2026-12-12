@@ -174,6 +174,18 @@ public final class EngineAccess
 		return ctx.getLevels();
 	}
 
+	/** The thrall tier available against this target, if any. */
+	public Thrall thrall()
+	{
+		return ctx.isThrall() && ctx.thrallTarget() ? ctx.getThrall() : null;
+	}
+
+	/** Support spells assumed by the same calculation used to score this outfit. */
+	public Set<SupportSpell> support(Outfit outfit)
+	{
+		return SupportSpell.assumed(outfit, ctx);
+	}
+
 	/** The boosted Magic level the search used. */
 	public int getMagic()
 	{
