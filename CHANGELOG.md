@@ -5,6 +5,16 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Enlarge the previous and next arrows and their click areas on fight and raid pages.
+
+- Chambers of Xeric puts Clear rooms and Reset layout in a separate action row above the room picker.
+
+- Inventory + Equipped shows one gear hint instead of a warning for each target when there is no usable setup.
+
+- Show search progress beside the page number on every fight and raid page so controls stay in place. Hidden gear pages wait until you leave the editor.
+
+- Chambers of Xeric: clear the optional rooms and click rooms in scout order. Numbered buttons show each room's place, with Great Olm always last.
+
 - A phase nothing can damage no longer lets a much slower plan dressed for the first phase win.
 - Turned on while logged in, the panel opens on the account's saved layout and limits rather than the defaults.
 - Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.

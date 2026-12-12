@@ -26,7 +26,7 @@ import net.runelite.client.util.ImageUtil;
  * A fight's plan as pages: first the gear to wear going in and what to carry, then each phase or raid target. A page
  * is Best Gear Setup's own result view of that target, with its style tabs, equipment, figures, cost and other
  * setups, under a pager and the Max switches choices; picking a style tab plans the target with that style. The
- * section keeps one height whichever page shows. Best Gear Setup shows it in place of its result while the plan is
+ * result pages keep one height. Best Gear Setup shows it in place of its result while the plan is
  * picked in its Version picker; this plugin's own panel shows it under its fight picker. Swing thread only.
  */
 public class FightSection extends JPanel
@@ -92,6 +92,7 @@ public class FightSection extends JPanel
 	/** The pictures asked for, by monster: null while one isn't drawn. */
 	private final transient Map<String, Icon> pictures = new HashMap<>();
 	private JPanel content;
+	private boolean layoutOnly;
 	/** Each page's Search details, which open and close together. */
 	private final transient List<AbstractButton> detailToggles = new ArrayList<>();
 	private final transient List<JComponent> details = new ArrayList<>();
@@ -242,7 +243,15 @@ public class FightSection extends JPanel
 
 	public void showProgress(double fraction)
 	{
-		status(searching == null ? "Searching the targets" : searching, (int) Math.round(fraction * 100), false);
+		String text = searching == null ? "Searching the targets" : searching;
+		int progress = (int) Math.round(fraction * 100);
+		if (percent >= 0 && text.equals(status))
+		{
+			percent = progress;
+			bar.setValue(progress);
+			return;
+		}
+		status(text, progress, false);
 	}
 
 	/** Which search of the plan's runs; the plan follows the last. */
@@ -288,19 +297,21 @@ public class FightSection extends JPanel
 		render();
 	}
 
-	/** Only the status row changes, so a control in use is left alone. */
+	/** Only the progress and status controls change, so a control in use is left alone. */
 	private void status(String text, int progress, boolean error)
 	{
 		status = text;
 		percent = progress;
 		failed = error;
-		statusText.setText(text);
+		boolean busy = progress >= 0;
+		bar.setValue(Math.max(0, progress));
+		bar.setVisible(busy);
+		bar.setToolTipText(busy ? text : null);
+		statusText.setText(busy ? "" : text);
 		// Its height is for the width it wraps at, which a hidden row never gave it.
 		statusText.setSize(body.getWidth() > 0 ? body.getWidth() : Sidebar.WRAP, Short.MAX_VALUE);
 		statusText.setForeground(error ? ColorScheme.PROGRESS_ERROR_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
-		bar.setVisible(progress >= 0);
-		bar.setValue(Math.max(0, progress));
-		statusRow.setVisible(!text.isEmpty());
+		statusRow.setVisible(!busy && !text.isEmpty());
 		awaited();
 		revalidate();
 		repaint();
@@ -335,19 +346,17 @@ public class FightSection extends JPanel
 		Controls.themed(bar, "progress");
 		bar.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		bar.setBorder(BorderFactory.createEmptyBorder());
-		bar.setPreferredSize(new Dimension(0, 14));
+		bar.setPreferredSize(new Dimension(80, 1));
 		statusRow = Sidebar.clearPanel(new BorderLayout(0, 2));
 		statusRow.setName("fightStatus");
 		statusRow.setBorder(new EmptyBorder(2, 0, 2, 0));
 		statusRow.setAlignmentX(LEFT_ALIGNMENT);
 		statusRow.add(statusText);
-		statusRow.add(bar, BorderLayout.SOUTH);
 		setVisible(fight != null);
 		if (fight != null)
 		{
 			build();
 		}
-		status(status, percent, failed);
 		actions.redrawn();
 	}
 
@@ -366,17 +375,7 @@ public class FightSection extends JPanel
 			body.add(heading);
 		}
 		body.add(statusRow);
-		// The plan's notes, and that this plugin's own items lack a bank that was never opened.
-		List<String> warned = new ArrayList<>();
-		if (result != null)
-		{
-			warned.addAll(result.getNotes());
-			SearchMode mode = account.getMode();
-			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
-			{
-				warned.add("Open your bank once so plans can use what's in it.");
-			}
-		}
+		List<String> warned = warnings();
 		if (!warned.isEmpty())
 		{
 			// As Best Gear Setup warns of what a search assumed.
@@ -397,12 +396,14 @@ public class FightSection extends JPanel
 		body.add(rule);
 		body.add(Sidebar.spacer(4));
 
-		// Every page is built, so the section keeps the tallest one's height whichever shows.
+		// A layout edit and its new plan should not each build every hidden gear view.
+		// Keep the result pages together at one height once the player leaves the editor.
+		layoutOnly = pages.get(at()).group == LAYOUT && (active || result != null);
 		content = Sidebar.clearPanel(new CardLayout());
 		content.setName("pageContent");
 		content.setAlignmentX(LEFT_ALIGNMENT);
 		int fallback = choices.getBoss() != null ? choices.getBoss() : config.maxSwitches();
-		for (int i = 0; i < pages.size(); i++)
+		for (int i = 0; i < (layoutOnly ? 1 : pages.size()); i++)
 		{
 			Page page = pages.get(i);
 			JPanel column = new JPanel();
@@ -430,6 +431,32 @@ public class FightSection extends JPanel
 		}
 		body.add(content);
 		turn();
+	}
+
+	/** The plan's notes, and that this plugin's own items lack a bank that was never opened. */
+	private List<String> warnings()
+	{
+		List<String> warned = new ArrayList<>();
+		if (result != null)
+		{
+			if (noCarriedSetup())
+			{
+				return List.of("Equip or carry gear for this fight, or change search mode.");
+			}
+			warned.addAll(result.getNotes());
+			SearchMode mode = account.getMode();
+			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
+			{
+				warned.add("Open your bank once so plans can use what's in it.");
+			}
+		}
+		return warned;
+	}
+
+	private boolean noCarriedSetup()
+	{
+		return account.getMode() == SearchMode.INVENTORY_ONLY && !result.getNotes().isEmpty()
+			&& (result.getWorn() == null || account.getOwned().getIds().isEmpty());
 	}
 
 	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut and The Fractured Archive 8), at least 1. */
@@ -537,6 +564,9 @@ public class FightSection extends JPanel
 		picker.setBorder(new EmptyBorder(3, 0, 4, 0));
 		JPanel place = Sidebar.clearPanel(new BorderLayout(0, 3));
 		place.add(position);
+		// Keep the controls under the pointer while replanning on any page.
+		place.add(bar, BorderLayout.EAST);
+		status(status, percent, failed);
 		place.add(new Marks(at), BorderLayout.SOUTH);
 		picker.add(place, BorderLayout.NORTH);
 		picker.add(arrow("pagePrev", Controls.Chevron.LEFT, at > 0 ? pages.get(at - 1) : null), BorderLayout.WEST);
@@ -719,6 +749,10 @@ public class FightSection extends JPanel
 		}
 		if (against == null || view == null)
 		{
+			if (noCarriedSetup())
+			{
+				return;
+			}
 			SearchMode mode = account == null ? SearchMode.UNLIMITED : account.getMode();
 			into.add(Sidebar.note(raid && result.getGroups().isEmpty() ? "Every room is left out: put one in the plan to plan the raid."
 				: "Nothing the plan may use damages its targets." + (mode == SearchMode.UNLIMITED ? ""
@@ -843,7 +877,7 @@ public class FightSection extends JPanel
 		boolean paths = "toa".equals(fight.getRaid());
 		IntPredicate shown = g -> ticked(g) || !out.contains(g);
 		into.add(Sidebar.note(paths ? "Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
-			: layout.isRemovable() ? "The rooms of your raid. Drag a room to move it. A room left out isn't planned, and nothing is carried for it."
+			: layout.isRemovable() ? "Clear rooms, then click in scout order. Click again to remove or drag rows to reorder."
 			: "The boss you fight of each pair."));
 		if ("cox".equals(fight.getRaid()))
 		{
@@ -852,6 +886,10 @@ public class FightSection extends JPanel
 				"Plan the raid with Challenge Mode scaling", actions::challengeMode));
 		}
 		into.add(Sidebar.spacer(4));
+		if (layout.isRemovable())
+		{
+			roomPicker(into, choices, order);
+		}
 		Rows rows = new Rows(fight, laidOut != null && laidOut.fight == fight ? laidOut.at : Collections.emptyMap());
 		laidOut = rows;
 		rows.setName("layoutRows");
@@ -949,49 +987,77 @@ public class FightSection extends JPanel
 		}
 		rows.at.keySet().retainAll(rows.rooms);
 		into.add(rows);
-		List<String> left = new ArrayList<>(Collections.singletonList("Add a room"));
-		List<Integer> rooms = new ArrayList<>();
+		if (!layout.isRemovable() && !choices.getOrder().isEmpty())
+		{
+			into.add(Sidebar.spacer(4));
+			into.add(Sidebar.left(layoutAction("layoutReset", "Reset layout", "Restore the usual order",
+				c -> c.withOrder(Collections.emptyList()), false)));
+		}
+	}
+
+	/** Keep buttons in catalog order so the next room stays put as the route grows. */
+	private void roomPicker(JPanel into, FightChoices choices, List<Integer> order)
+	{
+		Layout layout = fight.getLayout();
+		List<Integer> route = new ArrayList<>(order);
+		route.removeAll(choices.getExcluded());
+		JPanel tools = Sidebar.clearPanel(new GridLayout(1, 2, 4, 0));
+		JButton clear = layoutAction("layoutClear", "Clear rooms", "Keep only Great Olm", c -> allRooms(c, false), true);
+		clear.setEnabled(route.size() > layout.getFixed().size());
+		tools.add(clear);
+		JButton reset = layoutAction("layoutReset", "Reset layout", "Restore all rooms in the usual order", c -> allRooms(c, true), true);
+		reset.setEnabled(!choices.getOrder().isEmpty() || !choices.getExcluded().isEmpty());
+		tools.add(reset);
+		into.add(Sidebar.left(tools));
+		into.add(Sidebar.spacer(8));
+		JPanel grid = Sidebar.clearPanel(new GridLayout(0, 2, 4, 3));
 		for (int g = 0; g < order.size(); g++)
 		{
-			if (!shown.test(g))
+			if (layout.getFixed().contains(g))
 			{
-				left.add(fight.getGroups().get(g).getLabel());
-				rooms.add(g);
+				continue;
 			}
+			int room = g;
+			String name = fight.getGroups().get(g).getLabel();
+			int position = route.indexOf(g) + 1;
+			JButton button = layoutAction("roomPick" + g, (position == 0 ? "+ " : position + ". ") + name,
+				position == 0 ? "Add " + name + " before Great Olm" : "Remove " + name,
+				c -> c.getExcluded().contains(room)
+					? c.withIncluded(room, true).withOrder(layout.before(c.order(fight), room, -1))
+					: c.withIncluded(room, false), false);
+			button.setHorizontalAlignment(SwingConstants.LEFT);
+			grid.add(button);
 		}
-		if (layout.isRemovable() && !rooms.isEmpty())
+		into.add(Sidebar.left(grid));
+		into.add(Sidebar.spacer(6));
+	}
+
+	private FightChoices allRooms(FightChoices choices, boolean include)
+	{
+		FightChoices next = choices.withOrder(Collections.emptyList());
+		for (int g = 0; g < fight.getGroups().size(); g++)
 		{
-			JComboBox<String> add = Sidebar.combo("addRoom", left, left.get(0));
-			add.setToolTipText("Put a room back in the raid, after the others");
-			add.addActionListener(e ->
-			{
-				if (add.getSelectedIndex() > 0)
-				{
-					int room = rooms.get(add.getSelectedIndex() - 1);
-					choose(c -> c.withIncluded(room, true).withOrder(layout.before(c.order(fight), room, -1)), true);
-				}
-			});
-			into.add(Sidebar.spacer(4));
-			into.add(add);
+			next = next.withIncluded(g, include || fight.getLayout().getFixed().contains(g));
 		}
-		if (!choices.getOrder().isEmpty() || layout.isRemovable() && !out.isEmpty())
+		return next;
+	}
+
+	private JButton layoutAction(String key, String text, String tip, UnaryOperator<FightChoices> change, boolean primary)
+	{
+		JButton button = new JButton(text);
+		if (primary)
 		{
-			JLabel reset = Sidebar.small("Reset the layout", Theme.color("accent"));
-			reset.setName("layoutReset");
-			Controls.ownColours(reset);
-			reset.setToolTipText(layout.isRemovable() ? "Every room, in the usual order" : "The usual order");
-			Sidebar.onClick(reset, () -> choose(c ->
-			{
-				FightChoices next = c.withOrder(Collections.emptyList());
-				for (int g = 0; layout.isRemovable() && g < order.size(); g++)
-				{
-					next = next.withIncluded(g, true);
-				}
-				return next;
-			}, true));
-			into.add(Sidebar.spacer(4));
-			into.add(Sidebar.left(reset));
+			Controls.primary(button);
 		}
+		else
+		{
+			Controls.secondary(button);
+		}
+		button.setMargin(new Insets(2, 3, 2, 3));
+		button.setName(key);
+		button.setToolTipText(tip);
+		button.addActionListener(e -> choose(change, true));
+		return button;
 	}
 
 	/** Shows a room's icon on a label: its item's, at half size. Nothing for a room without one. */
@@ -1179,7 +1245,7 @@ public class FightSection extends JPanel
 		}
 
 		/** Where a row belongs: its place, or the one the dragged row's drop would leave it. */
-		private int place(int row)
+		private int place(int row, int height)
 		{
 			int place = row;
 			if (dragged >= 0 && slot >= 0 && row != dragged)
@@ -1187,7 +1253,7 @@ public class FightSection extends JPanel
 				int rest = row > dragged ? row - 1 : row;
 				place = rest < (slot > dragged ? slot - 1 : slot) ? rest : rest + 1;
 			}
-			return place * (tile() + GAP);
+			return place * (height + GAP);
 		}
 
 		/** Puts each row where it is drawn; off screen, or with nothing to slide from, that is where it belongs. */
@@ -1195,13 +1261,14 @@ public class FightSection extends JPanel
 		public void doLayout()
 		{
 			boolean settled = true;
+			int height = tile();
 			for (int row = 0; row < tiles.size(); row++)
 			{
-				double to = row == dragged ? hold : place(row);
+				double to = row == dragged ? hold : place(row, height);
 				double y = isShowing() && row != dragged ? at.getOrDefault(rooms.get(row), to) : to;
 				at.put(rooms.get(row), y);
 				settled &= y == to;
-				tiles.get(row).setBounds(0, (int) Math.round(y), getWidth(), tile());
+				tiles.get(row).setBounds(0, (int) Math.round(y), getWidth(), height);
 			}
 			if (settled)
 			{
@@ -1216,9 +1283,10 @@ public class FightSection extends JPanel
 		/** Moves each row some of the way to where it belongs. */
 		private void step()
 		{
+			int height = tile();
 			for (int row = 0; row < tiles.size(); row++)
 			{
-				double to = place(row);
+				double to = place(row, height);
 				double y = at.getOrDefault(rooms.get(row), to);
 				at.put(rooms.get(row), Math.abs(to - y) < 1 ? to : y + (to - y) * 0.3);
 			}
@@ -1232,8 +1300,9 @@ public class FightSection extends JPanel
 			dragged = tiles.indexOf(tile);
 			tile.lifted = true;
 			setComponentZOrder(tile, 0);
-			slot = slot(y);
-			hold = Math.max(0, Math.min(getHeight() - tile(), y - (grab < 0 ? tile() / 2 : grab)));
+			int height = tile();
+			slot = slot(y, height);
+			hold = Math.max(0, Math.min(getHeight() - height, y - (grab < 0 ? height / 2 : grab)));
 			doLayout();
 			repaint();
 		}
@@ -1255,12 +1324,12 @@ public class FightSection extends JPanel
 		}
 
 		/** The slot nearest a height, among the rows that may move. */
-		private int slot(int y)
+		private int slot(int y, int height)
 		{
 			int at = 0;
 			for (int row = 0; row < tiles.size(); row++)
 			{
-				at += y > row * (tile() + GAP) + tile() / 2 ? 1 : 0;
+				at += y > row * (height + GAP) + height / 2 ? 1 : 0;
 			}
 			int first = 0;
 			while (first < groups.size() && groups.get(first) < 0)
@@ -1478,10 +1547,28 @@ public class FightSection extends JPanel
 	/** An arrow of the pager, which stops at either end. */
 	private JButton arrow(String name, int direction, Page to)
 	{
-		JButton arrow = new JButton(new Controls.Chevron(direction, to != null ? "accent" : "chevron"));
+		Icon chevron = new Controls.Chevron(direction, to != null ? "accent" : "chevron");
+		JButton arrow = new JButton(new Icon()
+		{
+			@Override
+			public int getIconWidth() { return 18; }
+
+			@Override
+			public int getIconHeight() { return 18; }
+
+			@Override
+			public void paintIcon(Component c, Graphics g, int x, int y)
+			{
+				Graphics2D copy = (Graphics2D) g.create();
+				copy.translate(x, y);
+				copy.scale((double) getIconWidth() / chevron.getIconWidth(), (double) getIconHeight() / chevron.getIconHeight());
+				chevron.paintIcon(c, copy, 0, 0);
+				copy.dispose();
+			}
+		});
 		arrow.setName(name);
 		Controls.secondary(arrow);
-		arrow.setMargin(new Insets(3, 5, 3, 5));
+		arrow.setMargin(new Insets(1, 5, 1, 5));
 		arrow.setFocusable(false);
 		arrow.setEnabled(to != null);
 		if (to != null)
@@ -1497,7 +1584,7 @@ public class FightSection extends JPanel
 	{
 		pageGroup = group;
 		pageTarget = target;
-		if (content == null)
+		if (content == null || layoutOnly && group != LAYOUT)
 		{
 			render();
 			return;
