@@ -453,7 +453,11 @@ public class FightSection extends JPanel
 		boolean bank = !account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET);
 		Set<String> issues = new LinkedHashSet<>(result.getNotes());
 		String summary;
-		if (fight.isRaid() && result.getGroups().isEmpty())
+		if (account.isShopsUnavailable())
+		{
+			summary = "No GE is on. Update Best Gear Setup to include shop purchases.";
+		}
+		else if (fight.isRaid() && result.getGroups().isEmpty())
 		{
 			summary = "Every room is left out. Include a room to plan the raid.";
 		}

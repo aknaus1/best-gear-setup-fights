@@ -6,7 +6,7 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 
 ## Getting started
 
-1. Install **Best Gear Setup: Fights** from the Plugin Hub, ideally next to **Best Gear Setup**.
+1. Enable **Best Gear Setup: Fights** in your development client. Enable **Best Gear Setup** too for the shared panel.
 2. Log in and open your bank once so the plugin can see what you own.
 3. With Best Gear Setup: search a boss there and **Full fight** is picked in its Version picker, or search a raid
    by its name (such as Chambers of Xeric), with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
@@ -126,6 +126,9 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   page has the switch slots too, and the Chambers of Xeric's Layout page a Challenge Mode tick that sets Best Gear
   Setup's. A fight that
   scales with the party but isn't a raid, such as The Nightmare, has its Party size in the section.
+- **Purchase limits.** The plan prices the missing amount of each ammunition stack once across the fight.
+  With **No GE** active, Field Guide supplies shop stock and prices. Wilderness risk still uses GE values.
+  With an older host that has No GE checked but cannot send stock, the plan assumes no shops are available.
 - **One look.** The section and card use Best Gear Setup's controls and follow its theme.
 - Plans use the items Best Gear Setup tracks (including its other storage), and are made again when they or a
   setting change.

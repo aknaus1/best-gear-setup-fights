@@ -1,6 +1,7 @@
 package com.bestgearsetupfights;
 
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
 import java.util.function.Consumer;
@@ -81,6 +82,8 @@ public class BgsBridge
 		String target;
 		/** Whether its Slayer task setting puts that monster on task. */
 		boolean onTask;
+		ShopStock shops;
+		boolean shopSettingKnown;
 	}
 
 	public Shared getAccount()
@@ -115,11 +118,11 @@ public class BgsBridge
 	 * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
 	 * antifire, 5 food) and its item ids, its own first.
 	 */
-	public void layout(List<Integer> worn, List<List<Integer>> inventory)
+	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory)
 	{
 		if (hosted && selected)
 		{
-			post("layout", "worn", worn, "inventory", inventory);
+			post("layout", "worn", new ArrayList<>(worn.values()), "wornSlots", worn, "inventory", inventory);
 		}
 	}
 
@@ -308,11 +311,24 @@ public class BgsBridge
 			}
 			ids.add((Integer) id);
 		}
+		Object stock = data.get("shops");
+		ShopStock shops = null;
+		if (data.containsKey("shops"))
+		{
+			if (!(stock instanceof Map)) { return null; }
+			@SuppressWarnings("unchecked")
+			Map<String, Object> message = (Map<String, Object>) stock;
+			if (!message.isEmpty())
+			{
+				shops = ShopStock.fromFieldGuide(message);
+				if (shops == null) { return null; }
+			}
+		}
 		try
 		{
 			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
 				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "",
-				Boolean.TRUE.equals(data.get("onTask")));
+				Boolean.TRUE.equals(data.get("onTask")), shops, stock != null);
 		}
 		catch (IllegalArgumentException e)
 		{

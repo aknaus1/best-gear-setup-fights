@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Apply Best Gear Setup's No GE shop stock and purchase prices to hosted plans while keeping GE values for risk.
+- Budget for missing ammunition across the whole plan and replan when the requested or held amount changes.
+- Send worn slots to Best Gear Setup so a thrown weapon keeps its place beside a blessing.
 - Sync the shared engine to reuse gear scores, budget bounds and damage calculations during planning.
 - Keep the themed equipment grid and pending swaps in place during comparisons and reuse item variant names.
 - Sync the shared sidebar with Best Gear Setup's searchable Settings.

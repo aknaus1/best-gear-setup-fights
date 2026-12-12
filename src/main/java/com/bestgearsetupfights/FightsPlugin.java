@@ -51,9 +51,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
 	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode",
 		"excludedPrayers", "blockedSpells", "forcedSpells", "excludedSpellbooks", "thrall", "limitWildernessRisk", "maxExpensiveItems", "expensiveItemThreshold",
-		"maxTotalRisk");
+		"maxTotalRisk", "ammoCount");
 	/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
-	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "ammoCount", "sunfireRunes");
+	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "sunfireRunes");
 
 	@Inject
 	Client client;
@@ -129,7 +129,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
 			Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName, Fights.Fight::boss)),
 			this::onHosted, this::onUnhosted, this::onAccount,
-			this::onSelected, ownedItems::relevant);
+			this::onSelected, held -> ownedItems.relevant(held, ammoCount()));
 		eventBus.register(bridge);
 		search.submit(() ->
 		{
@@ -138,7 +138,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				Game loaded = WikiData.get(gson).gameData(gson);
 				// Ownership rules read the catalogue; built here, off the Swing and client threads.
 				OwnershipRules.load();
-				ownedItems.catalogue(OwnedItems.readable(loaded));
+				ownedItems.catalogue(loaded);
 				clientThread.invokeLater(this::loadOwnedItems);
 				// Its own copy: the published one is read by searches while this one gains items.
 				Game copy = WikiData.get(gson).gameData(gson);
@@ -356,13 +356,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		// Without a plan's gear an empty layout, so the bank doesn't keep the last plan's.
 		boolean gear = result != null && result.getWorn() != null;
-		List<Integer> worn = new ArrayList<>();
+		Map<String, Integer> worn = new LinkedHashMap<>();
 		for (Slot slot : gear ? Slot.values() : new Slot[0])
 		{
 			Gear item = result.getWorn().get(slot);
 			if (item != null)
 			{
-				worn.add(item.getId());
+				worn.put(slot.name(), item.getId());
 			}
 		}
 		bridge.layout(worn, gear ? section.inventory() : List.of());
@@ -428,6 +428,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private String host(String key)
 	{
 		return configManager.getConfiguration(BgsBridge.HOST, key);
+	}
+
+	private int ammoCount()
+	{
+		return Math.max(0, hostSetting("ammoCount", 0));
 	}
 
 	/** A whole-number setting of Best Gear Setup's, or the fallback when none is saved. */
@@ -724,8 +729,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			.levelsKnown(levels != null);
 		if (shared != null)
 		{
+			int count = ammoCount();
+			// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
+			boolean missing = !shared.isShopSettingKnown() && !shared.getMode().isHeldOnly() && Boolean.parseBoolean(host("noGe"));
+			account.ammoCount(count).shopsUnavailable(missing).shops(missing ? ShopStock.of(Map.of(), Map.of()) : shared.getShops());
 			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned())))
+				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
 			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
 			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");
@@ -942,7 +951,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 					theme();
 					section.render();
 				}
-				else if (HOST_RAID_KEYS.contains(key))
+				else if (HOST_RAID_KEYS.contains(key)
+					|| "noGe".equals(key) && shared() != null && !shared().isShopSettingKnown())
 				{
 					section.replan();
 				}

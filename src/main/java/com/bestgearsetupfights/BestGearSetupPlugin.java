@@ -114,7 +114,7 @@ public class BestGearSetupPlugin
 	/** Arrows or darts a setup is costed with, as Best Gear Setup's Ammo count. */
 	public int getAmmoCount()
 	{
-		return number("ammoCount", 0);
+		return account.getAmmoCount();
 	}
 
 	private int number(String key, int fallback)
@@ -286,15 +286,15 @@ public class BestGearSetupPlugin
 	{
 	}
 
-	/** Shop prices are Best Gear Setup's No GE mode, which a fight plan doesn't have. */
+	/** Other currency required for an item sold only outside coin shops. */
 	public String shopCurrency(Gear item)
 	{
-		return null;
+		return account.getShops() == null ? null : account.getShops().otherPrice(item);
 	}
 
 	public boolean shopPriced(Gear item)
 	{
-		return false;
+		return account.getShops() != null && account.getShops().stocks(item);
 	}
 
 	public boolean owns(Gear item)
@@ -329,6 +329,6 @@ public class BestGearSetupPlugin
 
 	public long price(Gear item)
 	{
-		return account.getPrices().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
+		return Account.price(item, account.getShops(), account.getPrices());
 	}
 }
