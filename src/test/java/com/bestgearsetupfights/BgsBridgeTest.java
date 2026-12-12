@@ -377,8 +377,10 @@ public class BgsBridgeTest
 		assertEquals(new Levels(60, 70, 65, 75, 80, 77, 85, 90), plugin.account(null).getLevels());
 
 		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getIntStack()).thenReturn(new int[]{2});
 		when(plugin.client.getRealSkillLevel(any(Skill.class))).thenAnswer(a -> 50 + a.<Skill>getArgument(0).ordinal());
 		Account live = plugin.account(null);
+		assertTrue(live.isThrall());
 		assertTrue(live.isLevelsKnown());
 		assertEquals(50 + Skill.SLAYER.ordinal(), live.getLevels().getSlayer());
 		assertEquals(50 + Skill.ATTACK.ordinal(), live.getLevels().getAttack());

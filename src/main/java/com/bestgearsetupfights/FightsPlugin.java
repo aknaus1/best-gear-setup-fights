@@ -50,7 +50,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private static final String LEVELS_KEY = "levels";
 	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
 	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode",
-		"excludedPrayers", "blockedSpells", "forcedSpells", "limitWildernessRisk", "maxExpensiveItems", "expensiveItemThreshold",
+		"excludedPrayers", "blockedSpells", "forcedSpells", "excludedSpellbooks", "thrall", "limitWildernessRisk", "maxExpensiveItems", "expensiveItemThreshold",
 		"maxTotalRisk");
 	/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
 	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "ammoCount", "sunfireRunes");
@@ -634,17 +634,17 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				}
 
 				@Override
-				public void planning()
+				public void planning(int layout, int layouts, double fraction)
 				{
-					onView(generation, () -> shown(view, fight, view::showPlanning));
+					onView(generation, () -> shown(view, fight, () -> view.showPlanning(layout, layouts, fraction)));
 				}
 
 				@Override
-				public void done(FightPlanner.Result result)
+				public void done(FightPlanner.Result result, FightChoices resolved)
 				{
 					onView(generation, () ->
 					{
-						view.showResult(result, job);
+						view.showResult(result, job, resolved);
 						layout();
 					});
 				}
@@ -748,9 +748,27 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			account.locks(Lock.parse(setting("locks")));
 			account.excluded(BestGearSetupPlugin.ids(setting("excluded")));
 		}
+		if (!"false".equals(setting("thrall")))
+		{
+			String key = "kingdomDivided";
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				boolean done = Quest.A_KINGDOM_DIVIDED.getState(client) == QuestState.FINISHED;
+				configManager.setRSProfileConfiguration(FightsConfig.GROUP, key, done);
+				account.thrall(done);
+			}
+			else
+			{
+				String saved = configManager.getRSProfileConfiguration(FightsConfig.GROUP, key);
+				account.thrall(!"false".equals(saved == null ? configManager.getRSProfileConfiguration(BgsBridge.HOST, key) : saved));
+			}
+		}
+		String blocked = setting("blockedSpells");
+		String forced = setting("forcedSpells");
 		// The prices also cost the plan's gear, whichever mode it was searched in.
 		return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers")))
-			.spells(SpellFilter.parse(setting("blockedSpells"), setting("forcedSpells"))).prices(prices(game)).build();
+			.excludedSpellbooks(BestGearSetupPlugin.names(setting("excludedSpellbooks")))
+			.spells(SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced)).prices(prices(game)).build();
 	}
 
 	/**

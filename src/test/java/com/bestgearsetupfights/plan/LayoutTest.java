@@ -34,6 +34,56 @@ public class LayoutTest
 	}
 
 	@Test
+	public void manualModePersistsEvenForTheDefaultRoute()
+	{
+		assertFalse(FightChoices.NONE.automatic(COX));
+		for (Fights.Fight raid : List.of(TOA, TFA))
+		{
+			FightChoices base = FightChoices.NONE.withGroupMax(0, 2).in(raid);
+			assertTrue(base.automatic(raid));
+			String text = FightChoices.format(Map.of(raid.getKey(), base.withManual(true)));
+			FightChoices manual = FightChoices.parse(text).get(raid.getKey());
+			assertFalse(manual.automatic(raid));
+			assertEquals(base, manual.defaultLayout(raid));
+			FightChoices custom = raid.getLayout().alternatives(raid, base).get(1).in(raid);
+			String legacy = FightChoices.format(Map.of(raid.getKey(), custom));
+			FightChoices saved = FightChoices.parse(legacy).get(raid.getKey());
+			assertEquals(custom, saved.in(raid));
+			assertTrue(saved.automatic(raid));
+			assertFalse(saved.withManual(true).automatic(raid));
+			assertEquals(base, custom.defaultLayout(raid));
+		}
+	}
+
+	@Test
+	public void autoReservesSaltedPathsTogether()
+	{
+		int baba = room(TOA, "Ba-Ba");
+		int puzzle = room(TOA, "Baboons");
+		int kephri = room(TOA, "Kephri");
+		int zebak = room(TOA, "Zebak");
+		FightChoices one = FightChoices.NONE.withRaidPotions(puzzle, false).requireSalts(TOA, baba, true);
+		assertEquals(12, TOA.getLayout().alternatives(TOA, one).size());
+		FightChoices two = one.requireSalts(TOA, kephri, true);
+		assertFalse(two.canRequireSalts(TOA, zebak));
+		assertFalse(one.canRequireSalts(TOA, room(TOA, "Wardens")));
+		assertFalse(one.withManual(true).canRequireSalts(TOA, baba));
+		assertTrue(two.canRequireSalts(TOA, puzzle));
+		assertEquals(two, FightChoices.parse(FightChoices.format(Map.of(TOA.getKey(), two))).get(TOA.getKey()));
+		List<FightChoices> routes = TOA.getLayout().alternatives(TOA, two);
+		assertEquals(4, routes.size());
+		for (FightChoices route : routes)
+		{
+			assertTrue(route.raidPotions(TOA, puzzle));
+			assertTrue(route.raidPotions(TOA, baba));
+			assertTrue(route.raidPotions(TOA, kephri));
+			assertFalse(route.raidPotions(TOA, zebak));
+		}
+		assertEquals(1, two.withIncluded(zebak, false).in(TOA).getRequiredSalts().size());
+		assertEquals(FightChoices.NONE, one.requireSalts(TOA, puzzle, false));
+	}
+
+	@Test
 	public void theRaidsHaveTheirLayouts()
 	{
 		Layout cox = COX.getLayout();
@@ -100,9 +150,17 @@ public class LayoutTest
 		assertEquals(Arrays.asList("Kephri", "Akkha", "Zebak", "Baboons", "Ba-Ba", "Wardens"), names(TOA, last));
 		assertEquals(last, toa.before(order, room(TOA, "Ba-Ba"), -1));
 		assertSame(order, toa.before(order, room(TOA, "Wardens"), 0));
-		assertEquals(Arrays.asList(1, 0, 0, 2, 3, 0), Arrays.asList(toa.place(first, baboons),
-			toa.place(first, akkha), toa.place(first, room(TOA, "Wardens")), toa.place(first, room(TOA, "Kephri")),
-			toa.place(first, room(TOA, "Zebak")), toa.place(order, room(TOA, "Ba-Ba"))));
+		Set<Integer> allIn = Collections.emptySet();
+		assertEquals(Arrays.asList(1, 0, 4, 2, 3, 0), Arrays.asList(toa.place(first, baboons, allIn),
+			toa.place(first, akkha, allIn), toa.place(first, room(TOA, "Wardens"), allIn),
+			toa.place(first, room(TOA, "Kephri"), allIn), toa.place(first, room(TOA, "Zebak"), allIn),
+			toa.place(order, room(TOA, "Ba-Ba"), allIn)));
+		int baba = room(TOA, "Ba-Ba");
+		int kephri = room(TOA, "Kephri");
+		assertEquals(2, toa.place(first, kephri, Set.of(baboons)));
+		assertEquals(2, toa.place(first, kephri, Set.of(baba)));
+		assertEquals(1, toa.place(first, kephri, Set.of(baboons, baba)));
+		assertEquals(-1, toa.place(first, baba, Set.of(baboons, baba)));
 
 		Layout cox = COX.getLayout();
 		List<Integer> all = cox.order(Collections.emptyList(), COX.getGroups().size());

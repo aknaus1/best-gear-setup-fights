@@ -50,6 +50,16 @@ public class FightPlannerTest
 	}
 
 	@Test
+	public void preventMeleeAppliesToAttacksAndSpecials()
+	{
+		FightPlanner.Result result = FightPlanner.plan(request().noMelee(Set.of(0)).build(), () -> false);
+		assertEquals(Combat.RANGED, result.getRows().get(0).getStyle());
+		assertTrue(result.getSpecs().stream().noneMatch(spec -> spec.getRow() == 0
+			&& EngineAccess.classOf(spec.getHeld()) == Combat.MELEE));
+		assertTrue(queen.getGroups().get(0).getTargets().get(0).allows(Combat.MELEE));
+	}
+
+	@Test
 	public void plansTheWholeFight()
 	{
 		FightPlanner.Result result = FightPlanner.plan(request().build(), () -> false);

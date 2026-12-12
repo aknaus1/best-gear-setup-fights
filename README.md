@@ -54,15 +54,23 @@ Changing into a room's setup isn't limited by Max switches; switching within the
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 
-- **Chambers of Xeric**: rooms vary per raid, so leave out the ones yours doesn't have with a room's cross, put one
-  back with **Add a room**, and drag rooms into your raid's order. The Great Olm stays last. Tick **Challenge Mode**
-  there to plan the raid with its scaling.
-- **Tombs of Amascut**: drag the paths into the order you take them. The first path is planned at **ToA path level**, and
-  each later one a level higher, up to 6. The Wardens stay last.
-- **The Fractured Archive**: pick the boss you fight of each pair.
+- **Chambers of Xeric**: click **Clear rooms**, then click rooms in scout order. Each button shows the room's
+  position. Click it again or use the row's cross to remove it. Drag rows to adjust the order. Great Olm stays last.
+  **Reset layout** restores all rooms in the usual order. Tick **Challenge Mode** to apply its scaling.
+- **Tombs of Amascut**: Auto compares up to 24 path orders. Tick **Require salts** on a path's page to place
+  it after the first two included paths. Baboons and Ba-Ba share one choice. With all four paths included,
+  you can reserve two. Unticking **Smelling salts** releases that path's reservation. Manual order takes
+  precedence over reservations. The first path uses **ToA path level** and each later path gains a level,
+  up to 6. The Wardens stay last.
+- **The Fractured Archive**: Auto compares all eight combinations of one boss from each pair.
+
+Both default to **Auto**, including for layouts saved before Auto was available. Plan the raid to see the fastest estimated combat
+time for your gear and settings. A plan with fewer targets you cannot damage takes priority. Travel and puzzle
+time are outside the estimate. Drag a path or choose a boss to switch to manual, or untick **Auto** to keep
+the suggested layout. Tick it again to compare layouts on each plan.
 
 The result's pages follow the layout, and a room that isn't in it has no page and nothing carried for it.
-**Reset the layout** brings back every room in the usual order.
+**Reset layout** brings back every room in the usual order.
 
 ## Settings
 

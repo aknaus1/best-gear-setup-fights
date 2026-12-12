@@ -87,7 +87,7 @@ public interface FightsConfig extends Config
 	}
 
 	@ConfigItem(keyName = "ancientMagicks", name = "Ancient Magicks", position = 10,
-		description = "Plans may cast from the Ancient spellbook; the standard spellbook is always allowed")
+		description = "Plans may cast from the Ancient spellbook unless excluded")
 	default boolean ancientMagicks()
 	{
 		return true;
@@ -116,6 +116,27 @@ public interface FightsConfig extends Config
 	default int wildernessItems()
 	{
 		return 0;
+	}
+
+	@ConfigItem(keyName = "excludedSpellbooks", name = "Excluded spellbooks", position = 14,
+		description = "Standalone exclusions from Going in. Remove a name to allow it again (standard, ancient, arceuus).")
+	default String excludedSpellbooks()
+	{
+		return "";
+	}
+
+	@ConfigItem(keyName = "blockedSpells", name = "Excluded spells", position = 15,
+		description = "Standalone exclusions from spell menus. Remove a name from this comma-separated list to allow it again.")
+	default String blockedSpells()
+	{
+		return "";
+	}
+
+	@ConfigItem(keyName = "thrall", name = "Thralls", position = 16,
+		description = "Compare Arceuus thralls when available. Hosted plans use Best Gear Setup's setting.")
+	default boolean thrall()
+	{
+		return true;
 	}
 
 	@ConfigItem(keyName = "fight", name = "Fight", hidden = true, description = "The fight shown in the panel")

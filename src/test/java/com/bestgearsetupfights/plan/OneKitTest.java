@@ -178,7 +178,7 @@ public class OneKitTest
 					}
 
 					@Override
-					public void done(FightPlanner.Result result)
+					public void done(FightPlanner.Result result, FightChoices resolved)
 					{
 						done.complete(result);
 					}
