@@ -42,6 +42,20 @@ public final class FightPlanner
 		Map<Style.Type, List<Setup>> typed;
 		/** Whether it was searched with the potions a raid hands out. */
 		boolean raidPotions;
+		/** Other spellbooks' tabs for the panel only. Never part of the candidates for an Arceuus plan. */
+		@lombok.With
+		Searched alternative;
+
+		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups, Map<Style.Type, List<Setup>> typed, boolean raidPotions)
+		{
+			this(engine, setups, typed, raidPotions, null);
+		}
+
+		/** The search that supplies this tab and its what-if swaps. */
+		public Searched tab(Style.Type type)
+		{
+			return alternative != null && !typed.containsKey(type) ? alternative : this;
+		}
 
 		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups)
 		{
@@ -84,6 +98,9 @@ public final class FightPlanner
 		/** The result tab picked by target index; absent for Auto. */
 		@Builder.Default
 		Map<Integer, Style.Type> styles = Collections.emptyMap();
+		/** Target indices that may not use melee, including for specials. */
+		@Builder.Default
+		Set<Integer> noMelee = Collections.emptySet();
 		/** A raid's Max switches by group index, between the raid's and its targets'. */
 		@Builder.Default
 		Map<Integer, Integer> groupMaxSwitches = Collections.emptyMap();
@@ -236,7 +253,7 @@ public final class FightPlanner
 				before += g < index ? groups.get(g).getTargets().size() : 0;
 				total += groups.get(g).getTargets().size();
 			}
-			List<Fights.Target> targets = group.getTargets();
+			List<Fights.Target> targets = new ArrayList<>(group.getTargets());
 			n = targets.size();
 			if (request.targets.size() != total)
 			{
@@ -251,6 +268,10 @@ public final class FightPlanner
 			maxSwitches = new int[n];
 			for (int i = 0; i < n; i++)
 			{
+				if (request.noMelee.contains(offset + i))
+				{
+					targets.set(i, targets.get(i).withoutMelee());
+				}
 				Fights.Target target = targets.get(i);
 				Searched one = searched.get(i);
 				work[i] = target.work(request.party, one.engine.getTargetHitpoints());

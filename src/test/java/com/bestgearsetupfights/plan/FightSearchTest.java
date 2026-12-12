@@ -7,11 +7,13 @@ import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.calc.Limits;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.SpellFilter;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.After;
 import org.junit.BeforeClass;
@@ -121,6 +123,47 @@ public class FightSearchTest
 	private static FightSearch.Job.JobBuilder job(Fights.Fight fight, Account account)
 	{
 		return FightSearch.Job.builder().data(data).fight(fight).account(account);
+	}
+
+	@Test
+	public void thrallsImproveEligiblePlansAndRespectExclusions() throws Exception
+	{
+		Account plain = owning(4151, 12954, 9185, 9144, ItemID.BOOK_OF_THE_DEAD);
+		Account enabled = plain.toBuilder().thrall(true).build();
+		FightPlanner.Result plainPlan = plan(job(queen, plain).build());
+		FightPlanner.Result boosted = plan(job(queen, enabled).build());
+		assertTrue(boosted.getTotalSeconds() < plainPlan.getTotalSeconds());
+		assertNotNull(boosted.getRows().get(0).getSearched().getEngine().thrall());
+		assertEquals(plainPlan.getTotalSeconds(), plan(job(queen, enabled).arceuusSpells(false).build()).getTotalSeconds(), 1e-8);
+		for (Set<String> excluded : List.of(Set.of("arceuus"), Set.copyOf(FightSearch.SPELLBOOKS)))
+		{
+			FightPlanner.Result blocked = plan(job(queen, enabled.toBuilder().excludedSpellbooks(excluded).build()).build());
+			assertNull(blocked.getRows().get(0).getSearched().getEngine().thrall());
+		}
+		assertEquals(plainPlan.getTotalSeconds(), plan(job(queen, plain).build()).getTotalSeconds(), 1e-8);
+		for (SearchMode mode : List.of(SearchMode.OWNED_ONLY, SearchMode.INVENTORY_ONLY, SearchMode.BUDGET))
+		{
+			Account missing = FEW.toBuilder().thrall(true).mode(mode).build();
+			Account excluded = enabled.toBuilder().mode(mode).excluded(Set.of(ItemID.BOOK_OF_THE_DEAD)).build();
+			for (Account blocked : List.of(missing, excluded))
+			{
+				FightPlanner.Result result = plan(job(queen, blocked).build());
+				assertNull(mode.toString(), result.getRows().get(0).getSearched().getEngine().thrall());
+			}
+		}
+	}
+
+	@Test
+	public void pickingStandardMagicReplansWithoutThralls() throws Exception
+	{
+		Account account = owning(4151, 12954, 9185, 9144, 1387, ItemID.BOOK_OF_THE_DEAD).toBuilder()
+			.thrall(true).spells(SpellFilter.parse("", "fire strike")).build();
+		assertNotNull(plan(job(queen, account).build()).getRows().get(0).getSearched().getEngine().thrall());
+		FightPlanner.Result result = plan(job(queen, account).choices(FightChoices.NONE.withStyle(0, Style.Type.MAGIC)).build());
+		FightPlanner.Row row = result.getRows().get(0);
+		assertEquals(Style.Type.MAGIC, row.getPicked());
+		assertEquals(Style.Type.MAGIC, row.getTab());
+		assertNull(row.getSearched().getEngine().thrall());
 	}
 
 	@Test
@@ -306,6 +349,20 @@ public class FightSearchTest
 		failing.stop();
 		failing.submit(() -> { });
 		failing.start(job(queen, FEW).build(), gen -> listener(done));
+	}
+
+	@Test
+	public void movingAnExcludedPathDoesNotRescaleTheOtherPaths() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		FightChoices skipped = FightChoices.NONE
+			.withIncluded(LayoutTest.room(toa, "Baboons"), false).withIncluded(LayoutTest.room(toa, "Ba-Ba"), false);
+		FightPlanner.Result first = plan(job(toa, FEW).choices(skipped).build());
+		int calls = searches.get();
+		List<Integer> last = toa.getLayout().before(skipped.order(toa), LayoutTest.room(toa, "Ba-Ba"), -1);
+		FightPlanner.Result moved = plan(job(toa, FEW).choices(skipped.withOrder(last)).build());
+		assertEquals(calls, searches.get());
+		assertEquals(first.getTotalSeconds(), moved.getTotalSeconds(), 1e-8);
 	}
 
 	/** Each Tombs of Amascut path after the first is searched a path level higher, in the order the paths are taken. */

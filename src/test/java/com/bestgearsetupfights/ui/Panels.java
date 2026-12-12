@@ -133,6 +133,18 @@ final class Panels
 			}
 
 			@Override
+			public String setting(String key)
+			{
+				return saved.get(key);
+			}
+
+			@Override
+			public void set(String key, String value)
+			{
+				save(key, value);
+			}
+
+			@Override
 			public void save(String key, String value)
 			{
 				saved.put(key, value);

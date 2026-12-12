@@ -92,10 +92,19 @@ public class Layout
 		return flat(units, order.size());
 	}
 
-	/** A room's place among those that may move, counting rooms that move together once: 0 for the first, and for a fixed room. */
-	public int place(List<Integer> order, int group)
+	/** Zero-based position among included rooms or paths. A shared path counts once even with its puzzle skipped. */
+	public int place(List<Integer> order, int group, Set<Integer> excluded)
 	{
-		return Math.max(0, units(order).indexOf(unit(group)));
+		List<List<Integer>> met = new ArrayList<>();
+		for (int room : order)
+		{
+			List<Integer> path = unit(room);
+			if (!excluded.contains(room) && !met.contains(path))
+			{
+				met.add(path);
+			}
+		}
+		return met.indexOf(unit(group));
 	}
 
 	/** The rooms that may move, in order, those that move together as one. */

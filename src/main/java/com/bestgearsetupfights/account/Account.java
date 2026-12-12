@@ -18,6 +18,8 @@ public class Account
 	@Builder.Default
 	Levels levels = Levels.maxed();
 	boolean levelsKnown;
+	/** Enabled and A Kingdom Divided is not known to be incomplete. */
+	boolean thrall;
 	@Builder.Default
 	SearchMode mode = SearchMode.OWNED_ONLY;
 	long budget;
@@ -50,6 +52,9 @@ public class Account
 	/** The spells blocked from, or forced on, a plan's autocasts. */
 	@Builder.Default
 	SpellFilter spells = SpellFilter.NONE;
+	/** Whole spellbooks excluded from the plan. */
+	@Builder.Default
+	Set<String> excludedSpellbooks = Collections.emptySet();
 	/** Whether owned items, mode, budget, locks and exclusions came from Best Gear Setup. */
 	boolean shared;
 	/** False when this plugin's own items are used and the profile's bank was never read: its gear is missing. */

@@ -146,6 +146,24 @@ public final class Fights
 			return work < count;
 		}
 
+		/** Whether excluding melee leaves an alternative attack class. */
+		public boolean canPreventMelee()
+		{
+			return allows(Combat.MELEE) && (allows(Combat.RANGED) || allows(Combat.MAGIC));
+		}
+
+		/** Apply the player's restriction without changing the catalog or enabling a forbidden style. */
+		public Target withoutMelee()
+		{
+			if (!canPreventMelee())
+			{
+				return this;
+			}
+			Set<Combat> allowed = EnumSet.of(Combat.RANGED, Combat.MAGIC);
+			allowed.removeIf(style -> !allows(style));
+			return new Target(label, monster, work, phase, Collections.unmodifiableSet(allowed), bar, hp, split, count, counts);
+		}
+
 		public boolean allows(Combat style)
 		{
 			return styles.isEmpty() || styles.contains(style);
