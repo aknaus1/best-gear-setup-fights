@@ -206,10 +206,10 @@ public class MaxSwitchesTest
 	{
 		FightPlanner.Request request = FightPlanner.Request.builder().maxSwitches(4).bossMaxSwitches(2)
 			.targetMaxSwitches(Collections.singletonMap(1, 0)).build();
-		assertEquals(2, request.maxSwitches(0));
-		assertEquals(0, request.maxSwitches(1));
+		assertEquals(2, request.maxSwitches(0, -1));
+		assertEquals(0, request.maxSwitches(1, -1));
 		FightPlanner.Request plain = FightPlanner.Request.builder().targetMaxSwitches(Collections.singletonMap(2, 6)).build();
-		assertEquals(FightPlanner.DEFAULT_MAX_SWITCHES, plain.maxSwitches(0));
-		assertEquals(6, plain.maxSwitches(2));
+		assertEquals(FightPlanner.DEFAULT_MAX_SWITCHES, plain.maxSwitches(0, -1));
+		assertEquals(6, plain.maxSwitches(2, -1));
 	}
 }

@@ -2,9 +2,7 @@ package com.bestgearsetupfights.plan;
 
 import com.bestgearsetupfights.calc.EngineAccess;
 import com.bestgearsetupfights.calc.Outfit;
-import com.bestgearsetupfights.data.Combat;
-import com.bestgearsetupfights.data.Gear;
-import com.bestgearsetupfights.data.Slot;
+import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.Value;

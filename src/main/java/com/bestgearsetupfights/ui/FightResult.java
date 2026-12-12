@@ -6,25 +6,15 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
-import com.bestgearsetupfights.plan.FightPlanner;
-import com.bestgearsetupfights.plan.FightSearch;
-import com.bestgearsetupfights.plan.Fights;
-import com.bestgearsetupfights.plan.Packing;
+import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
+import java.util.List;
 import java.util.function.Consumer;
-import java.awt.Component;
-import java.awt.Container;
-import java.awt.Dimension;
-import java.awt.BasicStroke;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import java.awt.*;
 import java.awt.image.BufferedImage;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.*;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.ItemManager;
@@ -187,15 +177,10 @@ final class FightResult extends ResultView
 				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 				g2.setColor(ColorScheme.PROGRESS_ERROR_COLOR);
 				g2.setStroke(new BasicStroke(2.5f));
-				int d = 22;
-				int x = (getWidth() - d) / 2;
-				int y = (getHeight() - d) / 2;
-				g2.drawOval(x, y, d, d);
-				double r = d / 2.0;
-				double off = r / Math.sqrt(2);
-				int cx = x + d / 2;
-				int cy = y + d / 2;
-				g2.drawLine((int) Math.round(cx - off), (int) Math.round(cy - off), (int) Math.round(cx + off), (int) Math.round(cy + off));
+				int x = (getWidth() - 22) / 2;
+				int y = (getHeight() - 22) / 2;
+				g2.drawOval(x, y, 22, 22);
+				g2.drawLine(x + 3, y + 3, x + 19, y + 19);
 				g2.dispose();
 			}
 		}
@@ -291,15 +276,9 @@ final class FightResult extends ResultView
 		}
 	}
 
-	/** One target's search as Best Gear Setup's results, with these setups per tab. */
-	static SearchResults results(FightPlanner.Searched searched, Map<Style.Type, List<Setup>> byType, Account account)
-	{
-		return results(searched, byType, account, null);
-	}
-
 	/**
-	 * As above; with {@code prepots}, every class assumes that class's potions but those the raid hands out, as the gear
-	 * going in does.
+	 * One target's search as Best Gear Setup's results, with these setups per tab; with {@code prepots}, every class
+	 * assumes that class's potions but those the raid hands out, as the gear going in does.
 	 */
 	static SearchResults results(FightPlanner.Searched searched, Map<Style.Type, List<Setup>> byType, Account account,
 		List<Potion> prepots)
@@ -438,7 +417,7 @@ final class FightResult extends ResultView
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			Setup setup = planned(engine, row, null, null);
-			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account);
+			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account, null);
 			runes.addAll(Runes.required(setup));
 			List<Potion> potions = potionsFor(results, row.getTab(), row.getStyle());
 			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))

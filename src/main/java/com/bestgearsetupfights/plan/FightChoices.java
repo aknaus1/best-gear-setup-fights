@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Value;
+import lombok.With;
 
 /**
  * The player's choices for one fight: the boss's Max switches, and each target's style and Max switches. Stored for
@@ -26,6 +27,7 @@ public class FightChoices
 	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)");
 
 	/** The boss's Max switches, or null for the default. */
+	@With
 	Integer boss;
 	/** Picked styles by target index; absent for Auto. */
 	Map<Integer, Style.Type> styles;
@@ -39,11 +41,6 @@ public class FightChoices
 	Set<Integer> plain;
 	/** The raid's groups in the order its rooms are met; empty for the catalog's. */
 	List<Integer> order;
-
-	public FightChoices withBoss(Integer max)
-	{
-		return new FightChoices(max, styles, maxSwitches, groupMax, excluded, plain, order);
-	}
 
 	public FightChoices withStyle(int target, Style.Type style)
 	{

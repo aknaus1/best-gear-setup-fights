@@ -7,8 +7,7 @@ import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.*;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -132,9 +131,7 @@ public class FightsPanel extends PluginPanel
 		plan.setFocusable(false);
 		Controls.primary(plan);
 		plan.addActionListener(e -> section.plan());
-		JPanel button = Sidebar.left(plan);
-		button.setOpaque(false);
-		content.add(button);
+		content.add(Sidebar.clear(plan));
 
 		holder.setAlignmentX(LEFT_ALIGNMENT);
 		content.add(holder);
@@ -148,9 +145,9 @@ public class FightsPanel extends PluginPanel
 		name.setFont(FontManager.getRunescapeBoldFont());
 		name.setForeground(Color.WHITE);
 		name.setBorder(new EmptyBorder(3, 0, 0, 0));
-		tip.add(clear(kicker));
-		tip.add(clear(name));
-		tip.add(clear(Sidebar.text("Search a boss or raid there and this plan shows under its result.",
+		tip.add(Sidebar.clear(kicker));
+		tip.add(Sidebar.clear(name));
+		tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there and this plan shows under its result.",
 			ColorScheme.LIGHT_GRAY_COLOR)));
 		for (String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"})
 		{
@@ -158,7 +155,7 @@ public class FightsPanel extends PluginPanel
 			line.setIcon(new Tick());
 			line.setIconTextGap(6);
 			line.setBorder(new EmptyBorder(2, 0, 1, 0));
-			tip.add(clear(line));
+			tip.add(Sidebar.clear(line));
 		}
 		JPanel where = new JPanel(new BorderLayout())
 		{
@@ -175,9 +172,8 @@ public class FightsPanel extends PluginPanel
 		where.setBorder(new EmptyBorder(3, 8, 3, 4));
 		where.add(Sidebar.text("Free in RuneLite's Plugin Hub. Search for Best Gear Setup.", Color.WHITE));
 		tip.add(Sidebar.spacer(5));
-		tip.add(clear(where));
-		JPanel tipRow = Sidebar.left(tip);
-		tipRow.setOpaque(false);
+		tip.add(Sidebar.clear(where));
+		JPanel tipRow = Sidebar.clear(tip);
 		tipRow.setBorder(new EmptyBorder(10, 0, 0, 0));
 		content.add(tipRow);
 
@@ -245,14 +241,6 @@ public class FightsPanel extends PluginPanel
 		}
 		label(fight());
 		follow();
-	}
-
-	/** A row of the card that lets the card's fill show through. */
-	private static JPanel clear(Component c)
-	{
-		JPanel row = Sidebar.left(c);
-		row.setOpaque(false);
-		return row;
 	}
 
 	/** A small tick in the theme's accent, before a point of the card. */

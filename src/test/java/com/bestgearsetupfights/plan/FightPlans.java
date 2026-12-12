@@ -89,6 +89,6 @@ public final class FightPlans
 		{
 			bar[i] = "own " + i;
 		}
-		return FightPlan.plan(candidates, work, bar, work, new Plain(dps), true, slots, maxSwitches, locked, allowed, cancelled);
+		return FightPlan.plan(candidates, work, bar, work, new Plain(dps), true, slots, maxSwitches, locked, allowed, cancelled, false);
 	}
 }

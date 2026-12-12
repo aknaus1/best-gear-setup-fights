@@ -18,8 +18,6 @@ final class Sidebar
 {
 	/** The narrowest column wrapped text is shown in: a card inside Best Gear Setup's panel. */
 	static final int WRAP = 168;
-	/** The width Best Gear Setup wraps its result text to. */
-	static final int HTML_WIDTH = 160;
 	/** Hover text stays under 10 words in total. */
 	static final int TIP_WORDS = 9;
 
@@ -76,11 +74,7 @@ final class Sidebar
 	/** A full-width gap this tall in a column. */
 	static JPanel spacer(int height)
 	{
-		JPanel p = clearPanel(new FlowLayout());
-		p.setPreferredSize(new Dimension(1, height));
-		p.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-		p.setAlignmentX(Component.LEFT_ALIGNMENT);
-		return p;
+		return strut(clearPanel(new FlowLayout()), height);
 	}
 
 	/** A section heading: bold, in the theme's accent. */
@@ -152,10 +146,17 @@ final class Sidebar
 		return spaced(row);
 	}
 
+	/** A row of a column that lets what holds it show through. */
+	static JPanel clear(Component c)
+	{
+		JPanel row = left(c);
+		row.setOpaque(false);
+		return row;
+	}
+
 	private static JPanel spaced(JPanel row)
 	{
-		JPanel wrap = left(row);
-		wrap.setOpaque(false);
+		JPanel wrap = clear(row);
 		wrap.setBorder(new EmptyBorder(3, 0, 1, 0));
 		return wrap;
 	}
@@ -173,7 +174,7 @@ final class Sidebar
 	}
 
 	/** A drop-down styled as a field, which doesn't take the keyboard. */
-	static <T> JComboBox<T> combo(String name, java.util.List<T> values, T selected)
+	static <T> JComboBox<T> combo(String name, List<T> values, T selected)
 	{
 		JComboBox<T> box = new JComboBox<>();
 		values.forEach(box::addItem);
@@ -236,11 +237,6 @@ final class Sidebar
 		return p;
 	}
 
-	static String html(String body)
-	{
-		return html(body, HTML_WIDTH);
-	}
-
 	static String html(String body, int width)
 	{
 		return "<html><body style='width:" + width + "px'>" + body + "</body></html>";
@@ -287,13 +283,6 @@ final class Sidebar
 			}
 		}
 		return count;
-	}
-
-	static void setSmall(JLabel label, Color color)
-	{
-		label.setFont(FontManager.getRunescapeSmallFont());
-		label.setForeground(color);
-		label.setBorder(BorderFactory.createEmptyBorder());
 	}
 
 	static String escape(String s)

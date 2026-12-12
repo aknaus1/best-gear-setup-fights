@@ -11,7 +11,8 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
-wrote that the source no longer has are deleted.
+wrote that the source no longer has are deleted. The classes in UNUSED are left out, with the resources only they load:
+nothing here calls them, and they would count against the Plugin Hub's size cap.
 """
 
 import hashlib
@@ -21,6 +22,8 @@ import subprocess
 import sys
 
 PACKAGES = ("data", "calc")
+# Engine classes nothing in this plugin calls. The build fails if a mirrored class comes to need one: take it out of here.
+UNUSED = ("calc/WildernessTargets.java", "data/EquipmentRequirements.java", "data/GameDataLoader.java")
 # The look: self-contained but for Sidebar's small helpers and SettingRows, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarSection.java", "ui/SpriteCache.java")
 # The result view and what it shows. These name the plugin class, Sidebar's helpers and the owned items, which this repo
@@ -54,9 +57,14 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
+    for name in UNUSED:
+        if not (java / name).is_file():
+            sys.exit(f"UNUSED names {name}, which the checkout doesn't have: correct or remove it")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
     for path in sources + [java / name for name in UI_FILES + VIEW_FILES]:
         name = path.relative_to(java).as_posix()
+        if name in UNUSED:
+            continue
         text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
         outside = sorted(set(IMPORT.findall(text)) - set(PACKAGES))
         if outside and name not in VIEW_FILES:

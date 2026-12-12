@@ -69,6 +69,7 @@ public class OwnedItems
 	/** Containers saved since the last load. */
 	private final Set<Integer> saved = new HashSet<>();
 	/** Whether the profile's bank was ever read or saved. */
+	@lombok.Getter
 	private volatile boolean bankKnown;
 	/** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
 	private volatile Set<Integer> readable;
@@ -118,11 +119,6 @@ public class OwnedItems
 				.collect(Collectors.toSet())).forEach(seen -> out.put(seen, 1L));
 		}
 		return out;
-	}
-
-	public boolean isBankKnown()
-	{
-		return bankKnown;
 	}
 
 	/** Reload the saved containers of the current profile and publish them. */
@@ -266,8 +262,7 @@ public class OwnedItems
 	/** Whether the item, or one of these variants of it, is worn now. */
 	public synchronized boolean isWorn(int itemId, Collection<Integer> variants)
 	{
-		Map<Integer, Long> worn = containers.getOrDefault(InventoryID.WORN, Collections.emptyMap());
-		return worn.containsKey(itemId) || variants.stream().anyMatch(worn::containsKey);
+		return locations(itemId, variants).contains("Equipment");
 	}
 
 	/** The places the item, or one of these variants of it, is held. */
@@ -301,7 +296,7 @@ public class OwnedItems
 		return total;
 	}
 
-	private static long add(long a, long b)
+	public static long add(long a, long b)
 	{
 		long sum = a + b;
 		return sum < 0 ? Long.MAX_VALUE : sum;

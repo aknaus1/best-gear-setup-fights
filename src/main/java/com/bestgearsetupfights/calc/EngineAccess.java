@@ -19,7 +19,6 @@ public final class EngineAccess
 	@Getter
 	private final Game data;
 	private final Limits limits;
-	@Getter
 	private final Optimizer optimizer;
 	/** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */
 	private final Context ctx;
@@ -347,16 +346,11 @@ public final class EngineAccess
 		return held;
 	}
 
-	public static boolean lightbearer(Outfit l)
-	{
-		Gear ring = l.get(Slot.RING);
-		return ring != null && ring.getId() == ItemID.LIGHTBEARER;
-	}
-
 	/** Special energy regained per second in the setup: lightbearer doubles it. */
 	public static double regen(Outfit l)
 	{
-		return SpecialRotation.REGEN_PER_SECOND * (lightbearer(l) ? 2 : 1);
+		Gear ring = l.get(Slot.RING);
+		return SpecialRotation.REGEN_PER_SECOND * (ring != null && ring.getId() == ItemID.LIGHTBEARER ? 2 : 1);
 	}
 
 	/** The combat class the setup attacks with, or null without a style. */

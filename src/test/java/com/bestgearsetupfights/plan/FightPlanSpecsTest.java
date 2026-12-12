@@ -139,7 +139,7 @@ public class FightPlanSpecsTest
 			bars[i] = bar[i] < 0 ? null : bar[i] == 0 ? "shared" : "own " + bar[i];
 		}
 		return FightPlan.plan(Arrays.asList(candidates), work, bars, cap, fight, fullBar, slots, FightPlans.unlimited(work.length),
-			NO_LOCKS, allowed, () -> false);
+			NO_LOCKS, allowed, () -> false, false);
 	}
 
 	/** From a full bar, each phase its own health bar, with these Max switches. */
@@ -148,7 +148,7 @@ public class FightPlanSpecsTest
 		String[] bars = new String[work.length];
 		Arrays.setAll(bars, i -> "own " + i);
 		return FightPlan.plan(Arrays.asList(candidates), work, bars, work, fight, true, slots, maxSwitches, NO_LOCKS, ANY,
-			() -> false);
+			() -> false, false);
 	}
 
 	@Test

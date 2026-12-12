@@ -131,8 +131,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			this::onHosted, this::onUnhosted, this::onAccount,
 			this::onSelected, ownedItems::relevant);
 		eventBus.register(bridge);
-		FightSearch loading = search;
-		loading.submit(() ->
+		search.submit(() ->
 		{
 			try
 			{
@@ -196,17 +195,29 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		bridge = null;
 		search.stop();
 		search = null;
-		if (navShown)
-		{
-			clientToolbar.removeNavigation(navButton);
-			navShown = false;
-		}
+		nav(false);
 		navButton = null;
 		panel = null;
 		section = null;
 		hostedSettings = null;
 		data = null;
 		unnamed = null;
+	}
+
+	private void nav(boolean show)
+	{
+		if (show != navShown)
+		{
+			if (show)
+			{
+				clientToolbar.addNavigation(navButton);
+			}
+			else
+			{
+				clientToolbar.removeNavigation(navButton);
+			}
+			navShown = show;
+		}
 	}
 
 	/** A plugin enabled at client launch starts before the game cache has loaded. */
@@ -267,11 +278,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		ownedItems.setHosted(true);
 		section.setHosted(true);
 		target();
-		if (navShown)
-		{
-			clientToolbar.removeNavigation(navButton);
-			navShown = false;
-		}
+		nav(false);
 	}
 
 	/**
@@ -289,11 +296,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		ownedItems.setHosted(false);
 		hostedSettings = new FightSettings(config, this, false);
 		panel.takeBack();
-		if (!navShown)
-		{
-			clientToolbar.addNavigation(navButton);
-			navShown = true;
-		}
+		nav(true);
 	}
 
 	/**
@@ -308,8 +311,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	/** Swing thread, while hosted: the shown fight's entry, offered again. */
 	private void entry()
 	{
-		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
-		Fights.Fight fight = Fights.forTarget(shared == null ? null : shared.getTarget());
+		Fights.Fight fight = targetFight();
 		if (section != null && fight != null && !fight.isRaid() && fight == section.getFight())
 		{
 			bridge.entry("Full fight");
@@ -327,8 +329,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			return;
 		}
 		// A raid just searched is said to show before its snapshot was followed: target() plans it.
-		BgsBridge.Shared shared = bridge.getAccount();
-		if (Fights.forTarget(shared == null ? null : shared.getTarget()) != section.getFight())
+		if (targetFight() != section.getFight())
 		{
 			return;
 		}
@@ -374,14 +375,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	 */
 	private void target()
 	{
-		BgsBridge.Shared shared = bridge == null ? null : bridge.getAccount();
-		if (section == null || bridge == null || !bridge.isHosted())
+		if (section == null || !hosted())
 		{
 			return;
 		}
 		// Nothing shows until a target that is a fight was searched.
-		String name = shared == null ? null : shared.getTarget();
-		Fights.Fight fight = Fights.forTarget(name);
+		Fights.Fight fight = targetFight();
 		section.setFight(fight, -1);
 		planned = false;
 		bridge.entry(fight == null || fight.isRaid() ? null : "Full fight");
@@ -396,11 +395,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	/** Swing thread: Best Gear Setup's theme, so what this plugin colours itself matches what that plugin themes. */
 	private void theme()
 	{
-		String custom = configManager.getConfiguration(BgsBridge.HOST, "customTheme");
+		String custom = host("customTheme");
 		Theme.setCustom(custom == null ? "" : custom);
 		try
 		{
-			Theme.use(Theme.valueOf(configManager.getConfiguration(BgsBridge.HOST, "theme")));
+			Theme.use(Theme.valueOf(host("theme")));
 		}
 		catch (RuntimeException e)
 		{
@@ -409,12 +408,34 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 	}
 
+	private BgsBridge.Shared shared()
+	{
+		BgsBridge hosting = bridge;
+		return hosting == null ? null : hosting.getAccount();
+	}
+
+	private Fights.Fight targetFight()
+	{
+		BgsBridge.Shared shared = shared();
+		return Fights.forTarget(shared == null ? null : shared.getTarget());
+	}
+
+	private boolean hosted()
+	{
+		return bridge != null && bridge.isHosted();
+	}
+
+	private String host(String key)
+	{
+		return configManager.getConfiguration(BgsBridge.HOST, key);
+	}
+
 	/** A whole-number setting of Best Gear Setup's, or the fallback when none is saved. */
 	private int hostSetting(String key, int fallback)
 	{
 		try
 		{
-			return Integer.parseInt(configManager.getConfiguration(BgsBridge.HOST, key));
+			return Integer.parseInt(host(key));
 		}
 		catch (RuntimeException e)
 		{
@@ -449,13 +470,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public String setting(String key)
 	{
-		return configManager.getConfiguration(bridge != null && bridge.isHosted() ? BgsBridge.HOST : FightsConfig.GROUP, key);
+		return configManager.getConfiguration(hosted() ? BgsBridge.HOST : FightsConfig.GROUP, key);
 	}
 
 	@Override
 	public void challengeMode(boolean on)
 	{
-		if (bridge != null && bridge.isHosted())
+		if (hosted())
 		{
 			bridge.set("coxChallengeMode", String.valueOf(on));
 		}
@@ -469,7 +490,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public void set(String key, String value)
 	{
-		if (bridge != null && bridge.isHosted())
+		if (hosted())
 		{
 			bridge.set(key, value);
 		}
@@ -483,7 +504,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public void owned(int itemId, boolean owned)
 	{
-		if (bridge != null && bridge.isHosted())
+		if (hosted())
 		{
 			bridge.owned(itemId, owned);
 		}
@@ -506,7 +527,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public boolean chooseLock(Slot slot)
 	{
-		if (bridge == null || !bridge.isHosted())
+		if (!hosted())
 		{
 			return false;
 		}
@@ -566,11 +587,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		Fights.Fight fight = view.getFight();
 		FightChoices choices = view.choices();
-		boolean theirs = fight.isRaid() && bridge != null && bridge.isHosted();
+		boolean theirs = fight.isRaid() && hosted();
 		int party = theirs ? hostSetting("raidPartySize", 1) : config.partySize();
 		int raidLevel = theirs ? hostSetting("toaRaidLevel", 0) : config.raidLevel();
 		int pathLevel = theirs ? hostSetting("toaPathLevel", 0) : config.pathLevel();
-		boolean challengeMode = theirs ? Boolean.parseBoolean(configManager.getConfiguration(BgsBridge.HOST, "coxChallengeMode"))
+		boolean challengeMode = theirs ? Boolean.parseBoolean(host("coxChallengeMode"))
 			: config.challengeMode();
 		long[] risk = wildernessRisk();
 		FightSearch searching = search;
@@ -644,21 +665,20 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	 */
 	long[] wildernessRisk()
 	{
-		if (bridge == null || !bridge.isHosted())
+		if (!hosted())
 		{
 			return new long[]{config.wildernessItems() > 0 ? 1 : 0, config.wildernessItems(), 1_000_000, 0};
 		}
-		long threshold = Budget.parse(configManager.getConfiguration(BgsBridge.HOST, "expensiveItemThreshold"));
-		long most = Budget.parse(configManager.getConfiguration(BgsBridge.HOST, "maxTotalRisk"));
-		return new long[]{Boolean.parseBoolean(configManager.getConfiguration(BgsBridge.HOST, "limitWildernessRisk")) ? 1 : 0,
+		long threshold = Budget.parse(host("expensiveItemThreshold"));
+		long most = Budget.parse(host("maxTotalRisk"));
+		return new long[]{Boolean.parseBoolean(host("limitWildernessRisk")) ? 1 : 0,
 			Math.max(0, Math.min(11, hostSetting("maxExpensiveItems", 3))), threshold < 0 ? 1_000_000 : threshold, Math.max(0, most)};
 	}
 
 	/** Best Gear Setup's Slayer task setting, as its search of the target resolved it, while hosted; else this plugin's. */
 	boolean onTask()
 	{
-		BgsBridge hosting = bridge;
-		BgsBridge.Shared shared = hosting == null ? null : hosting.getAccount();
+		BgsBridge.Shared shared = shared();
 		return shared != null ? shared.isOnTask() : config.onTask();
 	}
 
@@ -699,8 +719,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	Account account(Game game)
 	{
 		Levels levels = levels();
-		BgsBridge hosting = bridge;
-		BgsBridge.Shared shared = hosting == null ? null : hosting.getAccount();
+		BgsBridge.Shared shared = shared();
 		Account.AccountBuilder account = Account.builder().levels(levels != null ? levels : Levels.maxed())
 			.levelsKnown(levels != null);
 		if (shared != null)
@@ -726,15 +745,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			}
 			account.mode(config.mode()).budget(Math.max(0, budget)).owned(ownedItems.capture(config.mode()))
 				.bankKnown(ownedItems.isBankKnown());
-			String locks = setting("locks");
-			account.locks(Lock.parse(locks == null ? "" : locks));
+			account.locks(Lock.parse(setting("locks")));
 			account.excluded(BestGearSetupPlugin.ids(setting("excluded")));
 		}
-		String blocked = setting("blockedSpells");
-		String forced = setting("forcedSpells");
 		// The prices also cost the plan's gear, whichever mode it was searched in.
 		return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers")))
-			.spells(SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced)).prices(prices(game)).build();
+			.spells(SpellFilter.parse(setting("blockedSpells"), setting("forcedSpells"))).prices(prices(game)).build();
 	}
 
 	/**
@@ -773,26 +789,28 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	 */
 	private Levels levels()
 	{
+		int[] l = null;
 		if (client.getGameState() == GameState.LOGGED_IN && client.getRealSkillLevel(Skill.HITPOINTS) >= 10)
 		{
-			int[] l = Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
+			l = Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
 			configManager.setRSProfileConfiguration(FightsConfig.GROUP, LEVELS_KEY,
 				Arrays.toString(l).replaceAll("[\\[\\] ]", ""));
-			remembered = new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
-			return remembered;
 		}
-		String saved = configManager.getRSProfileConfiguration(FightsConfig.GROUP, LEVELS_KEY);
-		try
+		else
 		{
-			int[] l = Arrays.stream(saved.split(",")).mapToInt(Integer::parseInt).toArray();
-			if (l.length == SKILLS.length)
+			try
 			{
-				remembered = new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
+				l = Arrays.stream(configManager.getRSProfileConfiguration(FightsConfig.GROUP, LEVELS_KEY).split(","))
+					.mapToInt(Integer::parseInt).toArray();
+			}
+			catch (RuntimeException ignored)
+			{
+				// None saved or readable: the last ones read stay.
 			}
 		}
-		catch (RuntimeException ignored)
+		if (l != null && l.length == SKILLS.length)
 		{
-			// None saved or readable: the last ones read stay.
+			remembered = new Levels(l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
 		}
 		return remembered;
 	}
@@ -804,12 +822,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	private void loadOwnedItems()
 	{
 		ownedItems.load();
-		readLiveContainers();
-	}
-
-	/** Client thread: no container event fires for what is already held when the plugin starts. */
-	private void readLiveContainers()
-	{
+		// No container event fires for what is already held when the plugin starts.
 		if (client.getGameState() != GameState.LOGGED_IN)
 		{
 			return;
@@ -904,7 +917,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 					section.replan();
 				}
 			}
-			else if (bridge != null && bridge.isHosted())
+			else if (hosted())
 			{
 				if ("theme".equals(key) || "customTheme".equals(key))
 				{

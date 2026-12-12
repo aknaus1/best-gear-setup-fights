@@ -48,9 +48,7 @@ public class FightSettings extends JPanel
 			challengeMode.setFont(net.runelite.client.ui.FontManager.getRunescapeSmallFont());
 			challengeMode.setToolTipText("Plan the Chambers of Xeric with Challenge Mode scaling");
 			challengeMode.addActionListener(e -> actions.save("challengeMode", String.valueOf(challengeMode.isSelected())));
-			JPanel row = Sidebar.left(challengeMode);
-			row.setOpaque(false);
-			add(row);
+			add(Sidebar.clear(challengeMode));
 		}
 	}
 

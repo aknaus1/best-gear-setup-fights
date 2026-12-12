@@ -3,10 +3,7 @@ package com.bestgearsetupfights.ui;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
-import com.bestgearsetupfights.calc.EngineAccess;
-import com.bestgearsetupfights.calc.Outfit;
-import com.bestgearsetupfights.calc.SearchMode;
-import com.bestgearsetupfights.calc.Style;
+import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.plan.*;
@@ -15,18 +12,11 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.List;
-import java.util.Locale;
-import java.util.function.Consumer;
-import java.util.function.IntPredicate;
-import java.util.function.UnaryOperator;
+import java.util.function.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.SkillIconManager;
-import net.runelite.client.game.SpriteManager;
+import lombok.*;
+import net.runelite.client.game.*;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.AsyncBufferedImage;
@@ -168,14 +158,7 @@ public class FightSection extends JPanel
 	{
 		if (shown == null || fight == null || !shown.getKey().equals(fight.getKey()))
 		{
-			result = null;
-			view = null;
-			account = null;
-			job = null;
-			active = false;
-			searching = null;
-			status = "";
-			percent = -1;
+			reset();
 		}
 		if (fight != shown || focus != room)
 		{
@@ -226,6 +209,16 @@ public class FightSection extends JPanel
 	/** Another account's profile loaded: its plan is no longer shown, nor made again on a change. */
 	public void forget()
 	{
+		reset();
+		// Another account's fight opens as a new one does, not at the page the last account left.
+		pageGroup = UNSET;
+		pageTarget = 0;
+		render();
+	}
+
+	/** Drops the plan shown and what was under way for it. */
+	private void reset()
+	{
 		result = null;
 		view = null;
 		account = null;
@@ -234,10 +227,6 @@ public class FightSection extends JPanel
 		searching = null;
 		status = "";
 		percent = -1;
-		// Another account's fight opens as a new one does, not at the page the last account left.
-		pageGroup = UNSET;
-		pageTarget = 0;
-		render();
 	}
 
 	/** The inventory the bank lays out beside the plan's gear, by cell; empty without a plan. */
@@ -377,7 +366,17 @@ public class FightSection extends JPanel
 			body.add(heading);
 		}
 		body.add(statusRow);
-		List<String> warned = warnings();
+		// The plan's notes, and that this plugin's own items lack a bank that was never opened.
+		List<String> warned = new ArrayList<>();
+		if (result != null)
+		{
+			warned.addAll(result.getNotes());
+			SearchMode mode = account.getMode();
+			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
+			{
+				warned.add("Open your bank once so plans can use what's in it.");
+			}
+		}
 		if (!warned.isEmpty())
 		{
 			// As Best Gear Setup warns of what a search assumed.
@@ -433,22 +432,6 @@ public class FightSection extends JPanel
 		turn();
 	}
 
-	/** The plan's notes, and that this plugin's own items lack a bank that was never opened. */
-	private List<String> warnings()
-	{
-		List<String> warned = new ArrayList<>();
-		if (result != null)
-		{
-			warned.addAll(result.getNotes());
-			SearchMode mode = account.getMode();
-			if (!account.isBankKnown() && (mode == SearchMode.OWNED_ONLY || mode == SearchMode.BUDGET))
-			{
-				warned.add("Open your bank once so plans can use what's in it.");
-			}
-		}
-		return warned;
-	}
-
 	/** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut and The Fractured Archive 8), at least 1. */
 	public static int party(Fights.Fight fight, int size)
 	{
@@ -479,9 +462,7 @@ public class FightSection extends JPanel
 		box.setFocusable(false);
 		box.setToolTipText(tip);
 		box.addActionListener(e -> onChange.accept(box.isSelected()));
-		JPanel row = Sidebar.left(box);
-		row.setOpaque(false);
-		return row;
+		return Sidebar.clear(box);
 	}
 
 	private static String lines(List<String> lines)
@@ -630,19 +611,15 @@ public class FightSection extends JPanel
 		return drawn != null ? drawn : listed ? NO_PICTURE : null;
 	}
 
-	/** Small text in the place and colour of Best Gear Setup's line over its result. */
-	private static JPanel statusLine(String html)
+	/** The target's Defence in small text, in the place and colour of Best Gear Setup's line over its result. */
+	private void defence(JPanel into, EngineAccess engine)
 	{
-		JLabel label = Sidebar.small(Sidebar.html(html, TEXT_WIDTH), Theme.color("muted"));
+		JLabel label = Sidebar.small(Sidebar.html("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>"
+			+ (account != null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : ""), TEXT_WIDTH),
+			Theme.color("muted"));
 		Controls.ownColours(label);
-		JPanel row = Sidebar.left(label);
-		row.setOpaque(false);
-		return row;
-	}
-
-	private String levelsLine()
-	{
-		return account != null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : "";
+		into.add(Sidebar.clear(label));
+		into.add(Sidebar.spacer(4));
 	}
 
 	/** The card in a plan's place before there is one: what the plan will show. */
@@ -665,9 +642,7 @@ public class FightSection extends JPanel
 			row.setBorder(new EmptyBorder(line == picture ? 0 : 3, 0, 0, 0));
 			card.add(row);
 		}
-		JPanel row = Sidebar.left(card);
-		row.setOpaque(false);
-		return row;
+		return Sidebar.clear(card);
 	}
 
 	/** Two controls side by side, each under its caption. */
@@ -764,8 +739,7 @@ public class FightSection extends JPanel
 		pageLines.add("Switch slots: " + result.getSlots() + " of " + result.getSlotLimit());
 		pageLines.add("Figures against " + against.getLabel() + ".");
 		EngineAccess engine = against.getSearched().getEngine();
-		into.add(statusLine("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>" + levelsLine()));
-		into.add(Sidebar.spacer(4));
+		defence(into, engine);
 		into.add(Sidebar.left(new FightResult(FightResult.results(against.getSearched(),
 			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, FightResult.prepots(drunk, account)),
 			view, items, sprites, skillIcons, null, type ->
@@ -788,7 +762,10 @@ public class FightSection extends JPanel
 			for (Gear item : carried)
 			{
 				// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
-				JLabel cell = icon(item);
+				JLabel cell = new JLabel();
+				cell.setPreferredSize(new Dimension(36, 32));
+				cell.setHorizontalAlignment(SwingConstants.CENTER);
+				items.getImage(item.getId()).addTo(cell);
 				cell.setToolTipText("<html>" + Game.titleCase(item.getName()) + "<br><i>Right-click: options</i></html>");
 				cell.setComponentPopupMenu(ItemMenus.create(item, null, false, view));
 				strip.add(cell);
@@ -797,8 +774,7 @@ public class FightSection extends JPanel
 			{
 				strip.add(new JLabel());
 			}
-			JPanel wrap = Sidebar.left(strip);
-			wrap.setOpaque(false);
+			JPanel wrap = Sidebar.clear(strip);
 			wrap.setBorder(new EmptyBorder(1, 0, 3, 0));
 			into.add(wrap);
 		}
@@ -959,8 +935,15 @@ public class FightSection extends JPanel
 			}
 			if (layout.isRemovable() && !layout.getFixed().contains(g))
 			{
-				row.add(layoutButton("remove" + g, Controls.Chevron.CLOSE, "Leave " + names + " out of the raid",
-					c -> c.withIncluded(g, false)), BorderLayout.EAST);
+				// Quiet until pointed at: a row of bright buttons would outweigh the rooms' names.
+				JButton remove = new JButton(new Controls.Chevron(Controls.Chevron.CLOSE, null));
+				remove.setName("remove" + g);
+				Controls.ghost(remove);
+				remove.setMargin(new Insets(3, 5, 3, 5));
+				remove.setFocusable(false);
+				remove.setToolTipText("Leave " + names + " out of the raid");
+				remove.addActionListener(e -> choose(c -> c.withIncluded(g, false), true));
+				row.add(remove, BorderLayout.EAST);
 			}
 			rows.add(row, g, moves);
 		}
@@ -1322,20 +1305,6 @@ public class FightSection extends JPanel
 		}
 	}
 
-	/** A small button of a Layout row. */
-	private JButton layoutButton(String name, int icon, String tip, UnaryOperator<FightChoices> change)
-	{
-		// Quiet until pointed at: a row of bright buttons would outweigh the rooms' names.
-		JButton button = new JButton(new Controls.Chevron(icon, null));
-		button.setName(name);
-		Controls.ghost(button);
-		button.setMargin(new Insets(3, 5, 3, 5));
-		button.setFocusable(false);
-		button.setToolTipText(tip);
-		button.addActionListener(e -> choose(change, true));
-		return button;
-	}
-
 	/** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
 	private FightPlanner.Result planned(Page page)
 	{
@@ -1372,18 +1341,9 @@ public class FightSection extends JPanel
 		if (raid)
 		{
 			int g = page.group;
-			JCheckBox in = new JCheckBox("In the plan", included);
-			in.setVisible(ticked(g));
-			in.setName("include" + g);
-			Controls.checkBox(in);
-			in.setFont(FontManager.getRunescapeSmallFont());
-			in.setForeground(Color.WHITE);
-			in.setOpaque(false);
-			in.setFocusable(false);
-			in.setToolTipText("Plan " + group.getLabel() + "; without it, its gear isn't carried");
-			in.addActionListener(e -> choose(c -> c.withIncluded(g, in.isSelected()), true));
-			JPanel inRow = Sidebar.left(in);
-			inRow.setOpaque(false);
+			JPanel inRow = tick("include" + g, "In the plan", included, "Plan " + group.getLabel() + "; without it, its gear isn't carried",
+				on -> choose(c -> c.withIncluded(g, on), true));
+			inRow.getComponent(0).setVisible(ticked(g));
 			into.add(inRow);
 			String potions = "cox".equals(fight.getRaid()) ? "Overloads" : "toa".equals(fight.getRaid()) ? "Smelling salts" : null;
 			if (included && potions != null && choices.handsOut(fight, g))
@@ -1428,21 +1388,18 @@ public class FightSection extends JPanel
 			EngineAccess engine = row.getSearched().getEngine();
 			pageLines.add(switched.isEmpty() ? "As worn going in." : (raid ? switched.size() + " changed from going in: "
 				: switched.size() + " of " + row.getMaxSwitches() + " switches: ") + names + ".");
-			into.add(statusLine("Defence: <b>" + engine.getMonster().getDefenceLevel() + "</b>" + levelsLine()));
-			into.add(Sidebar.spacer(4));
+			defence(into, engine);
 		}
 		else
 		{
-			JPanel error = Sidebar.left(Sidebar.text("Nothing the plan may use damages it.", ColorScheme.PROGRESS_ERROR_COLOR));
-			error.setOpaque(false);
-			into.add(error);
+			into.add(Sidebar.clear(Sidebar.text("Nothing the plan may use damages it.", ColorScheme.PROGRESS_ERROR_COLOR)));
 		}
 		if (forced != null)
 		{
 			// As Best Gear Setup's row over a swap that is tried on, with its way back.
 			JPanel picked = Sidebar.darkPanel(new BorderLayout(6, 0));
 			picked.setAlignmentX(LEFT_ALIGNMENT);
-			JLabel what = Sidebar.small("Style picked: " + title(forced.name()), Theme.color("accent"));
+			JLabel what = Sidebar.small("Style picked: " + Game.titleCase(forced.name().toLowerCase(Locale.ROOT)), Theme.color("accent"));
 			Controls.ownColours(what);
 			JLabel auto = Sidebar.small("Auto", Color.WHITE);
 			auto.setName("auto" + index);
@@ -1459,7 +1416,7 @@ public class FightSection extends JPanel
 			FightPlanner.SpecUse spec = planned.getSpecs().stream().filter(use -> use.getRow() == place).findFirst().orElse(null);
 			// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 			into.add(Sidebar.left(new FightResult(FightResult.results(row.getSearched(),
-				FightResult.setups(row, target, spec), account), view, items, sprites, skillIcons, row.getTab(),
+				FightResult.setups(row, target, spec), account, null), view, items, sprites, skillIcons, row.getTab(),
 				type -> choose(c -> c.withStyle(index, type), false), FightResult.gear(result))));
 		}
 	}
@@ -1551,16 +1508,6 @@ public class FightSection extends JPanel
 		actions.redrawn();
 	}
 
-	private JLabel icon(Gear item)
-	{
-		JLabel icon = new JLabel();
-		icon.setPreferredSize(new Dimension(36, 32));
-		icon.setHorizontalAlignment(SwingConstants.CENTER);
-		icon.setToolTipText(Game.titleCase(item.getName()));
-		items.getImage(item.getId()).addTo(icon);
-		return icon;
-	}
-
 	/**
 	 * Save a change to the fight's choices and plan again; {@code redraw} also shows what follows from it at once,
 	 * which a style tab does itself.
@@ -1602,11 +1549,6 @@ public class FightSection extends JPanel
 	private static Integer picked(JComboBox<String> combo)
 	{
 		return combo.getSelectedIndex() <= 0 ? null : combo.getSelectedIndex() - 1;
-	}
-
-	static String title(String name)
-	{
-		return Game.titleCase(name.toLowerCase(Locale.ROOT));
 	}
 
 	static String time(double seconds)

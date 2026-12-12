@@ -5,16 +5,9 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.Gson;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
-import java.util.function.DoubleConsumer;
-import java.util.function.Function;
-import java.util.function.IntFunction;
-import java.util.function.IntPredicate;
-import java.util.function.Predicate;
+import java.util.function.*;
 import lombok.Builder;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
@@ -398,13 +391,6 @@ public class FightSearch
 		return prayers;
 	}
 
-	/** Off task, with every prayer the levels allow. */
-	static FightPlanner.Searched searchTarget(Game data, Monster scaled, Set<Combat> styles, Account account, Limits limits,
-		BooleanSupplier cancelled, DoubleConsumer progress)
-	{
-		return searchTarget(data, scaled, styles, account, limits, false, true, true, cancelled, progress);
-	}
-
 	/**
 	 * The engine's search of one target, with the strongest prayers the levels allow (those a quest or scroll unlocks
 	 * only if {@code unlockedPrayers}) and the boosts the mode allows: one search per result tab, as Best Gear Setup
@@ -429,7 +415,6 @@ public class FightSearch
 		// special attack it scored, too much to keep for a raid's targets.
 		IntPredicate had = id -> owned.contains(id) || FightPlan.given(data.findItem(id));
 		EngineAccess engine = EngineAccess.of(data, ctx, limits, had, id -> quantities.getOrDefault(id, 0L), account.getPrices());
-		Function<Limits, Optimizer> made = engine::optimizer;
 		List<Style.Type> types = new ArrayList<>();
 		for (Style.Type type : Style.Type.values())
 		{
@@ -445,7 +430,7 @@ public class FightSearch
 			double step = i;
 			Style.Type type = types.get(i);
 			Combat cls = EngineAccess.classOf(type);
-			List<Setup> found = made.apply(limits.toBuilder().styles(EnumSet.of(type)).build())
+			List<Setup> found = engine.optimizer(limits.toBuilder().styles(EnumSet.of(type)).build())
 				.optimize(cls, cancelled, f -> progress.accept((step + f) / types.size()));
 			List<Setup> all = setups.computeIfAbsent(cls, c -> new ArrayList<>());
 			if (!found.isEmpty())

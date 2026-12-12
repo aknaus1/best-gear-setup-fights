@@ -50,15 +50,6 @@ public class BestGearSetupPlugin
 			return false;
 		}
 
-		default boolean fieldGuideActive()
-		{
-			return false;
-		}
-
-		default void lookUpInFieldGuide(int itemId)
-		{
-		}
-
 		/** The items held now, for worn marks and tooltips; null without any. */
 		default OwnedItems ownedItems()
 		{
@@ -146,9 +137,7 @@ public class BestGearSetupPlugin
 
 	public void setSpellRule(String name, SpellRule rule)
 	{
-		String blocked = host.setting("blockedSpells");
-		String forced = host.setting("forcedSpells");
-		SpellFilter changed = SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced).withRule(name, rule);
+		SpellFilter changed = SpellFilter.parse(host.setting("blockedSpells"), host.setting("forcedSpells")).withRule(name, rule);
 		host.set("blockedSpells", SpellFilter.format(changed.getBlocked()));
 		host.set("forcedSpells", SpellFilter.format(changed.getForced()));
 	}
@@ -214,9 +203,7 @@ public class BestGearSetupPlugin
 
 	public void setLock(Slot slot, Lock lock)
 	{
-		Map<Slot, Lock> locks = new EnumMap<>(Slot.class);
-		String last = latest("locks");
-		locks.putAll(Lock.parse(last == null ? "" : last));
+		Map<Slot, Lock> locks = Lock.parse(latest("locks"));
 		if (lock == null)
 		{
 			locks.remove(slot);
@@ -254,19 +241,7 @@ public class BestGearSetupPlugin
 	/** The item ids of a comma-separated list, leaving out what isn't one. */
 	public static Set<Integer> ids(String csv)
 	{
-		Set<Integer> ids = new TreeSet<>();
-		for (String id : names(csv))
-		{
-			try
-			{
-				ids.add(Integer.parseInt(id));
-			}
-			catch (NumberFormatException e)
-			{
-				// Not an item id: left out.
-			}
-		}
-		return ids;
+		return Names.ids(names(csv), new TreeSet<>());
 	}
 
 	public void setExcluded(int itemId, boolean excluded)
@@ -290,12 +265,11 @@ public class BestGearSetupPlugin
 
 	public boolean fieldGuideActive()
 	{
-		return host.fieldGuideActive();
+		return false;
 	}
 
 	public void lookUpInFieldGuide(int itemId)
 	{
-		host.lookUpInFieldGuide(itemId);
 	}
 
 	/** Shop prices are Best Gear Setup's No GE mode, which a fight plan doesn't have. */
@@ -333,8 +307,7 @@ public class BestGearSetupPlugin
 		{
 			if (variant != item.getId())
 			{
-				long more = quantities.getOrDefault(variant, 0L);
-				held = held > OwnedItems.UNLIMITED - more ? OwnedItems.UNLIMITED : held + more;
+				held = OwnedItems.add(held, quantities.getOrDefault(variant, 0L));
 			}
 		}
 		return held;

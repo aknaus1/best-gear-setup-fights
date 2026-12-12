@@ -127,7 +127,9 @@ public final class FightPlan
 	 * most while the energy lasts, walking the phases in their listed order. A spec weapon is used in a phase only if
 	 * its switch from the worn setup changes at most that phase's Max switches items, so none where it is 0 unless the
 	 * worn weapon's own. A spec weapon and the switches need room for what they take off at different times, so the
-	 * larger of the two.
+	 * larger of the two. With {@code oneKit}, the phases' setups of one combat class (melee, ranged, magic), the worn
+	 * one among them, wear the same items in every slot but the weapon, shield and ammunition, so each class is one kit
+	 * to carry with the weapons its phases need. Special attack switches aren't setups to this.
 	 *
 	 * @param work hitpoints to deal in each phase
 	 * @param bar each phase's health bar, see {@link Fights.Target#getBar()}
@@ -140,24 +142,11 @@ public final class FightPlan
 	 * @param allowed whether these distinct items, worn, carried and loaded, may be taken together
 	 */
 	public static Plan plan(List<Outfit> candidates, double[] work, String[] bar, double[] cap, Model model, boolean fullBar,
-		int slots, int[] maxSwitches, Set<Slot> locked, Predicate<Collection<Gear>> allowed, BooleanSupplier cancelled)
-	{
-		return plan(candidates, work, bar, cap, model, fullBar, slots, maxSwitches, locked, allowed, cancelled, false);
-	}
-
-	/**
-	 * As above; with {@code oneKit}, the phases' setups of one combat class (melee, ranged, magic), the worn one
-	 * among them, wear the same items in every slot but the weapon, shield and ammunition, so each class is one kit
-	 * to carry with the weapons its phases need. Special attack switches aren't setups to this.
-	 */
-	public static Plan plan(List<Outfit> candidates, double[] work, String[] bar, double[] cap, Model model, boolean fullBar,
 		int slots, int[] maxSwitches, Set<Slot> locked, Predicate<Collection<Gear>> allowed, BooleanSupplier cancelled,
 		boolean oneKit)
 	{
 		Specs specs = new Specs(work, bar, cap, model, fullBar, maxSwitches);
-		Map<Outfit, double[]> memo = new HashMap<>();
-		Function<Outfit, double[]> time = outfit -> memo.computeIfAbsent(outfit,
-			o -> specs.seconds(Collections.nCopies(work.length, o), Collections.emptyList()));
+		Function<Outfit, double[]> time = specs::alone;
 		List<Outfit> pool = new ArrayList<>(new LinkedHashSet<>(candidates));
 		List<Outfit> worn = new ArrayList<>(pool);
 		worn.sort(Comparator.comparingDouble(outfit -> Arrays.stream(time.apply(outfit)).sum()));
@@ -299,6 +288,13 @@ public final class FightPlan
 		private final int[] maxSwitches;
 		private final Map<List<Object>, Double> rates = new HashMap<>();
 		private final Map<List<Object>, double[]> thrown = new HashMap<>();
+		private final Map<Outfit, double[]> memo = new HashMap<>();
+
+		/** Each phase's seconds in a setup worn throughout, without specials; memoised. */
+		double[] alone(Outfit outfit)
+		{
+			return memo.computeIfAbsent(outfit, o -> seconds(Collections.nCopies(work.length, o), Collections.emptyList()));
+		}
 
 		/**
 		 * Seconds per phase. Each health bar keeps the chance of every set of landed drains: a special attack splits each
@@ -491,14 +487,7 @@ public final class FightPlan
 				}
 				seen.add(whole);
 				Optional.ofNullable(switchTo(worn, to, HELD, locked)).ifPresent(seen::add);
-				List<Slot> differing = new ArrayList<>();
-				for (Slot slot : Slot.values())
-				{
-					if (whole.get(slot) != null && !whole.get(slot).equals(worn.get(slot)))
-					{
-						differing.add(slot);
-					}
-				}
+				Set<Slot> differing = RaidPlanner.differing(worn, whole);
 				for (int i = 0; i < maxSwitches.length; i++)
 				{
 					if (maxSwitches[i] <= 0 || differing.size() <= 1)
