@@ -1,8 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import com.google.gson.*;
 import java.util.*;
 import lombok.Value;
 
@@ -89,7 +87,9 @@ public class Layout
 		}
 		int at = units.indexOf(unit(target));
 		units.add(at < 0 ? units.size() : at, unit);
-		return flat(units, order.size());
+		List<Integer> stored = new ArrayList<>();
+		units.forEach(stored::addAll);
+		return order(stored, order.size());
 	}
 
 	/** A room's place among those that may move, counting rooms that move together once: 0 for the first, and for a fixed room. */
@@ -110,13 +110,6 @@ public class Layout
 			}
 		}
 		return units;
-	}
-
-	private List<Integer> flat(List<List<Integer>> units, int size)
-	{
-		List<Integer> stored = new ArrayList<>();
-		units.forEach(stored::addAll);
-		return order(stored, size);
 	}
 
 	/** The rooms left out, with one room in of each the raid has a choice of: the first not left out, else its first. */

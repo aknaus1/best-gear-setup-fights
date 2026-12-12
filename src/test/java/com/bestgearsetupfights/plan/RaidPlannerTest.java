@@ -357,7 +357,7 @@ public class RaidPlannerTest
 		List<FightPlanner.Searched> searched = new ArrayList<>();
 		for (Fights.Target target : Fights.get("kalphite queen").getGroups().get(0).getTargets())
 		{
-			groups.add(new Fights.Group(target.getLabel(), Collections.singletonList(target)));
+			groups.add(new Fights.Group(target.getLabel(), Collections.singletonList(target), 0));
 			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
 			monster.setPhase(target.getPhase());
 			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
@@ -375,9 +375,9 @@ public class RaidPlannerTest
 				setups.put(Combat.MAGIC, Collections.singletonList(new Setup(Combat.MAGIC, ancient, null, 0, 0,
 					Collections.emptySet(), Collections.emptySet(), null, null)));
 			}
-			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups));
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups, Collections.emptyMap(), true));
 		}
-		Fights.Fight raid = new Fights.Fight("test raid", "Test raid", null, groups, "tob");
+		Fights.Fight raid = new Fights.Fight("test raid", "Test raid", null, groups, "tob", false, false, Layout.NONE);
 		return FightPlanner.plan(FightPlanner.Request.builder().fight(raid).targets(searched).limits(limits).switchSlots(slots)
 			.styles(picks).build(), () -> false);
 	}
@@ -393,7 +393,7 @@ public class RaidPlannerTest
 			for (Fights.Target target : group.getTargets())
 			{
 				Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
-				searched.add(FightSearch.searchTarget(data, monster, target.getStyles(), account, limits, () -> false, f -> { }));
+				searched.add(FightSearch.searchTarget(data, monster, target.getStyles(), account, limits, false, true, true, () -> false, f -> { }));
 			}
 		}
 		return FightPlanner.Request.builder().fight(TOB).targets(searched).limits(limits).build();

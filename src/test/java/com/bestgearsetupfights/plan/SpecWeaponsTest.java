@@ -63,7 +63,7 @@ public class SpecWeaponsTest
 		for (int i = 0; i < SETUPS.size(); i++)
 		{
 			Optimizer optimizer = Optimizers.of(data, CONTEXTS.get(i), limits, owned, item -> PRICE);
-			searched.add(new FightPlanner.Searched(new EngineAccess(data, CONTEXTS.get(i), limits, optimizer), SETUPS.get(i)));
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, CONTEXTS.get(i), limits, optimizer), SETUPS.get(i), Collections.emptyMap(), true));
 		}
 		assertTrue(FightPlanner.specials(searched).isEmpty());
 		return FightPlanner.plan(FightPlanner.Request.builder().fight(queen).targets(searched).limits(limits)

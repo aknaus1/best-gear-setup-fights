@@ -5,7 +5,6 @@ import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
-import lombok.AllArgsConstructor;
 import lombok.Value;
 
 /**
@@ -19,7 +18,6 @@ public final class Fights
 	}
 
 	@Value
-	@AllArgsConstructor
 	public static class Fight
 	{
 		/** The catalog key: the lower-case boss name. */
@@ -36,21 +34,6 @@ public final class Fights
 		boolean wilderness;
 		/** How a raid's rooms may be laid out. */
 		Layout layout;
-
-		public Fight(String key, String name, String note, List<Group> groups)
-		{
-			this(key, name, note, groups, null);
-		}
-
-		public Fight(String key, String name, String note, List<Group> groups, String raid)
-		{
-			this(key, name, note, groups, raid, false, false);
-		}
-
-		public Fight(String key, String name, String note, List<Group> groups, String raid, boolean task, boolean wilderness)
-		{
-			this(key, name, note, groups, raid, task, wilderness, Layout.NONE);
-		}
 
 		/** The bundled monster fought last, which a raid is pictured by. */
 		public String boss()
@@ -73,23 +56,16 @@ public final class Fights
 	}
 
 	@Value
-	@AllArgsConstructor
 	public static class Group
 	{
 		String label;
 		List<Target> targets;
 		/** The item whose icon stands for the room on a raid's Layout page, or 0. */
 		int icon;
-
-		public Group(String label, List<Target> targets)
-		{
-			this(label, targets, 0);
-		}
 	}
 
 	/** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
 	@Value
-	@AllArgsConstructor
 	public static class Target
 	{
 		String label;
@@ -113,12 +89,6 @@ public final class Fights
 		double count;
 		/** The count as a team formula like hp's, or null for a fixed count. */
 		double[] counts;
-
-		public Target(String label, String monster, double work, Phase phase, Set<Combat> styles, String bar, double[] hp,
-			boolean split, double count)
-		{
-			this(label, monster, work, phase, styles, bar, hp, split, count, null);
-		}
 
 		/** Times the target is fought per kill, for this party size. */
 		public double count(int party)
@@ -278,7 +248,7 @@ public final class Fights
 			}
 			else
 			{
-				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases"))));
+				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases")), 0));
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
 				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null,

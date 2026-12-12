@@ -94,10 +94,10 @@ public class BossFightsTest
 	@Test
 	public void aSpecialCanDealAWholeSplitTarget()
 	{
-		Fights.Target split = new Fights.Target("Split", "zulrah", 1, null, java.util.Collections.emptySet(), null, null, true, 2);
+		Fights.Target split = new Fights.Target("Split", "zulrah", 1, null, java.util.Collections.emptySet(), null, null, true, 2, null);
 		assertEquals(100, split.work(4, 400), 1e-9);
 		assertEquals("half the bar per fight of it, all of it the special's", 200, split.cap(4, 400), 1e-9);
-		Fights.Target shared = new Fights.Target("Shared", "zulrah", 1, null, java.util.Collections.emptySet(), null, null, false, 2);
+		Fights.Target shared = new Fights.Target("Shared", "zulrah", 1, null, java.util.Collections.emptySet(), null, null, false, 2, null);
 		assertEquals(400, shared.work(4, 400), 1e-9);
 		assertEquals(200, shared.cap(4, 400), 1e-9);
 	}

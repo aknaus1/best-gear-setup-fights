@@ -1,12 +1,7 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.calc.EngineAccess;
-import com.bestgearsetupfights.calc.Outfit;
-import com.bestgearsetupfights.calc.SpecEnergy;
-import com.bestgearsetupfights.calc.Style;
-import com.bestgearsetupfights.data.Gear;
-import com.bestgearsetupfights.data.Slot;
-import com.bestgearsetupfights.data.Spell;
+import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
@@ -35,7 +30,6 @@ final class RaidPlanner
 
 	private final List<FightPlanner.Prepared> groups;
 	private final List<FightPlan.Specs> specs = new ArrayList<>();
-	private final List<Map<Outfit, double[]>> times = new ArrayList<>();
 	private final Set<Slot> locked;
 	private final int limit;
 	private final BooleanSupplier cancelled;
@@ -46,7 +40,6 @@ final class RaidPlanner
 		this.cancelled = cancelled;
 		locked = request.getLimits().getLocks().keySet();
 		limit = request.getSwitchSlots();
-		groups.forEach(g -> times.add(new HashMap<>()));
 		forget();
 	}
 
@@ -56,7 +49,6 @@ final class RaidPlanner
 		boolean full = groups.get(0).request.getLimits().getSpecEnergy() == SpecEnergy.FULL_BAR;
 		specs.clear();
 		groups.forEach(g -> specs.add(new FightPlan.Specs(g.work, g.bar, g.cap, g.model, full, g.maxSwitches)));
-		times.forEach(Map::clear);
 	}
 
 	/** The going-in setup, each group's base and each target's setup. */
@@ -73,6 +65,15 @@ final class RaidPlanner
 			bases = new Outfit[groups];
 			used = new Outfit[groups][];
 			totals = new double[groups];
+		}
+
+		/** The state with another going-in setup: the same setups, the same items. */
+		State(State from, Outfit worn)
+		{
+			this.worn = worn;
+			bases = from.bases.clone();
+			used = from.used.clone();
+			totals = from.totals.clone();
 		}
 
 		double total()
@@ -168,7 +169,7 @@ final class RaidPlanner
 					return null;
 				}
 				if (best == null || state.total() < best.total() - 1e-9
-					|| state.total() < best.total() + 1e-9 && slots(state, null) < slots(best, null))
+					|| state.total() < best.total() + 1e-9 && slots(state) < slots(best))
 				{
 					best = state;
 				}
@@ -194,8 +195,8 @@ final class RaidPlanner
 			first = order.indexOf(groups.get(g).index) < order.indexOf(groups.get(first).index) ? g : first;
 		}
 		Outfit setup = state.used[first].length > 0 ? state.used[first][0] : state.bases[first];
-		State whole = wearing(state, setup.copy());
-		if (slots(whole, null) <= slots(state, null))
+		State whole = new State(state, setup.copy());
+		if (slots(whole) <= slots(state))
 		{
 			return whole;
 		}
@@ -205,27 +206,14 @@ final class RaidPlanner
 		for (Set<Slot> part : parts)
 		{
 			Outfit worn = FightPlan.switchTo(state.worn, setup, part, locked);
-			State next = worn == null ? null : wearing(state, worn);
-			if (next != null && (part == FightPlan.HELD ? slots(next, null) <= slots(state, null)
-				: slots(next, null) <= limit && allowed(next, Collections.emptySet())))
+			State next = worn == null ? null : new State(state, worn);
+			if (next != null && (part == FightPlan.HELD ? slots(next) <= slots(state)
+				: slots(next) <= limit && allowed(next)))
 			{
 				state = next;
 			}
 		}
 		return state;
-	}
-
-	/** The state with another going-in setup: the same setups, the same items. */
-	private State wearing(State state, Outfit worn)
-	{
-		State next = new State(worn, groups.size());
-		for (int g = 0; g < groups.size(); g++)
-		{
-			next.bases[g] = state.bases[g];
-			next.used[g] = state.used[g];
-			next.totals[g] = state.totals[g];
-		}
-		return next;
 	}
 
 	/** The spellbooks a plan casts from. */
@@ -290,9 +278,9 @@ final class RaidPlanner
 		State full = state;
 		List<Gear> dropped = new ArrayList<>();
 		for (int drops = pool(state).size(); drops >= 0 && !cancelled.getAsBoolean()
-			&& (slots(state, null) > limit || !allowed(state, Collections.emptySet())); drops--)
+			&& (slots(state) > limit || !allowed(state)); drops--)
 		{
-			boolean over = slots(state, null) > limit;
+			boolean over = slots(state) > limit;
 			State next = null;
 			State any = null;
 			Gear drop = null;
@@ -302,7 +290,7 @@ final class RaidPlanner
 			for (Gear item : pool(state))
 			{
 				State without = without(state, item);
-				int freed = slots(state, null) - slots(without, null);
+				int freed = slots(state) - slots(without);
 				double lost = without.total() - state.total();
 				if ((freed > 0 || !over) && lost / Math.max(1, freed) < score)
 				{
@@ -329,7 +317,7 @@ final class RaidPlanner
 			dropped.add(drop);
 			state = next;
 		}
-		return slots(state, null) > limit || !allowed(state, Collections.emptySet())
+		return slots(state) > limit || !allowed(state)
 			? start(state.worn, Collections.nCopies(groups.size(), null)) : refill(full, dropped, state);
 	}
 
@@ -339,7 +327,7 @@ final class RaidPlanner
 	 */
 	private State refill(State full, List<Gear> dropped, State state)
 	{
-		while (slots(state, null) < limit && !cancelled.getAsBoolean())
+		while (slots(state) < limit && !cancelled.getAsBoolean())
 		{
 			State best = state;
 			Gear back = null;
@@ -350,7 +338,7 @@ final class RaidPlanner
 				{
 					next = other == item ? next : without(next, other);
 				}
-				if (next.total() < best.total() - 1e-9 && slots(next, null) <= limit && allowed(next, Collections.emptySet()))
+				if (next.total() < best.total() - 1e-9 && slots(next) <= limit && allowed(next))
 				{
 					best = next;
 					back = item;
@@ -374,7 +362,7 @@ final class RaidPlanner
 	 */
 	private State without(State state, Gear item)
 	{
-		State next = new State(state.worn, groups.size());
+		State next = new State(state, state.worn);
 		List<Outfit> outfits = state.outfits();
 		outfits.add(0, state.worn);
 		for (int g = 0; g < groups.size(); g++)
@@ -382,9 +370,6 @@ final class RaidPlanner
 			Outfit base = state.bases[g];
 			Slot at = slotOf(base, item);
 			boolean affected = at != null || Arrays.stream(state.used[g]).anyMatch(u -> slotOf(u, item) != null);
-			next.bases[g] = base;
-			next.used[g] = state.used[g];
-			next.totals[g] = state.totals[g];
 			if (!affected)
 			{
 				continue;
@@ -597,7 +582,7 @@ final class RaidPlanner
 				if (!one.isEmpty() && !mine.containsKey(h.getWeapon()))
 				{
 					mine.put(h.getWeapon(), h);
-					saved.put(h.getWeapon(), state.totals[g] - sum(specs.get(g).seconds(plan.getUsed(), one)));
+					saved.put(h.getWeapon(), state.totals[g] - Arrays.stream(specs.get(g).seconds(plan.getUsed(), one)).sum());
 				}
 			}
 			held.add(mine);
@@ -638,7 +623,7 @@ final class RaidPlanner
 				items.removeIf(FightPlan::given);
 				Set<Gear> loaded = new HashSet<>(items);
 				taking.forEach(h -> loaded.addAll(FightPlan.items(h)));
-				if (slots(state, taking) + items.size() > limit || !allowed(state, loaded))
+				if (slots(state, taking.toArray(new Outfit[0])) + items.size() > limit || !allowed(state, loaded.toArray(new Gear[0])))
 				{
 					continue;
 				}
@@ -649,7 +634,7 @@ final class RaidPlanner
 					List<Outfit> mine = trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(Collectors.toList());
 					List<FightPlan.Spec> spec = mine.isEmpty() ? Collections.emptyList() : specs.get(g).allocate(plans.get(g), mine);
 					plan.add(spec);
-					sum += spec.isEmpty() ? state.totals[g] : sum(specs.get(g).seconds(plans.get(g).getUsed(), spec));
+					sum += spec.isEmpty() ? state.totals[g] : Arrays.stream(specs.get(g).seconds(plans.get(g).getUsed(), spec)).sum();
 				}
 				if (sum < best)
 				{
@@ -702,7 +687,7 @@ final class RaidPlanner
 		List<Gear> carried = new ArrayList<>(pool(state));
 		carried.addAll(extra);
 		return new FightPlanner.Result(groups.get(0).request.getFight(), null, state.worn, carried,
-			slots(state, taking) + extra.size(), limit, Collections.emptyList(), Collections.emptyList(), 0,
+			slots(state, taking.toArray(new Outfit[0])) + extra.size(), limit, Collections.emptyList(), Collections.emptyList(), 0,
 			new ArrayList<>(notes), results);
 	}
 
@@ -717,8 +702,7 @@ final class RaidPlanner
 	/** Each target's seconds in a setup worn throughout, from FightPlan's phase times. */
 	private double[] time(int g, Outfit outfit)
 	{
-		return times.get(g).computeIfAbsent(outfit, o -> specs.get(g).seconds(Collections.nCopies(groups.get(g).n, o),
-			Collections.emptyList()));
+		return specs.get(g).alone(outfit);
 	}
 
 	private double total(int g, Outfit[] used)
@@ -729,11 +713,6 @@ final class RaidPlanner
 			total += time(g, used[t])[t];
 		}
 		return total;
-	}
-
-	private static double sum(double[] seconds)
-	{
-		return Arrays.stream(seconds).sum();
 	}
 
 	/** Carried items: every item the raid's setups wear that the going-in setup doesn't, but what the fight hands out. */
@@ -750,14 +729,11 @@ final class RaidPlanner
 	 * Inventory slots: the carried items, and room for what is taken off when a setup (or one of these extra ones)
 	 * wears fewer items than the going-in setup.
 	 */
-	private static int slots(State state, List<Outfit> extra)
+	private static int slots(State state, Outfit... extra)
 	{
 		int room = 0;
 		List<Outfit> all = state.outfits();
-		if (extra != null)
-		{
-			all.addAll(extra);
-		}
+		all.addAll(Arrays.asList(extra));
 		for (Outfit o : all)
 		{
 			room = Math.max(room, count(state.worn) - count(o));
@@ -766,9 +742,9 @@ final class RaidPlanner
 	}
 
 	/** Whether the going-in and carried items, loaded ammunition and these extra items may be taken together. */
-	private boolean allowed(State state, Set<Gear> extra)
+	private boolean allowed(State state, Gear... extra)
 	{
-		Set<Gear> all = new LinkedHashSet<>(extra);
+		Set<Gear> all = new LinkedHashSet<>(Arrays.asList(extra));
 		state.outfits().forEach(o -> all.addAll(FightPlan.items(o)));
 		all.addAll(FightPlan.items(state.worn));
 		return groups.get(0).allowed.test(all);
@@ -786,7 +762,7 @@ final class RaidPlanner
 	}
 
 	/** Slots where to wears an item from doesn't. */
-	private static Set<Slot> differing(Outfit from, Outfit to)
+	static Set<Slot> differing(Outfit from, Outfit to)
 	{
 		Set<Slot> slots = EnumSet.noneOf(Slot.class);
 		for (Slot slot : Slot.values())

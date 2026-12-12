@@ -40,7 +40,7 @@ public class FightPlannerTest
 			{
 				setups.put(cls, optimizer.optimize(cls, () -> false, done -> { }));
 			}
-			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, LIMITS, optimizer), setups));
+			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, LIMITS, optimizer), setups, Collections.emptyMap(), true));
 		}
 	}
 
@@ -116,7 +116,7 @@ public class FightPlannerTest
 	private static FightPlanner.Searched searched(Outfit loadout, SpecialPlan special)
 	{
 		Setup setup = new Setup(Combat.MELEE, loadout, null, 0, 0, Collections.emptySet(), Collections.emptySet(), special, null);
-		return new FightPlanner.Searched(null, Collections.singletonMap(Combat.MELEE, Collections.singletonList(setup)));
+		return new FightPlanner.Searched(null, Collections.singletonMap(Combat.MELEE, Collections.singletonList(setup)), Collections.emptyMap(), true);
 	}
 
 	/** A boss fight is one group: the raid-only choices change nothing, and it plans as it did before raids. */

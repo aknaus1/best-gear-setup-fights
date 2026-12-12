@@ -171,7 +171,7 @@ public class FightSearchTest
 		assertEquals(2, searches.get());
 		assertEquals(Arrays.asList(false, true), flags);
 
-		Fights.Fight taskOnly = new Fights.Fight("q", "Q", null, queen.getGroups(), null, true, false);
+		Fights.Fight taskOnly = new Fights.Fight("q", "Q", null, queen.getGroups(), null, true, false, Layout.NONE);
 		plan(job(taskOnly, FEW).build());
 		assertEquals(4, searches.get());
 		assertEquals(Arrays.asList(true, true), flags);
@@ -242,7 +242,7 @@ public class FightSearchTest
 	@Test
 	public void aWildernessPlanRisksAtMostTheItemsAllowed() throws Exception
 	{
-		Fights.Fight wild = new Fights.Fight("q", "Q", null, queen.getGroups(), null, false, true);
+		Fights.Fight wild = new Fights.Fight("q", "Q", null, queen.getGroups(), null, false, true, Layout.NONE);
 		Map<Integer, Long> prices = new HashMap<>();
 		prices.put(4151, 2_000_000L);
 		prices.put(9185, 10_000L);
@@ -385,7 +385,7 @@ public class FightSearchTest
 	{
 		Fights.Target crawling = queen.getGroups().get(0).getTargets().get(0);
 		Fights.Fight twice = new Fights.Fight("twice", "Twice", null,
-			Collections.singletonList(new Fights.Group("Twice", Arrays.asList(crawling, crawling))));
+			Collections.singletonList(new Fights.Group("Twice", Arrays.asList(crawling, crawling), 0)), null, false, false, Layout.NONE);
 
 		FightPlanner.Result result = plan(job(twice, FEW).build());
 		assertEquals(1, searches.get());

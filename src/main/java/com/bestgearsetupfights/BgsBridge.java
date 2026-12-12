@@ -11,6 +11,7 @@ import javax.swing.SwingUtilities;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
+import lombok.With;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
@@ -70,6 +71,7 @@ public class BgsBridge
 	public static class Shared
 	{
 		/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
+		@With
 		Map<Integer, Long> owned;
 		SearchMode mode;
 		long budget;
@@ -90,22 +92,21 @@ public class BgsBridge
 	public void offer()
 	{
 		offered = true;
-		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE,
-			"component", content.get(), "settings", settings.get(), "targets", targets, "icons", icons)));
+		post("extension", "title", TITLE, "component", content.get(), "settings", settings.get(), "targets", targets,
+			"icons", icons);
 		eventBus.post(new PluginMessage(HOST, "account", Map.of("version", 1, "reply", ID)));
 	}
 
 	/** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
 	public void entry(String label)
 	{
-		if (hosted)
+		if (label == null)
 		{
-			Map<String, Object> data = new HashMap<>(Map.of("version", 1, "id", ID));
-			if (label != null)
-			{
-				data.put("entry", label);
-			}
-			eventBus.post(new PluginMessage(HOST, "offer", data));
+			send("offer");
+		}
+		else
+		{
+			send("offer", "entry", label);
 		}
 	}
 
@@ -118,26 +119,26 @@ public class BgsBridge
 	{
 		if (hosted && selected)
 		{
-			eventBus.post(new PluginMessage(HOST, "layout", Map.of("version", 1, "id", ID, "worn", worn, "inventory", inventory)));
+			post("layout", "worn", worn, "inventory", inventory);
 		}
 	}
 
 	/** While hosted: ask Best Gear Setup to store a rule setting of its own that the shown result changed. */
 	public void set(String key, String value)
 	{
-		send("set", Map.of("version", 1, "id", ID, "key", key, "value", value));
+		send("set", "key", key, "value", value);
 	}
 
 	/** While hosted: mark an item as owned by hand in Best Gear Setup, or take the mark back. */
 	public void owned(int item, boolean owned)
 	{
-		send("owned", Map.of("version", 1, "id", ID, "item", item, "owned", owned));
+		send("owned", "item", item, "owned", owned);
 	}
 
 	/** While hosted: open Best Gear Setup's item search that locks this slot. */
 	public void chooseLock(String slot)
 	{
-		send("chooseLock", Map.of("version", 1, "id", ID, "slot", slot));
+		send("chooseLock", "slot", slot);
 	}
 
 	/**
@@ -146,22 +147,32 @@ public class BgsBridge
 	 */
 	public boolean picture(String monster, Consumer<Image> to)
 	{
-		send("icon", Map.of("version", 1, "id", ID, "monster", monster, "to", to));
+		send("icon", "monster", monster, "to", to);
 		return hosted;
 	}
 
-	private void send(String name, Map<String, Object> data)
+	private void send(String name, Object... more)
 	{
 		if (hosted)
 		{
-			eventBus.post(new PluginMessage(HOST, name, data));
+			post(name, more);
 		}
+	}
+
+	private void post(String name, Object... more)
+	{
+		Map<String, Object> data = new HashMap<>(Map.of("version", 1, "id", ID));
+		for (int i = 0; i < more.length; i += 2)
+		{
+			data.put((String) more[i], more[i + 1]);
+		}
+		eventBus.post(new PluginMessage(HOST, name, Map.copyOf(data)));
 	}
 
 	/** On shutdown: Best Gear Setup drops the content if it shows it. */
 	public void withdraw()
 	{
-		eventBus.post(new PluginMessage(HOST, "extension", Map.of("version", 1, "id", ID, "title", TITLE)));
+		post("extension", "title", TITLE);
 		offered = false;
 		hosted = false;
 		selected = false;
@@ -171,10 +182,7 @@ public class BgsBridge
 	/** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
 	public void restyle()
 	{
-		if (hosted)
-		{
-			eventBus.post(new PluginMessage(HOST, "restyle", Map.of("version", 1, "id", ID)));
-		}
+		send("restyle");
 	}
 
 	@Subscribe
@@ -253,8 +261,7 @@ public class BgsBridge
 
 	private Shared seen(Shared shared)
 	{
-		return new Shared(relevant.apply(shared.getOwned()), shared.getMode(), shared.getBudget(), shared.getLocks(),
-			shared.getExcluded(), shared.getTarget(), shared.isOnTask());
+		return shared.withOwned(relevant.apply(shared.getOwned()));
 	}
 
 	private static void swing(Runnable r)
@@ -269,7 +276,7 @@ public class BgsBridge
 		}
 	}
 
-	/** The snapshot, or null when it isn't version 1 or any part has the wrong type. */
+	/** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
 	static Shared parse(Map<String, Object> data)
 	{
 		Object owned = data.get("owned");
@@ -278,8 +285,8 @@ public class BgsBridge
 		Object locks = data.get("locks");
 		Object excluded = data.get("excluded");
 		Object target = data.get("target");
-		if (!Integer.valueOf(1).equals(data.get("version")) || !(owned instanceof Map) || !(mode instanceof String)
-			|| !(budget instanceof Long) || !(locks instanceof String) || !(excluded instanceof Collection))
+		if (!(owned instanceof Map) || !(mode instanceof String) || !(budget instanceof Long) || !(locks instanceof String)
+			|| !(excluded instanceof Collection))
 		{
 			return null;
 		}

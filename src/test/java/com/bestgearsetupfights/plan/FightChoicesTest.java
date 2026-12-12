@@ -129,7 +129,7 @@ public class FightChoicesTest
 		}
 		Fights.Target husk = Fights.get("the nightmare").getGroups().get(0).getTargets().get(1);
 		Fights.Fight twice = new Fights.Fight("twice", "Twice", null, Collections.singletonList(new Fights.Group("Twice",
-			Arrays.asList(husk, husk, husk))));
+			Arrays.asList(husk, husk, husk), 0)), null, false, false, Layout.NONE);
 		assertEquals(Arrays.asList("husk", "husk~2", "husk~3"), FightChoices.targetKeys(twice));
 	}
 

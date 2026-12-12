@@ -1,21 +1,12 @@
 package com.bestgearsetupfights.plan;
 
 import com.bestgearsetupfights.calc.*;
-import com.bestgearsetupfights.data.Combat;
-import com.bestgearsetupfights.data.Game;
-import com.bestgearsetupfights.data.Gear;
-import com.bestgearsetupfights.data.Slot;
+import com.bestgearsetupfights.data.*;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Predicate;
+import java.util.function.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.EqualsAndHashCode;
-import lombok.RequiredArgsConstructor;
-import lombok.ToString;
-import lombok.Value;
+import lombok.*;
 
 /**
  * Plans one group of a fight from the engine's searches of its targets: the candidates are each target's best
@@ -34,7 +25,6 @@ public final class FightPlanner
 
 	/** One target as searched: its engine, its best setups per combat class and per result tab searched, best first. */
 	@Value
-	@AllArgsConstructor
 	public static class Searched
 	{
 		EngineAccess engine;
@@ -42,11 +32,6 @@ public final class FightPlanner
 		Map<Style.Type, List<Setup>> typed;
 		/** Whether it was searched with the potions a raid hands out. */
 		boolean raidPotions;
-
-		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups)
-		{
-			this(engine, setups, Collections.emptyMap(), true);
-		}
 
 		/** Its setups attacking with this tab. */
 		List<Setup> of(Style.Type type)
@@ -94,12 +79,6 @@ public final class FightPlanner
 		@Builder.Default
 		List<Integer> order = Collections.emptyList();
 
-		/** The target's Max switches: its own override, else the boss's, else the default. */
-		public int maxSwitches(int target)
-		{
-			return maxSwitches(target, -1);
-		}
-
 		/** Its own override, else its group's, else the boss's or raid's, else the default. */
 		int maxSwitches(int target, int group)
 		{
@@ -137,12 +116,6 @@ public final class FightPlanner
 		{
 			return rows.stream().mapToDouble(Row::getSeconds).filter(Double::isFinite).sum()
 				+ groups.stream().mapToDouble(Result::getTotalSeconds).sum();
-		}
-
-		/** The items to change into from this going-in setup: as many as the clicks. */
-		public List<Gear> changedFrom(Outfit goingIn)
-		{
-			return worn == null ? Collections.emptyList() : FightPlan.changed(goingIn, worn);
 		}
 	}
 
@@ -376,7 +349,7 @@ public final class FightPlanner
 	 * GP lost dying with all of these, worn and carried: each different item's risk value but the most valuable ones
 	 * kept, counted only up to just past the limit's total risk; 0 when no total risk is set.
 	 */
-	static long lost(Collection<Gear> items, java.util.function.ToLongFunction<Gear> value, Limits limits)
+	static long lost(Collection<Gear> items, ToLongFunction<Gear> value, Limits limits)
 	{
 		long cap = limits.getMaxTotalRisk();
 		if (!limits.isWildernessRiskLimited() || cap <= 0)

@@ -417,14 +417,14 @@ public class FightPlanTest
 	{
 		// Shield 2,000 up to five players, then +200 each, capped at 19,600; three per kill, shared by the party.
 		Fights.Target shield = new Fights.Target("Shield", "the nightmare", 3, com.bestgearsetupfights.data.Phase.STANDARD,
-			EnumSet.noneOf(com.bestgearsetupfights.data.Combat.class), "shield", new double[]{2000, 200, 5, 19600}, true, 3);
+			EnumSet.noneOf(com.bestgearsetupfights.data.Combat.class), "shield", new double[]{2000, 200, 5, 19600}, true, 3, null);
 		assertEquals(3 * 2000, shield.work(1, 999), 1e-9);
 		assertEquals(3 * 2000 / 5.0, shield.work(5, 999), 1e-9);
 		assertEquals(3 * 2200 / 6.0, shield.work(6, 999), 1e-9);
 		assertEquals(3 * 19600 / 100.0, shield.work(100, 999), 1e-9);
 		assertEquals("below 1 counts as solo", shield.work(1, 999), shield.work(0, 999), 1e-9);
 		Fights.Target own = new Fights.Target("Husk", "husk (magic)", 2, com.bestgearsetupfights.data.Phase.STANDARD,
-			EnumSet.noneOf(com.bestgearsetupfights.data.Combat.class), null, null, true, 2);
+			EnumSet.noneOf(com.bestgearsetupfights.data.Combat.class), null, null, true, 2, null);
 		assertEquals("the target's hitpoints, shared", 2 * 70 / 4.0, own.work(4, 70), 1e-9);
 		assertTrue(Fights.get("the nightmare").isPartySized());
 		assertFalse(Fights.get("zulrah").isPartySized());

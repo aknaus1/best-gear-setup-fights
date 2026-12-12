@@ -28,6 +28,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - A plan nothing allowed can damage says so, and is not planned a second time.
 - Without a plan, Best Gear Setup's bank shows no layout rather than the last plan's.
 - Turning the plugin off resets its theme and forgets its prices and levels.
+- Smaller source for the Plugin Hub's size limit: the engine classes this plugin never calls are left out of the mirror,
+  and its own code is trimmed. Nothing it plans or shows changes.
 - Monster pictures Best Gear Setup didn't draw are asked for again when it shows the plan next.
 - The bank and other containers are saved whole, so gear a data update adds is found in a save made before it.
 
