@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
@@ -43,6 +44,144 @@ public class PanelLayoutTest
 		assertEquals(Style.Type.values().length + 1, FightSection.styles(Fights.get("zulrah").getGroups().get(0).getTargets().get(0)).size());
 	}
 
+	@Test
+	public void requireSaltsCanMoveAnOpeningPathInAuto() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			view.show(0, 0);
+			assertNull(named(view, "raidPotions0"));
+			JCheckBox box = (JCheckBox) named(view, "requireSalts0");
+			assertFalse(box.isSelected());
+			box.doClick();
+			assertEquals(Set.of(0), view.choices().getRequiredSalts());
+			box.doClick();
+			assertTrue(view.choices().getRequiredSalts().isEmpty());
+			view.show(5, 0);
+			assertNull(named(view, "requireSalts5"));
+		});
+	}
+
+	@Test
+	public void goingInShowsLaterSpellsOnce() throws Exception
+	{
+		FightPlanner.Row later = queen.getRows().get(1);
+		Outfit outfit = later.getOutfit().copy();
+		Spell spell = new Spell();
+		spell.setName("ice barrage");
+		spell.setSpellbook("ancient");
+		outfit.setSpell(spell);
+		FightPlanner.Row cast = new FightPlanner.Row(later.getLabel(), later.getMonster(), null, 4, outfit,
+			Combat.MAGIC, Style.Type.MAGIC, List.of(), 10, later.getStats(), later.getSearched());
+		FightPlanner.Result plan = new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(),
+			queen.getSlots(), queen.getSlotLimit(), List.of(queen.getRows().get(0), cast), List.of(), 0, List.of(), List.of());
+		assertTrue(FightResult.spells(queen).isEmpty());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Map<String, String> saved = new HashMap<>();
+			saved.put("excludedSpellbooks", "arceuus");
+			saved.put("blockedSpells", "fire wave");
+			saved.put("forcedSpells", "ice barrage");
+			FightSection view = Panels.section(saved, data);
+			view.setFight(queen.getFight(), -1);
+			view.showResult(plan, Panels.job(Account.builder().build()));
+			assertEquals(1, count(view, "plannedSpell"));
+			JTextArea label = (JTextArea) named(view, "plannedSpell");
+			assertEquals("Ice Barrage", label.getText());
+			assertTrue(label.getToolTipText().contains(later.getLabel()));
+			JPopupMenu menu = label.getComponentPopupMenu();
+			assertEquals("Exclude Ice Barrage", ((JMenuItem) menu.getComponent(0)).getText());
+			assertEquals("Exclude Ancient spellbook", ((JMenuItem) menu.getComponent(1)).getText());
+			((JMenuItem) menu.getComponent(0)).doClick(0);
+			assertEquals("fire wave,ice barrage", saved.get("blockedSpells"));
+			assertEquals("", saved.get("forcedSpells"));
+			((JMenuItem) menu.getComponent(1)).doClick(0);
+			assertEquals("arceuus,ancient", saved.get("excludedSpellbooks"));
+			assertEquals(Set.of("standard"), FightSearch.limits(Account.builder()
+				.excludedSpellbooks(Set.of("ancient", "arceuus")).build()).getSpellbooks());
+			JMenuItem all = (JMenuItem) menu.getComponent(2);
+			assertEquals("Exclude all spellbooks", all.getText());
+			all.doClick(0);
+			assertEquals("standard,ancient,arceuus", saved.get("excludedSpellbooks"));
+			assertEquals("fire wave,ice barrage", saved.get("blockedSpells"));
+			assertTrue(FightSearch.limits(Account.builder().excludedSpellbooks(
+				Set.of(saved.get("excludedSpellbooks").split(","))).build()).getSpellbooks().isEmpty());
+			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+			view.setHosted(true);
+			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+		});
+		Fights.Fight raid = Fights.get("tombs of amascut");
+		List<FightPlanner.Result> rooms = new ArrayList<>();
+		for (Fights.Group group : raid.getGroups().subList(0, 2))
+		{
+			rooms.add(new FightPlanner.Result(raid, group, outfit, List.of(), 0, 8, List.of(cast), List.of(), 0, List.of(), List.of()));
+		}
+		FightPlanner.Result whole = new FightPlanner.Result(raid, null, outfit, List.of(), 0, 8, List.of(), List.of(), 0, List.of(), rooms);
+		assertEquals(Map.of(spell, Set.of("Baboons: Airborne", "Ba-Ba: Airborne")), FightResult.spells(whole));
+	}
+
+	@Test
+	public void thrallWinnerStillOffersStandardMagic() throws Exception
+	{
+		Account account = Account.builder().thrall(true).spells(com.bestgearsetupfights.calc.SpellFilter.parse("", "fire strike"))
+			.owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 12954, 1L, 9185, 1L, 9144, 100L, 1387, 1L,
+				net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD, 1L))).build();
+		FightSearch search = Panels.search();
+		try
+		{
+			FightPlanner.Result plan = Panels.plan(search, data, "kalphite queen", account);
+			FightPlanner.Row row = plan.getRows().get(0);
+			assertNotNull(row.getSearched().getEngine().thrall());
+			assertNull(row.getSearched().tab(Style.Type.MAGIC).getEngine().thrall());
+			assertEquals("fire strike", FightResult.setups(row, plan.getGroup().getTargets().get(0), null)
+				.get(Style.Type.MAGIC).get(0).getLoadout().getSpell().getLowerName());
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void goingInIncludesThrallsAndTheirSupplies() throws Exception
+	{
+		Account account = Account.builder().thrall(true).owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
+			9144, 100L, net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD, 1L))).build();
+		FightSearch search = Panels.search();
+		FightPlanner.Result plan;
+		try
+		{
+			plan = Panels.plan(search, data, "kalphite queen", account);
+		}
+		finally
+		{
+			search.stop();
+		}
+		assertFalse(FightResult.summons(plan).isEmpty());
+		assertTrue(FightResult.summons(queen).isEmpty());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Map<String, String> saved = new HashMap<>();
+			FightSection section = Panels.section(saved, data);
+			section.setFight(plan.getFight(), -1);
+			section.showResult(plan, Panels.job(account));
+			JTextArea label = (JTextArea) named(section, "plannedThrall");
+			assertTrue(label.getText().startsWith("Greater "));
+			assertNotNull(named(section, "thrallDps"));
+			assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
+			((JMenuItem) label.getComponentPopupMenu().getComponent(0)).doClick(0);
+			assertEquals("false", saved.get("thrall"));
+			com.bestgearsetupfights.BestGearSetupPlugin plugin =
+				new com.bestgearsetupfights.BestGearSetupPlugin(data, Panels.saving(saved));
+			plugin.setAccount(account);
+			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan);
+			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
+			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
+		});
+	}
+
 	@BeforeClass
 	public static void plan() throws Exception
 	{
@@ -65,6 +204,24 @@ public class PanelLayoutTest
 	{
 		Panels.layOut(view, width);
 		return Panels.overflow(view, width);
+	}
+
+	private static void checkRows(FightSection view, String at)
+	{
+		Set<Integer> rows = new HashSet<>();
+		int count = 0;
+		for (String key : List.of("include", "raidPotions", "requireSalts", "preventMelee"))
+		{
+			Component box = find(view, key);
+			if (box != null && box.isVisible())
+			{
+				count++;
+				rows.add(SwingUtilities.convertPoint(box, 0, 0, view).y);
+				assertTrue(at + " " + key + " width " + box.getWidth() + " needs " + box.getPreferredSize().width,
+					box.getWidth() >= box.getPreferredSize().width);
+			}
+		}
+		assertEquals(at, Math.min(2, (count + 1) / 2), rows.size());
 	}
 
 	/**
@@ -112,9 +269,11 @@ public class PanelLayoutTest
 					assertEquals(at, page + " of " + pages, text(view, "pagePosition"));
 					view.setHosted(false);
 					assertEquals(at, Collections.emptyList(), overflow(view, WIDTH));
+					checkRows(view, at);
 					height = sameHeight(at, height, view, WIDTH);
 					view.setHosted(true);
 					assertEquals(at + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+					checkRows(view, at);
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
 					assertEquals(at, page == first && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
 					assertEquals(at, page == first, named(view, "fightMax") != null);
@@ -333,6 +492,25 @@ public class PanelLayoutTest
 		});
 	}
 
+	@Test
+	public void autoShowsTheWinningOrderWithoutSavingItUntilPinned() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		FightChoices winner = FightChoices.NONE.withOrder(List.of(room(toa, "Zebak"))).in(toa);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(toa, -1);
+			view.showResult(new FightPlanner.Result(toa, null, null, List.of(), 0, 8, List.of(), List.of(), 0,
+				List.of(), List.of()), Panels.job(Account.builder().build()), winner);
+			assertTrue(text(view, "layoutName4").startsWith("Zebak (level 0)"));
+			assertTrue(view.choices().automatic(toa));
+			((JCheckBox) named(view, "autoLayout")).doClick();
+			assertEquals(winner.withManual(true), view.choices());
+		});
+	}
+
 	/** The Tombs of Amascut's paths move with their level shown, and The Fractured Archive's bosses are picked of each pair. */
 	@Test
 	public void pathsAreOrderedAndBossesPicked() throws Exception
@@ -350,6 +528,7 @@ public class PanelLayoutTest
 			view[0].setFight(toa, -1);
 			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
 			// Four paths and the Wardens; the puzzle moves with its boss, and nothing leaves.
+			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
 			assertEquals("Zebak (level 5)", text(view[0], "layoutName4"));
@@ -371,6 +550,7 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
+			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
 			assertEquals("Baboons \u00b7 Ba-Ba (level 5)", text(view[0], "layoutName0"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
@@ -380,6 +560,7 @@ public class PanelLayoutTest
 
 			view[0].setFight(tfa, -1);
 			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals(0, named(view[0], "layoutRow0").getMouseMotionListeners().length);
 			assertNull(find(view[0], "remove"));
@@ -394,6 +575,7 @@ public class PanelLayoutTest
 		{
 			assertFalse(view[0].choices().getExcluded().contains(dreadnoth));
 			assertTrue(view[0].choices().getExcluded().contains(moia));
+			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Dreadnoth", text(view[0], "pick" + moia));
 			assertEquals(3, view[0].choices().getExcluded().size());
 			assertEquals("Layout", text(view[0], "pageTitle"));
@@ -861,7 +1043,8 @@ public class PanelLayoutTest
 			view.showProgress(0.5);
 			assertTrue(texts(view).contains("Search 2 of 3"));
 			assertEquals(50, ((JProgressBar) named(view, "fightProgress")).getValue());
-			view.showPlanning();
+			view.showPlanning(1, 1, 0.75);
+			assertEquals(75, ((JProgressBar) named(view, "fightProgress")).getValue());
 			assertTrue(texts(view).contains("Planning from the searches..."));
 			view.showSearching(1, 3);
 			view.forget();
@@ -1042,13 +1225,57 @@ public class PanelLayoutTest
 			view.showResult(new FightPlanner.Result(queen.getFight(), null, null, Collections.emptyList(), 0, 8,
 				Collections.emptyList(), Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()),
 				Panels.job(Account.builder().build()));
-			assertTrue(said(view, "Nothing the plan may use damages its targets. Its Mode (Owned items only)"));
+			assertTrue(said(view, "No usable gear found."));
 			Fights.Fight tob = Fights.get("theatre of blood");
 			view.setFight(tob, -1);
 			view.showResult(new FightPlanner.Result(tob, null, null, Collections.emptyList(), 0, 8, Collections.emptyList(),
 				Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()), Panels.job(Account.builder().build()));
 			assertTrue(said(view, "Every room is left out"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+		});
+	}
+
+	@Test
+	public void errorsCollapseInEveryModeAndView() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			Fights.Fight raid = Fights.get("tombs of amascut");
+			view.setFight(raid, -1);
+			List<String> notes = List.of("Room A: nothing allowed damages it.", "Room B: no Magic setup was found.");
+			FightPlanner.Result room = new FightPlanner.Result(raid, raid.getGroups().get(0), null, List.of(),
+				0, 8, List.of(), List.of(), 0, notes, List.of());
+			FightPlanner.Result empty = new FightPlanner.Result(raid, null, null, List.of(), 0, 8,
+				List.of(), List.of(), 0, notes, List.of(room));
+			for (SearchMode mode : SearchMode.values())
+			{
+				for (boolean hosted : new boolean[]{true, false})
+				{
+					view.setHosted(hosted);
+					view.showResult(empty, Panels.job(Account.builder().mode(mode).bankKnown(false).build()));
+					view.show(-1, 0);
+					JLabel warning = (JLabel) named(view, "fightWarnings");
+					assertEquals(new java.awt.Color(0xFF6B6B), warning.getForeground());
+					assertFalse(said(view, "Room A:"));
+					assertFalse(said(view, "Room B:"));
+					assertFalse(said(view, "Nothing the plan may use"));
+					if (mode == SearchMode.INVENTORY_ONLY)
+					{
+						assertTrue(said(view, "Equip or carry gear"));
+					}
+					if (mode == SearchMode.OWNED_ONLY)
+					{
+						assertTrue(said(view, "Open your bank"));
+					}
+					for (int n = 0; n < 2; n++)
+					{
+						warning.dispatchEvent(new java.awt.event.MouseEvent(warning, java.awt.event.MouseEvent.MOUSE_CLICKED,
+							0, 0, 1, 1, 1, false));
+						assertEquals(n == 0, said(view, "Room B:"));
+					}
+				}
+			}
 		});
 	}
 

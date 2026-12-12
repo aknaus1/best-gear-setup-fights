@@ -92,10 +92,19 @@ public class Layout
 		return flat(units, order.size());
 	}
 
-	/** A room's place among those that may move, counting rooms that move together once: 0 for the first, and for a fixed room. */
-	public int place(List<Integer> order, int group)
+	/** Zero-based position among included rooms or paths. A shared path counts once even with its puzzle skipped. */
+	public int place(List<Integer> order, int group, Set<Integer> excluded)
 	{
-		return Math.max(0, units(order).indexOf(unit(group)));
+		List<List<Integer>> met = new ArrayList<>();
+		for (int room : order)
+		{
+			List<Integer> path = unit(room);
+			if (!excluded.contains(room) && !met.contains(path))
+			{
+				met.add(path);
+			}
+		}
+		return met.indexOf(unit(group));
 	}
 
 	/** The rooms that may move, in order, those that move together as one. */
@@ -130,6 +139,71 @@ public class Layout
 			out.remove(in);
 		}
 		return Collections.unmodifiableSet(out);
+	}
+
+	/** One stable key per path that still has a room in the plan. */
+	List<Integer> includedPaths(List<Integer> order, Set<Integer> excluded)
+	{
+		List<Integer> paths = new ArrayList<>();
+		for (List<Integer> path : units(order))
+		{
+			if (!excluded.containsAll(path))
+			{
+				paths.add(path.get(0));
+			}
+		}
+		return paths;
+	}
+
+	/** All path permutations or combinations of boss picks, catalog first for ties. */
+	List<FightChoices> alternatives(Fights.Fight fight, FightChoices base)
+	{
+		List<FightChoices> options = new ArrayList<>();
+		if (ordered)
+		{
+			permute(units(base.order(fight)), new ArrayList<>(), base, options);
+			if (!base.getRequiredSalts().isEmpty())
+			{
+				options.removeIf(route -> base.getRequiredSalts().stream().anyMatch(g -> !route.handsOut(fight, g)));
+			}
+			return options;
+		}
+		options.add(base);
+		for (List<Integer> pair : picks)
+		{
+			List<FightChoices> next = new ArrayList<>();
+			for (FightChoices option : options)
+			{
+				for (int chosen : pair)
+				{
+					FightChoices picked = option;
+					for (int room : pair)
+					{
+						picked = picked.withIncluded(room, room == chosen);
+					}
+					next.add(picked);
+				}
+			}
+			options = next;
+		}
+		return options;
+	}
+
+	private void permute(List<List<Integer>> paths, List<Integer> prefix, FightChoices base, List<FightChoices> options)
+	{
+		if (paths.isEmpty())
+		{
+			options.add(base.withOrder(prefix));
+			return;
+		}
+		for (List<Integer> path : paths)
+		{
+			List<List<Integer>> rest = new ArrayList<>(paths);
+			rest.remove(path);
+			List<Integer> next = new ArrayList<>(prefix);
+			next.addAll(path);
+			permute(rest, next, base, options);
+		}
 	}
 
 	/** A raid's layout from raids.json, its rooms named by their groups' labels. */

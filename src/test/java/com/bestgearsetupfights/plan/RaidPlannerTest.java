@@ -62,7 +62,7 @@ public class RaidPlannerTest
 			}
 
 			@Override
-			public void done(FightPlanner.Result result)
+			public void done(FightPlanner.Result result, FightChoices resolved)
 			{
 				done.complete(result);
 			}

@@ -42,6 +42,20 @@ public final class FightPlanner
 		Map<Style.Type, List<Setup>> typed;
 		/** Whether it was searched with the potions a raid hands out. */
 		boolean raidPotions;
+		/** Other spellbooks' tabs for the panel only. Never part of the candidates for an Arceuus plan. */
+		@lombok.With
+		Searched alternative;
+
+		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups, Map<Style.Type, List<Setup>> typed, boolean raidPotions)
+		{
+			this(engine, setups, typed, raidPotions, null);
+		}
+
+		/** The search that supplies this tab and its what-if swaps. */
+		public Searched tab(Style.Type type)
+		{
+			return alternative != null && !typed.containsKey(type) ? alternative : this;
+		}
 
 		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups)
 		{

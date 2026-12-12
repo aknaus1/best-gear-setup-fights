@@ -5,6 +5,25 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Compare Arceuus thralls only when the mode and exclusions allow the Book of the dead. Going in shows the summon and packs its runes and book.
+- Keep other spellbooks' Magic tabs available when a thrall plan wins, and respect the chosen style when replanning.
+- Skipped Tombs of Amascut paths no longer raise later bosses' path levels.
+
+- Going in spell menus can exclude all combat spellbooks in one action.
+
+- Right-click a spell in Going in to exclude it or its spellbook from future plans.
+
+- Show one red plan message across every page and search mode. Click it to see individual issues.
+
+- Going in lists the combat spells used throughout the plan. Hover over a spell to see its targets.
+- Room and target checkboxes fill two columns and take at most two rows.
+- Require salts reserves a Tombs of Amascut path for after the first two paths in Auto. Baboons and Ba-Ba count as one path.
+
+- Raid progress includes each layout comparison so Auto no longer sits at 100% while planning.
+
+- Auto prioritizes damageable targets and then combat time, regardless of warning count.
+- Auto compares estimated combat times across Tombs of Amascut path orders and The Fractured Archive boss choices by default, including for older saved layouts. Explicit manual choices still persist.
+
 - A phase nothing can damage no longer lets a much slower plan dressed for the first phase win.
 - Turned on while logged in, the panel opens on the account's saved layout and limits rather than the defaults.
 - Before a fight or raid is planned, a *No plan yet* card on every page says what the plan will show, in place of a line of text, and says *Planning...* while the plan is searched for.

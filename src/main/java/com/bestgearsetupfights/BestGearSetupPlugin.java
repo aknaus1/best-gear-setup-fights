@@ -153,6 +153,16 @@ public class BestGearSetupPlugin
 		host.set("forcedSpells", SpellFilter.format(changed.getForced()));
 	}
 
+	/** Exclude this book alongside the player's existing spellbook exclusions. */
+	public void excludeSpellbook(String book)
+	{
+		Set<String> books = names(host.setting("excludedSpellbooks"));
+		if (books.add(book))
+		{
+			host.set("excludedSpellbooks", String.join(",", books));
+		}
+	}
+
 	public void setPrayerExcluded(String name, boolean excluded)
 	{
 		Set<String> names = names(host.setting("excludedPrayers"));
@@ -176,9 +186,13 @@ public class BestGearSetupPlugin
 		return names;
 	}
 
-	/** Only the thrall icon's menu sets a setting this way, and a fight plan shows no thrall. */
+	/** The result's thrall icon can turn off thralls. */
 	public void setConfig(String key, Object value)
 	{
+		if ("thrall".equals(key))
+		{
+			host.set(key, String.valueOf(value));
+		}
 	}
 
 	/**
