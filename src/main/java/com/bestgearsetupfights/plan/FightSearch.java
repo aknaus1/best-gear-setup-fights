@@ -386,7 +386,7 @@ public class FightSearch
 		return Limits.builder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books).killSpecials(true)
 			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3)
 			.expensiveItemThreshold(risked ? job.wildernessThreshold : 1_000_000).maxTotalRisk(risked ? job.wildernessMaxRisk : 0)
-			.locks(account.getLocks())
+			.ammoCount(account.getAmmoCount()).shopStock(account.getShops()).locks(account.getLocks())
 			.excluded(account.getExcluded()).spellFilter(account.getSpells()).build();
 	}
 

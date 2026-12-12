@@ -2,6 +2,7 @@ package com.bestgearsetupfights.account;
 
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.Weapons;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +21,7 @@ import net.runelite.client.game.ItemVariationMapping;
 /**
  * The items this account holds in the bank, inventory, worn equipment and looting bag, by canonical id, saved per
  * RuneScape profile so the bank is remembered once opened. Only what the engine reads is kept, as owned or not: the
- * catalogue's gear and the boosting potions (it reads stacks only for an Ammo quantity, which plans don't set), so
+ * catalogue's gear and the boosting potions (hosted searches also use ammo stacks from Best Gear Setup), so
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
@@ -91,6 +92,24 @@ public class OwnedItems
 		return ids;
 	}
 
+	private volatile Set<Integer> ammo = Set.of();
+
+	/** Remember the actual stack ids that a hosted search may need to price. */
+	public void catalogue(Game game)
+	{
+		Set<Integer> stacks = new HashSet<>();
+		for (Gear item : game.allItems())
+		{
+			if (Weapons.consumedPerAttack(item))
+			{
+				stacks.add(item.getId());
+				stacks.addAll(item.getOwnershipVariants());
+			}
+		}
+		ammo = stacks;
+		catalogue(readable(game));
+	}
+
 	/** Any thread, once the ownership rules have loaded: from now on only these ids and their equivalents are kept. */
 	public void catalogue(Set<Integer> ids)
 	{
@@ -105,11 +124,22 @@ public class OwnedItems
 	 */
 	public Map<Integer, Long> relevant(Map<Integer, Long> held)
 	{
+		return relevant(held, 0);
+	}
+
+	/** Keep each ammo stack once, up to the amount priced, before expanding ownership equivalents. */
+	public Map<Integer, Long> relevant(Map<Integer, Long> held, int count)
+	{
 		Set<Integer> ids = readable;
 		Map<Integer, Set<Integer>> known = verdicts;
 		Map<Integer, Long> out = new HashMap<>();
 		for (int id : held.keySet())
 		{
+			if (count > 0 && (ids == null || ammo.contains(id)))
+			{
+				out.put(id, Math.min(count, held.get(id)));
+				continue;
+			}
 			if (ids == null)
 			{
 				out.put(id, 1L);

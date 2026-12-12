@@ -1,5 +1,6 @@
 package com.bestgearsetupfights.calc;
 
+import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
@@ -74,10 +75,17 @@ public final class EngineAccess
 		Map<Integer, Long> prices)
 	{
 		AtomicReference<Map<Integer, Long>> priced = new AtomicReference<>(prices);
-		ToLongFunction<Gear> price = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
-		Function<Limits, Optimizer> maker = l -> new Optimizer(data, ctx, l, had, held, price);
-		return new EngineAccess(data, ctx, limits, maker.apply(limits), maker,
-			new Access(data, limits, ctx.getLevels(), ctx.getMonster(), had, held, price), priced);
+		ToLongFunction<Gear> ge = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
+		ToLongFunction<Gear> price = item -> Account.price(item, limits.getShopStock(), priced.get());
+		Function<Limits, Optimizer> maker = l ->
+		{
+			Optimizer optimizer = new Optimizer(data, ctx, l, had, held, price);
+			optimizer.getAccess().setRiskPriceFn(ge);
+			return optimizer;
+		};
+		Access shown = new Access(data, limits, ctx.getLevels(), ctx.getMonster(), had, held, price);
+		shown.setRiskPriceFn(ge);
+		return new EngineAccess(data, ctx, limits, maker.apply(limits), maker, shown, priced);
 	}
 
 	/** An optimizer of this target for other limits. */

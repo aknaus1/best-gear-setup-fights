@@ -225,6 +225,7 @@ final class FightResult extends ResultView
 		long total = 0;
 		long owned = 0;
 		int unpriced = 0;
+		List<String> other = new ArrayList<>();
 		for (Gear item : gear)
 		{
 			boolean stack = Weapons.consumedPerAttack(item);
@@ -236,6 +237,11 @@ final class FightResult extends ResultView
 				unpriced += ownedUnits < units ? 1 : 0;
 				continue;
 			}
+			String currency = ownedUnits < units ? account.shopCurrency(item) : null;
+			if (currency != null)
+			{
+				other.add((units - ownedUnits > 1 ? (units - ownedUnits) + " x " : "") + currency);
+			}
 			total += price * units;
 			owned += price * ownedUnits;
 		}
@@ -245,7 +251,8 @@ final class FightResult extends ResultView
 		JLabel label = (JLabel) box.getComponent(0);
 		label.setText("<html>Cost: <font color='" + green + "'>" + Budget.format(total) + "</font>" + unknown
 			+ " (own <font color='" + green + "'>" + Budget.format(owned) + "</font>)<br>To buy: <font color='"
-			+ (buy == 0 && unpriced == 0 ? "#FFFFFF" : "#FFD24D") + "'>" + Budget.format(buy) + "</font>" + unknown + "</html>");
+			+ (buy == 0 && unpriced == 0 ? "#FFFFFF" : "#FFD24D") + "'>" + Budget.format(buy) + "</font>" + unknown
+			+ (other.isEmpty() ? "" : " + " + Sidebar.escape(String.join(" + ", other))) + "</html>");
 		label.setToolTipText("The fight's gear, worn and carried. Cost minus owned = to buy; " + (unpriced > 0 ? "unpriced left out"
 			: ammo > 0 ? "ammo x" + ammo + " included" : "ammo not counted"));
 		return box;

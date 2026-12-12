@@ -5,7 +5,14 @@ import static org.mockito.Mockito.*;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.EngineAccess;
+import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.TestFactories;
+import com.bestgearsetupfights.data.Game;
+import com.bestgearsetupfights.data.Monsters;
+import com.bestgearsetupfights.data.WikiData;
+import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
 import java.util.*;
@@ -32,6 +39,92 @@ import org.junit.Test;
 /** The client side of Best Gear Setup's extension messages, driven as Best Gear Setup sends them. */
 public class BgsBridgeTest
 {
+	private Account budget(long bolts, Map<String, Object> shops) throws Exception
+	{
+		receive("bestgearsetupfights", "account", "version", 1, "owned", bolts == 0 ? Map.of() : Map.of(9144, bolts),
+			"mode", "BUDGET", "budget", 10_000L, "locks", "", "excluded", List.of(), "target", "Zulrah (Serpentine)",
+			"shops", shops);
+		flush();
+		return plugin.account(null);
+	}
+
+	private EngineAccess engine(Game data, Account account) throws Exception
+	{
+		var target = plugin.section.getFight().getGroups().get(0).getTargets().get(0);
+		var monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+		var context = TestFactories.combatContext(monster, Levels.maxed(), false, false, null);
+		return EngineAccess.of(data, context, FightSearch.limits(account), account.getOwned().getIds()::contains,
+			id -> account.getOwned().getQuantities().getOrDefault(id, 0L), Map.of(9144, 100L, 4151, 9_000L));
+	}
+
+	@Test
+	public void shopPurchasesUseTheHostsStockAndKeepGeRisk() throws Exception
+	{
+		host();
+		when(plugin.configManager.getConfiguration("bestgearsetup", "noGe")).thenReturn("true");
+		receive("bestgearsetupfights", "account", "version", 1, "owned", Map.of(), "mode",
+			"BUDGET", "budget", 10_000L, "locks", "", "excluded", List.of(), "target", "Zulrah (Serpentine)");
+		flush();
+		assertNotNull("older host with No GE", FightSearch.limits(plugin.account(null)).getShopStock());
+		assertTrue(plugin.account(null).isShopsUnavailable());
+		when(plugin.configManager.getConfiguration("bestgearsetup", "noGe")).thenReturn("false");
+		plugin.onConfigChanged(changed("bestgearsetup", "noGe"));
+		flush();
+		assertEquals(2, plans.size());
+		assertNull(plugin.account(null).getShops());
+
+		Game game = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		Account account = budget(0, Map.of("version", 1, "coins", Map.of(4151, 30), "other", Map.of(11840, "5 points")));
+		var limits = FightSearch.limits(account);
+		var engine = engine(game, account);
+		var whip = game.findItem(4151);
+		var access = engine.optimizer(limits).getAccess();
+		assertEquals("no shop stocks it (No GE)", access.unusableReason(game.findItem(9144)));
+		assertNull(access.unusableReason(whip));
+		assertEquals(30L, engine.itemCost(whip));
+		assertEquals(9_000L, engine.riskValue(whip));
+		var view = new BestGearSetupPlugin(game, plugin);
+		view.setAccount(account);
+		assertFalse(account.isShopsUnavailable());
+		assertEquals(30L, view.price(whip));
+		assertEquals("5 points", view.shopCurrency(game.findItem(11840)));
+		assertTrue(view.shopPriced(game.findItem(11840)));
+		int before = plans.size();
+		Account changed = budget(0, Map.of("version", 1, "coins", Map.of(4151, 45), "other", Map.of()));
+		assertEquals(before + 1, plans.size());
+		assertEquals(45L, engine(game, changed).itemCost(whip));
+		assertNull(FightSearch.limits(budget(0, Map.of())).getShopStock());
+	}
+
+	@Test
+	public void ammoBudgetUsesTheMissingStackAndReplansOnlyWhenItChanges() throws Exception
+	{
+		host();
+		when(plugin.configManager.getConfiguration("bestgearsetup", "ammoCount")).thenReturn("1000");
+		Game game = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		Outfit set = new Outfit();
+		set.set(Slot.AMMO, game.findItem(9144));
+		Account empty = budget(0, Map.of());
+		assertEquals(100_000L, engine(game, empty).cost(set)[0]);
+		assertEquals(1, plans.size());
+		Account partial = budget(400, Map.of());
+		assertEquals(60_000L, engine(game, partial).cost(set)[0]);
+		var view = new BestGearSetupPlugin(game, plugin);
+		view.setAccount(partial);
+		assertEquals(1000, view.getAmmoCount());
+		assertEquals(400L, view.heldQuantity(game.findItem(9144)));
+		assertEquals(10_000L, engine(game, budget(900, Map.of())).cost(set)[0]);
+		assertEquals(0L, engine(game, budget(1000, Map.of())).cost(set)[0]);
+		assertEquals(4, plans.size());
+		budget(1001, Map.of());
+		assertEquals("enough already", 4, plans.size());
+		when(plugin.configManager.getConfiguration("bestgearsetup", "ammoCount")).thenReturn("0");
+		plugin.onConfigChanged(changed("bestgearsetup", "ammoCount"));
+		flush();
+		assertEquals("quantity changes replan", 5, plans.size());
+		assertEquals(0L, engine(game, budget(0, Map.of())).cost(set)[0]);
+	}
+
 	private final List<PluginMessage> posted = new ArrayList<>();
 	/** The fights the panel asked to plan. */
 	private final List<String> plans = new ArrayList<>();
@@ -558,7 +651,7 @@ public class BgsBridgeTest
 		assertEquals(Collections.singletonList("zulrah"), plans);
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		assertEquals("said again", 1, plans.size());
-		assertEquals("no gear to lay out before the plan", Map.of("version", 1, "id", "bestgearsetupfights", "worn", List.of(),
+		assertEquals("no gear to lay out before the plan", Map.of("version", 1, "id", "bestgearsetupfights", "worn", List.of(), "wornSlots", Map.of(),
 			"inventory", List.of()), last().getData());
 
 		// The plan arrives: the bank gets the whole fight, worn and carried.
@@ -583,6 +676,7 @@ public class BgsBridgeTest
 		assertEquals("bestgearsetup", last().getNamespace());
 		assertEquals("layout", last().getName());
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
+			"wornSlots", Map.of("HEAD", 10828, "WEAPON", 12926),
 			"inventory", List.of(List.of(0, 11785), List.of(0, 22323))), last().getData());
 		// Searched again while picked, it is planned again.
 		receive("bestgearsetupfights", "account", snapshot(3));
@@ -603,7 +697,7 @@ public class BgsBridgeTest
 		assertFalse("handed back, it is picked nowhere", plugin.bridge.isSelected());
 		int before = posted.size();
 		plugin.bridge.entry("Full fight");
-		plugin.bridge.layout(List.of(1), List.of());
+		plugin.bridge.layout(Map.of("HEAD", 1), List.of());
 		assertEquals("neither is said unless hosted", before, posted.size());
 	}
 

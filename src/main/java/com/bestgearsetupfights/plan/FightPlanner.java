@@ -277,7 +277,7 @@ public final class FightPlanner
 			}
 			EngineAccess costs = searched.get(0).engine;
 			Predicate<Collection<Gear>> mode = items -> (limits.getMode() != SearchMode.BUDGET
-				|| items.stream().mapToLong(costs::itemCost).sum() <= limits.getBudget())
+				|| purchaseCost(items, costs::itemCost) <= limits.getBudget())
 				&& (!limits.isWildernessRiskLimited() || items.stream().filter(costs::expensive).map(Gear::getId).distinct()
 				.count() <= Math.max(0, limits.getMaxExpensiveItems()) && lost(items, costs::riskValue, limits) <= limits.getMaxTotalRisk());
 			// What the fight hands out costs and risks nothing.
@@ -365,6 +365,21 @@ public final class FightPlanner
 			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), plan.getSlots(), request.switchSlots,
 				rows, specs, plan.getEnergy(), notes, Collections.emptyList());
 		}
+	}
+
+	/** One purchase per id, including darts used both as a thrown weapon and loaded ammunition. */
+	static long purchaseCost(Collection<Gear> items, ToLongFunction<Gear> cost)
+	{
+		Set<Integer> seen = new HashSet<>();
+		long total = 0;
+		for (Gear item : items)
+		{
+			if (seen.add(item.getId()))
+			{
+				total += cost.applyAsLong(item);
+			}
+		}
+		return total;
 	}
 
 	/**

@@ -50,6 +50,16 @@ public class FightPlannerTest
 	}
 
 	@Test
+	public void sharedStacksArePricedOnceAcrossSlotsAndPhases()
+	{
+		Gear dart = data.getItem(Slot.WEAPON, 11230);
+		Gear loaded = data.getItem(Slot.AMMO, 11230);
+		Gear bolts = data.getItem(Slot.AMMO, 9144);
+		assertEquals(120_000L, FightPlanner.purchaseCost(List.of(dart, loaded, bolts, bolts),
+			item -> item.getId() == 11230 ? 20_000L : 100_000L));
+	}
+
+	@Test
 	public void preventMeleeAppliesToAttacksAndSpecials()
 	{
 		FightPlanner.Result result = FightPlanner.plan(request().noMelee(Set.of(0)).build(), () -> false);

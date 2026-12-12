@@ -1,7 +1,7 @@
 package com.bestgearsetupfights.account;
 
 import com.bestgearsetupfights.calc.*;
-import com.bestgearsetupfights.data.Slot;
+import com.bestgearsetupfights.data.*;
 import java.util.*;
 import lombok.Builder;
 import lombok.Value;
@@ -23,6 +23,17 @@ public class Account
 	@Builder.Default
 	SearchMode mode = SearchMode.OWNED_ONLY;
 	long budget;
+	int ammoCount;
+	ShopStock shops;
+	boolean shopsUnavailable;
+
+	/** Price for purchases. Keep GE values separate for Wilderness risk. */
+	public static long price(Gear item, ShopStock stock, Map<Integer, Long> prices)
+	{
+		long shop = stock == null ? -1 : stock.price(item);
+		return shop >= 0 ? shop : prices.getOrDefault(item.getId(), ItemCosts.UNKNOWN);
+	}
+
 	@Builder.Default
 	Map<Slot, Lock> locks = Collections.emptyMap();
 	@Builder.Default
