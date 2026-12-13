@@ -29,7 +29,7 @@ the other setups found, and a folded **Search details**.
 - **Going in**, the first page: the fight's **Max switches** and **Switch slots**, the gear to wear, and under
   **Carried** the switch items and any special attack weapon to bring. Search details has the time per kill and the
   switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows the kinds of
-  potions packed for the fight, or outside boosts used in later raid rooms. A boost can appear in both rows.
+  potions packed for the fight, including raid prayer restores and outside boosts used in later rooms. A boost can appear in both rows.
 - **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
   it. The selected style tab is the style planned; pick another tab to plan the phase with that style, and **Auto**
   to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.
@@ -42,6 +42,9 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
   (the page's **Switch slots** box). The gear worn is the first room's, as far as the slots allow.
+  Prayer restores cover planned combat up to the last ghost before Wardens in ToA, the last chest before
+  Xarpus in ToB, or the resupply before room three in The Fractured Archive. The estimate assumes full
+  prayer on entry and no earlier refills. It excludes time between targets.
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
   Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
   the items that differ from the going-in gear outlined.

@@ -10,6 +10,8 @@ import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Potion;
 import com.bestgearsetupfights.data.Spell;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.supplies.RaidPrayer;
+import com.bestgearsetupfights.supplies.Supplies;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -843,12 +845,22 @@ public class FightSection extends JPanel
 		potionRow(into, "Pre pot", before);
 		if (fight.isRaid())
 		{
-			// Raid targets have no trip supplies. Show the outside boosts assumed in later rooms.
+			// Include outside boosts assumed in later rooms and restores through the planned resupply.
 			List<FightPlanner.Row> later = FightResult.rows(result);
 			later.removeAll(drunk);
 			Map<Integer, String> bring = new LinkedHashMap<>();
 			FightResult.prepots(later, account).forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
+			List<Supplies.Supply> restores = FightResult.raidRestores(result, account);
+			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
 			potionRow(into, "Bring in", bring);
+			RaidPrayer prayer = RaidPrayer.forPlan(result);
+			if (prayer != null)
+			{
+				JTextArea label = Sidebar.text("Prayer to " + prayer.getStop() + ": "
+					+ (restores.isEmpty() ? "starting points cover planned combat" : Supplies.summary(restores)), Color.WHITE);
+				label.setName("raidPrayer");
+				into.add(Sidebar.left(label));
+			}
 		}
 		else
 		{

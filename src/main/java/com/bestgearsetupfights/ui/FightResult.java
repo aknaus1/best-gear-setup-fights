@@ -7,6 +7,7 @@ import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.supplies.RaidPrayer;
 import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
@@ -436,6 +437,19 @@ final class FightResult extends ResultView
 		return rows;
 	}
 
+	/** Scale the engine's full-kill drain to each phase's planned time, including party shares and specials. */
+	static List<Supplies.Supply> raidRestores(FightPlanner.Result plan, Account account)
+	{
+		RaidPrayer raid = RaidPrayer.forPlan(plan);
+		return raid == null ? List.of() : raid.restores(plan, account, room -> rows(room).stream().mapToDouble(row ->
+		{
+			Setup setup = planned(row.getSearched().getEngine(), row, null, null);
+			SearchResults target = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account, null);
+			double seconds = Supplies.killSeconds(setup, target);
+			return seconds > 0 ? Supplies.prayerPerKill(setup, target) * row.getSeconds() / seconds : 0;
+		}).sum());
+	}
+
 	/** What a cell of the bank's inventory holds, as Best Gear Setup groups its alternatives. */
 	static final int GEAR = 0;
 	static final int SPELL = 1;
@@ -497,6 +511,16 @@ final class FightResult extends ResultView
 				kinds.put(first, Supplies.isFood(first) || supply.getIds().contains(ItemID._4DOSEPOTIONOFSARADOMIN) ? FOOD
 					: supply.getIds().contains(ItemID._4DOSEPRAYERRESTORE) ? RESTORE
 					: potions.stream().anyMatch(potion -> BoostAccess.itemIds(potion).contains(first)) ? BOOST : ANTI);
+			}
+		}
+		if (plugin != null)
+		{
+			for (Supplies.Supply restore : raidRestores(plan, account))
+			{
+				int first = restore.getIds().get(0);
+				ids.put(first, restore.getIds());
+				counts.put(first, restore.getCount());
+				kinds.put(first, RESTORE);
 			}
 		}
 		List<List<Integer>> cells = new ArrayList<>();
