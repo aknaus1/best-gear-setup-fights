@@ -18,6 +18,7 @@ import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
@@ -40,6 +41,27 @@ import org.junit.Test;
 /** The client side of Best Gear Setup's extension messages, driven as Best Gear Setup sends them. */
 public class BgsBridgeTest
 {
+	@Test
+	public void onlyTheSelectedFightHandlesItsOwnEncountersWithoutReplanning() throws Exception
+	{
+		host();
+		planned();
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
+		int before = plans.size();
+		assertTrue(encounter("zulrah (magma)"));
+		assertFalse(encounter("kalphite queen (airborne)"));
+		assertEquals(before, plans.size());
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", false);
+		assertFalse(encounter("zulrah (serpentine)"));
+	}
+
+	private boolean encounter(String monster) throws Exception
+	{
+		AtomicBoolean handled = new AtomicBoolean();
+		receive("bestgearsetupfights", "encounter", "version", 1, "monsters", List.of(monster), "handled", handled);
+		return handled.get();
+	}
+
 	private Account budget(long bolts, Map<String, Object> shops) throws Exception
 	{
 		receive("bestgearsetupfights", "account", "version", 1, "owned", bolts == 0 ? Map.of() : Map.of(9144, bolts),
