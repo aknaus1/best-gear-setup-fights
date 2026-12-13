@@ -7,6 +7,7 @@ import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
+import com.bestgearsetupfights.data.Potion;
 import com.bestgearsetupfights.data.Spell;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.supplies.RaidPrayer;
@@ -20,6 +21,7 @@ import java.util.function.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import lombok.*;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.*;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -856,11 +858,29 @@ public class FightSection extends JPanel
 		pageLines.add("Figures against " + against.getLabel() + ".");
 		EngineAccess engine = against.getSearched().getEngine();
 		defence(into, engine);
+		List<Potion> prepots = FightResult.prepots(drunk, account);
 		into.add(Sidebar.left(new FightResult(FightResult.results(against.getSearched(),
-			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, FightResult.prepots(drunk, account)),
+			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, prepots),
 			view, items, sprites, skillIcons, null, type ->
 			{
 			}, FightResult.gear(result), "Plan: " + combatTime(result)).goingIn(FightResult.overheads(result, account))));
+		Map<Integer, String> before = new LinkedHashMap<>();
+		prepots.forEach(p -> before.put(p.getId(), Game.titleCase(p.getName())));
+		potionRow(into, "Pre pot", before);
+		if (fight.isRaid())
+		{
+			// Include outside boosts assumed in later rooms and restores through the planned resupply.
+			List<FightPlanner.Row> later = FightResult.rows(result);
+			later.removeAll(drunk);
+			Map<Integer, String> bring = new LinkedHashMap<>();
+			FightResult.prepots(later, account).forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
+			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
+			potionRow(into, "Bring in", bring);
+		}
+		else
+		{
+			potionRow(into, "Bring in", FightResult.bringIn(view, account, result, !hosted || actions.bankSections()));
+		}
 		RaidPrayer prayer = RaidPrayer.forPlan(result);
 		if (prayer != null)
 		{
@@ -947,6 +967,34 @@ public class FightSection extends JPanel
 			wrap.setBorder(new EmptyBorder(1, 0, 3, 0));
 			into.add(wrap);
 		}
+	}
+
+	private void potionRow(JPanel into, String title, Map<Integer, String> potions)
+	{
+		if (potions.isEmpty())
+			return;
+		into.add(Sidebar.heading(title));
+		JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
+		strip.setName(title);
+		strip.setBackground(Theme.color("rowFill"));
+		Controls.ownColours(strip);
+		potions.forEach((id, name) ->
+		{
+			JLabel icon = new JLabel();
+			icon.setPreferredSize(new Dimension(36, 32));
+			icon.setHorizontalAlignment(SwingConstants.CENTER);
+			items.getImage(id).addTo(icon);
+			icon.setToolTipText(title + ": " + name);
+			// Restores and brews are chosen from ownership, without an exclusion setting.
+			if (id != ItemID._4DOSEPRAYERRESTORE && id != ItemID._4DOSE2RESTORE && id != ItemID.SANFEW_SALVE_4_DOSE
+				&& id != ItemID._4DOSEPOTIONOFSARADOMIN)
+			{
+				icon.setComponentPopupMenu(ItemMenus.withFieldGuide(ItemMenus.of("Exclude " + name,
+					() -> view.setExcluded(id, true)), id, view));
+			}
+			strip.add(icon);
+		});
+		into.add(Sidebar.clear(strip));
 	}
 
 	/** A page of the pager: the going-in gear, a phase, or one target of a raid's room. */

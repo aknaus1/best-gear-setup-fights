@@ -28,7 +28,9 @@ the other setups found, and a folded **Search details**.
 
 - **Going in**, the first page: the fight's **Max switches** and **Switch slots**, the gear to wear, and under
   **Carried** the switch items and any special attack weapon to bring. Search details has the time per kill and the
-  switch slots used.
+  switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows which potions to
+  carry. A boost can appear in both rows. For raids, Bring in includes prayer restores and outside boosts
+  used in later rooms. The raid bank layout includes the restores but leaves those outside boosts for you to pack.
 - **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
   it. The selected style tab is the style planned; pick another tab to plan the phase with that style, and **Auto**
   to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.

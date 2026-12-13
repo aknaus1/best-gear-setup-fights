@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Split Going in potions into Pre pot and Bring in rows.
 - Follow Active encounter within the current boss fight or raid without replacing the plan.
 - Calculate combat time separately for landed and missed special attacks, including defence drains, target damage caps and independent thrall damage.
 - Show the plan's combat time in the DPS details and mark incomplete plans as partial or unable to deal damage.

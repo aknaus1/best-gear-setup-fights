@@ -113,12 +113,13 @@ final class FightResult extends ResultView
 				}
 				parent.remove(c);
 			}
-			else if (c instanceof JLabel && potions.contains(tip))
+			else if ((c instanceof JLabel && potions.contains(tip)) || "antifireIcon".equals(name) || "cureIcon".equals(name))
 			{
+				// Going in lists these separately under Pre pot and Bring in.
 				boosts = boosts != null ? boosts : parent;
-				((JLabel) c).setToolTipText("Prepot: " + tip);
+				parent.remove(c);
 			}
-			else if ("thrallIcon".equals(name) || "antifireIcon".equals(name) || "cureIcon".equals(name))
+			else if ("thrallIcon".equals(name))
 			{
 				boosts = boosts != null ? boosts : parent;
 			}
@@ -489,6 +490,25 @@ final class FightResult extends ResultView
 	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
 		List<List<Integer>> preparation, List<Supplies.Supply> restores)
 	{
+		return inventory(plugin, account, plan, preparation, restores, null);
+	}
+
+	/** The packed bottles, including brews but excluding ordinary food and supplies that did not fit. */
+	static Map<Integer, String> bringIn(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan, boolean bankSections)
+	{
+		Map<Integer, String> names = new HashMap<>();
+		Map<Integer, String> packed = new LinkedHashMap<>();
+		for (List<Integer> cell : inventory(plugin, account, plan, bankSections ? new ArrayList<>() : null, List.of(), names))
+		{
+			if (!cell.isEmpty() && names.containsKey(cell.get(1)))
+				packed.put(cell.get(1), names.get(cell.get(1)));
+		}
+		return packed;
+	}
+
+	private static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
+		List<List<Integer>> preparation, List<Supplies.Supply> restores, Map<Integer, String> bottles)
+	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
 		Map<Integer, Integer> counts = new HashMap<>();
@@ -505,6 +525,10 @@ final class FightResult extends ResultView
 			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))
 			{
 				int first = supply.getIds().get(0);
+				if (bottles != null && !Supplies.isFood(first))
+				{
+					bottles.put(first, supply.getName());
+				}
 				ids.putIfAbsent(first, supply.getIds());
 				counts.merge(first, supply.getCount(), Math::max);
 				kinds.put(first, Supplies.isFood(first) || supply.getIds().contains(ItemID._4DOSEPOTIONOFSARADOMIN) ? FOOD

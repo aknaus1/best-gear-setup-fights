@@ -270,6 +270,9 @@ public class PanelLayoutTest
 					assertFalse(label.contains("Free "));
 					assertTrue(section.inventory(null).stream().allMatch(cell -> cell.isEmpty()
 						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL || cell.get(0) == FightResult.RESTORE));
+					List<String> brought = new ArrayList<>();
+					tips((Container) named(section, "Bring in"), brought);
+					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
@@ -989,7 +992,7 @@ public class PanelLayoutTest
 
 	/**
 	 * The going-in page shows no prayer lines and no offensive prayer: each overhead the phases advise, named by phase,
-	 * and the first phase's potions as prepots, kept when the view rebuilds.
+	 * and separate pre-pot and carried potion rows, kept when the view rebuilds.
 	 */
 	@Test
 	public void goingInShowsTheFightsOverheadsAndPrepots() throws Exception
@@ -1020,13 +1023,19 @@ public class PanelLayoutTest
 		assertEquals(advised.size(), count(view, "overheadIcon"));
 		advised.forEach((overhead, phases) -> assertTrue(tips.toString(), tips.contains((overhead == null ? "No overhead needed"
 			: overhead.toString()) + ": " + String.join(", ", phases))));
-		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Prepot: ")));
+		assertTrue(texts(view).containsAll(List.of("Pre pot", "Bring in")));
+		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Pre pot: ")));
+		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Bring in: ")));
 		// Each target's potions once, none the raid hands out.
 		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
 		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
 		List<List<Integer>> preparation = new ArrayList<>();
-		((FightSection) view).inventory(preparation);
+		List<List<Integer>> packed = ((FightSection) view).inventory(preparation);
+		assertEquals(drunk.size(), ((Container) named(view, "Pre pot")).getComponentCount());
+		assertEquals(packed.stream().filter(cell -> !cell.isEmpty() && cell.get(0) >= FightResult.BOOST
+			&& cell.get(0) < FightResult.FOOD).map(cell -> cell.get(1)).distinct().count(),
+			((Container) named(view, "Bring in")).getComponentCount());
 		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST).count());
 		for (Potion potion : drunk)
 			assertTrue(preparation.stream().anyMatch(cell -> cell.get(0) == FightResult.BOOST && cell.get(1) == potion.getId()));
