@@ -116,13 +116,14 @@ public class BgsBridge
 	/**
 	 * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
 	 * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
-	 * antifire, 5 food) and its item ids, its own first.
+	 * antifire, 5 food) and its item ids, its own first. The optional specItems list identifies
+	 * special-only gear without changing these cells for older hosts.
 	 */
-	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory)
+	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory, List<Integer> specItems)
 	{
 		if (hosted && selected)
 		{
-			post("layout", "worn", new ArrayList<>(worn.values()), "wornSlots", worn, "inventory", inventory);
+			post("layout", "worn", new ArrayList<>(worn.values()), "wornSlots", worn, "inventory", inventory, "specItems", specItems);
 		}
 	}
 

@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Tell Best Gear Setup which carried items are only for special attacks across the whole fight or raid.
 - Apply Best Gear Setup's No GE shop stock and purchase prices to hosted plans while keeping GE values for risk.
 - Budget for missing ammunition across the whole plan and replan when the requested or held amount changes.
 - Send worn slots to Best Gear Setup so a thrown weapon keeps its place beside a blessing.

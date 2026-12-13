@@ -129,6 +129,29 @@ public final class FightPlanner
 		/** A raid's groups, each with its base setup as the worn one; empty for a boss fight. */
 		List<Result> groups;
 
+		/** Carried items used only for special attacks, excluding ordinary gear from every room. */
+		public List<Integer> specItems()
+		{
+			Set<Integer> special = new HashSet<>();
+			Set<Integer> regular = new HashSet<>();
+			for (Result part : groups.isEmpty() ? List.of(this) : groups)
+			{
+				for (SpecUse spec : part.specs)
+				{
+					FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
+				}
+				for (Row row : part.rows)
+				{
+					if (row.outfit != null)
+					{
+						FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
+					}
+				}
+			}
+			special.removeAll(regular);
+			return carried.stream().map(Gear::getId).filter(special::contains).collect(Collectors.toList());
+		}
+
 		/** Seconds over the targets something damages. */
 		public double getTotalSeconds()
 		{
