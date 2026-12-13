@@ -59,6 +59,9 @@ public class BgsBridge
 
 	@Getter
 	private volatile boolean hosted;
+	/** The host has separate bank rows for pouch runes and pre-pots. */
+	@Getter
+	private boolean bankSections;
 	/** The plan's entry is picked in Best Gear Setup's Version picker, or a raid is searched, so the plan shows there. */
 	@Getter
 	private volatile boolean selected;
@@ -117,13 +120,15 @@ public class BgsBridge
 	 * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
 	 * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
 	 * antifire, 5 food) and its item ids, its own first. The optional specItems list identifies
-	 * special-only gear without changing these cells for older hosts.
+	 * special-only gear. Preparation uses the same cell format for pouch runes and pre-pots.
 	 */
-	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory, List<Integer> specItems)
+	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory, List<Integer> specItems,
+		List<List<Integer>> preparation)
 	{
 		if (hosted && selected)
 		{
-			post("layout", "worn", new ArrayList<>(worn.values()), "wornSlots", worn, "inventory", inventory, "specItems", specItems);
+			post("layout", "worn", new ArrayList<>(worn.values()), "wornSlots", worn, "inventory", inventory,
+				"specItems", specItems, "preparation", preparation);
 		}
 	}
 
@@ -217,6 +222,7 @@ public class BgsBridge
 				// A late answer to an offer already withdrawn or handed back is ignored.
 				if (offered)
 				{
+					bankSections = Boolean.TRUE.equals(data.get("bankSections"));
 					hosted = true;
 					onHosted.run();
 				}

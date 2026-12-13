@@ -119,7 +119,9 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   the gear worn going in, and beside it the inventory as you'd pack it. Each combat style's switch is one block
   you click through in order (down a pair of rows: slots 1, 5, 2, 6, 3, 7, 4, 8; down a pair of columns when a
   switch is too large for that), weapon first and shield last. Special attack weapons and rarely used pieces
-  follow their style's block, and the runes, boosts, restores and food the fight needs fill the free slots.
+  follow their style's block. With the updated bank layout, up to three runes and the pre-pots shown on
+  **Going in** sit below the worn gear. The pouch, any loose runes, Book of the dead, carried boosts,
+  restores and food fill the free inventory slots. Older hosts show the runes in inventory.
 - **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
   Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
   raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card). The plan's first

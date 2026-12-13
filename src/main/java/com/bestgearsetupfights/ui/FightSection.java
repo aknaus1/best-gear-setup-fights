@@ -3,6 +3,7 @@ package com.bestgearsetupfights.ui;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
@@ -241,10 +242,49 @@ public class FightSection extends JPanel
 		percent = -1;
 	}
 
-	/** The inventory the bank lays out beside the plan's gear, by cell; empty without a plan. */
-	public List<List<Integer>> inventory()
+	/** The bank inventory, with separate preparation cells when the host supports them. */
+	public List<List<Integer>> inventory(List<List<Integer>> preparation)
 	{
-		return result == null ? Collections.emptyList() : FightResult.inventory(view, account, result);
+		if (result == null)
+			return List.of();
+		if (preparation != null && view != null)
+		{
+			List<FightPlanner.Row> drunk = new ArrayList<>();
+			opening(displayedChoices(), drunk);
+			FightResult.prepots(drunk, account).forEach(potion ->
+				preparation.add(FightResult.bankCell(FightResult.BOOST, BoostAccess.itemIds(potion))));
+		}
+		return FightResult.inventory(view, account, result, preparation);
+	}
+
+	private FightPlanner.Row opening(FightChoices choices, List<FightPlanner.Row> drunk)
+	{
+		boolean raid = fight.isRaid();
+		// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
+		// and in a raid those of every target in the first room met, with any that moves with it (a Tombs of Amascut
+		// path's puzzle and boss).
+		FightPlanner.Row against = null;
+		if (result != null && result.getWorn() != null)
+		{
+			List<FightPlanner.Row> rows = FightResult.rows(result);
+			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
+			{
+				Fights.Group group = fight.getGroups().get(g);
+				against = against != null ? against : rows.stream().filter(row -> result.getGroups().stream()
+					.anyMatch(r -> r.getGroup() == group && r.getRows().contains(row))).findFirst().orElse(null);
+			}
+			against = against != null || rows.isEmpty() ? against : rows.get(0);
+			FightPlanner.Row first = against;
+			List<Integer> unit = result.getGroups().stream().filter(r -> r.getRows().contains(first)).findFirst()
+				.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(Collections.emptyList());
+			result.getGroups().stream().filter(r -> unit.contains(fight.getGroups().indexOf(r.getGroup())))
+				.forEach(r -> r.getRows().stream().filter(rows::contains).forEach(drunk::add));
+			if (!raid)
+			{
+				drunk.addAll(rows);
+			}
+		}
+		return against;
 	}
 
 	public void showLoading()
@@ -764,31 +804,8 @@ public class FightSection extends JPanel
 		}
 		into.add(Sidebar.spacer(4));
 		Outfit worn = result == null ? null : result.getWorn();
-		// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
-		// and in a raid those of every target in the first room met, with any that moves with it (a Tombs of Amascut
-		// path's puzzle and boss).
-		FightPlanner.Row against = null;
 		List<FightPlanner.Row> drunk = new ArrayList<>();
-		if (worn != null)
-		{
-			List<FightPlanner.Row> rows = FightResult.rows(result);
-			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
-			{
-				Fights.Group group = fight.getGroups().get(g);
-				against = against != null ? against : rows.stream().filter(row -> result.getGroups().stream()
-					.anyMatch(r -> r.getGroup() == group && r.getRows().contains(row))).findFirst().orElse(null);
-			}
-			against = against != null || rows.isEmpty() ? against : rows.get(0);
-			FightPlanner.Row first = against;
-			List<Integer> unit = result.getGroups().stream().filter(r -> r.getRows().contains(first)).findFirst()
-				.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(Collections.emptyList());
-			result.getGroups().stream().filter(r -> unit.contains(fight.getGroups().indexOf(r.getGroup())))
-				.forEach(r -> r.getRows().stream().filter(rows::contains).forEach(drunk::add));
-			if (!raid)
-			{
-				drunk.addAll(rows);
-			}
-		}
+		FightPlanner.Row against = opening(choices, drunk);
 		if (result == null)
 		{
 			into.add(Sidebar.spacer(4));

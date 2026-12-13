@@ -448,9 +448,11 @@ final class FightResult extends ResultView
 	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it, with the rune pouch
 	 * and runes its spells cast with below it. The free cells then fill from the top with the boosts, restores, cures and food
 	 * Best Gear Setup brings for its targets, the most any one of them needs, with the food cut to the room left;
-	 * the gear alone before the panel is built.
+	 * the gear alone before the panel is built. A host with preparation rows takes three runes out of that slot
+	 * count, leaving the pouch itself and any book or further runes in the inventory.
 	 */
-	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan)
+	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
+		List<List<Integer>> preparation)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
@@ -484,19 +486,33 @@ final class FightResult extends ResultView
 		{
 			below = cells.get(i).isEmpty() ? below : i + 1;
 		}
-		int at = below + runes.size() + 1 <= cells.size() ? below : 0;
-		if (!runes.isEmpty())
+		boolean pouch = runes.stream().anyMatch(id -> id != ItemID.BOOK_OF_THE_DEAD);
+		if (preparation != null && pouch && plan.getCarried().size() < Packing.CELLS)
 		{
-			at = fill(cells, at, 1, SPELL, Runes.POUCHES);
+			int packed = 0;
+			for (Iterator<Integer> it = runes.iterator(); it.hasNext() && packed < 3; )
+			{
+				int rune = it.next();
+				if (rune != ItemID.BOOK_OF_THE_DEAD)
+				{
+					preparation.add(spellCell(rune));
+					it.remove();
+					packed++;
+				}
+			}
+		}
+		int spellSlots = runes.size() + (pouch ? 1 : 0);
+		int at = below + spellSlots <= cells.size() ? below : 0;
+		if (pouch)
+		{
+			at = fill(cells, at, 1, bankCell(SPELL, Runes.POUCHES));
 		}
 		for (int rune : runes)
 		{
-			List<Integer> any = new ArrayList<>(List.of(rune));
-			Runes.substitutes(rune).stream().filter(id -> id != rune).forEach(any::add);
-			at = fill(cells, at, 1, SPELL, any);
+			at = fill(cells, at, 1, spellCell(rune));
 		}
 		at = 0;
-		int free = Packing.CELLS - plan.getCarried().size() - (runes.isEmpty() ? 0 : runes.size() + 1);
+		int free = Packing.CELLS - plan.getCarried().size() - spellSlots;
 		for (boolean food : new boolean[]{false, true})
 		{
 			for (Map.Entry<Integer, List<Integer>> supply : ids.entrySet())
@@ -506,7 +522,7 @@ final class FightResult extends ResultView
 				{
 					count = food ? Math.min(count, free) : count;
 					free -= count;
-					at = fill(cells, at, count, kinds.get(supply.getKey()), supply.getValue());
+					at = fill(cells, at, count, bankCell(kinds.get(supply.getKey()), supply.getValue()));
 				}
 			}
 		}
@@ -517,11 +533,23 @@ final class FightResult extends ResultView
 		return cells;
 	}
 
-	/** {@code count} of a supply into the free cells from {@code at}, what doesn't fit left out; where the next goes. */
-	private static int fill(List<List<Integer>> cells, int at, int count, int kind, List<Integer> ids)
+	private static List<Integer> spellCell(int rune)
+	{
+		List<Integer> cell = new ArrayList<>(List.of(SPELL, rune));
+		cell.addAll(Runes.substitutes(rune));
+		return cell;
+	}
+
+	static List<Integer> bankCell(int kind, Collection<Integer> ids)
 	{
 		List<Integer> entry = new ArrayList<>(List.of(kind));
 		entry.addAll(ids);
+		return entry;
+	}
+
+	/** {@code count} of a supply into the free cells from {@code at}, what doesn't fit left out; where the next goes. */
+	private static int fill(List<List<Integer>> cells, int at, int count, List<Integer> entry)
+	{
 		for (; count > 0 && at < cells.size(); at++)
 		{
 			if (cells.get(at).isEmpty())
