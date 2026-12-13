@@ -950,6 +950,19 @@ public class PanelLayoutTest
 		}
 	}
 
+	@Test
+	public void incompletePlansNeverShowACompletionTime()
+	{
+		FightPlanner.Row missing = new FightPlanner.Row("Missing", "", null, 0, null, null, null, List.of(),
+			Double.POSITIVE_INFINITY, null, null);
+		FightPlanner.Result empty = new FightPlanner.Result(queen.getFight(), null, null, List.of(), 0, 8,
+			List.of(missing), List.of(), 0, List.of(), List.of());
+		assertEquals("no damage", FightSection.combatTime(empty));
+		FightPlanner.Result raid = new FightPlanner.Result(Fights.get("theatre of blood"), null, queen.getWorn(),
+			List.of(), 0, 8, List.of(), List.of(), 0, List.of(), List.of(queen, empty));
+		assertEquals("partial " + FightSection.time(queen.getTotalSeconds()), FightSection.combatTime(raid));
+	}
+
 	private static Component of(Container in, Class<?> type)
 	{
 		for (Component c : in.getComponents())
@@ -983,6 +996,14 @@ public class PanelLayoutTest
 			assertTrue(String.join("\n", texts(view)).contains("Switch slots: " + queen.getSlots() + " of "));
 			assertEquals(!queen.getCarried().isEmpty(), named(view, "carried") != null);
 			assertTrue(text(view, "pagePosition").endsWith(FightSection.time(queen.getTotalSeconds())));
+			assertEquals("Plan: " + FightSection.time(queen.getTotalSeconds()), text(view, "plannedTime"));
+			assertTrue(text(view, "durationEstimate").endsWith("Total " + FightSection.time(queen.getTotalSeconds() + 12)));
+			JSpinner downtime = (JSpinner) named(view, "downtime");
+			assertEquals(12, downtime.getValue());
+			downtime.setValue(0);
+			assertTrue(text(view, "durationEstimate").endsWith("only"));
+			view.render();
+			assertEquals(0, ((JSpinner) named(view, "downtime")).getValue());
 			int height = sameHeight("going in", -1, view, WIDTH);
 			view.setHosted(true);
 			int hostedHeight = sameHeight("going in hosted", -1, view, HOSTED_WIDTH);
@@ -1003,6 +1024,7 @@ public class PanelLayoutTest
 				assertTrue(row.getLabel(), shown.contains("Cost: "));
 				switching += row.getSwitchedIn().isEmpty() ? 0 : 1;
 				assertTrue(text(view, "pagePosition").endsWith(FightSection.time(row.getSeconds())));
+				assertEquals("Planned phase: " + FightSection.time(row.getSeconds()), text(view, "plannedTime"));
 				assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 				hostedHeight = sameHeight(row.getLabel() + " hosted", hostedHeight, view, HOSTED_WIDTH);
 				view.setHosted(false);
