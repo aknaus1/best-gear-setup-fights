@@ -624,10 +624,15 @@ public class FightSection extends JPanel
 		FightChoices choices = displayedChoices();
 		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
 		FightPlanner.Row row = row(page, choices);
-		String time = page.group == LAYOUT ? "" : page.group == GOING_IN ? result == null ? "" : " · " + time(result.getTotalSeconds())
+		String time = page.group == LAYOUT ? "" : page.group == GOING_IN ? result == null ? "" : " · " + combatTime(result)
 			: skipped ? " · skipped" : row == null ? "" : " · " + time(row.getSeconds());
 		JLabel position = Controls.caption(at + 1 + " of " + pages.size() + time);
 		position.setName("pagePosition");
+		if (page.group == GOING_IN && result != null && undamaged(result) > 0)
+		{
+			position.setForeground(ERROR_COLOR);
+			Controls.ownColours(position);
+		}
 		List<String> titles = new ArrayList<>();
 		pages.forEach(p -> titles.add(p.title));
 		JComboBox<String> title = Sidebar.combo("pageTitle", titles, page.title);
@@ -821,7 +826,11 @@ public class FightSection extends JPanel
 			return;
 		}
 		long undamaged = undamaged(result);
-		pageLines.add((raid ? "Whole raid: " : "Per kill: ") + time(result.getTotalSeconds())
+		if (undamaged == 0)
+		{
+			addDuration(into);
+		}
+		pageLines.add("Combat: " + combatTime(result)
 			+ (undamaged > 0 ? ", leaving out " + undamaged + " target" + (undamaged > 1 ? "s" : "") + " nothing damages" : ""));
 		if (job != null)
 		{
@@ -839,7 +848,7 @@ public class FightSection extends JPanel
 			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, prepots),
 			view, items, sprites, skillIcons, null, type ->
 			{
-			}, FightResult.gear(result)).goingIn(FightResult.overheads(result, account))));
+			}, FightResult.gear(result), "Plan: " + combatTime(result)).goingIn(FightResult.overheads(result, account))));
 		Map<Integer, String> before = new LinkedHashMap<>();
 		prepots.forEach(p -> before.put(p.getId(), Game.titleCase(p.getName())));
 		potionRow(into, "Pre pot", before);
@@ -1034,7 +1043,7 @@ public class FightSection extends JPanel
 				on -> choose(c -> on ? c.defaultLayout(fight) : choices.withManual(true), true)));
 		}
 		into.add(Sidebar.note(auto ? (result == null || !job.getChoices().in(fight).automatic(fight) ? "Plan to find the fastest layout for your gear."
-			: "Estimated combat time: " + time(result.getTotalSeconds()) + ".") + (paths ? " Drag to set a manual order." : " Pick a boss to switch to manual.")
+			: "Estimated combat time: " + combatTime(result) + ".") + (paths ? " Drag to set a manual order." : " Pick a boss to switch to manual.")
 			: paths ? "Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
 			: layout.isRemovable() ? "Clear rooms, then click in scout order. Click again to remove or drag rows to reorder."
 			: "The boss you fight of each pair."));
@@ -1669,7 +1678,7 @@ public class FightSection extends JPanel
 			// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 			into.add(Sidebar.left(new FightResult(FightResult.results(row.getSearched(),
 				FightResult.setups(row, prevent ? target.withoutMelee() : target, spec), account, null), view, items, sprites, skillIcons, row.getTab(),
-				type -> choose(c -> c.withStyle(index, type), false), FightResult.gear(result))));
+				type -> choose(c -> c.withStyle(index, type), false), FightResult.gear(result), "Planned phase: " + time(row.getSeconds()))));
 		}
 	}
 
@@ -1849,6 +1858,36 @@ public class FightSection extends JPanel
 	private static Integer picked(JComboBox<String> combo)
 	{
 		return combo.getSelectedIndex() <= 0 ? null : combo.getSelectedIndex() - 1;
+	}
+
+	static String combatTime(FightPlanner.Result plan)
+	{
+		double seconds = plan.getTotalSeconds();
+		return seconds <= 0 ? "no damage" : (undamaged(plan) > 0 ? "partial " : "") + time(seconds);
+	}
+
+	/** Total extra seconds for this encounter, independent of gear search and energy regeneration. */
+	private void addDuration(JPanel into)
+	{
+		String key = "downtime_" + fight.getKey().replaceAll("[^a-z0-9]", "_");
+		int extra = "kalphite queen".equals(fight.getKey()) ? 12 : 0;
+		String saved = actions.setting(key);
+		if (saved != null && saved.matches("[0-9]{1,4}"))
+		{
+			extra = Integer.parseInt(saved);
+		}
+		double combat = result.getTotalSeconds();
+		JLabel total = Sidebar.small("", Color.WHITE);
+		total.setName("durationEstimate");
+		IntConsumer update = seconds -> total.setText("Combat " + time(combat) + (seconds == 0 ? " only" : "  /  Total " + time(combat + seconds)));
+		update.accept(extra);
+		into.add(Sidebar.inline("Downtime (sec)", Sidebar.spinner("downtime", 0, 9999, extra, seconds ->
+		{
+			actions.save(key, String.valueOf(seconds));
+			update.accept(seconds);
+		}), "Extra seconds per " + (fight.isRaid() ? "raid" : "kill") + " for transitions, movement and other delays."
+			+ ("kalphite queen".equals(fight.getKey()) ? " Default: 12s for the transformation." : " Default: 0.")));
+		into.add(Sidebar.left(total));
 	}
 
 	static String time(double seconds)

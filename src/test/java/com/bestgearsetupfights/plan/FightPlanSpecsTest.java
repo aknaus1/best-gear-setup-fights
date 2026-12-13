@@ -30,6 +30,8 @@ public class FightPlanSpecsTest
 	private final Map<Integer, Gear> alsoHeld = new HashMap<>();
 	private double regen = 1.0 / 3;
 	private int specCalls;
+	private double thrallDamage;
+	private double drainBonus = 0.5;
 
 	private Gear gear(Slot slot, double... perPhase)
 	{
@@ -81,7 +83,7 @@ public class FightPlanSpecsTest
 			{
 				sum += outfit.get(slot) == null ? 0 : power.get(outfit.get(slot).getId())[phase];
 			}
-			return sum * (1 + 0.5 * drains.getDragonWarhammer());
+			return sum * (1 + drainBonus * drains.getDragonWarhammer());
 		}
 
 		@Override
@@ -89,7 +91,7 @@ public class FightPlanSpecsTest
 		{
 			specCalls++;
 			double[] spec = specs.get(held.getWeapon().getId());
-			return new double[]{3, spec[1] * spec[2], spec[2]};
+			return new double[]{3, spec[1] * spec[2], spec[2], thrallDamage};
 		}
 
 		@Override
@@ -227,9 +229,76 @@ public class FightPlanSpecsTest
 		FightPlan.Plan plan = plan(8, true, ANY, work, new int[]{0, 0}, work, worn);
 
 		assertEquals(1, plan.getSpecs().get(0).getUses());
-		// Expected damage 10; half the kills go on drained, half don't.
-		assertEquals(3 + 0.5 * 90 / 15 + 0.5 * 90 / 10, plan.getSeconds()[0], 1e-9);
+		// Only the drained half of the kills have 20 damage dealt. Both start the next phase at 200.
+		assertEquals(3 + 0.5 * 80 / 15 + 0.5 * 100 / 10, plan.getSeconds()[0], 1e-9);
 		assertEquals(0.5 * 200 / 15 + 0.5 * 200 / 10, plan.getSeconds()[1], 1e-9);
+	}
+
+	@Test
+	public void averageTheTimesOfTheHitAndMiss()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 5));
+		drainBonus = 1;
+		specWeapon(false, 100, 40, 0.5, true);
+		double[] work = {100};
+		FightPlan.Plan plan = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		// A hit takes 3 + 60/10 seconds. A miss takes 3 + 100/5 seconds.
+		assertEquals(16, plan.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void thrallDamageAppliesOnBothOutcomes()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 5));
+		specWeapon(false, 100, 40, 0.5, true);
+		thrallDamage = 3;
+		double[] work = {100};
+		FightPlan.Plan plan = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		assertEquals(3 + 0.5 * 57 / 7.5 + 0.5 * 97 / 5, plan.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void twoDrainAttemptsKeepBothDamageAndMisses()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 5));
+		specWeapon(false, 50, 40, 0.5, true);
+		double[] work = {200};
+		FightPlan.Plan plan = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		assertEquals(2, plan.getSpecs().get(0).getUses());
+		assertEquals(6 + 0.25 * 200 / 5 + 0.5 * 160 / 7.5 + 0.25 * 120 / 10, plan.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void aSecondAttemptOnlyTakesTimeIfTheFirstMissesALethalHit()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 5));
+		specWeapon(false, 50, 120, 0.5, false);
+		double[] work = {100};
+		FightPlan.Plan plan = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		assertEquals(2, plan.getSpecs().get(0).getUses());
+		assertEquals(3 + 0.5 * 3 + 0.25 * 100 / 5, plan.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void independentDamageCannotSpillIntoTheNextTarget()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		specWeapon(false, 100, 30, 1, false);
+		thrallDamage = 3;
+		FightPlan.Plan plan = plan(8, true, ANY, new double[]{120}, new int[]{-1}, new double[]{30}, worn);
+		assertTrue(plan.getSpecs().isEmpty());
+		assertEquals(12, plan.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void eachLandedSpecialIsCappedBeforeAveraging()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		specWeapon(false, 100, 120, 0.5, false);
+		// Each of four targets has 40 HP. A hit saves four seconds, a miss none, and the attack costs three.
+		FightPlan.Plan plan = plan(8, true, ANY, new double[]{160}, new int[]{-1}, new double[]{40}, worn);
+		assertTrue(plan.getSpecs().isEmpty());
+		assertEquals(16, plan.getTotal(), 1e-9);
 	}
 
 	@Test

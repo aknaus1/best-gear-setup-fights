@@ -35,6 +35,19 @@ the other setups found, and a folded **Search details**.
   to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.
   Search details names the items switched. The seconds the phase takes are beside the page number.
 
+### Reading the timers
+
+The page heading and expanded DPS details show planned combat time. **Going in** covers the whole plan.
+Each target page covers only its share of the fight, including repeated enemies and party scaling.
+Previewing an item changes its DPS preview while the timer stays with the plan. **Partial** means the time
+only covers targets you can damage. **No damage** means there is no timed combat.
+
+On **Going in**, set **Downtime (sec)** to the total extra time you expect per kill or raid for movement,
+phase changes, puzzles or other delays. This is saved separately for each encounter in your RuneLite profile.
+[Kalphite Queen's transformation](https://oldschool.runescape.wiki/w/Kalphite_Queen) defaults to 12 seconds.
+Other encounters start at zero (combat only). A complete plan with downtime shows both combat and total time.
+Downtime does not affect gear, Auto layout choices or special attack energy.
+
 ## Raids
 
 The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
@@ -155,7 +168,9 @@ ammunition. Raids are planned as before.
 
 - A plan is made before the fight from the bundled data. Nothing reads the fight itself, and nothing tells you
   when to switch.
-- Times are expected values, like Best Gear Setup's: switch timing, overkill and movement aren't modelled. Phase
+- Combat times use expected damage. The planner tracks landed and missed specials separately, uses mean damage
+  on a hit and reserves energy for all planned attempts. It does not simulate each normal damage roll, overkill,
+  movement or switch timing. Phase
   shares come from each boss's Wiki page and are listed in the fight's note.
 - Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
