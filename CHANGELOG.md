@@ -8,6 +8,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Calculate combat time separately for landed and missed special attacks, including defence drains, target damage caps and independent thrall damage.
 - Show the plan's combat time in the DPS details and mark incomplete plans as partial or unable to deal damage.
 - Allow separate downtime per boss or raid on Going in. Kalphite Queen starts with 12 seconds for her transformation.
+- Show prayer restores through the planned resupply in ToA, ToB and The Fractured Archive on Going in and in the bank layout.
 
 - Send Going in pre-pots and up to three pouch runes separately and document their new bank rows.
 - Tell Best Gear Setup which carried items are only for special attacks across the whole fight or raid.

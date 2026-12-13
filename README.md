@@ -54,6 +54,9 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
   (the page's **Switch slots** box). The gear worn is the first room's, as far as the slots allow.
+  Prayer restores cover planned combat up to the last ghost before Wardens in ToA, the last chest before
+  Xarpus in ToB, or the resupply before room three in The Fractured Archive. The estimate assumes full
+  prayer on entry and no earlier refills. It excludes time between targets.
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
   Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
   the items that differ from the going-in gear outlined.
