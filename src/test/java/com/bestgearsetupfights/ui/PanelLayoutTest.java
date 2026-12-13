@@ -196,9 +196,15 @@ public class PanelLayoutTest
 			com.bestgearsetupfights.BestGearSetupPlugin plugin =
 				new com.bestgearsetupfights.BestGearSetupPlugin(data, Panels.saving(saved));
 			plugin.setAccount(account);
-			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan);
+			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null);
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
+			List<List<Integer>> preparation = new ArrayList<>();
+			List<List<Integer>> packed = section.inventory(preparation);
+			assertTrue(preparation.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
+			assertFalse(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
+			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BH_RUNE_POUCH)));
+			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 		});
 	}
 
@@ -907,6 +913,11 @@ public class PanelLayoutTest
 		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
 		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
+		List<List<Integer>> preparation = new ArrayList<>();
+		((FightSection) view).inventory(preparation);
+		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST).count());
+		for (Potion potion : drunk)
+			assertTrue(preparation.stream().anyMatch(cell -> cell.get(0) == FightResult.BOOST && cell.get(1) == potion.getId()));
 		Container carried = (Container) named(view, "carried");
 		if (carried != null)
 		{
