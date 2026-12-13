@@ -198,7 +198,7 @@ public class PanelLayoutTest
 			com.bestgearsetupfights.BestGearSetupPlugin plugin =
 				new com.bestgearsetupfights.BestGearSetupPlugin(data, Panels.saving(saved));
 			plugin.setAccount(account);
-			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null);
+			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of());
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			List<List<Integer>> preparation = new ArrayList<>();
@@ -242,19 +242,61 @@ public class PanelLayoutTest
 					section.showResult(plan, Panels.job(account));
 					if ("Layout".equals(text(section, "pageTitle")))
 						((AbstractButton) named(section, "pageNext")).doClick(0);
-					assertTrue(((JTextArea) named(section, "raidPrayer")).getText().contains(Supplies.summary(actual)));
+					String label = ((JTextArea) named(section, "raidPrayer")).getText();
+					assertTrue(label.contains(Supplies.summary(actual)));
+					assertFalse(label.contains("Free "));
+					assertTrue(section.inventory(null).stream().allMatch(cell -> cell.isEmpty()
+						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL || cell.get(0) == FightResult.RESTORE));
 					List<String> brought = new ArrayList<>();
 					tips((Container) named(section, "Bring in"), brought);
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
+					if (prayer == RaidPrayer.TOB)
+						checkPrayerTimeAndCapacity(plan, account, section);
 				});
 			}
 		}
 		finally
 		{
 			search.stop();
+		}
+	}
+
+	private static void checkPrayerTimeAndCapacity(FightPlanner.Result plan, Account account, FightSection section)
+	{
+		FightPlanner.Result room = plan.getGroups().get(0);
+		FightPlanner.Row row = FightResult.rows(room).get(0);
+		// Use one real setup for different durations, keeping the monster and DPS fixed.
+		int previous = 0;
+		for (double seconds : new double[]{1, Double.POSITIVE_INFINITY, 10000, 20000})
+		{
+			FightPlanner.Row timed = new FightPlanner.Row(row.getLabel(), row.getMonster(), row.getPicked(),
+				row.getMaxSwitches(), row.getOutfit(), row.getStyle(), row.getTab(), row.getSwitchedIn(),
+				seconds, row.getStats(), row.getSearched());
+			FightPlanner.Result first = new FightPlanner.Result(plan.getFight(), room.getGroup(), room.getWorn(),
+				List.of(), 0, 0, List.of(timed), List.of(), 0, List.of(), List.of());
+			FightPlanner.Result raid = new FightPlanner.Result(plan.getFight(), null, plan.getWorn(), List.of(),
+				0, 0, List.of(), List.of(), 0, List.of(), List.of(first));
+			List<Supplies.Supply> needed = FightResult.raidRestores(raid, account);
+			if (!Double.isFinite(seconds) || seconds == 1)
+			{
+				assertTrue(needed.isEmpty());
+				continue;
+			}
+			section.showResult(raid, Panels.job(account));
+			int bottles = needed.get(0).getCount();
+			// Double the drain with the same starting bar (99 points) and 128 points per bottle.
+			if (previous > 0)
+				assertEquals(2 * previous, bottles, 1);
+			previous = bottles;
+			long packed = section.inventory(new ArrayList<>()).stream()
+				.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE).count();
+			assertTrue(bottles > packed && packed > 0);
+			String label = ((JTextArea) named(section, "raidPrayer")).getText();
+			assertTrue(label, label.contains("Free " + (bottles - packed) + " more"));
+			assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
 		}
 	}
 

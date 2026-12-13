@@ -61,6 +61,9 @@ public class BestGearSetupPlugin
 
 	private final Game data;
 	private final Host host;
+	/** The whole plan determines supply rules, including raid enemies without raid scaling. */
+	@Setter
+	private boolean raid;
 	/** The account the shown plan was made for. */
 	@Setter
 	private volatile Account account = Account.builder().build();
@@ -96,6 +99,8 @@ public class BestGearSetupPlugin
 
 	public List<Supplies.Supply> tripSupplies(Setup setup, SearchResults results, List<Potion> potions)
 	{
+		if (raid)
+			return List.of();
 		Set<Integer> owned = account.getHeld().getIds();
 		return Supplies.plan(setup, results, potions, getKillsPerTrip(), !"false".equals(host.setting("fillFood")),
 			owned::contains, results.getAntifire(), getExcluded()::contains);

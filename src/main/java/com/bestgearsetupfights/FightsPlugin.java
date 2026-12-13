@@ -366,7 +366,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			}
 		}
 		List<List<Integer>> preparation = new ArrayList<>();
-		List<List<Integer>> inventory = gear ? section.inventory(bridge.isBankSections() ? preparation : null) : List.of();
+		List<List<Integer>> inventory = gear ? section.inventory(bankSections() ? preparation : null) : List.of();
 		bridge.layout(worn, inventory, gear ? result.specItems() : List.of(), preparation);
 	}
 
@@ -420,6 +420,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	{
 		BgsBridge.Shared shared = shared();
 		return Fights.forTarget(shared == null ? null : shared.getTarget());
+	}
+
+	@Override
+	public boolean bankSections()
+	{
+		return bridge != null && bridge.isBankSections();
 	}
 
 	private boolean hosted()

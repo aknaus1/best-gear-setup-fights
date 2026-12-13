@@ -40,6 +40,12 @@ public class FightSection extends JPanel
 	/** What the section asks of the plugin. */
 	public interface Actions extends BestGearSetupPlugin.Host
 	{
+		/** Whether the host can put pouch runes outside inventory cells. */
+		default boolean bankSections()
+		{
+			return false;
+		}
+
 		/** Plan the section's fight with its choices and the saved settings. */
 		void plan();
 
@@ -120,6 +126,7 @@ public class FightSection extends JPanel
 	@Getter
 	private transient FightPlanner.Result result;
 	private transient Account account;
+	private transient List<Supplies.Supply> restores = List.of();
 	/** The job the shown plan was made for, or null. */
 	private transient FightSearch.Job job;
 	/** The route shown by Auto, separate from the saved choices used to replan. */
@@ -237,6 +244,7 @@ public class FightSection extends JPanel
 	private void reset()
 	{
 		result = null;
+		restores = List.of();
 		view = null;
 		account = null;
 		job = null;
@@ -258,7 +266,7 @@ public class FightSection extends JPanel
 			FightResult.prepots(drunk, account).forEach(potion ->
 				preparation.add(FightResult.bankCell(FightResult.BOOST, BoostAccess.itemIds(potion))));
 		}
-		return FightResult.inventory(view, account, result, preparation);
+		return FightResult.inventory(view, account, result, preparation, restores);
 	}
 
 	private FightPlanner.Row opening(FightChoices choices, List<FightPlanner.Row> drunk)
@@ -346,11 +354,13 @@ public class FightSection extends JPanel
 		recommendation = resolved;
 		job = plannedWith;
 		account = plannedFor;
+		restores = FightResult.raidRestores(planned, account);
 		view = null;
 		for (FightPlanner.Row row : FightResult.rows(planned))
 		{
 			view = new BestGearSetupPlugin(row.getSearched().getEngine().getData(), actions);
 			view.setAccount(plannedFor);
+			view.setRaid(fight.isRaid());
 			break;
 		}
 		searching = null;
@@ -859,21 +869,29 @@ public class FightSection extends JPanel
 			later.removeAll(drunk);
 			Map<Integer, String> bring = new LinkedHashMap<>();
 			FightResult.prepots(later, account).forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
-			List<Supplies.Supply> restores = FightResult.raidRestores(result, account);
 			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
 			potionRow(into, "Bring in", bring);
-			RaidPrayer prayer = RaidPrayer.forPlan(result);
-			if (prayer != null)
-			{
-				JTextArea label = Sidebar.text("Prayer to " + prayer.getStop() + ": "
-					+ (restores.isEmpty() ? "starting points cover planned combat" : Supplies.summary(restores)), Color.WHITE);
-				label.setName("raidPrayer");
-				into.add(Sidebar.left(label));
-			}
 		}
 		else
 		{
-			potionRow(into, "Bring in", FightResult.bringIn(view, account, result));
+			potionRow(into, "Bring in", FightResult.bringIn(view, account, result, !hosted || actions.bankSections()));
+		}
+		RaidPrayer prayer = RaidPrayer.forPlan(result);
+		if (prayer != null)
+		{
+			String amount = restores.isEmpty() ? "starting points cover planned combat" : Supplies.summary(restores);
+			if (!restores.isEmpty())
+			{
+				List<List<Integer>> prep = !hosted || actions.bankSections() ? new ArrayList<>() : null;
+				long packed = FightResult.inventory(view, account, result, prep, restores).stream()
+					.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE).count();
+				long missing = restores.get(0).getCount() - packed;
+				if (missing > 0)
+					amount += ". Free " + missing + " more inventory slot" + (missing == 1 ? "" : "s") + " to fit all restores.";
+			}
+			JTextArea label = Sidebar.text("Prayer to " + prayer.getStop() + ": " + amount, Color.WHITE);
+			label.setName("raidPrayer");
+			into.add(Sidebar.left(label));
 		}
 		Map<Spell, Set<String>> spells = FightResult.spells(result);
 		Set<String> summons = FightResult.summons(result);
