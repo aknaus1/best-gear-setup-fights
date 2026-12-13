@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Split Going in potions into Pre pot and Bring in rows.
 - Send Going in pre-pots and up to three pouch runes separately and document their new bank rows.
 - Tell Best Gear Setup which carried items are only for special attacks across the whole fight or raid.
 - Apply Best Gear Setup's No GE shop stock and purchase prices to hosted plans while keeping GE values for risk.
