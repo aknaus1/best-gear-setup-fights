@@ -487,7 +487,7 @@ final class FightResult extends ResultView
 	 * count, leaving the pouch itself and any book or further runes in the inventory.
 	 */
 	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
-		List<List<Integer>> preparation)
+		List<List<Integer>> preparation, List<Supplies.Supply> restores)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
@@ -497,8 +497,10 @@ final class FightResult extends ResultView
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			Setup setup = planned(engine, row, null, null);
-			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account, null);
 			runes.addAll(Runes.required(setup));
+			if (plan.getFight().isRaid())
+				continue;
+			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account, null);
 			List<Potion> potions = potionsFor(results, row.getTab(), row.getStyle());
 			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))
 			{
@@ -510,15 +512,12 @@ final class FightResult extends ResultView
 					: potions.stream().anyMatch(potion -> BoostAccess.itemIds(potion).contains(first)) ? BOOST : ANTI);
 			}
 		}
-		if (plugin != null)
+		for (Supplies.Supply restore : restores)
 		{
-			for (Supplies.Supply restore : raidRestores(plan, account))
-			{
-				int first = restore.getIds().get(0);
-				ids.put(first, restore.getIds());
-				counts.put(first, restore.getCount());
-				kinds.put(first, RESTORE);
-			}
+			int first = restore.getIds().get(0);
+			ids.put(first, restore.getIds());
+			counts.put(first, restore.getCount());
+			kinds.put(first, RESTORE);
 		}
 		List<List<Integer>> cells = new ArrayList<>();
 		for (Gear item : Packing.cells(plan))
