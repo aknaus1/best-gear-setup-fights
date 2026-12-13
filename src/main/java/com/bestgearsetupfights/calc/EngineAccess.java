@@ -231,16 +231,38 @@ public final class EngineAccess
 		return Calc.calculate(outfit, ctx);
 	}
 
-	/** One special attack with the held setup: {seconds, expected damage, accuracy}; zeros when it can't be used. */
+	/** Seconds, expected weapon damage, chance of landing a hit and independent thrall damage. */
 	public double[] spec(Outfit held, Specials drains)
 	{
-		if (special(held) == null || !protectedEquipment(held))
+		SpecialAttack attack = special(held);
+		if (attack == null || !protectedEquipment(held))
 		{
-			return new double[3];
+			return new double[4];
 		}
-		Dps spec = Calc.calculate(held, specCtx.withDrains(drains));
+		Context context = specCtx.withDrains(drains);
+		Dps spec = Calc.calculate(held, context);
 		double seconds = spec.getExpectedSpeedTicks() * 0.6;
-		return new double[]{seconds, spec.getPrimaryDps() * seconds, spec.getAccuracy()};
+		double thrall = spec.getPrimaryDps() > 0 && SupportSpell.thrall(held, context) ? context.getThrall().getDps() : 0;
+		double accuracy = spec.getAccuracy();
+		switch (attack.getKind())
+		{
+			case MULTI:
+			case WEBWEAVER:
+			case ARROW_FORMULA:
+			case TONALZTICS:
+				// All rolls must miss. Tonalztics only changes the second roll if the first lands.
+				accuracy = 1 - Math.pow(1 - accuracy, attack.getHits());
+				break;
+			case DARK_BOW:
+			case GRANITE_HAMMER:
+				// Even a missed attack deals damage. Keep its mean across rolls.
+				accuracy = 1;
+				break;
+			default:
+				break;
+		}
+		double weapon = Math.max(0, spec.getPrimaryDps() - thrall) * seconds;
+		return new double[]{seconds, weapon, accuracy, thrall * seconds};
 	}
 
 	/**

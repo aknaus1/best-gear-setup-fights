@@ -16,7 +16,15 @@ public final class FightPlan
 {
 	/** Seconds standing for "nothing damages this phase"; finite so the greedy can still rank the fixes. */
 	private static final double NEVER = 1e9;
-	private static final Map<Specials, Double> FRESH = Collections.singletonMap(Specials.NONE, 1.0);
+
+	@Value
+	private static class Outcome
+	{
+		Specials drains;
+		double damage;
+	}
+
+	private static final Map<Outcome, Double> FRESH = Collections.singletonMap(new Outcome(Specials.NONE, 0), 1.0);
 	/** Worn setups tried, the fastest alone over the whole fight, so long fights stay bounded. */
 	private static final int WORN_TRIED = 40;
 	/** Worn setups, the fastest without specials, that specials are planned for. */
@@ -88,7 +96,7 @@ public final class FightPlan
 		/** A setup's DPS in a phase after these drains landed; 0 when it may not attack it. */
 		double dps(Outfit outfit, int phase, Specials drains);
 
-		/** One special attack: its seconds, expected damage and accuracy; zeros when it can't be used on the phase. */
+		/** Seconds, expected weapon damage, accuracy and optionally independent damage during the attack. */
 		double[] spec(Outfit held, int phase, Specials drains);
 
 		/** The spec weapons to consider, each held with the worn setup's armour. */
@@ -297,43 +305,72 @@ public final class FightPlan
 		}
 
 		/**
-		 * Seconds per phase. Each health bar keeps the chance of every set of landed drains: a special attack splits each
-		 * by its accuracy, and the rest of the phase's work is dealt at the DPS against each.
+		 * A landed drain changes both the damage left to do and the rate at which it is dealt. Keep those outcomes
+		 * together until the phase ends, then carry only the drains forward to the next phase on the same bar.
 		 */
 		double[] seconds(List<Outfit> used, List<Spec> specs)
 		{
 			double[] seconds = new double[work.length];
-			Map<String, Map<Specials, Double>> bars = new HashMap<>();
+			Map<String, Map<Outcome, Double>> bars = new HashMap<>();
 			for (int i = 0; i < work.length; i++)
 			{
 				int phase = i;
-				String key = bar[i] == null ? "" + i : bar[i];
-				double damage = 0;
+				Map<Outcome, Double> states = bars.getOrDefault(bar[i], FRESH);
 				for (Spec spec : specs)
 				{
 					for (int use = 0; use < (spec.phase == i ? spec.uses : 0); use++)
 					{
-						Map<Specials, Double> next = new LinkedHashMap<>();
-						for (Map.Entry<Specials, Double> state : bars.getOrDefault(key, FRESH).entrySet())
+						Map<Outcome, Double> next = new LinkedHashMap<>();
+						for (Map.Entry<Outcome, Double> state : states.entrySet())
 						{
-							double[] hit = thrown.computeIfAbsent(Arrays.asList(spec.held, i, state.getKey()),
-								k -> model.spec(spec.held, phase, state.getKey()));
+							Outcome before = state.getKey();
 							double chance = state.getValue();
+							if (before.damage >= work[i])
+							{
+								next.merge(before, chance, Double::sum);
+								continue;
+							}
+							double[] hit = thrown.computeIfAbsent(Arrays.asList(spec.held, i, before.drains),
+								k -> model.spec(spec.held, phase, before.drains));
 							seconds[i] += chance * hit[0];
-							damage += chance * Math.min(hit[1], cap[i]);
-							next.merge(spec.drain && hit[2] > 0 ? model.landed(spec.held, state.getKey(), hit[1] / hit[2])
-								: state.getKey(), chance * hit[2], Double::sum);
-							next.merge(state.getKey(), chance * (1 - hit[2]), Double::sum);
+							double independent = hit.length > 3 ? hit[3] : 0;
+							double accuracy = Math.max(0, Math.min(1, hit[2]));
+							if (accuracy > 0)
+							{
+								double landed = Math.min(cap[i], hit[1] / accuracy);
+								Specials drains = spec.drain ? model.landed(spec.held, before.drains, landed) : before.drains;
+								next.merge(new Outcome(drains, before.damage + Math.min(cap[i], landed + independent)), chance * accuracy, Double::sum);
+							}
+							if (accuracy < 1)
+							{
+								next.merge(new Outcome(before.drains, before.damage + Math.min(cap[i], independent)), chance * (1 - accuracy), Double::sum);
+							}
 						}
-						bars.put(key, next);
+						states = next;
 					}
 				}
-				double left = work[i] - damage;
-				for (Map.Entry<Specials, Double> state : bars.getOrDefault(key, FRESH).entrySet())
+				if (states != FRESH && bar[i] != null)
 				{
-					double rate = rates.computeIfAbsent(Arrays.asList(used.get(i), i, state.getKey()),
-						k -> model.dps(used.get(phase), phase, state.getKey()));
-					seconds[i] += left <= 0 ? 0 : state.getValue() * (rate > 0 ? Math.min(NEVER, left / rate) : NEVER);
+					Map<Outcome, Double> carried = new LinkedHashMap<>();
+					states.forEach((outcome, chance) -> carried.merge(new Outcome(outcome.drains, 0), chance, Double::sum));
+					bars.put(bar[i], carried);
+				}
+				for (Map.Entry<Outcome, Double> state : states.entrySet())
+				{
+					Outcome outcome = state.getKey();
+					double left = work[i] - outcome.damage;
+					if (left <= 0)
+					{
+						continue;
+					}
+					double rate = rates.computeIfAbsent(Arrays.asList(used.get(i), i, outcome.drains),
+						k -> model.dps(used.get(phase), phase, outcome.drains));
+					if (rate <= 0)
+					{
+						seconds[i] = NEVER;
+						break;
+					}
+					seconds[i] += state.getValue() * Math.min(NEVER, left / rate);
 				}
 			}
 			return seconds;

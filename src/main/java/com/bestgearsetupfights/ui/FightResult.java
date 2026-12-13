@@ -8,6 +8,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.supplies.RaidPrayer;
+import com.bestgearsetupfights.supplies.RuneUse;
 import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
@@ -32,21 +33,41 @@ final class FightResult extends ResultView
 	private transient BestGearSetupPlugin account;
 	private transient Collection<Gear> gear;
 	private int ammo;
+	private String plannedTime;
 	/** Set when it shows the gear worn going in: the overheads to show, see {@link #goingIn}. */
 	private transient Map<Overheads.Overhead, List<String>> overheads;
 	private transient SearchResults shown;
 	private transient SpriteCache icons;
 
 	FightResult(SearchResults results, BestGearSetupPlugin plugin, ItemManager items, SpriteCache sprites, SkillIconManager skillIcons,
-		Style.Type kept, Consumer<Style.Type> onPick, Collection<Gear> gear)
+		Style.Type kept, Consumer<Style.Type> onPick, Collection<Gear> gear, String plannedTime)
 	{
 		super(results, plugin, items, sprites, skillIcons, plugin.getAmmoCount(), kept, onPick);
+		this.plannedTime = plannedTime;
 		this.account = plugin;
 		this.gear = gear;
 		this.ammo = plugin.getAmmoCount();
 		this.shown = results;
 		this.icons = sprites;
 		refreshSupplies();
+	}
+
+	/** The shared view computes TTK for a full monster. Keep the plan's time even when previewing a swap. */
+	@Override
+	JPanel statsBox(Dps d, Thrall thrall, RuneUse runes, boolean sunfire, boolean poweredStaff)
+	{
+		JPanel box = super.statsBox(d, thrall, runes, sunfire, poweredStaff);
+		for (Component component : box.getComponents())
+		{
+			if (component instanceof JLabel && ((JLabel) component).getText().startsWith("<html>TTK:"))
+			{
+				JLabel label = (JLabel) component;
+				label.setName("plannedTime");
+				label.setText(plannedTime);
+				label.setToolTipText("Combat time for the plan, including specials. Previewing gear does not change it.");
+			}
+		}
+		return box;
 	}
 
 	/**

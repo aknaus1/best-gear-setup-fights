@@ -477,7 +477,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public String setting(String key)
 	{
-		return configManager.getConfiguration(hosted() ? BgsBridge.HOST : FightsConfig.GROUP, key);
+		return configManager.getConfiguration(hosted() && !key.startsWith("downtime_") ? BgsBridge.HOST : FightsConfig.GROUP, key);
 	}
 
 	@Override
@@ -919,7 +919,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	public void onConfigChanged(ConfigChanged event)
 	{
 		String key = event.getKey();
-		boolean own = FightsConfig.GROUP.equals(event.getGroup()) && event.getProfile() == null && !"fight".equals(key);
+		boolean own = FightsConfig.GROUP.equals(event.getGroup()) && event.getProfile() == null && !"fight".equals(key) && !key.startsWith("downtime_");
 		boolean theirs = BgsBridge.HOST.equals(event.getGroup());
 		if (!own && !theirs)
 		{
