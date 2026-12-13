@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Follow Active encounter within the current boss fight or raid without replacing the plan.
+
 - Show prayer restores through the planned resupply in ToA, ToB and The Fractured Archive on Going in and in the bank layout.
 
 - Send Going in pre-pots and up to three pouch runes separately and document their new bank rows.

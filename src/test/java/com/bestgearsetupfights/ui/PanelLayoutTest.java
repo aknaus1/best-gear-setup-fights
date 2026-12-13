@@ -35,6 +35,29 @@ public class PanelLayoutTest
 	private static Game data;
 	private static FightPlanner.Result queen;
 
+	@Test
+	public void encounterTurnsThePagerWithinTheSamePlan() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("kalphite queen"), -1);
+			assertTrue(view.follow(List.of("kalphite queen (airborne)")));
+			assertEquals("Airborne", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
+			assertTrue(view.follow(List.of("kalphite queen (crawling)")));
+			assertFalse(view.follow(List.of("zulrah (magma)")));
+			assertEquals("Crawling", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
+			view.setFight(Fights.get("the nightmare"), -1);
+			assertTrue(view.follow(List.of("totem (phosani's nightmare)", "totem (the nightmare)")));
+			assertEquals("Totem", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			assertTrue(view.follow(List.of("akkha")));
+			assertTrue(((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().startsWith("Akkha"));
+			assertTrue(view.follow(List.of("akkha's shadow")));
+			assertTrue(((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shadows"));
+		});
+	}
+
 	/** Auto, then each result tab of the classes a target allows. */
 	@Test
 	public void styleChoicesFollowTheTargetsClasses()
