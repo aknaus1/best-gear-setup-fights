@@ -9,6 +9,8 @@ import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.supplies.RaidPrayer;
+import com.bestgearsetupfights.supplies.Supplies;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.*;
@@ -206,6 +208,51 @@ public class PanelLayoutTest
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BH_RUNE_POUCH)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 		});
+	}
+
+	@Test
+	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
+	{
+		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
+			9144, 100L, 3024, 4L))).build();
+		FightSearch search = Panels.search();
+		try
+		{
+			for (String key : List.of("tombs of amascut", "theatre of blood", "the fractured archive"))
+			{
+				FightPlanner.Result plan = Panels.plan(search, data, key, account);
+				RaidPrayer prayer = RaidPrayer.forPlan(plan);
+				List<String> visited = new ArrayList<>();
+				List<Supplies.Supply> test = prayer.restores(plan, account, room ->
+				{
+					visited.add(room.getGroup().getLabel());
+					return 50;
+				});
+				assertEquals(key, prayer == RaidPrayer.TOA ? List.of("Baboons", "Ba-Ba", "Kephri", "Akkha", "Zebak")
+					: prayer == RaidPrayer.TOB ? List.of("Maiden", "Bloat", "Nylocas", "Sotetseg")
+					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel()), visited);
+				assertEquals("Super restore", test.get(0).getName());
+				assertEquals(key, prayer == RaidPrayer.TOA ? 2 : 1, test.get(0).getCount());
+				List<Supplies.Supply> actual = FightResult.raidRestores(plan, account);
+				assertFalse(key, actual.isEmpty());
+				SwingUtilities.invokeAndWait(() ->
+				{
+					FightSection section = Panels.section(new HashMap<>(), data);
+					section.setFight(plan.getFight(), -1);
+					section.showResult(plan, Panels.job(account));
+					if ("Layout".equals(text(section, "pageTitle")))
+						((AbstractButton) named(section, "pageNext")).doClick(0);
+					assertTrue(((JTextArea) named(section, "raidPrayer")).getText().contains(Supplies.summary(actual)));
+					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
+						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
+					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
+				});
+			}
+		}
+		finally
+		{
+			search.stop();
+		}
 	}
 
 	@BeforeClass

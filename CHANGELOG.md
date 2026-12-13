@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Show prayer restores through the planned resupply in ToA, ToB and The Fractured Archive on Going in and in the bank layout.
+
 - Send Going in pre-pots and up to three pouch runes separately and document their new bank rows.
 - Tell Best Gear Setup which carried items are only for special attacks across the whole fight or raid.
 - Apply Best Gear Setup's No GE shop stock and purchase prices to hosted plans while keeping GE values for risk.
