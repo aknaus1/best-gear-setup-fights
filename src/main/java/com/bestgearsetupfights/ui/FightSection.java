@@ -9,6 +9,8 @@ import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Spell;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.supplies.RaidPrayer;
+import com.bestgearsetupfights.supplies.Supplies;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -835,6 +837,15 @@ public class FightSection extends JPanel
 			view, items, sprites, skillIcons, null, type ->
 			{
 			}, FightResult.gear(result)).goingIn(FightResult.overheads(result, account))));
+		RaidPrayer prayer = RaidPrayer.forPlan(result);
+		if (prayer != null)
+		{
+			List<Supplies.Supply> restores = FightResult.raidRestores(result, account);
+			JTextArea label = Sidebar.text("Prayer to " + prayer.getStop() + ": "
+				+ (restores.isEmpty() ? "starting points cover planned combat" : Supplies.summary(restores)), Color.WHITE);
+			label.setName("raidPrayer");
+			into.add(Sidebar.left(label));
+		}
 		Map<Spell, Set<String>> spells = FightResult.spells(result);
 		Set<String> summons = FightResult.summons(result);
 		if (!spells.isEmpty() || !summons.isEmpty())
