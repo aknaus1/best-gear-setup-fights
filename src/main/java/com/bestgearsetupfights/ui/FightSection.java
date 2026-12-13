@@ -729,11 +729,16 @@ public class FightSection extends JPanel
 		}
 	}
 
+	private String monster(Page page)
+	{
+		return page == null || page.group < 0 ? null
+			: fight.getGroups().get(page.group).getTargets().get(page.target).getMonster();
+	}
+
 	/** The picture of a page's monster for the page picker; none drawn is an empty one in its list, so the names line up. */
 	private Icon picture(Page page, boolean listed)
 	{
-		String monster = page == null || page.group < 0 ? null
-			: fight.getGroups().get(page.group).getTargets().get(page.target).getMonster();
+		String monster = monster(page);
 		if (monster != null && !pictures.containsKey(monster) && actions.picture(monster, image ->
 		{
 			pictures.put(monster, new ImageIcon(image));
@@ -1739,6 +1744,36 @@ public class FightSection extends JPanel
 			arrow.addActionListener(e -> show(to.group, to.target));
 		}
 		return arrow;
+	}
+
+	/** Keep a matching page or open the first in layout order. An omitted room stays omitted. */
+	public boolean follow(List<?> monsters)
+	{
+		if (fight == null)
+		{
+			return false;
+		}
+		Page match = null;
+		for (Page page : pages)
+		{
+			if (page.group >= 0 && monsters.contains(monster(page)))
+			{
+				if (page.group == pageGroup && page.target == pageTarget)
+				{
+					return true;
+				}
+				if (match == null)
+				{
+					match = page;
+				}
+			}
+		}
+		if (match != null)
+		{
+			show(match.group, match.target);
+			return true;
+		}
+		return monsters.stream().anyMatch(name -> name instanceof String && Fights.of((String) name) == fight);
 	}
 
 	/** Turn the pager to a room's target, or with -1 to the going-in gear. */
