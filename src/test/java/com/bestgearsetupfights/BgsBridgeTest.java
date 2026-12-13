@@ -12,6 +12,7 @@ import com.bestgearsetupfights.calc.TestFactories;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Monsters;
 import com.bestgearsetupfights.data.WikiData;
+import com.bestgearsetupfights.plan.FightPlanner;
 import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
@@ -652,15 +653,18 @@ public class BgsBridgeTest
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		assertEquals("said again", 1, plans.size());
 		assertEquals("no gear to lay out before the plan", Map.of("version", 1, "id", "bestgearsetupfights", "worn", List.of(), "wornSlots", Map.of(),
-			"inventory", List.of()), last().getData());
+			"inventory", List.of(), "specItems", List.of()), last().getData());
 
 		// The plan arrives: the bank gets the whole fight, worn and carried.
 		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
 		worn.set(Slot.HEAD, gear(10828, Slot.HEAD));
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
-		com.bestgearsetupfights.plan.FightPlanner.Result result = new com.bestgearsetupfights.plan.FightPlanner.Result(
-			plugin.section.getFight(), null, worn, Arrays.asList(gear(22323, Slot.WEAPON), gear(11785, Slot.WEAPON)), 2, 5,
-			Collections.emptyList(), Collections.emptyList(), 100, Collections.emptyList(), Collections.emptyList());
+		Outfit held = new Outfit();
+		held.set(Slot.WEAPON, gear(11785, Slot.WEAPON));
+		FightPlanner.Result result = new FightPlanner.Result(
+			plugin.section.getFight(), null, worn, Arrays.asList(gear(22323, Slot.WEAPON), held.getWeapon()), 2, 5,
+			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null)),
+			List.of(new FightPlanner.SpecUse(held, "Special", 0, 1, false)), 100, List.of(), List.of());
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
 			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
 		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build()));
@@ -677,7 +681,7 @@ public class BgsBridgeTest
 		assertEquals("layout", last().getName());
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
 			"wornSlots", Map.of("HEAD", 10828, "WEAPON", 12926),
-			"inventory", List.of(List.of(0, 11785), List.of(0, 22323))), last().getData());
+			"inventory", List.of(List.of(0, 11785), List.of(0, 22323)), "specItems", List.of(11785)), last().getData());
 		// Searched again while picked, it is planned again.
 		receive("bestgearsetupfights", "account", snapshot(3));
 		flush();
@@ -697,7 +701,7 @@ public class BgsBridgeTest
 		assertFalse("handed back, it is picked nowhere", plugin.bridge.isSelected());
 		int before = posted.size();
 		plugin.bridge.entry("Full fight");
-		plugin.bridge.layout(Map.of("HEAD", 1), List.of());
+		plugin.bridge.layout(Map.of("HEAD", 1), List.of(), List.of());
 		assertEquals("neither is said unless hosted", before, posted.size());
 	}
 
@@ -775,6 +779,26 @@ public class BgsBridgeTest
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "key", "coxChallengeMode", "value", "true"), last().getData());
 		verify(plugin.configManager, never()).setConfiguration(eq("bestgearsetup"), anyString(), anyString());
 		verify(plugin.configManager, never()).setConfiguration(eq("bestgearsetup"), anyString(), (Object) any());
+	}
+
+	@Test
+	public void aRegularSwitchInAnotherRoomTakesPriorityOverASpecial()
+	{
+		Outfit held = new Outfit();
+		held.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
+		held.setLoadedAmmo(gear(11230, Slot.AMMO));
+		held.set(Slot.HEAD, gear(10828, Slot.HEAD));
+		Outfit regular = new Outfit();
+		regular.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
+		var special = new FightPlanner.SpecUse(held, "Special", 0, 1, false);
+		var row = new FightPlanner.Row("Room", "", null, 1, regular, null, null, List.of(), 1, null, null);
+		var carried = List.of(held.getWeapon(), held.getLoadedAmmo(), gear(4151, Slot.WEAPON));
+		var first = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(special), 100, List.of(), List.of());
+		var second = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(row), List.of(), 100, List.of(), List.of());
+		var raid = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(), 100, List.of(), List.of(first, second));
+		assertEquals(List.of(12926, 11230), first.specItems());
+		assertEquals(List.of(11230), raid.specItems());
+		assertTrue(second.specItems().isEmpty());
 	}
 
 	private static com.bestgearsetupfights.data.Gear gear(int id, Slot slot)

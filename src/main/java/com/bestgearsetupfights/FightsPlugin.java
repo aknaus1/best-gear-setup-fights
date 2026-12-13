@@ -365,7 +365,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				worn.put(slot.name(), item.getId());
 			}
 		}
-		bridge.layout(worn, gear ? section.inventory() : List.of());
+		bridge.layout(worn, gear ? section.inventory() : List.of(), gear ? result.specItems() : List.of());
 	}
 
 	/**
