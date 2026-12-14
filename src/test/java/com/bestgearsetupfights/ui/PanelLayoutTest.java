@@ -416,7 +416,7 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(RuneLiteLAF::setup);
 		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
 		Map<Integer, Long> held = new HashMap<>();
-		for (int id : new int[]{4151, 12954, 9185, 9144, 13576, 10551, 2503})
+		for (int id : new int[]{4151, 12954, 9185, 9144, 13576, 10551, 2503, 1432, 4587})
 		{
 			held.put(id, 1L);
 		}
@@ -1239,6 +1239,49 @@ public class PanelLayoutTest
 			}
 			assertTrue("the plan switches for a phase", switching > 0);
 		});
+	}
+
+	@Test
+	public void aSetupRowPlansThePhaseWithItsWeapon() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(Fights.get("kalphite queen"), -1);
+			view.plan();
+			view.showResult(queen, FightSearch.Job.builder().account(Account.builder().build()).build());
+			view.show(0, 0);
+			FightPlanner.Row phase = queen.getRows().get(0);
+			List<com.bestgearsetupfights.calc.Setup> setups = FightResult.setups(phase,
+				queen.getGroup().getTargets().get(0), null).get(phase.getTab());
+			Gear other = setups.stream().map(s -> s.getLoadout().getWeapon())
+				.filter(w -> w != null && w != phase.getOutfit().getWeapon()).findFirst().get();
+			click(setupRow(view, Game.titleCase(other.getName())));
+			assertEquals(phase.getTab(), view.choices().getStyles().get(0));
+			assertEquals(Integer.valueOf(other.getId()), view.choices().getWeapons().get(0));
+			assertEquals("2", saved.get("plans"));
+			view.showResult(queen, FightSearch.Job.builder().account(Account.builder().build()).build());
+			click(named(view, "auto0"));
+			assertTrue(view.choices().getWeapons().isEmpty());
+		});
+	}
+
+	private static Component setupRow(Container in, String name)
+	{
+		for (Component c : in.getComponents())
+		{
+			if (c instanceof JLabel && name.equals(((JLabel) c).getText()) && in instanceof JPanel
+				&& String.valueOf(((JPanel) in).getToolTipText()).startsWith("Show"))
+				return in;
+			if (c instanceof Container)
+			{
+				Component row = setupRow((Container) c, name);
+				if (row != null)
+					return row;
+			}
+		}
+		return null;
 	}
 
 	/** A style tab clicked on a phase's page is that phase's style, and Auto gives it back to the plan. */

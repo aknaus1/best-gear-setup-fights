@@ -198,6 +198,38 @@ public class FightSearchTest
 		assertEquals(6, searches.get());
 	}
 
+	@Test
+	public void aSetupPickOverridesTheFasterWeaponOnTheSameTab() throws Exception
+	{
+		Account account = owning(4151, 4587, 12954, 9185, 9144);
+		FightChoices slash = FightChoices.NONE.withStyle(0, Style.Type.SLASH);
+		FightPlanner.Row first = plan(job(queen, account).choices(slash).build()).getRows().get(0);
+		assertEquals(4151, first.getOutfit().getWeapon().getId());
+
+		FightChoices scimitar = slash.withWeapon(0, Style.Type.SLASH, 4587);
+		FightPlanner.Row picked = plan(job(queen, account).choices(scimitar).build()).getRows().get(0);
+		assertEquals(Style.Type.SLASH, picked.getPicked());
+		assertEquals(4587, picked.getOutfit().getWeapon().getId());
+		assertEquals(2, searches.get());
+
+		FightPlanner.Result unavailable = plan(job(queen, FEW).choices(scimitar).build());
+		assertNull(unavailable.getRows().get(0).getPicked());
+		assertTrue(unavailable.getNotes().stream().anyMatch(note -> note.contains("picked weapon") && !note.contains("switch slots")));
+	}
+
+	@Test
+	public void aRaidWeaponPickUsesTheGlobalTargetIndex() throws Exception
+	{
+		Fights.Fight tob = Fights.get("theatre of blood");
+		FightChoices bloat = FightChoices.NONE.withWeapon(2, Style.Type.SLASH, 4587);
+		FightPlanner.Result raid = plan(job(tob, owning(4151, 4587, 12954, 9185, 9144, 1409)).choices(bloat)
+			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).build());
+		FightPlanner.Row row = raid.getGroups().get(1).getRows().get(0);
+		assertEquals("Bloat", row.getLabel());
+		assertEquals(Style.Type.SLASH, row.getPicked());
+		assertEquals(4587, row.getOutfit().getWeapon().getId());
+	}
+
 	/** A picked melee type or atlatl is among its target's searched tabs, and is honoured or explained. */
 	@Test
 	public void aPickedTabIsSearchedAndHonoured() throws Exception

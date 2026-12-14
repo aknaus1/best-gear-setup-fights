@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Pick a setup to plan that phase with its weapon and style. Auto clears both choices.
+
 - Follow Akkha and both Wardens by NPC form, including the ejected cores, and plan melee for Last stand.
 
 - Pack a cure for raid poison, the venom pools on the Ba-Ba path and poison from Kalphite Queen guards.

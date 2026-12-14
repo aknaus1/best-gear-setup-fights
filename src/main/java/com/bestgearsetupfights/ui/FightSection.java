@@ -5,10 +5,7 @@ import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
-import com.bestgearsetupfights.data.Game;
-import com.bestgearsetupfights.data.Gear;
-import com.bestgearsetupfights.data.Potion;
-import com.bestgearsetupfights.data.Spell;
+import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.plan.FightPlanner.Result;
 import com.bestgearsetupfights.plan.FightPlanner.Row;
@@ -872,7 +869,7 @@ public class FightSection extends JPanel
 		List<Potion> prepots = FightResult.prepots(drunk, account);
 		into.add(Sidebar.left(new FightResult(FightResult.results(against.getSearched(),
 			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, prepots),
-			view, items, sprites, skillIcons, null, type ->
+			view, items, sprites, skillIcons, null, (type, id) ->
 			{
 			}, FightResult.gear(result), "Plan: " + combatTime(result)).goingIn(FightResult.overheads(result, account))));
 		Map<Integer, String> before = new LinkedHashMap<>();
@@ -1687,11 +1684,12 @@ public class FightSection extends JPanel
 			// As Best Gear Setup's row over a swap that is tried on, with its way back.
 			JPanel picked = Sidebar.darkPanel(new BorderLayout(6, 0));
 			picked.setAlignmentX(LEFT_ALIGNMENT);
-			JLabel what = Sidebar.small("Style picked: " + Game.titleCase(forced.name().toLowerCase(Locale.ROOT)), Theme.color("accent"));
+			JLabel what = Sidebar.small((choices.getWeapons().containsKey(index) ? "Setup picked: " : "Style picked: ")
+				+ Game.titleCase(forced.name().toLowerCase(Locale.ROOT)), Theme.color("accent"));
 			Controls.ownColours(what);
 			JLabel auto = Sidebar.small("Auto", Color.WHITE);
 			auto.setName("auto" + index);
-			auto.setToolTipText("Back to the style the plan picks");
+			auto.setToolTipText("Let the plan pick the style and weapon");
 			Sidebar.onClick(auto, () -> choose(c -> c.withStyle(index, null), true));
 			picked.add(what);
 			picked.add(auto, BorderLayout.EAST);
@@ -1705,7 +1703,8 @@ public class FightSection extends JPanel
 			// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 			into.add(Sidebar.left(new FightResult(FightResult.results(row.getSearched(),
 				FightResult.setups(row, prevent ? target.withoutMelee() : target, spec), account, null), view, items, sprites, skillIcons, row.getTab(),
-				type -> choose(c -> c.withStyle(index, type), false), FightResult.gear(result), "Planned phase: " + time(row.getSeconds()))));
+				(type, id) -> choose(c -> id == null ? c.withStyle(index, type) : c.withWeapon(index, type, id), false),
+				FightResult.gear(result), "Planned phase: " + time(row.getSeconds()))));
 		}
 	}
 
