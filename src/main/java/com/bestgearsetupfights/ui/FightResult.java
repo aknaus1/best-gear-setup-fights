@@ -7,11 +7,14 @@ import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.plan.FightPlanner.Result;
+import com.bestgearsetupfights.plan.FightPlanner.Row;
 import com.bestgearsetupfights.supplies.RaidFood;
 import com.bestgearsetupfights.supplies.RaidPrayer;
 import com.bestgearsetupfights.supplies.RuneUse;
 import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
+import com.bestgearsetupfights.supplies.Supplies.Supply;
 import java.util.*;
 import java.util.List;
 import java.util.function.Consumer;
@@ -214,12 +217,12 @@ final class FightResult extends ResultView
 	 * Each overhead a boss fight's phases advise, by the labels of the phases it is advised for, and under null those
 	 * that need none; none for a raid.
 	 */
-	static Map<Overheads.Overhead, List<String>> overheads(FightPlanner.Result plan, Account account)
+	static Map<Overheads.Overhead, List<String>> overheads(Result plan, Account account)
 	{
 		Map<Overheads.Overhead, List<String>> found = new LinkedHashMap<>();
 		if (plan.getGroups().isEmpty())
 		{
-			for (FightPlanner.Row row : rows(plan))
+			for (Row row : rows(plan))
 			{
 				Overheads.Advice advice = Overheads.recommend(row.getSearched().getEngine().getMonster(), row.getStyle());
 				Overheads.Advice left = advice == null ? null : advice.without(account.getExcludedPrayers());
@@ -283,7 +286,7 @@ final class FightResult extends ResultView
 	}
 
 	/** The fight's gear to cost: what is worn going in with its loaded ammunition, and what is carried; each once. */
-	static Collection<Gear> gear(FightPlanner.Result plan)
+	static Collection<Gear> gear(Result plan)
 	{
 		Map<Integer, Gear> all = new LinkedHashMap<>();
 		Outfit worn = plan.getWorn();
@@ -326,9 +329,9 @@ final class FightResult extends ResultView
 				potions.put(cls, prepots);
 			}
 		}
-		return new SearchResults(monster, engine.getTargetHitpoints(), byType, Collections.emptyList(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), false,
-			false, Collections.emptyList(), engine.thrall(), null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
-			account.getExcludedPrayers(), Antifire.NONE, Collections.emptyList(),
+		return new SearchResults(monster, engine.getTargetHitpoints(), byType, List.of(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), false,
+			false, List.of(), engine.thrall(), null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
+			account.getExcludedPrayers(), Antifire.NONE, List.of(),
 			type -> searched.tab(type).getEngine().recalculator(type), null);
 	}
 
@@ -336,7 +339,7 @@ final class FightResult extends ResultView
 	 * A planned target's setups per result tab: those its search found for the tabs it may be attacked with, and the
 	 * plan's own setup first in its tab, with the special attacks planned on it.
 	 */
-	static Map<Style.Type, List<Setup>> setups(FightPlanner.Row row, Fights.Target target, FightPlanner.SpecUse spec)
+	static Map<Style.Type, List<Setup>> setups(Row row, Fights.Target target, FightPlanner.SpecUse spec)
 	{
 		EngineAccess engine = row.getSearched().getEngine();
 		Outfit worn = row.getOutfit();
@@ -344,7 +347,7 @@ final class FightResult extends ResultView
 		Setup found = null;
 		for (Style.Type type : Style.Type.values())
 		{
-			List<Setup> list = new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type, Collections.emptyList()));
+			List<Setup> list = new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type, List.of()));
 			if (type == row.getTab())
 			{
 				for (Setup s : list)
@@ -376,7 +379,7 @@ final class FightResult extends ResultView
 		return found.getStyle() == worn.getStyle() && found.getSpell() == worn.getSpell() && found.getLoadedAmmo() == worn.getLoadedAmmo();
 	}
 
-	private static Setup planned(EngineAccess engine, FightPlanner.Row row, Setup found, FightPlanner.SpecUse spec)
+	private static Setup planned(EngineAccess engine, Row row, Setup found, FightPlanner.SpecUse spec)
 	{
 		Outfit worn = row.getOutfit();
 		SpecialPlan special = null;
@@ -402,24 +405,24 @@ final class FightResult extends ResultView
 	/**
 	 * The potions drunk before going in: each of these targets' own, once, but those the raid hands out inside.
 	 */
-	static List<Potion> prepots(List<FightPlanner.Row> against, Account account)
+	static List<Potion> prepots(List<Row> against, Account account)
 	{
 		Map<Integer, Potion> drunk = new LinkedHashMap<>();
-		for (FightPlanner.Row row : against)
+		for (Row row : against)
 		{
 			FightPlanner.Searched searched = row.getSearched();
 			searched.getEngine().potions(FightSearch.boosts(account, FightSearch.limits(account), searched.isRaidPotions()))
-				.getOrDefault(row.getStyle(), Collections.emptyList()).stream().filter(potion -> !potion.isRaidSupply())
+				.getOrDefault(row.getStyle(), List.of()).stream().filter(potion -> !potion.isRaidSupply())
 				.forEach(potion -> drunk.putIfAbsent(potion.getId(), potion));
 		}
 		return new ArrayList<>(drunk.values());
 	}
 
 	/** Summons used anywhere in the plan, including on melee and ranged targets. */
-	static Map<String, Thrall.Type> summons(FightPlanner.Result plan)
+	static Map<String, Thrall.Type> summons(Result plan)
 	{
 		Map<String, Thrall.Type> names = new LinkedHashMap<>();
-		for (FightPlanner.Row row : rows(plan))
+		for (Row row : rows(plan))
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			if (engine.support(row.getOutfit()).contains(SupportSpell.THRALL))
@@ -432,12 +435,12 @@ final class FightResult extends ResultView
 	}
 
 	/** Combat spells actually cast, in order of first use, with the targets for each. */
-	static Map<Spell, Set<String>> spells(FightPlanner.Result plan)
+	static Map<Spell, Set<String>> spells(Result plan)
 	{
 		Map<Spell, Set<String>> casts = new LinkedHashMap<>();
-		for (FightPlanner.Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups())
+		for (Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups())
 		{
-			for (FightPlanner.Row row : rows(part))
+			for (Row row : rows(part))
 			{
 				Spell spell = row.getOutfit().getSpell();
 				if (spell != null)
@@ -452,16 +455,44 @@ final class FightResult extends ResultView
 	}
 
 	/** Every target the plan attacks, a raid's rooms included. */
-	static List<FightPlanner.Row> rows(FightPlanner.Result plan)
+	static List<Row> rows(Result plan)
 	{
-		List<FightPlanner.Row> rows = new ArrayList<>(plan.getRows());
+		List<Row> rows = new ArrayList<>(plan.getRows());
 		plan.getGroups().forEach(room -> rows.addAll(room.getRows()));
 		rows.removeIf(row -> row.getSearched() == null || row.getStats() == null || !Double.isFinite(row.getSeconds()));
 		return rows;
 	}
 
+	/** Raid supplies come from outside the ordinary trip planner. Include hazards from unplanned adds too. */
+	static Supply cure(BestGearSetupPlugin plugin, Result plan)
+	{
+		boolean queen = plan.getFight().getKey().equals("kalphite queen");
+		if (!queen && !plan.getFight().isRaid())
+			return null;
+		Supply cure = null;
+		Set<Integer> excluded = plugin.getExcluded();
+		// Model the hazard separately so the trip selector doesn't assume a raid resupply.
+		Monster hazard = new Monster();
+		for (Row row : rows(plan))
+		{
+			EngineAccess engine = row.getSearched().getEngine();
+			String effect = queen ? "poison" : row.getMonster().startsWith("baboon ") ? "venom" : engine.getMonster().getPoisons();
+			if (effect == null)
+				continue;
+			hazard.setPoisons(effect);
+			Supply bottle = Supplies.cure(planned(engine, row, null, null), hazard, excluded::contains);
+			if (bottle != null)
+			{
+				if ("venom".equals(effect))
+					return bottle;
+				cure = bottle;
+			}
+		}
+		return cure;
+	}
+
 	/** Scale the engine's full-kill drain to each phase's planned time, including party shares and specials. */
-	static List<Supplies.Supply> raidRestores(FightPlanner.Result plan, Account account)
+	static List<Supply> raidRestores(Result plan, Account account)
 	{
 		RaidPrayer raid = RaidPrayer.forPlan(plan);
 		return raid == null ? List.of() : raid.restores(plan, account, room -> rows(room).stream().mapToDouble(row ->
@@ -486,18 +517,18 @@ final class FightResult extends ResultView
 	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it, with the rune pouch
 	 * and runes its spells cast with below it. The free cells then fill from the top with the boosts, restores, cures and food
 	 * Best Gear Setup brings for its targets, the most any one of them needs, with the food cut to the room left;
-	 * the gear alone before the panel is built. Raids pack one of each outside boost for later rooms, then
+	 * the gear alone before the panel is built. Raids reserve a cure before packing one of each outside boost for later rooms, then
 	 * the restores needed before resupply. A host with preparation rows takes three runes out of that slot
 	 * count, leaving the pouch itself and any book or further runes in the inventory.
 	 */
-	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
-		List<List<Integer>> preparation, List<Supplies.Supply> restores, List<Potion> laterBoosts)
+	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, Result plan,
+		List<List<Integer>> preparation, List<Supply> restores, List<Potion> laterBoosts)
 	{
 		return inventory(plugin, account, plan, preparation, restores, laterBoosts, null);
 	}
 
 	/** The packed bottles, including brews but excluding ordinary food and supplies that did not fit. */
-	static Map<Integer, String> bringIn(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan, boolean bankSections)
+	static Map<Integer, String> bringIn(BestGearSetupPlugin plugin, Account account, Result plan, boolean bankSections)
 	{
 		Map<Integer, String> names = new HashMap<>();
 		Map<Integer, String> packed = new LinkedHashMap<>();
@@ -509,14 +540,24 @@ final class FightResult extends ResultView
 		return packed;
 	}
 
-	private static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
-		List<List<Integer>> preparation, List<Supplies.Supply> restores, List<Potion> laterBoosts, Map<Integer, String> bottles)
+	private static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, Result plan,
+		List<List<Integer>> preparation, List<Supply> restores, List<Potion> laterBoosts, Map<Integer, String> bottles)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
 		Map<Integer, Integer> counts = new HashMap<>();
 		Map<Integer, Integer> kinds = new HashMap<>();
-		for (FightPlanner.Row row : plugin == null ? List.<FightPlanner.Row>of() : rows(plan))
+		Supply cure = plugin == null ? null : cure(plugin, plan);
+		if (cure != null)
+		{
+			int id = cure.getIds().get(0);
+			ids.put(id, cure.getIds());
+			counts.put(id, 1);
+			kinds.put(id, ANTI);
+			if (bottles != null)
+				bottles.put(id, cure.getName());
+		}
+		for (Row row : plugin == null ? List.<Row>of() : rows(plan))
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			Setup setup = planned(engine, row, null, null);
@@ -525,7 +566,7 @@ final class FightResult extends ResultView
 				continue;
 			SearchResults results = results(row.getSearched(), Map.of(row.getTab(), List.of(setup)), account, null);
 			List<Potion> potions = potionsFor(results, row.getTab(), row.getStyle());
-			for (Supplies.Supply supply : plugin.tripSupplies(setup, results, potions))
+			for (Supply supply : plugin.tripSupplies(setup, results, potions))
 			{
 				int first = supply.getIds().get(0);
 				if (bottles != null && !Supplies.isFood(first))
@@ -546,7 +587,7 @@ final class FightResult extends ResultView
 			counts.put(id, 1);
 			kinds.put(id, BOOST);
 		}
-		for (Supplies.Supply restore : restores)
+		for (Supply restore : restores)
 		{
 			int first = restore.getIds().get(0);
 			ids.put(first, restore.getIds());
@@ -593,20 +634,21 @@ final class FightResult extends ResultView
 		int free = Packing.CELLS - plan.getCarried().size() - spellSlots;
 		for (boolean food : new boolean[]{false, true})
 		{
-			for (Map.Entry<Integer, List<Integer>> supply : ids.entrySet())
+			for (int id : ids.keySet())
 			{
-				int count = counts.get(supply.getKey());
-				if (kinds.get(supply.getKey()) == FOOD == food && (!food || free > 0))
+				int count = counts.get(id);
+				int kind = kinds.get(id);
+				if ((kind == FOOD) == food && (!food || free > 0))
 				{
 					count = food ? Math.min(count, free) : count;
 					free -= count;
-					at = fill(cells, at, count, bankCell(kinds.get(supply.getKey()), supply.getValue()));
+					at = fill(cells, at, count, bankCell(kind, ids.get(id)));
 				}
 			}
 		}
 		if (plugin != null && plan.getFight().isRaid() && plugin.fillFood() && free > 0)
 		{
-			for (Supplies.Supply food : RaidFood.forSlots(free, account, rows(plan), restores))
+			for (Supply food : RaidFood.forSlots(free, account, rows(plan), restores))
 				at = fill(cells, at, food.getCount(), bankCell(FOOD, food.getIds()));
 		}
 		while (!cells.isEmpty() && cells.get(cells.size() - 1).isEmpty())

@@ -10,6 +10,8 @@ import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Potion;
 import com.bestgearsetupfights.data.Spell;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.plan.FightPlanner.Result;
+import com.bestgearsetupfights.plan.FightPlanner.Row;
 import com.bestgearsetupfights.supplies.RaidPrayer;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.awt.*;
@@ -102,7 +104,7 @@ public class FightSection extends JPanel
 	private final transient SkillIconManager skillIcons = new SkillIconManager();
 	/** What the result views ask of Best Gear Setup's plugin, answered for the shown plan; null without one. */
 	private transient BestGearSetupPlugin view;
-	private transient List<Page> pages = Collections.emptyList();
+	private transient List<Page> pages = List.of();
 	private JPanel pagerRow;
 	/** Where a page's picture goes in the page picker's list while it has none. */
 	private static final Icon NO_PICTURE = new ImageIcon(new java.awt.image.BufferedImage(22, 20, java.awt.image.BufferedImage.TYPE_INT_ARGB));
@@ -128,7 +130,7 @@ public class FightSection extends JPanel
 	private Rows laidOut;
 	/** The plan shown, or null. */
 	@Getter
-	private transient FightPlanner.Result result;
+	private transient Result result;
 	private transient Account account;
 	private transient List<Supplies.Supply> restores = List.of();
 	/** The job the shown plan was made for, or null. */
@@ -263,7 +265,7 @@ public class FightSection extends JPanel
 	{
 		if (result == null)
 			return List.of();
-		List<FightPlanner.Row> drunk = new ArrayList<>();
+		List<Row> drunk = new ArrayList<>();
 		if (view != null && (preparation != null || fight.isRaid()))
 			opening(displayedChoices(), drunk);
 		if (preparation != null && view != null)
@@ -275,25 +277,25 @@ public class FightSection extends JPanel
 	}
 
 	/** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
-	private List<Potion> laterBoosts(List<FightPlanner.Row> drunk)
+	private List<Potion> laterBoosts(List<Row> drunk)
 	{
 		if (view == null || !fight.isRaid())
 			return List.of();
-		List<FightPlanner.Row> later = FightResult.rows(result);
+		List<Row> later = FightResult.rows(result);
 		later.removeAll(drunk);
 		return FightResult.prepots(later, account);
 	}
 
-	private FightPlanner.Row opening(FightChoices choices, List<FightPlanner.Row> drunk)
+	private Row opening(FightChoices choices, List<Row> drunk)
 	{
 		boolean raid = fight.isRaid();
 		// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
 		// and in a raid those of every target in the first room met, with any that moves with it (a Tombs of Amascut
 		// path's puzzle and boss).
-		FightPlanner.Row against = null;
+		Row against = null;
 		if (result != null && result.getWorn() != null)
 		{
-			List<FightPlanner.Row> rows = FightResult.rows(result);
+			List<Row> rows = FightResult.rows(result);
 			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
 			{
 				Fights.Group group = fight.getGroups().get(g);
@@ -301,9 +303,9 @@ public class FightSection extends JPanel
 					.anyMatch(r -> r.getGroup() == group && r.getRows().contains(row))).findFirst().orElse(null);
 			}
 			against = against != null || rows.isEmpty() ? against : rows.get(0);
-			FightPlanner.Row first = against;
+			Row first = against;
 			List<Integer> unit = result.getGroups().stream().filter(r -> r.getRows().contains(first)).findFirst()
-				.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(Collections.emptyList());
+				.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(List.of());
 			result.getGroups().stream().filter(r -> unit.contains(fight.getGroups().indexOf(r.getGroup())))
 				.forEach(r -> r.getRows().stream().filter(rows::contains).forEach(drunk::add));
 			if (!raid)
@@ -353,12 +355,12 @@ public class FightSection extends JPanel
 		status("The plan failed: " + message, -1, true);
 	}
 
-	public void showResult(FightPlanner.Result planned, FightSearch.Job plannedWith)
+	public void showResult(Result planned, FightSearch.Job plannedWith)
 	{
 		showResult(planned, plannedWith, plannedWith.getChoices());
 	}
 
-	public void showResult(FightPlanner.Result planned, FightSearch.Job plannedWith, FightChoices resolved)
+	public void showResult(Result planned, FightSearch.Job plannedWith, FightChoices resolved)
 	{
 		if (fight == null || !planned.getFight().getKey().equals(fight.getKey()))
 		{
@@ -371,7 +373,7 @@ public class FightSection extends JPanel
 		account = plannedFor;
 		restores = FightResult.raidRestores(planned, account);
 		view = null;
-		for (FightPlanner.Row row : FightResult.rows(planned))
+		for (Row row : FightResult.rows(planned))
 		{
 			view = new BestGearSetupPlugin(row.getSearched().getEngine().getData(), actions);
 			view.setAccount(plannedFor);
@@ -583,7 +585,7 @@ public class FightSection extends JPanel
 	}
 
 	/** Targets nothing the plan may use damages, in its rooms too. */
-	private static long undamaged(FightPlanner.Result plan)
+	private static long undamaged(Result plan)
 	{
 		return plan.getRows().stream().filter(r -> !Double.isFinite(r.getSeconds())).count()
 			+ plan.getGroups().stream().mapToLong(FightSection::undamaged).sum();
@@ -648,7 +650,7 @@ public class FightSection extends JPanel
 		pageTarget = page.target;
 		FightChoices choices = displayedChoices();
 		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
-		FightPlanner.Row row = row(page, choices);
+		Row row = row(page, choices);
 		String time = page.group == LAYOUT ? "" : page.group == GOING_IN ? result == null ? "" : " · " + combatTime(result)
 			: skipped ? " · skipped" : row == null ? "" : " · " + time(row.getSeconds());
 		JLabel position = Controls.caption(at + 1 + " of " + pages.size() + time);
@@ -843,8 +845,8 @@ public class FightSection extends JPanel
 		}
 		into.add(Sidebar.spacer(4));
 		Outfit worn = result == null ? null : result.getWorn();
-		List<FightPlanner.Row> drunk = new ArrayList<>();
-		FightPlanner.Row against = opening(choices, drunk);
+		List<Row> drunk = new ArrayList<>();
+		Row against = opening(choices, drunk);
 		if (result == null)
 		{
 			into.add(Sidebar.spacer(4));
@@ -887,6 +889,9 @@ public class FightSection extends JPanel
 		{
 			// Include outside boosts assumed in later rooms and restores through the planned resupply.
 			Map<Integer, String> bring = new LinkedHashMap<>();
+			Supplies.Supply cure = FightResult.cure(view, result);
+			if (cure != null)
+				bring.put(cure.getIds().get(0), cure.getName());
 			boosts.forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
 			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
 			potionRow(into, "Bring in", bring);
@@ -1080,7 +1085,7 @@ public class FightSection extends JPanel
 		{
 			roomPicker(into, choices, order);
 		}
-		Rows rows = new Rows(fight, laidOut != null && laidOut.fight == fight ? laidOut.at : Collections.emptyMap());
+		Rows rows = new Rows(fight, laidOut != null && laidOut.fight == fight ? laidOut.at : Map.of());
 		laidOut = rows;
 		rows.setName("layoutRows");
 		rows.setAlignmentX(LEFT_ALIGNMENT);
@@ -1181,7 +1186,7 @@ public class FightSection extends JPanel
 		{
 			into.add(Sidebar.spacer(4));
 			into.add(Sidebar.left(layoutAction("layoutReset", "Reset layout", "Restore the usual order",
-				c -> c.withOrder(Collections.emptyList()), false)));
+				c -> c.withOrder(List.of()), false)));
 		}
 	}
 
@@ -1224,7 +1229,7 @@ public class FightSection extends JPanel
 
 	private FightChoices allRooms(FightChoices choices, boolean include)
 	{
-		FightChoices next = choices.withOrder(Collections.emptyList());
+		FightChoices next = choices.withOrder(List.of());
 		for (int g = 0; g < fight.getGroups().size(); g++)
 		{
 			next = next.withIncluded(g, include || fight.getLayout().getFixed().contains(g));
@@ -1565,7 +1570,7 @@ public class FightSection extends JPanel
 	}
 
 	/** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
-	private FightPlanner.Result planned(Page page)
+	private Result planned(Page page)
 	{
 		Fights.Group group = fight.getGroups().get(page.group);
 		return !fight.isRaid() ? result : result == null ? null : result.getGroups().stream()
@@ -1573,10 +1578,10 @@ public class FightSection extends JPanel
 	}
 
 	/** A page's target as planned, or null before a plan and for a room left out. */
-	private FightPlanner.Row row(Page page, FightChoices choices)
+	private Row row(Page page, FightChoices choices)
 	{
 		boolean raid = fight.isRaid();
-		FightPlanner.Result planned = page.group < 0 || raid && choices.getExcluded().contains(page.group)
+		Result planned = page.group < 0 || raid && choices.getExcluded().contains(page.group)
 			? null : planned(page);
 		int index = raid ? page.target : page.index;
 		return planned == null || index >= planned.getRows().size() ? null : planned.getRows().get(index);
@@ -1592,8 +1597,8 @@ public class FightSection extends JPanel
 		Fights.Target target = group.getTargets().get(page.target);
 		boolean raid = fight.isRaid();
 		boolean included = !raid || !choices.getExcluded().contains(page.group);
-		FightPlanner.Result planned = included ? planned(page) : null;
-		FightPlanner.Row row = row(page, choices);
+		Result planned = included ? planned(page) : null;
+		Row row = row(page, choices);
 		int index = page.index;
 		int inherited = fallback;
 		List<JPanel> checks = new ArrayList<>();
@@ -1708,7 +1713,7 @@ public class FightSection extends JPanel
 	 * Under a page's result, the Search details Best Gear Setup folds away: the special attacks planned, the energy
 	 * they are paid from, and the fight's own note.
 	 */
-	private void details(JPanel into, FightPlanner.Result planned)
+	private void details(JPanel into, Result planned)
 	{
 		List<String> lines = new ArrayList<>(pageLines);
 		if (planned != null)
@@ -1836,7 +1841,7 @@ public class FightSection extends JPanel
 	{
 		if (result == null || pages.isEmpty()) { return List.of(); }
 		Page page = pages.get(at());
-		FightPlanner.Row row = row(page, displayedChoices());
+		Row row = row(page, displayedChoices());
 		Outfit outfit = page.group == GOING_IN ? result.getWorn()
 			: row == null || !Double.isFinite(row.getSeconds()) ? null : row.getOutfit();
 		List<Integer> ids = new ArrayList<>();
@@ -1953,7 +1958,7 @@ public class FightSection extends JPanel
 		return combo.getSelectedIndex() <= 0 ? null : combo.getSelectedIndex() - 1;
 	}
 
-	static String combatTime(FightPlanner.Result plan)
+	static String combatTime(Result plan)
 	{
 		double seconds = plan.getTotalSeconds();
 		return seconds <= 0 ? "no damage" : (undamaged(plan) > 0 ? "partial " : "") + time(seconds);

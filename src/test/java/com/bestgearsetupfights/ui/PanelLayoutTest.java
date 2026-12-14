@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
+import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Outfit;
@@ -21,6 +22,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.text.JTextComponent;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.PluginPanel;
@@ -282,6 +284,16 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void queenGuardsNeedOneCureAcrossBothForms()
+	{
+		Map<String, String> settings = new HashMap<>();
+		BestGearSetupPlugin plugin = new BestGearSetupPlugin(data, Panels.saving(settings));
+		assertEquals("Superantipoison", FightResult.cure(plugin, queen).getName());
+		settings.put("excluded", String.valueOf(ItemID._4DOSE2ANTIPOISON));
+		assertEquals("Antidote++", FightResult.cure(plugin, queen).getName());
+	}
+
+	@Test
 	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
@@ -318,18 +330,32 @@ public class PanelLayoutTest
 					assertFalse(label.contains("Free "));
 					assertTrue(section.inventory(null).stream().allMatch(cell -> cell.isEmpty()
 						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL
-						|| cell.get(0) == FightResult.BOOST || cell.get(0) == FightResult.RESTORE || cell.get(0) == FightResult.FOOD));
+						|| cell.get(0) == FightResult.ANTI || cell.get(0) == FightResult.BOOST || cell.get(0) == FightResult.RESTORE || cell.get(0) == FightResult.FOOD));
 					List<String> brought = new ArrayList<>();
 					tips((Container) named(section, "Bring in"), brought);
+					if (prayer == RaidPrayer.TOA)
+					{
+						Map<String, String> settings = new HashMap<>();
+						BestGearSetupPlugin plugin = new BestGearSetupPlugin(data, Panels.saving(settings));
+						settings.put("excluded", ItemID.ANTIVENOM_4 + "," + ItemID.ANTIVENOM4);
+						assertEquals("Superantipoison", FightResult.cure(plugin, plan).getName());
+					}
+					String cure = prayer == RaidPrayer.TOA ? "Anti-venom+" : "Superantipoison";
+					int cures = prayer == RaidPrayer.TFA && plan.getGroups().stream()
+						.noneMatch(room -> "Moia".equals(room.getGroup().getLabel())) ? 0 : 1;
+					assertEquals(key, cures, Collections.frequency(brought, "Bring in: " + cure));
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					if (prayer == RaidPrayer.TOB)
-						assertTrue("Expected a later-room boost", brought.size() > 1);
+						assertTrue("Expected a later-room boost", brought.size() > 2);
 					for (boolean separate : new boolean[]{true, false})
 					{
 						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
 						assertEquals(key, Packing.CELLS, inventory.size());
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
-						assertEquals(key, brought.size() - 1, inventory.stream()
+						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
+						assertEquals(key, cures, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
+							&& c.get(1) == id).count());
+						assertEquals(key, brought.size() - 1 - cures, inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
@@ -1084,7 +1110,7 @@ public class PanelLayoutTest
 			: overhead.toString()) + ": " + String.join(", ", phases))));
 		assertTrue(texts(view).containsAll(List.of("Pre pot", "Bring in")));
 		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Pre pot: ")));
-		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Bring in: ")));
+		assertEquals(1, Collections.frequency(tips, "Bring in: Superantipoison"));
 		// Each target's potions once, none the raid hands out.
 		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
