@@ -4,6 +4,7 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.Gson;
+import com.bestgearsetupfights.plan.FightPlanner.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -80,7 +81,7 @@ public class FightSearch
 		{
 		}
 
-		void done(FightPlanner.Result result, FightChoices layout);
+		void done(Result result, FightChoices layout);
 
 		/** An {@link Error} too, e.g. out of memory. */
 		void failed(Throwable e);
@@ -89,7 +90,7 @@ public class FightSearch
 	/** Searches one target for its allowed combat classes; tests count the calls. */
 	interface Engine
 	{
-		FightPlanner.Searched search(Game data, Monster scaled, Set<Combat> styles, Account account, Limits limits,
+		Searched search(Game data, Monster scaled, Set<Combat> styles, Account account, Limits limits,
 			boolean onTask, boolean unlockedPrayers, boolean raidPotions, BooleanSupplier cancelled, DoubleConsumer progress);
 	}
 
@@ -101,10 +102,10 @@ public class FightSearch
 	private final Engine engine;
 	private final ExecutorService executor;
 	private final AtomicInteger generation = new AtomicInteger();
-	private final Map<List<Object>, FightPlanner.Searched> cache = new LinkedHashMap<List<Object>, FightPlanner.Searched>(16, 0.75f, true)
+	private final Map<List<Object>, Searched> cache = new LinkedHashMap<List<Object>, Searched>(16, 0.75f, true)
 	{
 		@Override
-		protected boolean removeEldestEntry(Map.Entry<List<Object>, FightPlanner.Searched> eldest)
+		protected boolean removeEldestEntry(Map.Entry<List<Object>, Searched> eldest)
 		{
 			return size() > CACHE_SIZE;
 		}
@@ -227,7 +228,7 @@ public class FightSearch
 				.partyMaxCombat(account.getLevels().combatLevel()).partyMaxHitpoints(account.getLevels().getHitpoints()).build();
 			List<List<Object>> keys = new ArrayList<>();
 			List<Monster> monsters = new ArrayList<>();
-			Map<List<Object>, FightPlanner.Searched> found = new HashMap<>();
+			Map<List<Object>, Searched> found = new HashMap<>();
 			Map<List<Object>, Integer> todo = new LinkedHashMap<>();
 			for (int i = 0; i < targets.size(); i++)
 			{
@@ -248,7 +249,7 @@ public class FightSearch
 					job.unlockedPrayers, potions.get(i), withThrall);
 				keys.add(key);
 				monsters.add(scaled);
-				FightPlanner.Searched cached;
+				Searched cached;
 				synchronized (cache)
 				{
 					cached = key == null ? null : cache.get(key);
@@ -274,7 +275,7 @@ public class FightSearch
 				boolean withThrall = i >= firstThrall * count;
 				double step = n;
 				listener.searching(n + 1, pending.size());
-				FightPlanner.Searched searched = engine.search(job.data, monsters.get(i), classes(job.fight, targets.get(i)),
+				Searched searched = engine.search(job.data, monsters.get(i), classes(job.fight, targets.get(i)),
 					withThrall ? account : plain, withThrall ? arceuus : normal, onTask, job.unlockedPrayers, potions.get(i), cancelled, f ->
 					{
 						if (!cancelled.getAsBoolean())
@@ -296,15 +297,15 @@ public class FightSearch
 			{
 				return;
 			}
-			Map<FightChoices, FightPlanner.Result> plans = new LinkedHashMap<>();
+			Map<FightChoices, Result> plans = new LinkedHashMap<>();
 			for (int n = 0; n < layouts.size() && !cancelled.getAsBoolean(); n++)
 			{
 				listener.planning(n + 1, layouts.size(), (pending.size() + n) / (double) steps);
 				FightChoices choices = layouts.get(n);
-				List<FightPlanner.Searched> searched = new ArrayList<>();
+				List<Searched> searched = new ArrayList<>();
 				for (int i = n * count; i < (n + 1) * count; i++)
 				{
-					FightPlanner.Searched target = found.get(keys.get(i));
+					Searched target = found.get(keys.get(i));
 					if (target != null && firstThrall > 0 && n >= firstThrall)
 					{
 						// The second block repeats the same layouts with thralls. Keep the cache entries independent.
@@ -312,9 +313,9 @@ public class FightSearch
 					}
 					searched.add(target);
 				}
-				FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(job.fight).targets(searched)
+				Result result = FightPlanner.plan(Request.builder().fight(job.fight).targets(searched)
 					.limits(n >= firstThrall ? arceuus : normal).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
-					.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles())
+					.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles()).weapons(choices.getWeapons())
 					.noMelee(choices.getNoMelee()).groupMaxSwitches(choices.getGroupMax()).excluded(choices.getExcluded()).order(choices.order(job.fight)).build(), cancelled);
 				if (result != null)
 				{
@@ -323,7 +324,7 @@ public class FightSearch
 			}
 			if (!cancelled.getAsBoolean())
 			{
-				plans.entrySet().stream().min(Map.Entry.comparingByValue(BY_TIME))
+				plans.entrySet().stream().min(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty() ? BY_TIME : BY_STYLE))
 					.ifPresent(best -> listener.done(best.getValue(), best.getKey().in(job.fight)));
 			}
 		}
@@ -338,20 +339,20 @@ public class FightSearch
 		}
 	}
 
-	private static Stream<FightPlanner.Row> rows(FightPlanner.Result plan)
+	private static Stream<Row> rows(Result plan)
 	{
 		return plan.getGroups().isEmpty() ? plan.getRows().stream()
 			: plan.getGroups().stream().flatMap(group -> group.getRows().stream());
 	}
 
 	// Total seconds omits impossible targets. Compare spellbooks for the same route by the picks they honour,
-	// then compare different routes by time alone once they cover the same number of impossible targets.
-	private static final Comparator<FightPlanner.Result> COVERAGE = Comparator.comparingLong(plan ->
+	// then compare routes by time for equal coverage unless a pinned weapon needs priority too.
+	private static final Comparator<Result> COVERAGE = Comparator.comparingLong(plan ->
 		rows(plan).filter(row -> !Double.isFinite(row.getSeconds())).count());
-	static final Comparator<FightPlanner.Result> BY_TIME = COVERAGE.thenComparingDouble(FightPlanner.Result::getTotalSeconds);
-	private static final Comparator<FightPlanner.Result> BY_STYLE = COVERAGE
+	static final Comparator<Result> BY_TIME = COVERAGE.thenComparingDouble(Result::getTotalSeconds);
+	private static final Comparator<Result> BY_STYLE = COVERAGE
 		.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked() != null && row.getPicked() == row.getTab()).count())
-		.thenComparingDouble(FightPlanner.Result::getTotalSeconds);
+		.thenComparingDouble(Result::getTotalSeconds);
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 	private static Set<Combat> classes(Fights.Fight fight, Fights.Target target)
@@ -367,7 +368,7 @@ public class FightSearch
 				}
 			}
 		}
-		return classes.size() == Combat.values().length ? Collections.emptySet() : classes;
+		return classes.size() == Combat.values().length ? Set.of() : classes;
 	}
 
 	public static Limits limits(Account account)
@@ -453,7 +454,7 @@ public class FightSearch
 	 * only if {@code unlockedPrayers}) and the boosts the mode allows: one search per result tab, as Best Gear Setup
 	 * makes them, and each class's best setups over its tabs.
 	 */
-	static FightPlanner.Searched searchTarget(Game data, Monster scaled, Set<Combat> styles, Account account, Limits limits,
+	static Searched searchTarget(Game data, Monster scaled, Set<Combat> styles, Account account, Limits limits,
 		boolean onTask, boolean unlockedPrayers, boolean raidPotions, BooleanSupplier cancelled, DoubleConsumer progress)
 	{
 		Levels levels = account.getLevels();
@@ -500,7 +501,7 @@ public class FightSearch
 				all.subList(Math.min(most, all.size()), all.size()).clear();
 			}
 		}
-		return new FightPlanner.Searched(engine, setups, typed, raidPotions);
+		return new Searched(engine, setups, typed, raidPotions);
 	}
 
 	/** The stat boosts a plan of this account may assume, as its searches do. */

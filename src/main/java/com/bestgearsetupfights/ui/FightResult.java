@@ -9,15 +9,11 @@ import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.plan.FightPlanner.Result;
 import com.bestgearsetupfights.plan.FightPlanner.Row;
-import com.bestgearsetupfights.supplies.RaidFood;
-import com.bestgearsetupfights.supplies.RaidPrayer;
-import com.bestgearsetupfights.supplies.RuneUse;
-import com.bestgearsetupfights.supplies.Runes;
-import com.bestgearsetupfights.supplies.Supplies;
+import com.bestgearsetupfights.supplies.*;
 import com.bestgearsetupfights.supplies.Supplies.Supply;
 import java.util.*;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
@@ -44,9 +40,9 @@ final class FightResult extends ResultView
 	private transient SpriteCache icons;
 
 	FightResult(SearchResults results, BestGearSetupPlugin plugin, ItemManager items, SpriteCache sprites, SkillIconManager skillIcons,
-		Style.Type kept, Consumer<Style.Type> onPick, Collection<Gear> gear, String plannedTime)
+		Style.Type kept, BiConsumer<Style.Type, Integer> onPick, Collection<Gear> gear, String plannedTime)
 	{
-		super(results, plugin, items, sprites, skillIcons, plugin.getAmmoCount(), kept, onPick);
+		super(results, plugin, items, sprites, skillIcons, plugin.getAmmoCount(), kept, Map.of(), onPick);
 		this.plannedTime = plannedTime;
 		this.account = plugin;
 		this.gear = gear;

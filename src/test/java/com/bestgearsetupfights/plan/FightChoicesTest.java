@@ -20,6 +20,19 @@ public class FightChoicesTest
 	}
 
 	@Test
+	public void weaponsFollowNamedTargetsUntilTheStyleChanges()
+	{
+		FightChoices picked = FightChoices.NONE.withWeapon(0, Style.Type.SLASH, 4151)
+			.withWeapon(1, Style.Type.RANGED, 9185).withPreventMelee(1, true).withMaxSwitches(1, 2);
+		Map<String, FightChoices> saved = Map.of("kalphite queen", picked, "theatre of blood", picked);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		assertEquals(picked, picked.withStyle(0, Style.Type.SLASH));
+		assertEquals(Map.of(1, 9185), picked.withStyle(0, null).getWeapons());
+		assertEquals(Map.of(1, 9185), picked.withPreventMelee(0, true).getWeapons());
+		assertEquals(Map.of(0, 4151), picked.withStyle(1, Style.Type.MAGIC).getWeapons());
+	}
+
+	@Test
 	public void choicesRoundTrip()
 	{
 		Map<String, FightChoices> all = new LinkedHashMap<>();
