@@ -298,7 +298,7 @@ public class FightSection extends JPanel
 			List<Row> rows = FightResult.rows(result);
 			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
 			{
-				Fights.Group group = fight.getGroups().get(g);
+				Fights.Group group = group(g);
 				against = against != null ? against : rows.stream().filter(row -> result.getGroups().stream()
 					.anyMatch(r -> r.getGroup() == group && r.getRows().contains(row))).findFirst().orElse(null);
 			}
@@ -748,16 +748,10 @@ public class FightSection extends JPanel
 		}
 	}
 
-	private String monster(Page page)
-	{
-		return page == null || page.group < 0 ? null
-			: fight.getGroups().get(page.group).getTargets().get(page.target).getMonster();
-	}
-
 	/** The picture of a page's monster for the page picker; none drawn is an empty one in its list, so the names line up. */
 	private Icon picture(Page page, boolean listed)
 	{
-		String monster = monster(page);
+		String monster = page == null || page.phase == null ? null : page.phase.getMonster();
 		if (monster != null && !pictures.containsKey(monster) && actions.picture(monster, image ->
 		{
 			pictures.put(monster, new ImageIcon(image));
@@ -1002,15 +996,21 @@ public class FightSection extends JPanel
 	}
 
 	/** A page of the pager: the going-in gear, a phase, or one target of a raid's room. */
-	@AllArgsConstructor
-	private static final class Page
+	@Value
+	private static class Page
 	{
 		/** The room, or {@link #GOING_IN}. */
-		private final int group;
-		private final int target;
+		int group;
+		int target;
+		Fights.Target phase;
 		/** The target's place among all of the fight's, which its choices are saved by. */
-		private final int index;
-		private final String title;
+		int index;
+		String title;
+	}
+
+	private Fights.Group group(int index)
+	{
+		return fight.getGroups().get(index);
 	}
 
 	private List<Page> pages(FightChoices choices)
@@ -1018,17 +1018,17 @@ public class FightSection extends JPanel
 		List<Page> all = new ArrayList<>();
 		if (fight.getLayout().isEditable())
 		{
-			all.add(new Page(LAYOUT, 0, -1, "Layout"));
+			all.add(new Page(LAYOUT, 0, null, -1, "Layout"));
 		}
-		all.add(new Page(GOING_IN, 0, -1, "Going in"));
+		all.add(new Page(GOING_IN, 0, null, -1, "Going in"));
 		int[] offsets = new int[fight.getGroups().size()];
 		for (int g = 1; g < offsets.length; g++)
 		{
-			offsets[g] = offsets[g - 1] + fight.getGroups().get(g - 1).getTargets().size();
+			offsets[g] = offsets[g - 1] + group(g - 1).getTargets().size();
 		}
 		for (int g : choices.order(fight))
 		{
-			Fights.Group group = fight.getGroups().get(g);
+			Fights.Group group = group(g);
 			List<Fights.Target> targets = group.getTargets();
 			boolean skipped = fight.isRaid() && choices.getExcluded().contains(g);
 			if (skipped && !ticked(g))
@@ -1039,7 +1039,7 @@ public class FightSection extends JPanel
 			for (int i = 0; i < (skipped ? 1 : targets.size()); i++)
 			{
 				String label = targets.get(i).getLabel();
-				all.add(new Page(g, i, offsets[g] + i, !fight.isRaid() ? label
+				all.add(new Page(g, i, targets.get(i), offsets[g] + i, !fight.isRaid() ? label
 					: skipped || label.equals(group.getLabel()) ? group.getLabel() : group.getLabel() + " · " + label));
 			}
 		}
@@ -1116,10 +1116,10 @@ public class FightSection extends JPanel
 			if (pick != null)
 			{
 				List<String> names = new ArrayList<>();
-				pick.forEach(room -> names.add(fight.getGroups().get(room).getLabel()));
-				JComboBox<String> picked = Sidebar.combo("pick" + pick.get(0), names, fight.getGroups().get(g).getLabel());
+				pick.forEach(room -> names.add(group(room).getLabel()));
+				JComboBox<String> picked = Sidebar.combo("pick" + pick.get(0), names, group(g).getLabel());
 				JLabel icon = new JLabel();
-				roomIcon(icon, fight.getGroups().get(g).getIcon());
+				roomIcon(icon, group(g).getIcon());
 				JPanel choice = new JPanel(new BorderLayout(4, 0));
 				choice.setOpaque(false);
 				choice.add(icon, BorderLayout.WEST);
@@ -1142,11 +1142,11 @@ public class FightSection extends JPanel
 				continue;
 			}
 			StringJoiner names = new StringJoiner(" · ");
-			unit.forEach(room -> names.add(fight.getGroups().get(room).getLabel()));
+			unit.forEach(room -> names.add(group(room).getLabel()));
 			JLabel name = Sidebar.small(names.toString(), Color.WHITE);
 			name.setName("layoutName" + g);
 			// A path's row has its boss's icon, the puzzle having none.
-			roomIcon(name, unit.stream().mapToInt(room -> fight.getGroups().get(room).getIcon()).filter(id -> id > 0)
+			roomIcon(name, unit.stream().mapToInt(room -> group(room).getIcon()).filter(id -> id > 0)
 				.findFirst().orElse(0));
 			name.setMinimumSize(new Dimension(0, 0));
 			if (paths && moves)
@@ -1213,7 +1213,7 @@ public class FightSection extends JPanel
 				continue;
 			}
 			int room = g;
-			String name = fight.getGroups().get(g).getLabel();
+			String name = group(g).getLabel();
 			int position = route.indexOf(g) + 1;
 			JButton button = layoutAction("roomPick" + g, (position == 0 ? "+ " : position + ". ") + name,
 				position == 0 ? "Add " + name + " before Great Olm" : "Remove " + name,
@@ -1572,7 +1572,7 @@ public class FightSection extends JPanel
 	/** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
 	private Result planned(Page page)
 	{
-		Fights.Group group = fight.getGroups().get(page.group);
+		Fights.Group group = group(page.group);
 		return !fight.isRaid() ? result : result == null ? null : result.getGroups().stream()
 			.filter(r -> group.equals(r.getGroup())).findFirst().orElse(null);
 	}
@@ -1593,8 +1593,8 @@ public class FightSection extends JPanel
 	 */
 	private void target(JPanel into, Page page, FightChoices choices, int fallback)
 	{
-		Fights.Group group = fight.getGroups().get(page.group);
-		Fights.Target target = group.getTargets().get(page.target);
+		Fights.Group group = group(page.group);
+		Fights.Target target = page.phase;
 		boolean raid = fight.isRaid();
 		boolean included = !raid || !choices.getExcluded().contains(page.group);
 		Result planned = included ? planned(page) : null;
@@ -1798,8 +1798,8 @@ public class FightSection extends JPanel
 		return arrow;
 	}
 
-	/** Keep a matching page or open the first in layout order. An omitted room stays omitted. */
-	public boolean follow(List<?> monsters)
+	/** Prefer an exact NPC form, then the current matching page, then layout order. An omitted room stays omitted. */
+	public boolean follow(List<?> monsters, Object id)
 	{
 		if (fight == null)
 		{
@@ -1813,24 +1813,24 @@ public class FightSection extends JPanel
 				targets.add(fight.encounter((String) name));
 			}
 		}
+		Page current = pages.get(at());
 		Page match = null;
 		for (Page page : pages)
 		{
-			if (page.group >= 0 && targets.contains(monster(page)))
+			if (page.phase == null) { continue; }
+			if (id instanceof Integer && page.phase.getForms().contains(id))
 			{
-				if (page.group == pageGroup && page.target == pageTarget)
-				{
-					return true;
-				}
-				if (match == null)
-				{
-					match = page;
-				}
+				match = page;
+				break;
+			}
+			if ((match == null || page == current) && targets.contains(page.phase.getMonster()))
+			{
+				match = page;
 			}
 		}
 		if (match != null)
 		{
-			show(match.group, match.target);
+			if (match != current) { show(match.group, match.target); }
 			return true;
 		}
 		return targets.contains("") || targets.stream().anyMatch(name -> Fights.of(name) == fight);

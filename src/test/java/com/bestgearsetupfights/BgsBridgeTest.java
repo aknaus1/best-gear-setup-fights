@@ -45,7 +45,51 @@ import org.junit.Test;
 public class BgsBridgeTest
 {
 	@Test
-	public void theBaboonPathAndBaBaShareOneHostedRaidPlan() throws Exception
+	public void formsSelectExactPagesWithoutReplacingTheRaid() throws Exception
+	{
+		hostTombs();
+		form(11790, "Praying melee");
+		form(11791, "Praying ranged");
+		form(11792, "Praying magic");
+		assertTrue(encounter("akkha"));
+		assertPage("Praying magic");
+		form(11797, "Shadows");
+		form(11790, "Praying melee");
+		form(11794, "Last stand");
+		form(11795, "Last stand");
+		for (int first : new int[]{11753, 11756})
+		{
+			form(first, "P2 shield, magic");
+			form(first + 1, "P2 shield, ranged");
+			form(first + 2, "P2 core");
+			form(first, "P2 shield, magic");
+			form(first == 11753 ? 11771 : 11770, "P2 core");
+		}
+		form(11761, "P3");
+		form(11762, "P3");
+		assertEquals(List.of("tombs of amascut"), plans);
+	}
+
+	private void form(int id, String page) throws Exception
+	{
+		var match = plugin.data.matchNpc(id, null, 0);
+		AtomicBoolean handled = new AtomicBoolean();
+		receive("bestgearsetupfights", "encounter", "version", 1, "npcId", id,
+			"monsters", match == null ? List.of() : List.of(match.getName()), "handled", handled);
+		assertTrue("NPC " + id, handled.get());
+		assertPage(page);
+	}
+
+	private void assertPage(String label) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Object selected = ((JComboBox<?>) find(plugin.section, "pageTitle")).getSelectedItem();
+			assertTrue(selected.toString(), selected.toString().endsWith(label));
+		});
+	}
+
+	private void hostTombs() throws Exception
 	{
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(i ->
 			new AsyncBufferedImage(plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
@@ -54,6 +98,12 @@ public class BgsBridgeTest
 		receive("bestgearsetupfights", "account", snapshot(1, "Tombs of Amascut"));
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		flush();
+	}
+
+	@Test
+	public void theBaboonPathAndBaBaShareOneHostedRaidPlan() throws Exception
+	{
+		hostTombs();
 		for (int id = 11709; id <= 11718; id++)
 		{
 			assertTrue("path NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));

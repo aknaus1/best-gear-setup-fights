@@ -6,7 +6,7 @@ import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import javax.swing.JComponent;
@@ -56,7 +56,7 @@ public class BgsBridge
 	private final Consumer<Boolean> onAccount;
 	/** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
 	private final Runnable onSelected;
-	private final Predicate<List<?>> follow;
+	private final BiPredicate<List<?>, Object> follow;
 	/** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
 	private final UnaryOperator<Map<Integer, Long>> relevant;
 
@@ -262,7 +262,7 @@ public class BgsBridge
 		// The host falls back to a monster search as soon as this Swing-thread message returns.
 		else if ("encounter".equals(name) && SwingUtilities.isEventDispatchThread() && hosted && selected
 			&& data.get("monsters") instanceof List && data.get("handled") instanceof AtomicBoolean
-			&& follow.test((List<?>) data.get("monsters")))
+			&& follow.test((List<?>) data.get("monsters"), data.get("npcId")))
 		{
 			((AtomicBoolean) data.get("handled")).set(true);
 		}

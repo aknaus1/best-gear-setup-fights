@@ -129,7 +129,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
 			Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName, Fights.Fight::boss)),
 			this::onHosted, this::onUnhosted, this::onAccount,
-			this::onSelected, monsters -> section.getFight() == targetFight() && section.follow(monsters),
+			this::onSelected, (names, id) -> section.getFight() == targetFight() && section.follow(names, id),
 			held -> ownedItems.relevant(held, ammoCount()));
 		eventBus.register(bridge);
 		search.submit(() ->

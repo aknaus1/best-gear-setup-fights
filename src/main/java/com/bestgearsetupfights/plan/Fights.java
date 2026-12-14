@@ -97,6 +97,8 @@ public final class Fights
 		double count;
 		/** The count as a team formula like hp's, or null for a fixed count. */
 		double[] counts;
+		/** Exact NPC forms that select this page before name matching. */
+		Set<Integer> forms;
 
 		/** Times the target is fought per kill, for this party size. */
 		public double count(int party)
@@ -139,7 +141,7 @@ public final class Fights
 			}
 			Set<Combat> allowed = EnumSet.of(Combat.RANGED, Combat.MAGIC);
 			allowed.removeIf(style -> !allows(style));
-			return new Target(label, monster, work, phase, Collections.unmodifiableSet(allowed), bar, hp, split, count, counts);
+			return new Target(label, monster, work, phase, Set.copyOf(allowed), bar, hp, split, count, counts, forms);
 		}
 
 		public boolean allows(Combat style)
@@ -278,9 +280,9 @@ public final class Fights
 				groups.add(new Group(name, targets(key, body.getAsJsonArray("phases")), 0));
 			}
 			fights.put(key, new Fight(key, name, body.has("note") ? body.get("note").getAsString() : null,
-				Collections.unmodifiableList(groups), body.has("raid") ? body.get("raid").getAsString() : null,
+				List.copyOf(groups), body.has("raid") ? body.get("raid").getAsString() : null,
 				body.has("task") && body.get("task").getAsBoolean(), body.has("wilderness") && body.get("wilderness").getAsBoolean(),
-				Layout.parse(key, body.has("layout") ? body.getAsJsonObject("layout") : null, groups)));
+				Layout.parse(key, body.getAsJsonObject("layout"), groups)));
 		}
 		return fights;
 	}
@@ -297,15 +299,25 @@ public final class Fights
 			{
 				row.getAsJsonArray("styles").forEach(style -> styles.add(Combat.valueOf(style.getAsString().toUpperCase(Locale.ROOT))));
 			}
+			Set<Integer> forms = new HashSet<>();
+			if (row.has("forms"))
+			{
+				row.getAsJsonArray("forms").forEach(id -> forms.add(id.getAsInt()));
+			}
 			double share = fraction(row.get("share"));
 			double[] counts = row.has("count") && row.get("count").isJsonObject() ? hp(row.get("count")) : null;
 			double count = counts != null ? team(counts, 1) : fraction(row.get("count"));
 			targets.add(new Target(row.has("label") ? row.get("label").getAsString() : Game.titleCase(monster), monster,
 				count * share, row.has("phase") ? Phase.valueOf(row.get("phase").getAsString()) : Phase.STANDARD, styles,
 				row.has("bar") ? row.get("bar").getAsString() : share < 1 ? fight : count > 1 ? null : monster + targets.size(),
-				hp(row.get("hp")), row.has("split") && row.get("split").getAsBoolean(), count, counts));
+				hp(row.get("hp")), row.has("split") && row.get("split").getAsBoolean(), count, counts, Set.copyOf(forms)));
 		}
-		return Collections.unmodifiableList(targets);
+		return List.copyOf(targets);
+	}
+
+	private static double number(JsonObject row, String key, double fallback)
+	{
+		return row.has(key) ? row.get(key).getAsDouble() : fallback;
 	}
 
 	/** A number, or a team formula {base, per, from, cap, step}; null when absent. */
@@ -316,10 +328,10 @@ public final class Fights
 			return value == null ? null : new double[]{value.getAsDouble(), 0, 1, Double.POSITIVE_INFINITY};
 		}
 		JsonObject formula = value.getAsJsonObject();
-		return new double[]{formula.get("base").getAsDouble(), formula.has("per") ? formula.get("per").getAsDouble() : 0,
-			formula.has("from") ? formula.get("from").getAsDouble() : 1,
-			formula.has("cap") ? formula.get("cap").getAsDouble() : Double.POSITIVE_INFINITY,
-			formula.has("step") ? formula.get("step").getAsDouble() : 0};
+		return new double[]{formula.get("base").getAsDouble(), number(formula, "per", 0),
+			number(formula, "from", 1),
+			number(formula, "cap", Double.POSITIVE_INFINITY),
+			number(formula, "step", 0)};
 	}
 
 	/** A number or "a/b"; 1 when absent. */

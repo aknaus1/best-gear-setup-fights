@@ -57,20 +57,20 @@
 		{"label": "Arcane scarab", "target": "arcane scarab", "split": true},
 		{"label": "Spitting scarab", "target": "spitting scarab", "split": true}]},
 	{"label": "Akkha", "icon": 27382, "phases": [
-		{"label": "Praying melee", "target": "akkha", "share": "1/3", "styles": ["ranged", "magic"], "split": true},
-		{"label": "Praying ranged", "target": "akkha", "share": "1/3", "styles": ["melee", "magic"], "split": true},
-		{"label": "Praying magic", "target": "akkha", "share": "1/3", "styles": ["melee", "ranged"], "split": true},
-		{"label": "Last stand", "target": "akkha", "share": 0.2, "split": true},
+		{"label": "Praying melee", "forms": [11790], "target": "akkha", "share": "1/3", "styles": ["ranged", "magic"], "split": true},
+		{"label": "Praying ranged", "forms": [11791], "target": "akkha", "share": "1/3", "styles": ["melee", "magic"], "split": true},
+		{"label": "Praying magic", "forms": [11792], "target": "akkha", "share": "1/3", "styles": ["melee", "ranged"], "split": true},
+		{"label": "Last stand", "forms": [11794, 11795], "target": "akkha", "styles": ["melee"], "share": 0.2, "split": true},
 		{"label": "Shadows", "target": "akkha's shadow", "count": 4, "split": true}]},
 	{"label": "Zebak", "icon": 27385, "phases": [
 		{"label": "Zebak", "target": "zebak (normal)", "share": 0.75, "split": true},
 		{"label": "Enraged", "target": "zebak (enraged)", "share": 0.25, "split": true}]},
 	{"label": "Wardens", "icon": 27352, "phases": [
 		{"label": "Obelisk", "target": "obelisk (tombs of amascut)", "split": true},
-		{"label": "P2 shield, ranged", "target": "elidinis' warden (phase 2)", "styles": ["ranged"], "split": true},
-		{"label": "P2 shield, magic", "target": "elidinis' warden (phase 2)", "styles": ["magic"], "split": true},
-		{"label": "P2 core", "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
-		{"label": "P3", "target": "tumeken's warden (phase 3)", "count": 1.2, "bar": "p3 warden", "split": true}]}]},
+		{"label": "P2 shield, ranged", "forms": [11754, 11757], "target": "elidinis' warden (phase 2)", "styles": ["ranged"], "split": true},
+		{"label": "P2 shield, magic", "forms": [11753, 11756], "target": "elidinis' warden (phase 2)", "styles": ["magic"], "split": true},
+		{"label": "P2 core", "forms": [11755, 11758, 11770, 11771], "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
+		{"label": "P3", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "count": 1.2, "bar": "p3 warden", "split": true}]}]},
 "theatre of blood": {"raid": "tob", "note": "Normal mode. Maiden's nylocas (two per player at each of three spawns, at most ten) are planned as killed one by one; freezing and chinning aren't. Bloat is damaged only while he is down, which isn't modelled. Each colour of wave nylocas is a third of the room's 252 small-nylocas worth of HP (big ones count as two), and each Vasilias form a third of its HP. Verzik's P1 isn't planned: only the Dawnbringer's special gets past its damage caps, and that staff is handed out in the room, not brought in. Verzik's nylocas aren't planned.",
 	"groups": [
 	{"label": "Maiden", "phases": [
