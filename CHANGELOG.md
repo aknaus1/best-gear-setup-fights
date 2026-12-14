@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Test that Active encounter keeps one hosted raid plan from the baboon path through Ba-Ba and her summon.
 - Keep the Tombs of Amascut plan open for all Ba-Ba path baboons and follow both levels of each combat style.
 
 - Show spell and thrall icons on Going in, with names on hover and exclusions on right-click.
