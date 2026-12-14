@@ -35,6 +35,14 @@ public final class Fights
 		/** How a raid's rooms may be laid out. */
 		Layout layout;
 
+		/** Extra encounters can share a planned page or keep the current one without adding work to the plan. */
+		public String encounter(String name)
+		{
+			JsonObject raid = Catalog.RAID_DATA.getAsJsonObject(key);
+			JsonObject extra = raid == null ? null : raid.getAsJsonObject("encounters");
+			return extra != null && extra.has(name) ? extra.get(name).getAsString() : name;
+		}
+
 		/** The bundled monster fought last, which a raid is pictured by. */
 		public String boss()
 		{
@@ -156,7 +164,8 @@ public final class Fights
 	private static final class Catalog
 	{
 		static final Map<String, Fight> FIGHTS = parse(Names.load("/com/bestgearsetupfights/boss-fights.json"));
-		static final Map<String, Fight> RAIDS = parse(Names.load("/com/bestgearsetupfights/raids.json"));
+		static final JsonObject RAID_DATA = Names.load("/com/bestgearsetupfights/raids.json");
+		static final Map<String, Fight> RAIDS = parse(RAID_DATA);
 		static final Map<String, Fight> BY_MONSTER = new HashMap<>();
 		/** By a target's name without its variant in brackets, for the names only one fight has. */
 		static final Map<String, Fight> BY_BASE = new HashMap<>();
