@@ -17,7 +17,7 @@ public class RaidsTest
 	private static final Set<String> RAID_FIELDS = new HashSet<>(Arrays.asList("raid", "groups", "note", "layout", "encounters"));
 	private static final Set<String> GROUP_FIELDS = new HashSet<>(Arrays.asList("label", "icon", "phases"));
 	private static final Set<String> PHASE_FIELDS = new HashSet<>(Arrays.asList("target", "label", "share", "count", "phase",
-		"styles", "hp", "split", "bar"));
+		"styles", "hp", "split", "bar", "forms"));
 	private static JsonObject raids;
 	private static Monsters monsters;
 
@@ -117,6 +117,7 @@ public class RaidsTest
 		Fights.Fight toa = Fights.get("tombs of amascut");
 		String akkha = target(toa, "Akkha", "Praying melee").getBar();
 		assertEquals(akkha, target(toa, "Akkha", "Last stand").getBar());
+		assertEquals(Set.of(Combat.MELEE), target(toa, "Akkha", "Last stand").getStyles());
 		assertNotEquals(akkha, target(toa, "Zebak", "Zebak").getBar());
 		assertEquals("p3 warden", target(toa, "Wardens", "P3").getBar());
 	}

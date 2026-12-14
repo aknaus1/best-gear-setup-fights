@@ -55,18 +55,18 @@ public class PanelLayoutTest
 			for (int i = 0; i < pages.length; i++)
 			{
 				String name = data.matchNpc(11709 + i, null, 0).getName();
-				assertTrue(name, view.follow(List.of(name)));
+				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith(pages[i]));
 			}
 			for (int id : new int[]{11716, 11717, 11718, 11781})
 			{
 				String name = data.matchNpc(id, null, 0).getName();
-				assertTrue(name, view.follow(List.of(name)));
+				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shamans"));
 			}
-			assertFalse(view.follow(List.of("abyssal demon")));
+			assertFalse(view.follow(List.of("abyssal demon"), null));
 			view.setFight(Fights.get("zulrah"), -1);
-			assertFalse(view.follow(List.of("baboon thrall")));
+			assertFalse(view.follow(List.of("baboon thrall"), null));
 		});
 	}
 
@@ -77,18 +77,18 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
 			view.setFight(Fights.get("kalphite queen"), -1);
-			assertTrue(view.follow(List.of("kalphite queen (airborne)")));
+			assertTrue(view.follow(List.of("kalphite queen (airborne)"), null));
 			assertEquals("Airborne", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
-			assertTrue(view.follow(List.of("kalphite queen (crawling)")));
-			assertFalse(view.follow(List.of("zulrah (magma)")));
+			assertTrue(view.follow(List.of("kalphite queen (crawling)"), null));
+			assertFalse(view.follow(List.of("zulrah (magma)"), null));
 			assertEquals("Crawling", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
 			view.setFight(Fights.get("the nightmare"), -1);
-			assertTrue(view.follow(List.of("totem (phosani's nightmare)", "totem (the nightmare)")));
+			assertTrue(view.follow(List.of("totem (phosani's nightmare)", "totem (the nightmare)"), null));
 			assertEquals("Totem", ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem());
 			view.setFight(Fights.get("tombs of amascut"), -1);
-			assertTrue(view.follow(List.of("akkha")));
+			assertTrue(view.follow(List.of("akkha"), null));
 			assertTrue(((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().startsWith("Akkha"));
-			assertTrue(view.follow(List.of("akkha's shadow")));
+			assertTrue(view.follow(List.of("akkha's shadow"), null));
 			assertTrue(((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shadows"));
 		});
 	}
