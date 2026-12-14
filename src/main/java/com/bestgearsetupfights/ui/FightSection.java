@@ -22,6 +22,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import lombok.*;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.*;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -259,14 +260,25 @@ public class FightSection extends JPanel
 	{
 		if (result == null)
 			return List.of();
+		List<FightPlanner.Row> drunk = new ArrayList<>();
+		if (view != null && (preparation != null || fight.isRaid()))
+			opening(displayedChoices(), drunk);
 		if (preparation != null && view != null)
 		{
-			List<FightPlanner.Row> drunk = new ArrayList<>();
-			opening(displayedChoices(), drunk);
 			FightResult.prepots(drunk, account).forEach(potion ->
 				preparation.add(FightResult.bankCell(FightResult.BOOST, BoostAccess.itemIds(potion))));
 		}
-		return FightResult.inventory(view, account, result, preparation, restores);
+		return FightResult.inventory(view, account, result, preparation, restores, laterBoosts(drunk));
+	}
+
+	/** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
+	private List<Potion> laterBoosts(List<FightPlanner.Row> drunk)
+	{
+		if (view == null || !fight.isRaid())
+			return List.of();
+		List<FightPlanner.Row> later = FightResult.rows(result);
+		later.removeAll(drunk);
+		return FightResult.prepots(later, account);
 	}
 
 	private FightPlanner.Row opening(FightChoices choices, List<FightPlanner.Row> drunk)
@@ -867,13 +879,12 @@ public class FightSection extends JPanel
 		Map<Integer, String> before = new LinkedHashMap<>();
 		prepots.forEach(p -> before.put(p.getId(), Game.titleCase(p.getName())));
 		potionRow(into, "Pre pot", before);
+		List<Potion> boosts = laterBoosts(drunk);
 		if (fight.isRaid())
 		{
 			// Include outside boosts assumed in later rooms and restores through the planned resupply.
-			List<FightPlanner.Row> later = FightResult.rows(result);
-			later.removeAll(drunk);
 			Map<Integer, String> bring = new LinkedHashMap<>();
-			FightResult.prepots(later, account).forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
+			boosts.forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
 			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
 			potionRow(into, "Bring in", bring);
 		}
@@ -888,7 +899,7 @@ public class FightSection extends JPanel
 			if (!restores.isEmpty())
 			{
 				List<List<Integer>> prep = !hosted || actions.bankSections() ? new ArrayList<>() : null;
-				long packed = FightResult.inventory(view, account, result, prep, restores).stream()
+				long packed = FightResult.inventory(view, account, result, prep, restores, boosts).stream()
 					.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE).count();
 				long missing = restores.get(0).getCount() - packed;
 				if (missing > 0)
@@ -899,40 +910,19 @@ public class FightSection extends JPanel
 			into.add(Sidebar.left(label));
 		}
 		Map<Spell, Set<String>> spells = FightResult.spells(result);
-		Set<String> summons = FightResult.summons(result);
+		Map<String, Thrall.Type> summons = FightResult.summons(result);
 		if (!spells.isEmpty() || !summons.isEmpty())
 		{
-			into.add(Sidebar.heading("Spells"));
-			for (String name : summons)
-			{
-				JTextArea label = Sidebar.text(name, Color.WHITE);
-				label.setName("plannedThrall");
-				label.setComponentPopupMenu(spellMenu("Turn off thralls", () -> actions.set("thrall", "false"), "arceuus"));
-				into.add(Sidebar.left(label));
-			}
-			spells.forEach((spell, targets) ->
-			{
-				String name = spell.toString();
-				JPopupMenu menu = spellMenu("Exclude " + name, () -> view.setSpellRule(spell.getLowerName(), SpellRule.BLOCK),
-					spell.getSpellbook());
-				JTextArea label = Sidebar.text(name, Color.WHITE);
-				label.setName("plannedSpell");
-				label.setToolTipText(String.join(", ", targets) + " (right-click for exclusions)");
-				label.setComponentPopupMenu(menu);
-				JPanel line = Sidebar.left(label);
-				int sprite = BestGearSetupPlugin.spellSprite(name);
-				if (sprite >= 0)
-				{
-					JLabel icon = new JLabel();
-					icon.setPreferredSize(new Dimension(28, 26));
-					icon.setHorizontalAlignment(SwingConstants.CENTER);
-					icon.setToolTipText(label.getToolTipText());
-					icon.setComponentPopupMenu(menu);
-					spellIcon(icon, sprite);
-					line.add(icon, BorderLayout.WEST);
-				}
-				into.add(line);
-			});
+			JPanel strip = iconRow(into, "Spells");
+			summons.forEach((name, type) -> strip.add(spellCell("plannedThrall", name,
+				type == Thrall.Type.GHOSTLY ? SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
+					: type == Thrall.Type.SKELETAL ? SpriteID.MagicNecroOn.RESURRECT_SUPERIOR_SKELETON
+					: SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE,
+				spellMenu("Turn off thralls", () -> actions.set("thrall", "false"), "arceuus"))));
+			spells.forEach((spell, targets) -> strip.add(spellCell("plannedSpell",
+				spell + ": " + String.join(", ", targets), BestGearSetupPlugin.spellSprite(spell.getName()),
+				spellMenu("Exclude " + spell, () -> view.setSpellRule(spell.getLowerName(), SpellRule.BLOCK),
+					spell.getSpellbook()))));
 		}
 		List<Gear> carried = result.getCarried();
 		if (!carried.isEmpty())
@@ -973,11 +963,7 @@ public class FightSection extends JPanel
 	{
 		if (potions.isEmpty())
 			return;
-		into.add(Sidebar.heading(title));
-		JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
-		strip.setName(title);
-		strip.setBackground(Theme.color("rowFill"));
-		Controls.ownColours(strip);
+		JPanel strip = iconRow(into, title);
 		potions.forEach((id, name) ->
 		{
 			JLabel icon = new JLabel();
@@ -994,7 +980,17 @@ public class FightSection extends JPanel
 			}
 			strip.add(icon);
 		});
+	}
+
+	private static JPanel iconRow(JPanel into, String title)
+	{
+		into.add(Sidebar.heading(title));
+		JPanel strip = new JPanel(new GridLayout(0, CARRY_COLUMNS, 0, 0));
+		strip.setName(title);
+		strip.setBackground(Theme.color("rowFill"));
+		Controls.ownColours(strip);
 		into.add(Sidebar.clear(strip));
+		return strip;
 	}
 
 	/** A page of the pager: the going-in gear, a phase, or one target of a raid's room. */
@@ -1851,11 +1847,25 @@ public class FightSection extends JPanel
 		return menu;
 	}
 
+	private JLabel spellCell(String key, String description, int sprite, JPopupMenu menu)
+	{
+		JLabel icon = new JLabel("?", SwingConstants.CENTER);
+		icon.setName(key);
+		icon.setPreferredSize(new Dimension(36, 32));
+		icon.setToolTipText(description + " (right-click for exclusions)");
+		icon.getAccessibleContext().setAccessibleName(description);
+		icon.setComponentPopupMenu(menu);
+		if (sprite >= 0)
+			spellIcon(icon, sprite);
+		return icon;
+	}
+
 	private void spellIcon(JLabel icon, int sprite)
 	{
 		Image image = sprites.get(sprite, () -> spellIcon(icon, sprite));
 		if (image != null)
 		{
+			icon.setText(null);
 			icon.setIcon(new ImageIcon(image));
 		}
 	}

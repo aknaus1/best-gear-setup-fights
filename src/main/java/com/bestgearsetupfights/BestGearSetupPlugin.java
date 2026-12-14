@@ -102,8 +102,14 @@ public class BestGearSetupPlugin
 		if (raid)
 			return List.of();
 		Set<Integer> owned = account.getHeld().getIds();
-		return Supplies.plan(setup, results, potions, getKillsPerTrip(), !"false".equals(host.setting("fillFood")),
+		return Supplies.plan(setup, results, potions, getKillsPerTrip(), fillFood(),
 			owned::contains, results.getAntifire(), getExcluded()::contains);
+	}
+
+	/** Whether the bank fills remaining inventory slots with food. */
+	public boolean fillFood()
+	{
+		return !"false".equals(host.setting("fillFood"));
 	}
 
 	public boolean isSunfireRunes()

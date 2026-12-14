@@ -7,6 +7,7 @@ import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
+import com.bestgearsetupfights.supplies.RaidFood;
 import com.bestgearsetupfights.supplies.RaidPrayer;
 import com.bestgearsetupfights.supplies.RuneUse;
 import com.bestgearsetupfights.supplies.Runes;
@@ -415,15 +416,16 @@ final class FightResult extends ResultView
 	}
 
 	/** Summons used anywhere in the plan, including on melee and ranged targets. */
-	static Set<String> summons(FightPlanner.Result plan)
+	static Map<String, Thrall.Type> summons(FightPlanner.Result plan)
 	{
-		Set<String> names = new LinkedHashSet<>();
+		Map<String, Thrall.Type> names = new LinkedHashMap<>();
 		for (FightPlanner.Row row : rows(plan))
 		{
 			EngineAccess engine = row.getSearched().getEngine();
 			if (engine.support(row.getOutfit()).contains(SupportSpell.THRALL))
 			{
-				names.add(engine.thrall().displayName(Thrall.eligibleType(engine.getMonster())));
+				Thrall.Type type = Thrall.eligibleType(engine.getMonster());
+				names.put(engine.thrall().displayName(type), type);
 			}
 		}
 		return names;
@@ -484,13 +486,14 @@ final class FightResult extends ResultView
 	 * rest) and its item ids, its own first. The carried gear sits where {@link Packing} puts it, with the rune pouch
 	 * and runes its spells cast with below it. The free cells then fill from the top with the boosts, restores, cures and food
 	 * Best Gear Setup brings for its targets, the most any one of them needs, with the food cut to the room left;
-	 * the gear alone before the panel is built. A host with preparation rows takes three runes out of that slot
+	 * the gear alone before the panel is built. Raids pack one of each outside boost for later rooms, then
+	 * the restores needed before resupply. A host with preparation rows takes three runes out of that slot
 	 * count, leaving the pouch itself and any book or further runes in the inventory.
 	 */
 	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
-		List<List<Integer>> preparation, List<Supplies.Supply> restores)
+		List<List<Integer>> preparation, List<Supplies.Supply> restores, List<Potion> laterBoosts)
 	{
-		return inventory(plugin, account, plan, preparation, restores, null);
+		return inventory(plugin, account, plan, preparation, restores, laterBoosts, null);
 	}
 
 	/** The packed bottles, including brews but excluding ordinary food and supplies that did not fit. */
@@ -498,7 +501,7 @@ final class FightResult extends ResultView
 	{
 		Map<Integer, String> names = new HashMap<>();
 		Map<Integer, String> packed = new LinkedHashMap<>();
-		for (List<Integer> cell : inventory(plugin, account, plan, bankSections ? new ArrayList<>() : null, List.of(), names))
+		for (List<Integer> cell : inventory(plugin, account, plan, bankSections ? new ArrayList<>() : null, List.of(), List.of(), names))
 		{
 			if (!cell.isEmpty() && names.containsKey(cell.get(1)))
 				packed.put(cell.get(1), names.get(cell.get(1)));
@@ -507,7 +510,7 @@ final class FightResult extends ResultView
 	}
 
 	private static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, FightPlanner.Result plan,
-		List<List<Integer>> preparation, List<Supplies.Supply> restores, Map<Integer, String> bottles)
+		List<List<Integer>> preparation, List<Supplies.Supply> restores, List<Potion> laterBoosts, Map<Integer, String> bottles)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
 		Map<Integer, List<Integer>> ids = new LinkedHashMap<>();
@@ -535,6 +538,13 @@ final class FightResult extends ResultView
 					: supply.getIds().contains(ItemID._4DOSEPRAYERRESTORE) ? RESTORE
 					: potions.stream().anyMatch(potion -> BoostAccess.itemIds(potion).contains(first)) ? BOOST : ANTI);
 			}
+		}
+		for (Potion potion : laterBoosts)
+		{
+			int id = potion.getId();
+			ids.put(id, new ArrayList<>(BoostAccess.itemIds(potion)));
+			counts.put(id, 1);
+			kinds.put(id, BOOST);
 		}
 		for (Supplies.Supply restore : restores)
 		{
@@ -593,6 +603,11 @@ final class FightResult extends ResultView
 					at = fill(cells, at, count, bankCell(kinds.get(supply.getKey()), supply.getValue()));
 				}
 			}
+		}
+		if (plugin != null && plan.getFight().isRaid() && plugin.fillFood() && free > 0)
+		{
+			for (Supplies.Supply food : RaidFood.forSlots(free, account, rows(plan), restores))
+				at = fill(cells, at, food.getCount(), bankCell(FOOD, food.getIds()));
 		}
 		while (!cells.isEmpty() && cells.get(cells.size() - 1).isEmpty())
 		{

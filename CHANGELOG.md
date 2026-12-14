@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Show spell and thrall icons on Going in, with names on hover and exclusions on right-click.
+- Pack Bring in boosts alongside raid prayer restores in the bank layout.
+- Fill remaining raid inventory slots when Fill inventory with food is on.
 - Split Going in potions into Pre pot and Bring in rows.
 - Follow Active encounter within the current boss fight or raid without replacing the plan.
 - Calculate combat time separately for landed and missed special attacks, including defence drains, target damage caps and independent thrall damage.
