@@ -345,7 +345,8 @@ public final class FightPlanner
 						Style.Type pick = honoured.remove(i);
 						if (!trial)
 						{
-							notes.add(group.getTargets().get(i).getLabel() + ": no " + pickName(i, pick) + (plan == null
+							notes.add(group.getTargets().get(i).getLabel() + ": no " + pickName(i, pick)
+								+ (request.weapons.containsKey(offset + i) ? " setup is available under these settings" : plan == null
 								? " setup allowed damages it" : " setup fits " + slots + " switch slots and " + maxSwitches[i]
 								+ " Max switches") + ", so it is planned on Auto.");
 						}

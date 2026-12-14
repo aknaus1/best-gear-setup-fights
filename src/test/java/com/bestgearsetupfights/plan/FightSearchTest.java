@@ -214,7 +214,7 @@ public class FightSearchTest
 
 		FightPlanner.Result unavailable = plan(job(queen, FEW).choices(scimitar).build());
 		assertNull(unavailable.getRows().get(0).getPicked());
-		assertTrue(unavailable.getNotes().stream().anyMatch(note -> note.contains("picked weapon")));
+		assertTrue(unavailable.getNotes().stream().anyMatch(note -> note.contains("picked weapon") && !note.contains("switch slots")));
 	}
 
 	@Test
