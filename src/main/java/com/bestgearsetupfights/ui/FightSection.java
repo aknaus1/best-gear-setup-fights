@@ -47,6 +47,9 @@ public class FightSection extends JPanel
 			return false;
 		}
 
+		/** Refresh the hosted inventory highlights when the displayed phase changes. */
+		default void publishLayout() {}
+
 		/** Plan the section's fight with its choices and the saved settings. */
 		void plan();
 
@@ -1828,6 +1831,22 @@ public class FightSection extends JPanel
 		return targets.contains("") || targets.stream().anyMatch(name -> Fights.of(name) == fight);
 	}
 
+	/** The displayed outfit, including items also worn going in and loaded ammunition. */
+	public List<Integer> phaseGear()
+	{
+		if (result == null || pages.isEmpty()) { return List.of(); }
+		Page page = pages.get(at());
+		FightPlanner.Row row = row(page, displayedChoices());
+		Outfit outfit = page.group == GOING_IN ? result.getWorn()
+			: row == null || !Double.isFinite(row.getSeconds()) ? null : row.getOutfit();
+		List<Integer> ids = new ArrayList<>();
+		if (outfit != null)
+		{
+			FightPlan.items(outfit).forEach(item -> ids.add(item.getId()));
+		}
+		return ids;
+	}
+
 	/** Turn the pager to a room's target, or with -1 to the going-in gear. */
 	void show(int group, int target)
 	{
@@ -1836,12 +1855,15 @@ public class FightSection extends JPanel
 		if (content == null || layoutOnly && group != LAYOUT)
 		{
 			render();
-			return;
 		}
-		turn();
-		revalidate();
-		repaint();
-		actions.redrawn();
+		else
+		{
+			turn();
+			revalidate();
+			repaint();
+			actions.redrawn();
+		}
+		actions.publishLayout();
 	}
 
 	private JPopupMenu spellMenu(String text, Runnable action, String book)

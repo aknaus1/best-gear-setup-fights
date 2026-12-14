@@ -334,7 +334,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		{
 			return;
 		}
-		layout();
+		publishLayout();
 		// Picked again with nothing changed since its plan (a change plans it again anyway): that plan stays.
 		if (!planned || section.getResult() == null)
 		{
@@ -348,7 +348,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	 * inventory with every switch and special attack weapon where it is clicked and the runes, boosts and food its
 	 * targets need.
 	 */
-	private void layout()
+	@Override
+	public void publishLayout()
 	{
 		FightPlanner.Result result = section == null ? null : section.getResult();
 		if (bridge == null)
@@ -368,7 +369,8 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		List<List<Integer>> preparation = new ArrayList<>();
 		List<List<Integer>> inventory = gear ? section.inventory(bankSections() ? preparation : null) : List.of();
-		bridge.layout(worn, inventory, gear ? result.specItems() : List.of(), preparation);
+		bridge.layout(worn, inventory, gear ? result.specItems() : List.of(), preparation,
+			gear ? section.phaseGear() : List.of());
 	}
 
 	/**
@@ -659,7 +661,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 					onView(generation, () ->
 					{
 						view.showResult(result, job, resolved);
-						layout();
+						publishLayout();
 					});
 				}
 
@@ -968,7 +970,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 				else if (HOST_SUPPLY_KEYS.contains(key))
 				{
 					section.render();
-					layout();
+					publishLayout();
 				}
 			}
 		});

@@ -776,7 +776,7 @@ public final class FightPlan
 	}
 
 	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
-	static List<Gear> items(Outfit outfit)
+	public static List<Gear> items(Outfit outfit)
 	{
 		List<Gear> items = changed(new Outfit(), outfit);
 		if (outfit.getLoadedAmmo() != null)
