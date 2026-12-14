@@ -1,6 +1,9 @@
 package com.bestgearsetupfights.ui;
 
 import static org.junit.Assert.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
@@ -13,9 +16,13 @@ import com.bestgearsetupfights.supplies.RaidPrayer;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.image.BufferedImage;
 import java.util.*;
+import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.text.JTextComponent;
+import net.runelite.api.gameval.SpriteID;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import net.runelite.http.api.RuneLiteAPI;
@@ -123,18 +130,28 @@ public class PanelLayoutTest
 		FightPlanner.Result plan = new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(),
 			queen.getSlots(), queen.getSlotLimit(), List.of(queen.getRows().get(0), cast), List.of(), 0, List.of(), List.of());
 		assertTrue(FightResult.spells(queen).isEmpty());
+		JLabel[] icon = new JLabel[1];
+		BufferedImage barrage = new BufferedImage(24, 24, BufferedImage.TYPE_INT_ARGB);
 		SwingUtilities.invokeAndWait(() ->
 		{
 			Map<String, String> saved = new HashMap<>();
 			saved.put("excludedSpellbooks", "arceuus");
 			saved.put("blockedSpells", "fire wave");
 			saved.put("forcedSpells", "ice barrage");
-			FightSection view = Panels.section(saved, data);
+			SpriteManager sprites = mock(SpriteManager.class);
+			doAnswer(call ->
+			{
+				call.<Consumer<BufferedImage>>getArgument(2).accept(barrage);
+				return null;
+			}).when(sprites).getSpriteAsync(eq(SpriteID.Magicon2.ICE_BARRAGE), eq(0),
+				org.mockito.ArgumentMatchers.<Consumer<BufferedImage>>any());
+			FightSection view = new FightSection(Panels.config(saved), Panels.items(data), sprites, Panels.saving(saved));
 			view.setFight(queen.getFight(), -1);
 			view.showResult(plan, Panels.job(Account.builder().build()));
 			assertEquals(1, count(view, "plannedSpell"));
-			JTextArea label = (JTextArea) named(view, "plannedSpell");
-			assertEquals("Ice Barrage", label.getText());
+			JLabel label = (JLabel) named(view, "plannedSpell");
+			icon[0] = label;
+			assertTrue(label.getToolTipText().startsWith("Ice Barrage: "));
 			assertTrue(label.getToolTipText().contains(later.getLabel()));
 			JPopupMenu menu = label.getComponentPopupMenu();
 			assertEquals("Exclude Ice Barrage", ((JMenuItem) menu.getComponent(0)).getText());
@@ -156,6 +173,11 @@ public class PanelLayoutTest
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertSame(barrage, ((ImageIcon) icon[0].getIcon()).getImage());
+			assertNull(icon[0].getText());
 		});
 		Fights.Fight raid = Fights.get("tombs of amascut");
 		List<FightPlanner.Result> rooms = new ArrayList<>();
@@ -212,8 +234,8 @@ public class PanelLayoutTest
 			FightSection section = Panels.section(saved, data);
 			section.setFight(plan.getFight(), -1);
 			section.showResult(plan, Panels.job(account));
-			JTextArea label = (JTextArea) named(section, "plannedThrall");
-			assertTrue(label.getText().startsWith("Greater "));
+			JLabel label = (JLabel) named(section, "plannedThrall");
+			assertTrue(label.getToolTipText().startsWith("Greater "));
 			assertNotNull(named(section, "thrallDps"));
 			assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
 			((JMenuItem) label.getComponentPopupMenu().getComponent(0)).doClick(0);
@@ -221,7 +243,7 @@ public class PanelLayoutTest
 			com.bestgearsetupfights.BestGearSetupPlugin plugin =
 				new com.bestgearsetupfights.BestGearSetupPlugin(data, Panels.saving(saved));
 			plugin.setAccount(account);
-			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of());
+			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of(), List.of());
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			List<List<Integer>> preparation = new ArrayList<>();
@@ -237,7 +259,7 @@ public class PanelLayoutTest
 	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
-			9144, 100L, 3024, 4L))).build();
+			9144, 100L, 3024, 4L, 12695, 2L, 2444, 2L))).build();
 		FightSearch search = Panels.search();
 		try
 		{
@@ -269,10 +291,21 @@ public class PanelLayoutTest
 					assertTrue(label.contains(Supplies.summary(actual)));
 					assertFalse(label.contains("Free "));
 					assertTrue(section.inventory(null).stream().allMatch(cell -> cell.isEmpty()
-						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL || cell.get(0) == FightResult.RESTORE));
+						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL
+						|| cell.get(0) == FightResult.BOOST || cell.get(0) == FightResult.RESTORE || cell.get(0) == FightResult.FOOD));
 					List<String> brought = new ArrayList<>();
 					tips((Container) named(section, "Bring in"), brought);
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
+					if (prayer == RaidPrayer.TOB)
+						assertTrue("Expected a later-room boost", brought.size() > 1);
+					for (boolean separate : new boolean[]{true, false})
+					{
+						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
+						assertEquals(key, Packing.CELLS, inventory.size());
+						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
+						assertEquals(key, brought.size() - 1, inventory.stream()
+							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
+					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
