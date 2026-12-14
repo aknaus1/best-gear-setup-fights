@@ -1800,10 +1800,18 @@ public class FightSection extends JPanel
 		{
 			return false;
 		}
+		Set<String> targets = new HashSet<>();
+		for (Object name : monsters)
+		{
+			if (name instanceof String)
+			{
+				targets.add(fight.encounter((String) name));
+			}
+		}
 		Page match = null;
 		for (Page page : pages)
 		{
-			if (page.group >= 0 && monsters.contains(monster(page)))
+			if (page.group >= 0 && targets.contains(monster(page)))
 			{
 				if (page.group == pageGroup && page.target == pageTarget)
 				{
@@ -1820,7 +1828,7 @@ public class FightSection extends JPanel
 			show(match.group, match.target);
 			return true;
 		}
-		return monsters.stream().anyMatch(name -> name instanceof String && Fights.of((String) name) == fight);
+		return targets.contains("") || targets.stream().anyMatch(name -> Fights.of(name) == fight);
 	}
 
 	/** The displayed outfit, including items also worn going in and loaded ammunition. */

@@ -1,5 +1,5 @@
 {
-"_format": "Raids, keyed by the lower-case raid name, in boss-fights.json's format with groups (one per room or boss, each planned around its own base setup, with icon the id of the item drawn beside it on the Layout page) and a raid field: cox, toa, tob or tfa, the raid scaling its targets get. layout says how its rooms may be laid out: order lets them be rearranged, remove left out, fixed names the rooms that keep their place, together lists rooms that move as one, and pick lists rooms of which one is fought. A share below 1 puts a target on its group's shared health bar. count may also be a team formula {base, per, from, step, cap} = min(cap, base + per x n) with n = max(0, party - from), divided by step and rounded down when step is given; hp takes the same formula. Raid targets are shared by the party (split), as their hitpoints scale with it.",
+"_format": "Raids, keyed by the lower-case raid name, in boss-fights.json's format with groups (one per room or boss, each planned around its own base setup, with icon the id of the item drawn beside it on the Layout page) and a raid field: cox, toa, tob or tfa, the raid scaling its targets get. layout says how its rooms may be laid out: order lets them be rearranged, remove left out, fixed names the rooms that keep their place, together lists rooms that move as one, and pick lists rooms of which one is fought. A share below 1 puts a target on its group's shared health bar. count may also be a team formula {base, per, from, step, cap} = min(cap, base + per x n) with n = max(0, party - from), divided by step and rounded down when step is given; hp takes the same formula. encounters maps extra NPC names to the planned target to show, or an empty string to keep the current page. Raid targets are shared by the party (split), as their hitpoints scale with it.",
 "chambers of xeric": {"raid": "cox", "layout": {"order": true, "remove": true, "fixed": ["Great Olm"]}, "note": "Rooms vary per raid: set yours on the Layout page. Counts by party size (Wiki): 2 shamans plus one per 5 players, 3 mystics plus one per 3, 3 Olm hand phases plus one per 8. Tekton is planned in melee: he is immune to ranged and takes a fifth of magic damage. Guardians take damage only from a pickaxe, with a Mining level of 99 assumed. Vasa is planned with two crystals and Vespula through her portal, which melee can't reach; scavengers and puzzles aren't planned.",
 	"groups": [
 	{"label": "Tekton", "icon": 22378, "phases": [
@@ -33,6 +33,15 @@
 		{"label": "Mage hand", "target": "great olm (mage hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
 		{"label": "Head", "target": "great olm (head)", "split": true}]}]},
 "tombs of amascut": {"raid": "toa", "layout": {"order": true, "fixed": ["Wardens"], "together": [["Baboons", "Ba-Ba"]]}, "note": "The paths are planned in the Layout page's order: the first at the path level setting and each later one a level higher, up to 6. Akkha prays against one style at a time, so each third of her health is planned with the other two; her last stand restores a fifth. Both are approximations: her prayer changes don't fall on even thirds, and her shadows are planned as four, one per fifth of her health. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. Elidinis' Warden is planned as one shield break with ranged and one with magic, and one exposed core taking a fifth of its health, as core hits deal five times their damage; the last Warden heals a fifth below 5%.",
+	"encounters": {
+		"baboon brawler (level 68)": "baboon brawler (level 56)",
+		"baboon thrower (level 68)": "baboon thrower (level 56)",
+		"baboon mage (level 68)": "baboon mage (level 56)",
+		"volatile baboon": "",
+		"cursed baboon": "",
+		"baboon thrall": "",
+		"baboon": ""
+	},
 	"groups": [
 	{"label": "Baboons", "phases": [
 		{"label": "Brawlers", "target": "baboon brawler (level 56)", "count": {"base": 5, "per": 3, "from": 1, "cap": 8}, "split": true},

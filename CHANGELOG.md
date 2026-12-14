@@ -6,6 +6,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Highlight only the displayed outfit in Best Gear Setup inventory gear highlights.
+- Keep the Tombs of Amascut plan open for all Ba-Ba path baboons and follow both levels of each combat style.
 
 - Show spell and thrall icons on Going in, with names on hover and exclusions on right-click.
 - Pack Bring in boosts alongside raid prayer restores in the bank layout.

@@ -43,6 +43,32 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void baboonsKeepTheRaidAndFollowBothLevelsOfEachStyle() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			String[] pages = {"Brawlers", "Throwers", "Mages", "Brawlers", "Throwers", "Mages", "Shamans"};
+			for (int i = 0; i < pages.length; i++)
+			{
+				String name = data.matchNpc(11709 + i, null, 0).getName();
+				assertTrue(name, view.follow(List.of(name)));
+				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith(pages[i]));
+			}
+			for (int id : new int[]{11716, 11717, 11718, 11781})
+			{
+				String name = data.matchNpc(id, null, 0).getName();
+				assertTrue(name, view.follow(List.of(name)));
+				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shamans"));
+			}
+			assertFalse(view.follow(List.of("abyssal demon")));
+			view.setFight(Fights.get("zulrah"), -1);
+			assertFalse(view.follow(List.of("baboon thrall")));
+		});
+	}
+
+	@Test
 	public void encounterTurnsThePagerWithinTheSamePlan() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
