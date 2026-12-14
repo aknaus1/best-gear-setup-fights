@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Highlight only the displayed outfit in Best Gear Setup inventory gear highlights.
+
 - Show spell and thrall icons on Going in, with names on hover and exclusions on right-click.
 - Pack Bring in boosts alongside raid prayer restores in the bank layout.
 - Fill remaining raid inventory slots when Fill inventory with food is on.
