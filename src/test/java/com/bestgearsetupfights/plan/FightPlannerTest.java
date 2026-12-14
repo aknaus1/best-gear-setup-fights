@@ -10,7 +10,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 /**
- * A whole plan from the real engine, the way the plugin drives it: search each target of the Kalphite Queen per
+ * A whole plan from the real engine, the way the plugin drives it: search each target of a fight per
  * combat class with a few owned items, then plan the fight.
  */
 public class FightPlannerTest
@@ -28,25 +28,46 @@ public class FightPlannerTest
 	{
 		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
 		queen = Fights.get("kalphite queen");
-		searched = new ArrayList<>();
-		for (Fights.Target target : queen.getGroups().get(0).getTargets())
+		searched = search(queen, LIMITS, OWNED);
+	}
+
+	private static List<FightPlanner.Searched> search(Fights.Fight fight, Limits limits, Set<Integer> owned) throws Exception
+	{
+		List<FightPlanner.Searched> targets = new ArrayList<>();
+		for (Fights.Target target : fight.getGroups().get(0).getTargets())
 		{
 			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
 			monster.setPhase(target.getPhase());
 			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
-			Optimizer optimizer = Optimizers.of(data, ctx, LIMITS, OWNED::contains, Gear::getPrice);
+			Optimizer optimizer = Optimizers.of(data, ctx, limits, owned::contains, Gear::getPrice);
 			Map<Combat, List<Setup>> setups = new EnumMap<>(Combat.class);
 			for (Combat cls : Combat.values())
 			{
 				setups.put(cls, optimizer.optimize(cls, () -> false, done -> { }));
 			}
-			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, LIMITS, optimizer), setups, Collections.emptyMap(), true));
+			targets.add(new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups, Collections.emptyMap(), true));
 		}
+		return targets;
 	}
 
 	private static FightPlanner.Request.RequestBuilder request()
 	{
 		return FightPlanner.Request.builder().fight(queen).targets(searched).limits(LIMITS);
+	}
+
+	@Test
+	public void zulrahCanSpendAFullBarOnZoryasTome() throws Exception
+	{
+		int tome = 34725;
+		Fights.Fight zulrah = Fights.get("zulrah");
+		Limits limits = LIMITS.toBuilder().specEnergy(SpecEnergy.FULL_BAR).build();
+		// Charged tome, rune crossbow and runite bolts. No competing special attacks.
+		List<FightPlanner.Searched> targets = search(zulrah, limits, Set.of(tome, 9185, 9144));
+		FightPlanner.Result result = FightPlanner.plan(FightPlanner.Request.builder().fight(zulrah)
+			.targets(targets).limits(limits).build(), () -> false);
+
+		assertTrue(result.getSpecs().stream().filter(spec -> spec.getHeld().getWeapon().getId() == tome)
+			.mapToInt(FightPlanner.SpecUse::getUses).sum() >= 2);
 	}
 
 	@Test

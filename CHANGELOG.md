@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Consider Zorya's tome and its empowered follow-up attacks when planning fight specials.
+
 - Pick a setup to plan that phase with its weapon and style. Auto clears both choices.
 
 - Follow Akkha and both Wardens by NPC form, including the ejected cores, and plan melee for Last stand.
