@@ -19,6 +19,8 @@ import com.bestgearsetupfights.data.Slot;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.awt.image.BufferedImage;
+import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
@@ -34,6 +36,7 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Before;
 import org.junit.Test;
@@ -41,6 +44,31 @@ import org.junit.Test;
 /** The client side of Best Gear Setup's extension messages, driven as Best Gear Setup sends them. */
 public class BgsBridgeTest
 {
+	@Test
+	public void theBaboonPathAndBaBaShareOneHostedRaidPlan() throws Exception
+	{
+		when(plugin.itemManager.getImage(anyInt())).thenAnswer(i ->
+			new AsyncBufferedImage(plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
+		host();
+		picks = false;
+		receive("bestgearsetupfights", "account", snapshot(1, "Tombs of Amascut"));
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
+		flush();
+		for (int id = 11709; id <= 11718; id++)
+		{
+			assertTrue("path NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+		}
+		// Engage the boss, her summon, and the boss again across all three forms.
+		for (int id : new int[]{11778, 11781, 11779, 11780, 11778})
+		{
+			assertTrue("boss room NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+			SwingUtilities.invokeAndWait(() ->
+				assertEquals("Ba-Ba", ((JComboBox<?>) find(plugin.section, "pageTitle")).getSelectedItem()));
+		}
+		assertEquals(List.of("tombs of amascut"), plans);
+		assertFalse(encounter("abyssal demon"));
+	}
+
 	@Test
 	public void onlyTheSelectedFightHandlesItsOwnEncountersWithoutReplanning() throws Exception
 	{
