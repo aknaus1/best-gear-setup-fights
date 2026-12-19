@@ -6,6 +6,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Sync the monster catalog and status immunities, including Gemstone Crab, Lava beast and Entry Mode Verzik's Nylocas Matomenos. Omit kill estimates for targets without fixed HP.
+- Pack one poison cure for the Archive Guardian even on routes without Moia.
 
 - Consider Zorya's tome and its empowered follow-up attacks when planning fight specials.
 

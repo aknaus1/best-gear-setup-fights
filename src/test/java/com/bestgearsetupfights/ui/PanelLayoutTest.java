@@ -341,9 +341,8 @@ public class PanelLayoutTest
 						assertEquals("Superantipoison", FightResult.cure(plugin, plan).getName());
 					}
 					String cure = prayer == RaidPrayer.TOA ? "Anti-venom+" : "Superantipoison";
-					int cures = prayer == RaidPrayer.TFA && plan.getGroups().stream()
-						.noneMatch(room -> "Moia".equals(room.getGroup().getLabel())) ? 0 : 1;
-					assertEquals(key, cures, Collections.frequency(brought, "Bring in: " + cure));
+					// Every Archive layout includes the Guardian's poisonous mushrooms, even without Moia.
+					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + cure));
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					if (prayer == RaidPrayer.TOB)
 						assertTrue("Expected a later-room boost", brought.size() > 2);
@@ -353,9 +352,9 @@ public class PanelLayoutTest
 						assertEquals(key, Packing.CELLS, inventory.size());
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
-						assertEquals(key, cures, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
+						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
 							&& c.get(1) == id).count());
-						assertEquals(key, brought.size() - 1 - cures, inventory.stream()
+						assertEquals(key, brought.size() - 2, inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
