@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Sync the monster catalog and status immunities, including Gemstone Crab, Lava beast and Entry Mode Verzik's Nylocas Matomenos. Omit kill estimates for targets without fixed HP.
+
 - Consider Zorya's tome and its empowered follow-up attacks when planning fight specials.
 
 - Pick a setup to plan that phase with its weapon and style. Auto clears both choices.
