@@ -74,6 +74,27 @@ public class FightSearchTest
 		queen = Fights.get("kalphite queen");
 	}
 
+	@Test
+	public void suppliedItemsFollowTheFirstMatchInEachCatalog()
+	{
+		Set<Integer> given = FightSearch.givenItems(data);
+		assertFalse(given.isEmpty());
+		for (Gear gear : data.allItems())
+			assertEquals(FightPlan.given(data.findItem(gear.getId())), given.contains(gear.getId()));
+		assertSame(given, FightSearch.givenItems(data));
+		assertThrows(UnsupportedOperationException.class, given::clear);
+
+		Gear first = new Gear();
+		first.setId(123);
+		first.setName("ordinary weapon");
+		Gear second = new Gear();
+		second.setId(123);
+		second.setName("Dawnbringer");
+		Game other = new Game(List.of(), Map.of(), List.of(first, second), List.of(), Map.of(), Map.of());
+		assertSame(first, other.findItem(123));
+		assertTrue(FightSearch.givenItems(other).isEmpty());
+	}
+
 	@After
 	public void stop()
 	{

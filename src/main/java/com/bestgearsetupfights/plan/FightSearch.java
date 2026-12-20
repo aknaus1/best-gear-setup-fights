@@ -98,6 +98,7 @@ public class FightSearch
 	public static final Set<String> UNLOCKED_PRAYERS = new HashSet<>(Arrays.asList("chivalry", "piety", "rigour", "augury",
 		"deadeye", "mystic vigour", "zeal"));
 
+	private static final Map<Game, Set<Integer>> GIVEN = new WeakHashMap<>();
 	private final Gson gson;
 	private final Engine engine;
 	private final ExecutorService executor;
@@ -516,7 +517,8 @@ public class FightSearch
 			prayers(data, account, unlockedPrayers), account.isThrall() && limits.getSpellbooks().contains("arceuus")).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
 		// What the fight hands out is had in every mode. The kept engine starts afresh: a search's optimizer holds every
 		// special attack it scored, too much to keep for a raid's targets.
-		IntPredicate had = id -> owned.contains(id) || FightPlan.given(data.findItem(id));
+		Set<Integer> given = givenItems(data);
+		IntPredicate had = id -> owned.contains(id) || given.contains(id);
 		EngineAccess engine = EngineAccess.of(data, ctx, limits, had, id -> quantities.getOrDefault(id, 0L), account.getPrices());
 		TargetSearch tabs = new TargetSearch(limits, engine::optimizer);
 		List<Style.Type> types = new ArrayList<>();
@@ -547,6 +549,20 @@ public class FightSearch
 			}
 		}
 		return new Searched(engine, setups, typed, raidPotions);
+	}
+
+	/** Items supplied by the fight. Resolve once per published catalog, without keeping old catalogs alive. */
+	static synchronized Set<Integer> givenItems(Game data)
+	{
+		return GIVEN.computeIfAbsent(data, game ->
+		{
+			Set<Integer> ids = new HashSet<>();
+			// An id can repeat across slots or states. Only the first match counts.
+			for (Gear item : game.allItems())
+				if (FightPlan.given(item) && FightPlan.given(game.findItem(item.getId())))
+					ids.add(item.getId());
+			return Set.copyOf(ids);
+		});
 	}
 
 	/** The stat boosts a plan of this account may assume, as its searches do. */

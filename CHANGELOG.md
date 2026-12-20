@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Look up gear supplied by the fight once per catalog instead of scanning equipment slots during each ownership check.
 - Prepare raid targets once per uncached evaluation and keep each route's spellbook alternatives together.
 - Share the setup display controls, style searches, prayer ranking and potion selection with Best Gear Setup.
 - Reuse the plan's packing decisions in Going in and the bank layout.
