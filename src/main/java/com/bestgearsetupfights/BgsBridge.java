@@ -5,7 +5,6 @@ import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -69,9 +68,9 @@ public class BgsBridge
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 	private volatile boolean offered;
 	/** Best Gear Setup's latest account snapshot, from any thread; null once handed back. */
-	private final AtomicReference<Shared> account = new AtomicReference<>();
-	/** Swing thread: the snapshot the plan last followed while hosted, else null. */
-	private Shared followed;
+	private volatile Shared account;
+	/** Set on the Swing thread: the snapshot plans follow while hosted, the latest once the Swing thread has seen it. */
+	private volatile Shared followed;
 
 	/** Best Gear Setup's owned items and search settings. */
 	@Value
@@ -96,7 +95,7 @@ public class BgsBridge
 
 	public Shared getAccount()
 	{
-		return hosted ? account.get() : null;
+		return hosted ? followed : null;
 	}
 
 	/** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
@@ -191,7 +190,7 @@ public class BgsBridge
 		offered = false;
 		hosted = false;
 		selected = false;
-		account.set(null);
+		account = null;
 		followed = null;
 	}
 
@@ -231,8 +230,8 @@ public class BgsBridge
 				{
 					bankSections = Boolean.TRUE.equals(data.get("bankSections"));
 					hosted = true;
-					// Followed by onHosted; a snapshot that came before this and is followed after it changes nothing.
-					followed = account.get();
+					// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
+					followed = account;
 					onHosted.run();
 				}
 			});
@@ -245,7 +244,7 @@ public class BgsBridge
 				offered = false;
 				hosted = false;
 				selected = false;
-				account.set(null);
+				account = null;
 				followed = null;
 				if (was)
 				{
@@ -278,8 +277,9 @@ public class BgsBridge
 			if (shared != null)
 			{
 				// Kept either way: the next plan shows the food and stacks held now.
-				account.set(shared);
-				swing(this::follow);
+				account = shared;
+				// Later even on the Swing thread, so what it sends back reaches the host after its own message.
+				SwingUtilities.invokeLater(this::follow);
 			}
 		}
 	}
@@ -290,7 +290,7 @@ public class BgsBridge
 	 */
 	private void follow()
 	{
-		Shared now = account.get();
+		Shared now = account;
 		if (!hosted || now == null)
 		{
 			return;

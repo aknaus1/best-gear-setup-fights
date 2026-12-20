@@ -558,6 +558,7 @@ public class BgsBridgeTest
 		assertFalse("this plugin's own settings have none", plugin.account(null).isTradeableOnly());
 		host();
 		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
+		flush();
 		Account account = plugin.account(null);
 		assertTrue(account.isShared());
 		assertTrue(account.isTradeableOnly());
@@ -566,15 +567,18 @@ public class BgsBridgeTest
 			with(snapshot(1), "tradeableOnly", "true"), with(snapshot(1), "tradeableOnly", 1)})
 		{
 			receive("bestgearsetupfights", "account", payload);
+			flush();
 			assertTrue("a wrong type doesn't drop the snapshot", plugin.account(null).isShared());
 			assertFalse(Arrays.toString(payload), plugin.account(null).isTradeableOnly());
 		}
 		Object[] budget = snapshot(1);
 		budget[5] = "BUDGET";
 		receive("bestgearsetupfights", "account", with(budget, "tradeableOnly", true));
+		flush();
 		assertFalse("only Best in slot", plugin.account(null).tradeableOnlyApplies());
 		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true, "shops",
 			Map.of("version", 1, "coins", Map.of(4151, 30), "other", Map.of())));
+		flush();
 		assertNotNull(plugin.account(null).getShops());
 		assertFalse("No GE's shop stock replaces it", plugin.account(null).tradeableOnlyApplies());
 		receive("bestgearsetupfights", "unhosted", "version", 1);
