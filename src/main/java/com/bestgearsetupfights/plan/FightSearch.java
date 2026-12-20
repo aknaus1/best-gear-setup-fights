@@ -376,7 +376,10 @@ public class FightSearch
 		return limits(Job.builder().account(account).build());
 	}
 
-	/** The job's settings as the engine reads them; the Wilderness limit only for a Wilderness fight. */
+	/**
+	 * The job's settings as the engine reads them; the Wilderness limit only for a Wilderness fight. Tradeable only
+	 * ({@code Account.tradeableOnly}) joins them once the engine copy has it, and with them the search key.
+	 */
 	public static Limits limits(Job job)
 	{
 		Account account = job.account;

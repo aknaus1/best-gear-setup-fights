@@ -6,6 +6,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.ui.*;
+import com.google.common.collect.Iterables;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.awt.Image;
@@ -242,7 +243,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		unnamed = null;
 		int life = lifecycle.get();
-		int before = com.google.common.collect.Iterables.size(game.allItems());
+		int before = Iterables.size(game.allItems());
 		try
 		{
 			game.addVariantItems(gson, id -> client.getItemDefinition(id).getName(), id -> client.getItemDefinition(id).isTradeable());
@@ -253,7 +254,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			unnamed = game;
 			return;
 		}
-		log.debug("The game cache named {} reskinned items", com.google.common.collect.Iterables.size(game.allItems()) - before);
+		log.debug("The game cache named {} reskinned items", Iterables.size(game.allItems()) - before);
 		SwingUtilities.invokeLater(() ->
 		{
 			FightSearch searching = search;
@@ -301,12 +302,19 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	}
 
 	/**
-	 * Any thread: Best Gear Setup searched a target, or its items or settings changed; else it sent the same snapshot,
-	 * maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
+	 * Swing thread, while hosted: Best Gear Setup searched a target, or its items or settings changed; else it sent the
+	 * same snapshot, maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
 	 */
 	void onAccount(boolean changed)
 	{
-		SwingUtilities.invokeLater(changed ? this::target : this::entry);
+		if (changed)
+		{
+			target();
+		}
+		else
+		{
+			entry();
+		}
 	}
 
 	/** Swing thread, while hosted: the shown fight's entry, offered again. */
@@ -744,8 +752,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
 			boolean missing = !shared.isShopSettingKnown() && !shared.getMode().isHeldOnly() && Boolean.parseBoolean(host("noGe"));
 			account.ammoCount(count).shopsUnavailable(missing).shops(missing ? ShopStock.of(Map.of(), Map.of()) : shared.getShops());
-			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
+			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly())
+				.locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded())
+				.owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
 			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
 			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");

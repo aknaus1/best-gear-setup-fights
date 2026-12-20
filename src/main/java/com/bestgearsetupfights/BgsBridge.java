@@ -5,6 +5,7 @@ import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -17,7 +18,9 @@ import net.runelite.client.events.PluginMessage;
  * This plugin's side of Best Gear Setup's extension messages (version 1; only JDK types cross the plugins'
  * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which keeps the card among its
  * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
- * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
+ * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks, exclusions and
+ * Tradeable only. The snapshot may come on any thread and at any time after it is asked for; it is followed on the
+ * Swing thread, against the one last followed there.
  * The offer names the raids, which Best Gear Setup's search then lists as items of their own: one searched is the
  * snapshot's target and shows the plan at once; each has the picture of the monster the offer names for it, and
  * "icon" asks for a monster's picture for this plugin's own page picker. For a monster that is a boss fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
@@ -44,8 +47,9 @@ public class BgsBridge
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
 	/**
-	 * Any thread: an account snapshot arrived, true when a search sees it differently from the last one. The same one
-	 * again can follow Best Gear Setup rebuilding its Version picker, which drops the entry.
+	 * Swing thread, while hosted: an account snapshot arrived, true when a search sees it differently from the one last
+	 * followed (by this or by being hosted). The same one again can follow Best Gear Setup rebuilding its Version picker,
+	 * which drops the entry.
 	 */
 	private final Consumer<Boolean> onAccount;
 	/** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
@@ -64,8 +68,13 @@ public class BgsBridge
 	private volatile boolean selected;
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 	private volatile boolean offered;
-	/** Best Gear Setup's latest account snapshot while hosted, else null. */
+	/** Best Gear Setup's latest account snapshot for the current offer, kept from any thread; else null. */
 	private volatile Shared account;
+	/** Swing thread: the snapshot last followed while hosted, which decides whether a new one plans again. */
+	private Shared followed;
+	/** Account messages counted as they arrive, and the count of the one kept or of the last at a hand-back. */
+	private final AtomicLong arrivals = new AtomicLong();
+	private long kept;
 
 	/** Best Gear Setup's owned items and search settings. */
 	@Value
@@ -84,6 +93,8 @@ public class BgsBridge
 		boolean onTask;
 		ShopStock shops;
 		boolean shopSettingKnown;
+		/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
+		boolean tradeableOnly;
 	}
 
 	public Shared getAccount()
@@ -183,7 +194,29 @@ public class BgsBridge
 		offered = false;
 		hosted = false;
 		selected = false;
+		drop();
+	}
+
+	/** Forgets the snapshot, and any of the offer handed back that is still being read. */
+	private synchronized void drop()
+	{
 		account = null;
+		kept = arrivals.get();
+	}
+
+	/**
+	 * Keeps a snapshot at once, as the host's "selected" can follow in the same Swing event, unless a later one is kept
+	 * or its offer was handed back. It is followed after that event, so what this sends back reaches the host after
+	 * its own messages.
+	 */
+	synchronized void keep(long arrival, Shared shared)
+	{
+		if (shared != null && offered && arrival > kept)
+		{
+			kept = arrival;
+			account = shared;
+			SwingUtilities.invokeLater(this::follow);
+		}
 	}
 
 	/** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
@@ -222,6 +255,8 @@ public class BgsBridge
 				{
 					bankSections = Boolean.TRUE.equals(data.get("bankSections"));
 					hosted = true;
+					// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
+					followed = account;
 					onHosted.run();
 				}
 			});
@@ -234,7 +269,7 @@ public class BgsBridge
 				offered = false;
 				hosted = false;
 				selected = false;
-				account = null;
+				drop();
 				if (was)
 				{
 					onUnhosted.run();
@@ -262,16 +297,25 @@ public class BgsBridge
 		}
 		else if ("account".equals(name))
 		{
-			// Compared as a search sees them, so a stack that changes nothing it reads (food, coins) plans nothing again.
-			Shared shared = parse(data);
-			Shared last = account;
-			if (shared != null)
-			{
-				// Kept either way: the next plan shows the food and stacks held now.
-				account = shared;
-				onAccount.accept(!seen(shared).equals(last == null ? null : seen(last)));
-			}
+			// Counted before it is read, so one read more slowly can't replace a later one.
+			keep(arrivals.incrementAndGet(), parse(data));
 		}
+	}
+
+	/**
+	 * Swing thread: follow the latest snapshot while hosted. Compared as a search sees them, so a stack that changes
+	 * nothing it reads (food, coins) plans nothing again, nor does a snapshot already followed, however late it is.
+	 */
+	private void follow()
+	{
+		Shared now = account;
+		if (!hosted || now == null)
+		{
+			return;
+		}
+		Shared last = followed;
+		followed = now;
+		onAccount.accept(last == null || !seen(now).equals(seen(last)));
 	}
 
 	private Shared seen(Shared shared)
@@ -340,7 +384,7 @@ public class BgsBridge
 		{
 			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
 				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "",
-				Boolean.TRUE.equals(data.get("onTask")), shops, stock != null);
+				Boolean.TRUE.equals(data.get("onTask")), shops, stock != null, Boolean.TRUE.equals(data.get("tradeableOnly")));
 		}
 		catch (IllegalArgumentException e)
 		{
