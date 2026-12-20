@@ -6,6 +6,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.ui.*;
+import com.google.common.collect.Iterables;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
 import java.awt.Image;
@@ -242,7 +243,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 		}
 		unnamed = null;
 		int life = lifecycle.get();
-		int before = com.google.common.collect.Iterables.size(game.allItems());
+		int before = Iterables.size(game.allItems());
 		try
 		{
 			game.addVariantItems(gson, id -> client.getItemDefinition(id).getName(), id -> client.getItemDefinition(id).isTradeable());
@@ -253,7 +254,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			unnamed = game;
 			return;
 		}
-		log.debug("The game cache named {} reskinned items", com.google.common.collect.Iterables.size(game.allItems()) - before);
+		log.debug("The game cache named {} reskinned items", Iterables.size(game.allItems()) - before);
 		SwingUtilities.invokeLater(() ->
 		{
 			FightSearch searching = search;

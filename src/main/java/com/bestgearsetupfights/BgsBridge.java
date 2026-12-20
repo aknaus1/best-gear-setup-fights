@@ -5,6 +5,7 @@ import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -67,10 +68,13 @@ public class BgsBridge
 	private volatile boolean selected;
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 	private volatile boolean offered;
-	/** Best Gear Setup's latest account snapshot, from any thread; null once handed back. */
+	/** Best Gear Setup's latest account snapshot for the current offer, kept from any thread; else null. */
 	private volatile Shared account;
-	/** Set on the Swing thread: the snapshot plans follow while hosted, the latest once the Swing thread has seen it. */
-	private volatile Shared followed;
+	/** Swing thread: the snapshot last followed while hosted, which decides whether a new one plans again. */
+	private Shared followed;
+	/** Account messages counted as they arrive, and the count of the one kept or of the last at a hand-back. */
+	private final AtomicLong arrivals = new AtomicLong();
+	private long kept;
 
 	/** Best Gear Setup's owned items and search settings. */
 	@Value
@@ -95,7 +99,7 @@ public class BgsBridge
 
 	public Shared getAccount()
 	{
-		return hosted ? followed : null;
+		return hosted ? account : null;
 	}
 
 	/** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
@@ -190,8 +194,29 @@ public class BgsBridge
 		offered = false;
 		hosted = false;
 		selected = false;
+		drop();
+	}
+
+	/** Forgets the snapshot, and any of the offer handed back that is still being read. */
+	private synchronized void drop()
+	{
 		account = null;
-		followed = null;
+		kept = arrivals.get();
+	}
+
+	/**
+	 * Keeps a snapshot at once, as the host's "selected" can follow in the same Swing event, unless a later one is kept
+	 * or its offer was handed back. It is followed after that event, so what this sends back reaches the host after
+	 * its own messages.
+	 */
+	synchronized void keep(long arrival, Shared shared)
+	{
+		if (shared != null && offered && arrival > kept)
+		{
+			kept = arrival;
+			account = shared;
+			SwingUtilities.invokeLater(this::follow);
+		}
 	}
 
 	/** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
@@ -244,8 +269,7 @@ public class BgsBridge
 				offered = false;
 				hosted = false;
 				selected = false;
-				account = null;
-				followed = null;
+				drop();
 				if (was)
 				{
 					onUnhosted.run();
@@ -273,14 +297,8 @@ public class BgsBridge
 		}
 		else if ("account".equals(name))
 		{
-			Shared shared = parse(data);
-			if (shared != null)
-			{
-				// Kept either way: the next plan shows the food and stacks held now.
-				account = shared;
-				// Later even on the Swing thread, so what it sends back reaches the host after its own message.
-				SwingUtilities.invokeLater(this::follow);
-			}
+			// Counted before it is read, so one read more slowly can't replace a later one.
+			keep(arrivals.incrementAndGet(), parse(data));
 		}
 	}
 

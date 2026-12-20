@@ -246,7 +246,7 @@ public class FightSearch
 				List<Object> key = target == null ? null : Arrays.asList(job.data, target.getMonster(), target.getPhase(),
 					classes(job.fight, target), Scaling.raid(scaled) == Scaling.Raid.NONE ? 0 : own, account.getLevels(),
 					limits, account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(), account.getLockedPrayers(), onTask,
-					job.unlockedPrayers, potions.get(i), withThrall, account.tradeableOnlyApplies());
+					job.unlockedPrayers, potions.get(i), withThrall);
 				keys.add(key);
 				monsters.add(scaled);
 				Searched cached;
@@ -378,7 +378,7 @@ public class FightSearch
 
 	/**
 	 * The job's settings as the engine reads them; the Wilderness limit only for a Wilderness fight. Tradeable only
-	 * ({@link Account#tradeableOnlyApplies}) joins them once the engine copy has it; until then the search key holds it.
+	 * ({@code Account.tradeableOnly}) joins them once the engine copy has it, and with them the search key.
 	 */
 	public static Limits limits(Job job)
 	{

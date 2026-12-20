@@ -524,6 +524,7 @@ public class BgsBridgeTest
 	{
 		Object[] snapshot = {"version", 1, "owned", new HashMap<>(Map.of(4151, 1L, 12954, Long.MAX_VALUE)),
 			"mode", "UNLIMITED", "budget", 50_000_000L, "locks", "WEAPON:4151", "excluded", List.of(11802)};
+		plugin.bridge.offer();
 		receive("bestgearsetupfights", "account", snapshot);
 		assertFalse("not hosted yet", plugin.account(null).isShared());
 
@@ -558,29 +559,17 @@ public class BgsBridgeTest
 		assertFalse("this plugin's own settings have none", plugin.account(null).isTradeableOnly());
 		host();
 		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
-		flush();
 		Account account = plugin.account(null);
 		assertTrue(account.isShared());
 		assertTrue(account.isTradeableOnly());
-		assertTrue("Best in slot without No GE", account.tradeableOnlyApplies());
 		for (Object[] payload : new Object[][]{snapshot(1), with(snapshot(1), "tradeableOnly", false),
 			with(snapshot(1), "tradeableOnly", "true"), with(snapshot(1), "tradeableOnly", 1)})
 		{
 			receive("bestgearsetupfights", "account", payload);
-			flush();
 			assertTrue("a wrong type doesn't drop the snapshot", plugin.account(null).isShared());
 			assertFalse(Arrays.toString(payload), plugin.account(null).isTradeableOnly());
 		}
-		Object[] budget = snapshot(1);
-		budget[5] = "BUDGET";
-		receive("bestgearsetupfights", "account", with(budget, "tradeableOnly", true));
-		flush();
-		assertFalse("only Best in slot", plugin.account(null).tradeableOnlyApplies());
-		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true, "shops",
-			Map.of("version", 1, "coins", Map.of(4151, 30), "other", Map.of())));
-		flush();
-		assertNotNull(plugin.account(null).getShops());
-		assertFalse("No GE's shop stock replaces it", plugin.account(null).tradeableOnlyApplies());
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		assertFalse("its own again", plugin.account(null).isTradeableOnly());
 	}
@@ -609,7 +598,6 @@ public class BgsBridgeTest
 	public void tradeableOnlyReachesTheEngineOnceItHasTheSetting() throws Exception
 	{
 		Account account = Account.builder().mode(SearchMode.UNLIMITED).tradeableOnly(true).build();
-		assertTrue(account.tradeableOnlyApplies());
 		java.lang.reflect.Method getter;
 		try
 		{
@@ -617,10 +605,20 @@ public class BgsBridgeTest
 		}
 		catch (NoSuchMethodException e)
 		{
-			// The engine copy predates Tradeable only: the search key holds it until a sync brings it.
+			// The engine copy predates Tradeable only; a sync brings it.
 			return;
 		}
 		assertEquals("set it in FightSearch.limits", true, getter.invoke(FightSearch.limits(account)));
+	}
+
+	private static Map<String, Object> message(Object... keysAndValues)
+	{
+		Map<String, Object> data = new HashMap<>();
+		for (int i = 0; i < keysAndValues.length; i += 2)
+		{
+			data.put((String) keysAndValues[i], keysAndValues[i + 1]);
+		}
+		return data;
 	}
 
 	/** The reply to the account request can come on another thread, after the request and after "hosted". */
@@ -630,13 +628,8 @@ public class BgsBridgeTest
 		host();
 		flush();
 		assertTrue("nothing to plan before the reply", plans.isEmpty());
-		Map<String, Object> data = new HashMap<>();
-		Object[] reply = snapshot(1);
-		for (int i = 0; i < reply.length; i += 2)
-		{
-			data.put((String) reply[i], reply[i + 1]);
-		}
-		Thread client = new Thread(() -> plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", data)));
+		Thread client = new Thread(() -> plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account",
+			message(snapshot(1)))));
 		client.start();
 		client.join();
 		flush();
@@ -644,27 +637,95 @@ public class BgsBridgeTest
 		assertTrue(plugin.account(null).isShared());
 	}
 
-	/** A reply stored before "hosted" is handled, but followed after it, plans nothing more than being hosted does. */
+	/** A reply kept before "hosted" is handled, and followed after it, plans nothing more than being hosted does. */
 	@Test
 	public void aReplyOvertakingHostedPlansOnce() throws Exception
 	{
 		plugin.bridge.offer();
-		Map<String, Object> reply = new HashMap<>();
-		Object[] snapshot = snapshot(1);
-		for (int i = 0; i < snapshot.length; i += 2)
+		java.util.concurrent.CountDownLatch kept = new java.util.concurrent.CountDownLatch(1);
+		// Swing waits until the reply is kept, so "hosted", queued first, is handled after it.
+		SwingUtilities.invokeLater(() ->
 		{
-			reply.put((String) snapshot[i], snapshot[i + 1]);
-		}
+			try
+			{
+				kept.await();
+			}
+			catch (InterruptedException e)
+			{
+				throw new IllegalStateException(e);
+			}
+		});
 		Thread client = new Thread(() ->
 		{
 			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "hosted", Map.of("version", 1)));
-			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", reply));
+			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", message(snapshot(1))));
+			kept.countDown();
 		});
 		client.start();
 		client.join();
 		flush();
 		flush();
 		assertEquals(Collections.singletonList("zulrah"), plans);
+	}
+
+	/** The host sends the new account and then "selected" in one Swing event: the plan and layout are the new fight's. */
+	@Test
+	public void aTargetAndItsSelectionInOneEventPlanOnlyTheNewFight() throws Exception
+	{
+		host();
+		planned();
+		Outfit worn = new Outfit();
+		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
+		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 2, 5,
+			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null)),
+			List.of(), 100, List.of(), List.of());
+		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result,
+			FightSearch.Job.builder().account(Account.builder().build()).build()));
+		receive("bestgearsetupfights", "selected", "version", 1, "selected", false);
+		plans.clear();
+		posted.clear();
+		picks = false;
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", message(snapshot(1, "Theatre of Blood"))));
+			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "selected",
+				Map.of("version", 1, "selected", true)));
+		});
+		flush();
+		assertEquals(Collections.singletonList("theatre of blood"), plans);
+		assertEquals("theatre of blood", plugin.section.getFight().getKey());
+		assertTrue("nothing of Zulrah's laid out", posted.stream().filter(m -> "layout".equals(m.getName()))
+			.noneMatch(m -> ((List<?>) m.getData().get("worn")).contains(12926)));
+	}
+
+	/** Read on several threads, an older snapshot finishing last doesn't replace a newer one. */
+	@Test
+	public void anOlderSnapshotFinishingLastIsNotKept() throws Exception
+	{
+		host();
+		plugin.bridge.keep(2, BgsBridge.parse(message(snapshot(1, "Theatre of Blood"))));
+		plugin.bridge.keep(1, BgsBridge.parse(message(snapshot(1, "Tombs of Amascut"))));
+		flush();
+		assertEquals("Theatre of Blood", plugin.bridge.getAccount().getTarget());
+		assertEquals("theatre of blood", plugin.section.getFight().getKey());
+	}
+
+	/** A reply that comes after its offer was handed back is never used, even once offered and hosted again. */
+	@Test
+	public void aReplyAfterTheHandBackIsIgnored() throws Exception
+	{
+		host();
+		planned();
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		receive("bestgearsetupfights", "account", snapshot(2));
+		host();
+		flush();
+		assertFalse("no snapshot until a fresh reply", plugin.account(null).isShared());
+		assertNull(plugin.section.getFight());
+		assertEquals(1, plans.size());
+		receive("bestgearsetupfights", "account", snapshot(2));
+		flush();
+		assertEquals(2, plans.size());
 	}
 
 	@Test
