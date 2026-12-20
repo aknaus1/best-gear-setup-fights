@@ -17,6 +17,8 @@ public final class OwnershipRules
 	private static final Names.NameList CHARGE_STATES = Names.list("ownership charge states");
 	/** Earned imbues and upgrades, which buying the tradable base doesn't give. */
 	private static final Names.NameList EARNED = Names.list("earned upgrades");
+	/** Exact ids of earned versions whose base is bought, such as raid ornaments. */
+	private static final Names.NameList EARNED_IDS = Names.list("earned item ids");
 	private static final Supplier<Rules> RULES = Suppliers.memoize(Rules::new);
 
 	/** Built once from the bundled catalogue, on first use rather than at class load, so it can use the client's Gson. */
@@ -25,6 +27,7 @@ public final class OwnershipRules
 		private final Map<Integer, Integer> states = new HashMap<>();
 		private final Set<Integer> equipmentFamilies = new HashSet<>();
 		private final Set<Integer> earned = new HashSet<>();
+		private final Map<Integer, List<Integer>> bases = new HashMap<>();
 
 		Rules()
 		{
@@ -67,6 +70,12 @@ public final class OwnershipRules
 				{
 					states.put(id.getAsInt(), base);
 				}
+			}
+			for (JsonElement row : Names.rows("earned upgrade bases"))
+			{
+				List<Integer> ids = new ArrayList<>();
+				row.getAsJsonArray().forEach(id -> ids.add(id.getAsInt()));
+				bases.put(ids.get(0), ids.subList(1, ids.size()));
 			}
 		}
 	}
@@ -125,9 +134,26 @@ public final class OwnershipRules
 		return RULES.get().equipmentFamilies.contains(base) ? id : base;
 	}
 
+	/**
+	 * The earned items, any one of which an earned upgrade is made from by buying the parts its price counts (a dragon
+	 * defender, trimmed or locked, for an Avernic defender's hilt); empty if only owning the upgrade itself will do.
+	 */
+	public static List<Integer> upgradeBases(int id)
+	{
+		return RULES.get().bases.getOrDefault(id, Collections.emptyList());
+	}
+
+	/** Every earned upgrade base, which a search's ownership must track like gear. */
+	public static Set<Integer> upgradeBaseIds()
+	{
+		Set<Integer> ids = new HashSet<>();
+		RULES.get().bases.values().forEach(ids::addAll);
+		return ids;
+	}
+
 	/** Earned imbues cannot be acquired just by buying the tradable base in a budget search. */
 	public static boolean requiresOwnership(int id)
 	{
-		return DiaryRewards.isReward(id) || RULES.get().earned.contains(id);
+		return DiaryRewards.isReward(id) || RULES.get().earned.contains(id) || EARNED_IDS.matches(String.valueOf(id));
 	}
 }

@@ -2,6 +2,7 @@ package com.bestgearsetupfights.ui;
 
 import com.bestgearsetupfights.*;
 import com.bestgearsetupfights.calc.*;
+import com.bestgearsetupfights.calc.Style.Type;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.supplies.*;
 import java.awt.*;
@@ -30,7 +31,7 @@ import static com.bestgearsetupfights.ui.Controls.*;
  * prayers and potions used, and the other setups found for the selected tab. Clicking a slot in the grid opens its
  * what-if swaps under it; clicking one shows the setup with that item instead, recalculated, until Undo.
  */
-class ResultView extends JPanel
+abstract class SetupView extends JPanel
 {
 	/** Whether the statistics box shows more than its DPS line; closed until opened, then kept for the session. */
 	static boolean statsOpen;
@@ -43,8 +44,8 @@ class ResultView extends JPanel
 		Thrall.Type.ZOMBIFIED, SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE);
 
 	/** Item icons for the melee styles and the atlatl (white weapons, eclipse atlatl). */
-	private static final Map<Style.Type, Integer> TAB_ITEM_ICONS = Map.of(Style.Type.STAB, ItemID.WHITE_DAGGER,
-		Style.Type.SLASH, ItemID.WHITE_SCIMITAR, Style.Type.CRUSH, ItemID.WHITE_WARHAMMER, Style.Type.ATLATL, ItemID.ECLIPSE_ATLATL);
+	private static final Map<Type, Integer> TAB_ITEM_ICONS = Map.of(Type.STAB, ItemID.WHITE_DAGGER,
+		Type.SLASH, ItemID.WHITE_SCIMITAR, Type.CRUSH, ItemID.WHITE_WARHAMMER, Type.ATLATL, ItemID.ECLIPSE_ATLATL);
 
 	private static final int TAB_SIZE = 32;
 	/** The most style tabs that fit across the panel. */
@@ -59,19 +60,19 @@ class ResultView extends JPanel
 	/** The overhead icon's hover text floats over the game, so it can be wider than the panel. */
 	private static final int TIP_WRAP_WIDTH = 220;
 
-	private final BestGearSetupPlugin plugin;
+	final BestGearSetupPlugin plugin;
 	private final ItemManager itemManager;
-	private final SpriteCache sprites;
+	final SpriteCache sprites;
 	private final SkillIconManager skillIcons;
 	private final int ammoCount;
-	private final SearchResults results;
+	final SearchResults results;
 	private final Map<Slot, LockStatus> locks = new EnumMap<>(Slot.class);
 	private final JPanel tabs = darkPanel(new GridLayout(0, TABS_PER_ROW, 2, 2));
 	private final JPanel body = new JPanel();
 
-	private Style.Type selectedType;
+	Type selectedType;
 	/** The setup shown: the one found, or it with what-if swaps tried on. */
-	private Setup selected;
+	Setup selected;
 	/** The setup as the search found it, which Undo returns to. */
 	private Setup searched;
 	/** The slot whose swaps are open under the grid, or null. */
@@ -79,34 +80,29 @@ class ResultView extends JPanel
 	/** The swaps worked out for that slot on the shown setup; null while they are being calculated. */
 	private List<Setup> swaps;
 	/** A tab click passes no weapon. Only an explicit setup pick supplies an item id. */
-	private final BiConsumer<Style.Type, Integer> onPick;
-	private final Map<Style.Type, Integer> weapons;
+	private final BiConsumer<Type, Integer> onPick;
+	private final Map<Type, Integer> weapons;
 	private List<Supplies.Supply> supplies = Collections.emptyList();
-	/** Each style's setups in the plain Best in slot search the tabs compare with; empty until it is done. */
-	private Map<Style.Type, List<Setup>> bestInSlot = Collections.emptyMap();
-	/** No GE is on, which that search ignores. */
-	private boolean noGe;
-	/** That search's calculators per style, or null; they work out {@link #peekSetup}. */
-	private Function<Style.Type, Optimizer> bestInSlotCalculators;
-	/** The Best in slot setup wearing {@link #peekFor}'s or owned items where they tie it ({@link Optimizer#keepingTies}). */
-	private Setup peekSetup;
-	private Setup peekFor;
-	/** Held down, shows the selected style's Best in slot setup in place of the shown one. */
-	private final JButton peekButton = new JButton("BiS");
+	/** The whole plan's gear, or null to cost only the selected setup. */
+	private final Collection<Gear> planGear;
+	/** The plan overview lists potions separately and uses phase icons in place of the target's prayers. */
+	private final boolean goingIn;
 	/** While the button is held, the setup to show again on release (found or tried on); null otherwise. */
-	private Setup peekReturn;
+	Setup peekReturn;
 	/** Searches the open slot's items by name; kept across rebuilds, and only the list under it is redrawn as it changes. */
 	private final IconTextField swapSearch = new IconTextField();
 	/** The range of rows under the equipment grid. Everything below stays in place when the slot changes. */
 	private int swapStart;
 	private int swapEnd;
 	private final JPanel swapList = new JPanel();
-	private EquipmentGrid grid;
+	EquipmentGrid grid;
 
-	/** @param kept the style tab to open on when these results have one; otherwise the best style */
-	ResultView(SearchResults results, BestGearSetupPlugin plugin, ItemManager itemManager, SpriteCache sprites,
-		SkillIconManager skillIcons, int ammoCount, Style.Type kept, Map<Style.Type, Integer> weapons, BiConsumer<Style.Type, Integer> onPick)
+	SetupView(SearchResults results, BestGearSetupPlugin plugin, ItemManager itemManager, SpriteCache sprites,
+		SkillIconManager skillIcons, int ammoCount, Map<Type, Integer> weapons, BiConsumer<Type, Integer> onPick,
+		Collection<Gear> planGear, boolean goingIn)
 	{
+		this.planGear = planGear;
+		this.goingIn = goingIn;
 		this.weapons = weapons;
 		this.onPick = onPick;
 		this.results = results;
@@ -119,47 +115,17 @@ class ResultView extends JPanel
 
 		tabs.setName("styleTabs");
 		add(centred(tabs));
-		// Beside the helmet in each rebuilt grid: the one button is moved into the new grid, so it still gets the release.
-		peekButton.setName("showBestInSlot");
-		peekButton.setFocusable(false);
-		peekButton.setMargin(new Insets(0, 0, 0, 0));
-		peekButton.setPreferredSize(new Dimension(EquipmentGrid.SLOT_SIZE - 6, 24));
-		// A themed button, painted and animated like the panel's others, and pressed in while held.
-		secondary(peekButton);
-		peekButton.addMouseListener(new MouseAdapter()
-		{
-			@Override
-			public void mousePressed(MouseEvent e)
-			{
-				List<Setup> top = bestInSlot.get(selectedType);
-				if (top != null)
-				{
-					// Already set if a release went missing (focus lost while held): it still returns there.
-					if (peekReturn == null)
-						peekReturn = selected;
-					// show, not select: the bank keeps the found setup.
-					show(peekFor == peekReturn && peekSetup != null ? peekSetup : top.get(0));
-				}
-			}
-
-			@Override
-			public void mouseReleased(MouseEvent e)
-			{
-				if (peekReturn != null)
-				{
-					Setup back = peekReturn;
-					peekReturn = null;
-					show(back);
-				}
-			}
-		});
 		swapSearch.setName("swapSearch");
 		search(swapSearch, 0, "Search items...", this::searchSwaps);
 		column(swapList);
 		column(body);
 		add(left(body));
+	}
 
-		List<Style.Type> tabOrder = new ArrayList<>(results.getByType().keySet());
+	/** Render only after the page's comparison button or fight details are ready. */
+	final void openInitial(Type kept)
+	{
+		List<Type> tabOrder = new ArrayList<>(results.getByType().keySet());
 		tabOrder.sort(Comparator.comparingDouble(t -> -dps(best(t))));
 
 		// A recalculation keeps the picked style; new results open on the best (first) one.
@@ -171,9 +137,9 @@ class ResultView extends JPanel
 			int count = tabOrder.size();
 			int rows = (count + TABS_PER_ROW - 1) / TABS_PER_ROW;
 			((GridLayout) tabs.getLayout()).setColumns((count + rows - 1) / rows);
-			for (Style.Type type : tabOrder)
+			for (Type type : tabOrder)
 				tabs.add(new StyleTab(type));
-			Style.Type initial = tabOrder.contains(kept) ? kept : tabOrder.get(0);
+			Type initial = tabOrder.contains(kept) ? kept : tabOrder.get(0);
 			open(initial);
 		}
 	}
@@ -196,7 +162,7 @@ class ResultView extends JPanel
 	}
 
 	/** Shows a setup the search found and gives it to the bank; any what-if swap is dropped. */
-	private void select(Style.Type type, Setup setup)
+	private void select(Type type, Setup setup)
 	{
 		selectedType = type;
 		selected = searched = setup;
@@ -207,7 +173,7 @@ class ResultView extends JPanel
 	}
 
 	/** Shows the setup, found or with a what-if tried on (the bank keeps the found one). */
-	private void show(Setup setup)
+	void show(Setup setup)
 	{
 		selected = setup;
 		if (peekReturn == null)
@@ -248,7 +214,7 @@ class ResultView extends JPanel
 	{
 		Setup shown = selected;
 		Slot slot = swapSlot;
-		Style.Type type = selectedType;
+		Type type = selectedType;
 		String search = swapSearch.getText();
 		swaps = results.getRecalculators() == null ? Collections.emptyList() : null;
 		if (slot == null || swaps != null)
@@ -265,32 +231,6 @@ class ResultView extends JPanel
 				showSwaps(shown, slot, search, found);
 			}
 		}, () -> showSwaps(shown, slot, search, UNAVAILABLE));
-	}
-
-	/**
-	 * Works out, on the search thread, what holding the button shows for the shown setup: Best in slot keeping the
-	 * shown or owned items that do as well, so only the slots that raise the figure change. Plain Best in slot until it
-	 * arrives.
-	 */
-	private void loadPeek()
-	{
-		Setup shown = selected;
-		Style.Type type = selectedType;
-		List<Setup> top = bestInSlot.get(type);
-		if (shown == peekFor || top == null || bestInSlotCalculators == null)
-			return;
-		peekFor = shown;
-		peekSetup = null;
-		plugin.offThread(() ->
-		{
-			Optimizer mine = results.getRecalculators() == null ? null : results.getRecalculators().apply(type);
-			Setup kept = bestInSlotCalculators.apply(type).keepingTies(top.get(0), shown, g -> mine != null && mine.getAccess().owns(g));
-			SwingUtilities.invokeLater(() ->
-			{
-				if (peekFor == shown)
-					peekSetup = kept;
-			});
-		}, () -> { });
 	}
 
 	/** The search text changed: work the open slot's swaps out again and show that they are coming. */
@@ -319,7 +259,7 @@ class ResultView extends JPanel
 
 	// ------------------------------------------------------------ tabs
 
-	private void open(Style.Type type)
+	private void open(Type type)
 	{
 		Integer id = weapons.get(type);
 		select(type, id == null ? best(type) : results.getByType().get(type).stream()
@@ -332,19 +272,17 @@ class ResultView extends JPanel
 		return weapon == null ? 0 : weapon.getId();
 	}
 
-	private Setup best(Style.Type type)
+	private Setup best(Type type)
 	{
 		return results.getByType().get(type).get(0);
 	}
 
-	/** Shows on each style tab how its best setup compares with that style's Best in slot setup. */
-	void compareWith(Map<Style.Type, List<Setup>> best, boolean noGe, Function<Style.Type, Optimizer> calculators)
+	/** A monster search can compare the current setup and each tab with a second search. */
+	void loadPeek() {}
+	void updatePeek() {}
+
+	final void refreshComparison()
 	{
-		bestInSlot = best;
-		this.noGe = noGe;
-		bestInSlotCalculators = calculators;
-		peekFor = null;
-		loadPeek();
 		for (Component tab : tabs.getComponents())
 			((StyleTab) tab).compare();
 		tabs.repaint();
@@ -352,26 +290,12 @@ class ResultView extends JPanel
 			updatePeek();
 	}
 
-	/** The comparison's name: it ignores No GE, so with No GE on it is the Grand Exchange Best in slot. */
-	private String bestName()
+	String tabDetail(StyleTab tab, Setup found)
 	{
-		return (noGe ? "GE " : "") + "Best in slot";
+		return " with " + itemName(found.getLoadout().getWeapon());
 	}
 
-	/** The hold button's words: what holding it shows, or that it is showing it. */
-	private void updatePeek()
-	{
-		peekButton.setToolTipText((peekReturn == null ? "Hold to see " : "Showing ") + bestName());
-		grid.setCorner(bestInSlot.containsKey(selectedType) ? peekButton : null);
-	}
-
-	/** {@code dps} as a whole percentage of {@code best}, at most 100; -1 when there is no best to compare with. */
-	static int percentOf(double dps, double best)
-	{
-		return best > 0 ? (int) Math.min(100, Math.round(100 * dps / best)) : -1;
-	}
-
-	private static String typeName(Style.Type type)
+	private static String typeName(Type type)
 	{
 		return Game.titleCase(type.name().toLowerCase(Locale.ROOT));
 	}
@@ -380,13 +304,13 @@ class ResultView extends JPanel
 	 * Attack-style tab: the style's icon on a dark square, orange when selected, with its percentage of Best in slot
 	 * DPS in the corner (like a stack size) when under 100.
 	 */
-	private final class StyleTab extends JComponent
+	final class StyleTab extends JComponent
 	{
 		private final BufferedImage icon;
-		private final Style.Type type;
-		private int percent;
+		final Type type;
+		int percent = -1;
 
-		StyleTab(Style.Type type)
+		StyleTab(Type type)
 		{
 			this.type = type;
 			Integer itemId = TAB_ITEM_ICONS.get(type);
@@ -398,7 +322,7 @@ class ResultView extends JPanel
 			}
 			else
 			{
-				icon = skillIcons.getSkillImage(type == Style.Type.MAGIC ? Skill.MAGIC : Skill.RANGED);
+				icon = skillIcons.getSkillImage(type == Type.MAGIC ? Skill.MAGIC : Skill.RANGED);
 			}
 			setPreferredSize(new Dimension(TAB_SIZE, TAB_SIZE));
 			compare();
@@ -412,11 +336,7 @@ class ResultView extends JPanel
 		private void compare()
 		{
 			Setup found = best(type);
-			List<Setup> top = bestInSlot.get(type);
-			percent = top == null ? -1 : percentOf(dps(found), dps(top.get(0)));
-			// The comparison's search ignores No GE, so with it on the tip says it is Grand Exchange Best in slot.
-			setToolTipText(typeName(type) + ": " + fmt(dps(found), 2) + " DPS"
-				+ (percent < 0 ? " with " + itemName(found.getLoadout().getWeapon()) : ", " + percent + "% of " + bestName()));
+			setToolTipText(typeName(type) + ": " + fmt(dps(found), 2) + " DPS" + tabDetail(this, found));
 		}
 
 		@Override
@@ -505,7 +425,7 @@ class ResultView extends JPanel
 
 	private static JPanel heading(String text)
 	{
-		JLabel header = new JLabel(text);
+		var header = new JLabel(text);
 		header.setFont(FontManager.getRunescapeBoldFont());
 		header.setForeground(color("accent"));
 		header.setBorder(new EmptyBorder(8, 0, 2, 0));
@@ -597,7 +517,7 @@ class ResultView extends JPanel
 		return item == null ? "empty" : Game.titleCase(item.getName());
 	}
 
-	private static double dps(Setup setup)
+	static double dps(Setup setup)
 	{
 		return setup.getDps().getDps();
 	}
@@ -613,7 +533,6 @@ class ResultView extends JPanel
 		// One column, each row only as tall as its own text, so a wrapped max-hit note doesn't stretch every row
 		JPanel box = framed(new GridBagLayout(), 2, 4, color("dpsEdge"));
 		String max = d.getMaxHit() + (d.getMaxHitDetail() == null ? "" : " (" + d.getMaxHitDetail() + ")");
-		double ttk = d.getPrimaryDps() > 0 ? results.getStartingHitpoints() / d.getPrimaryDps() : 0;
 		boolean area = d.getTargetsHit() > 1;
 		line(box, "<b>" + (area ? "Total DPS: " : "DPS: ") + fmt(d.getDps(), 2) + "</b>");
 		if (thrall != null)
@@ -626,13 +545,20 @@ class ResultView extends JPanel
 		line(box, "Accuracy: " + fmt(d.getAccuracy() * 100, 1) + "%");
 		line(box, (area ? "Avg attack: " : "Avg hit: ") + fmt(d.getAverageHit(), 2));
 		line(box, "Speed: " + fmt(d.getExpectedSpeedTicks() * 0.6, 2) + "s");
-		line(box, "TTK: ~" + fmt(ttk, ttk < 9.95 ? 1 : 0) + "s", null, "Enemy hitpoints / DPS, ignoring overkill");
+		int hp = results.getMonster().getHitpoints();
+		if (hp > 0)
+			addKillTime(box, d);
 		if (area)
 		{
 			line(box, "Primary DPS: " + fmt(d.getPrimaryDps(), 2));
 			line(box, "Enemies hit: " + d.getTargetsHit());
 		}
-		double kph = results.getMonster().getHitpoints() > 0 ? d.getDps() * 3600 / results.getMonster().getHitpoints() : 0;
+		if (hp <= 0)
+		{
+			line(box, "No fixed HP", null, "Kill time and per-kill estimates are unavailable");
+			return box;
+		}
+		double kph = d.getDps() * 3600 / hp;
 		line(box, "Est. KPH: " + fmt(kph, 1), null, "DPS / enemy HP; continuous combat, no downtime");
 		if (runes != null && !runes.getAttack().isEmpty())
 		{
@@ -651,6 +577,12 @@ class ResultView extends JPanel
 		return box;
 	}
 
+	void addKillTime(JPanel box, Dps d)
+	{
+		double ttk = d.getPrimaryDps() > 0 ? results.getStartingHitpoints() / d.getPrimaryDps() : 0;
+		line(box, "TTK: ~" + fmt(ttk, ttk < 9.95 ? 1 : 0) + "s", null, "Enemy hitpoints / DPS, ignoring overkill");
+	}
+
 	/** A trip's combat time, prayer use per kill and supplies (Kills per trip), then the overhead advice, below the setup's stats. */
 	void addTripLines(JPanel box, Setup setup, int kills, List<Supplies.Supply> supplies)
 	{
@@ -663,7 +595,7 @@ class ResultView extends JPanel
 			line(box, "Trip combat: ~" + duration(seconds), "tripCombatTime",
 				tip("Kills per trip times TTK; no banking"));
 		}
-		double prayer = trip ? Supplies.prayerPerKill(setup, results) : 0;
+		double prayer = trip && !goingIn ? Supplies.prayerPerKill(setup, results) : 0;
 		if (prayer > 0)
 		{
 			line(box, "Prayer/kill: ~" + fmt(prayer, 1) + " points", "prayerPerKill",
@@ -680,7 +612,7 @@ class ResultView extends JPanel
 			}
 		}
 		// A god no usable item covers has nothing in the supplies or the bank layout, so say so here.
-		for (GodWarsProtection.Need need : results.getGodItems() == null ? Collections.<GodWarsProtection.Need>emptyList()
+		for (var need : results.getGodItems() == null ? Collections.<GodWarsProtection.Need>emptyList()
 			: results.getGodItems())
 		{
 			if (need.getItems().isEmpty() && !need.covered(setup))
@@ -690,7 +622,7 @@ class ResultView extends JPanel
 			}
 		}
 		divide(box, first);
-		Overheads.Advice advice = results.overhead(setup.getCombatClass());
+		Overheads.Advice advice = goingIn ? null : results.overhead(setup.getCombatClass());
 		if (advice != null)
 		{
 			int at = box.getComponentCount();
@@ -827,7 +759,8 @@ class ResultView extends JPanel
 		long ownedValue = 0;
 		int unpriced = 0;
 		List<String> other = new ArrayList<>();
-		for (Gear item : pricedItems(l, special))
+		boolean plan = planGear != null;
+		for (Gear item : plan ? planGear : pricedItems(l, special))
 		{
 			if (item == null)
 				continue;
@@ -841,11 +774,18 @@ class ResultView extends JPanel
 				total += price * units;
 				ownedValue += price * ownedUnits;
 			}
-			else if (ownedUnits < units)
-				unpriced++;
-			String currency = held ? null : plugin.shopCurrency(item);
+			else
+			{
+				if (ownedUnits < units)
+					unpriced++;
+				if (plan)
+					continue;
+			}
+			// A plan quotes the missing quantity. The single setup quotes the shop once per unowned item.
+			long missing = plan ? units - ownedUnits : held ? 0 : 1;
+			String currency = missing > 0 ? plugin.shopCurrency(item) : null;
 			if (currency != null)
-				other.add(currency);
+				other.add((missing > 1 ? missing + " x " : "") + currency);
 		}
 		long buy = total - ownedValue;
 		String unknown = unpriced == 0 ? "" : " + " + tint("#FF6B6B", unpriced + " unpriced");
@@ -853,11 +793,11 @@ class ResultView extends JPanel
 
 		JPanel box = framed(new BorderLayout(), 3, 3, color("costEdge"));
 		String owned = hex(color("owned"));
-		String priceColor = buy == 0 && unpriced == 0 && other.isEmpty() ? "#FFFFFF" : "#FFD24D";
+		String priceColor = buy == 0 && unpriced == 0 && (plan || other.isEmpty()) ? "#FFFFFF" : "#FFD24D";
 		JLabel label = centredStat("Cost: " + tint(owned, Budget.format(total)) + unknown
 			+ " (own " + tint(owned, Budget.format(ownedValue)) + ")<br>To buy: "
-			+ tint(priceColor, Budget.format(buy) + elsewhere) + unknown);
-		label.setToolTipText("Cost minus owned = to buy; " + (unpriced > 0 ? "unpriced left out"
+			+ tint(priceColor, Budget.format(buy) + (plan ? "" : elsewhere)) + unknown + (plan ? elsewhere : ""));
+		label.setToolTipText((plan ? "The fight's gear, worn and carried. " : "") + "Cost minus owned = to buy; " + (unpriced > 0 ? "unpriced left out"
 			: ammoCount > 0 ? "ammo x" + ammoCount + " included" : "ammo not counted"));
 		box.add(label);
 		if (results.getDeathRisk() != null)
@@ -876,7 +816,7 @@ class ResultView extends JPanel
 	{
 		JPanel row = darkPanel(new BorderLayout(6, 0));
 
-		JPanel styleBox = new JPanel(new BorderLayout(0, 0));
+		var styleBox = new JPanel(new BorderLayout(0, 0));
 		// A red edge like the game's selected combat style, on the same dark box as the stats.
 		styleBox.setBackground(color("boxFill"));
 		ownColours(styleBox);
@@ -891,7 +831,7 @@ class ResultView extends JPanel
 			name = l.getSpell().toString();
 			sub = style != null && style.isManualCast() ? "Manual cast" : "Autocast";
 		}
-		else if (style != null && style.getType() == Style.Type.MAGIC && Weapons.isPoweredStaff(l.getWeapon()))
+		else if (style != null && style.getType() == Type.MAGIC && Weapons.isPoweredStaff(l.getWeapon()))
 		{
 			name = "Built-in spell";
 		}
@@ -913,7 +853,7 @@ class ResultView extends JPanel
 		if (sprites != null && spellSprite >= 0)
 		{
 			// The spell's spellbook icon on the left, balanced by an empty slot so the text stays centred
-			SpriteIcon spellIcon = new SpriteIcon(spellSprite, null);
+			var spellIcon = new SpriteIcon(spellSprite, null);
 			spellIcon.setComponentPopupMenu(styleBox.getComponentPopupMenu());
 			styleBox.add(spellIcon, BorderLayout.WEST);
 			JPanel balance = clearPanel(new FlowLayout());
@@ -923,6 +863,33 @@ class ResultView extends JPanel
 		row.add(styleBox, BorderLayout.NORTH);
 
 		JPanel boosts = darkPanel(new GridLayout(0, 5, 2, 0));
+		addPrayerIcons(boosts);
+		if (usesMarkOfDarkness(l))
+		{
+			var mark = new SpriteIcon(SpriteID.MagicNecroOn.MARK_OF_DARKNESS,
+				"Mark of Darkness (boosts demonbane spells against demons)");
+			mark.setComponentPopupMenu(ItemMenus.of("Exclude Mark of Darkness",
+				() -> plugin.setSpellRule("mark of darkness", SpellRule.BLOCK)));
+			boosts.add(mark);
+		}
+		Thrall thrall = thrallFor(selected);
+		if (thrall != null)
+		{
+			Thrall.Type type = thrallType();
+			var thrallIcon = new SpriteIcon(THRALL_SPRITES.get(type),
+				thrall.displayName(type) + " (+" + fmt(thrall.getDps(), 2) + " DPS included)");
+			thrallIcon.setName("thrallIcon");
+			thrallIcon.setComponentPopupMenu(ItemMenus.of("Turn off thralls", () -> plugin.setConfig("thrall", false)));
+			boosts.add(thrallIcon);
+		}
+		if (!goingIn)
+			addPotions(boosts);
+		row.add(boosts);
+		return row;
+	}
+
+	void addPrayerIcons(JPanel boosts)
+	{
 		Combat cls = selected.getCombatClass();
 		Overheads.Advice advice = results.overhead(cls);
 		if (advice != null)
@@ -938,24 +905,10 @@ class ResultView extends JPanel
 			icon.setComponentPopupMenu(ItemMenus.of("Exclude " + prayerName, () -> plugin.setPrayerExcluded(prayer.getName(), true)));
 			boosts.add(icon);
 		}
-		if (usesMarkOfDarkness(l))
-		{
-			SpriteIcon mark = new SpriteIcon(SpriteID.MagicNecroOn.MARK_OF_DARKNESS,
-				"Mark of Darkness (boosts demonbane spells against demons)");
-			mark.setComponentPopupMenu(ItemMenus.of("Exclude Mark of Darkness",
-				() -> plugin.setSpellRule("mark of darkness", SpellRule.BLOCK)));
-			boosts.add(mark);
-		}
-		Thrall thrall = thrallFor(selected);
-		if (thrall != null)
-		{
-			Thrall.Type type = thrallType();
-			SpriteIcon thrallIcon = new SpriteIcon(THRALL_SPRITES.get(type),
-				thrall.displayName(type) + " (+" + fmt(thrall.getDps(), 2) + " DPS included)");
-			thrallIcon.setName("thrallIcon");
-			thrallIcon.setComponentPopupMenu(ItemMenus.of("Turn off thralls", () -> plugin.setConfig("thrall", false)));
-			boosts.add(thrallIcon);
-		}
+	}
+
+	private void addPotions(JPanel boosts)
+	{
 		for (Potion p : potionsFor(selected))
 		{
 			boosts.add(boostIcon(p.getId(), Game.titleCase(p.getName()), "", null));
@@ -972,8 +925,6 @@ class ResultView extends JPanel
 			boosts.add(boostIcon(cure.getIds().get(0), cure.getName(), " (the target "
 				+ ("venom".equals(results.getMonster().getPoisons()) ? "envenoms" : "poisons") + " you)", "cureIcon"));
 		}
-		row.add(boosts);
-		return row;
 	}
 
 	/**
@@ -983,13 +934,13 @@ class ResultView extends JPanel
 	JComponent overheadIcon(Overheads.Advice advice)
 	{
 		Integer sprite = advice.getPrayer() == null ? null : PrayerBook.SPRITES.get(advice.getPrayer().toString().toLowerCase(Locale.ROOT));
-		SpriteIcon icon = new SpriteIcon(sprite == null ? SpriteID.Staticons.PRAYER : sprite, null);
+		var icon = new SpriteIcon(sprite == null ? SpriteID.Staticons.PRAYER : sprite, null);
 		icon.setName("overheadIcon");
 		icon.setToolTipText(html(overheadText(advice), TIP_WRAP_WIDTH));
-		JPopupMenu menu = new JPopupMenu();
-		for (Overheads.Overhead o : advice.getSwitches())
+		var menu = new JPopupMenu();
+		for (var o : advice.getSwitches())
 			ItemMenus.add(menu, "Exclude " + o, () -> plugin.setPrayerExcluded(o.toString(), true));
-		for (Overheads.Overhead o : advice.getExcluded())
+		for (var o : advice.getExcluded())
 			ItemMenus.add(menu, "Allow " + o, () -> plugin.setPrayerExcluded(o.toString(), false));
 		icon.setComponentPopupMenu(menu.getComponentCount() == 0 ? null : menu);
 		return icon;
@@ -1001,10 +952,10 @@ class ResultView extends JPanel
 		return potionsFor(results, selectedType, setup.getCombatClass());
 	}
 
-	static List<Potion> potionsFor(SearchResults results, Style.Type type, Combat cls)
+	static List<Potion> potionsFor(SearchResults results, Type type, Combat cls)
 	{
 		List<Potion> potions = new ArrayList<>(results.getPotions().getOrDefault(cls, Collections.emptyList()));
-		if (type == Style.Type.ATLATL)
+		if (type == Type.ATLATL)
 		{
 			for (Potion p : results.getPotions().getOrDefault(Combat.MELEE, Collections.emptyList()))
 			{
@@ -1068,7 +1019,7 @@ class ResultView extends JPanel
 	 */
 	JPanel pickRow(Gear item, String note, boolean current, String tip, Runnable onClick)
 	{
-		JPanel row = new JPanel(new BorderLayout(4, 0));
+		var row = new JPanel(new BorderLayout(4, 0));
 		Color bg = color(current ? "rowCurrent" : "rowFill");
 		row.setBackground(bg);
 		ownColours(row);
@@ -1103,7 +1054,7 @@ class ResultView extends JPanel
 	/** An item's icon, {@code width} wide, with hover text when not null. */
 	private JLabel itemIcon(int itemId, int width, String tip)
 	{
-		JLabel icon = new JLabel();
+		var icon = new JLabel();
 		icon.setPreferredSize(new Dimension(width, 32));
 		icon.setToolTipText(tip);
 		itemManager.getImage(itemId).addTo(icon);
@@ -1142,12 +1093,12 @@ class ResultView extends JPanel
 	}
 
 	/** Adds a statistics line under the last, with its test name and hover text when not null. */
-	private static JLabel line(JPanel box, String html, String name, String tip)
+	static JLabel line(JPanel box, String html, String name, String tip)
 	{
 		JLabel label = stat(html);
 		label.setName(name);
 		label.setToolTipText(tip);
-		GridBagConstraints row = new GridBagConstraints();
+		var row = new GridBagConstraints();
 		row.gridx = 0;
 		row.weightx = 1;
 		row.fill = GridBagConstraints.HORIZONTAL;
@@ -1170,7 +1121,7 @@ class ResultView extends JPanel
 
 	private static JLabel stat(String html)
 	{
-		JLabel l = new JLabel(html.startsWith("<html>") ? html : "<html>" + html + "</html>");
+		var l = new JLabel(html.startsWith("<html>") ? html : "<html>" + html + "</html>");
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setForeground(Color.WHITE);
 		return l;

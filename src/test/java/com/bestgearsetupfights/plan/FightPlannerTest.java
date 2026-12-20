@@ -83,7 +83,7 @@ public class FightPlannerTest
 	@Test
 	public void preventMeleeAppliesToAttacksAndSpecials()
 	{
-		FightPlanner.Result result = FightPlanner.plan(request().noMelee(Set.of(0)).build(), () -> false);
+		FightPlanner.Result result = FightPlanner.plan(request().choices(FightChoices.NONE.withPreventMelee(0, true)).build(), () -> false);
 		assertEquals(Combat.RANGED, result.getRows().get(0).getStyle());
 		assertTrue(result.getSpecs().stream().noneMatch(spec -> spec.getRow() == 0
 			&& EngineAccess.classOf(spec.getHeld()) == Combat.MELEE));
@@ -115,10 +115,8 @@ public class FightPlannerTest
 	@Test
 	public void aStylePickIsHonouredOrExplained()
 	{
-		Map<Integer, Style.Type> picks = new HashMap<>();
-		picks.put(0, Style.Type.RANGED);
-		picks.put(1, Style.Type.MAGIC);
-		FightPlanner.Result result = FightPlanner.plan(request().styles(picks).build(), () -> false);
+		FightChoices picks = FightChoices.NONE.withStyle(0, Style.Type.RANGED).withStyle(1, Style.Type.MAGIC);
+		FightPlanner.Result result = FightPlanner.plan(request().choices(picks).build(), () -> false);
 
 		assertEquals(Style.Type.RANGED, result.getRows().get(0).getPicked());
 		assertEquals(Combat.RANGED, result.getRows().get(0).getStyle());
@@ -165,8 +163,8 @@ public class FightPlannerTest
 	public void raidChoicesLeaveABossFightAlone()
 	{
 		FightPlanner.Result plain = FightPlanner.plan(request().build(), () -> false);
-		FightPlanner.Result raidChoices = FightPlanner.plan(request().groupMaxSwitches(Collections.singletonMap(0, 0))
-			.excluded(Collections.singleton(0)).build(), () -> false);
+		FightChoices choices = FightChoices.NONE.withGroupMax(0, 0).withIncluded(0, false);
+		FightPlanner.Result raidChoices = FightPlanner.plan(request().choices(choices).build(), () -> false);
 		assertEquals(plain.getWorn(), raidChoices.getWorn());
 		assertEquals(plain.getCarried(), raidChoices.getCarried());
 		assertEquals(plain.getRows(), raidChoices.getRows());

@@ -21,7 +21,8 @@ import org.junit.Test;
 public class EngineMirrorTest
 {
 	/** Our own files inside the mirrored packages. */
-	private static final List<String> OURS = List.of("src/main/java/com/bestgearsetupfights/calc/EngineAccess.java");
+	private static final List<String> OURS = List.of("src/main/java/com/bestgearsetupfights/calc/EngineAccess.java",
+		"src/main/java/com/bestgearsetupfights/data/MonsterCatalog.java");
 
 	private static Map<String, String> manifest() throws Exception
 	{

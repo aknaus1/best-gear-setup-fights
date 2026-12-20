@@ -54,13 +54,13 @@ public class PanelLayoutTest
 			String[] pages = {"Brawlers", "Throwers", "Mages", "Brawlers", "Throwers", "Mages", "Shamans"};
 			for (int i = 0; i < pages.length; i++)
 			{
-				String name = data.matchNpc(11709 + i, null, 0).getName();
+				String name = data.byId(11709 + i).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith(pages[i]));
 			}
 			for (int id : new int[]{11716, 11717, 11718, 11781})
 			{
-				String name = data.matchNpc(id, null, 0).getName();
+				String name = data.byId(id).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shamans"));
 			}
@@ -294,6 +294,14 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void bothArchiveGuardianFormsPoison() throws Exception
+	{
+		Monsters monsters = Monsters.get(RuneLiteAPI.GSON);
+		for (String form : List.of("archive guardian (flying)", "archive guardian (grounded)"))
+			assertEquals(form, "poison", monsters.monster(form).getPoisons());
+	}
+
+	@Test
 	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
@@ -341,9 +349,8 @@ public class PanelLayoutTest
 						assertEquals("Superantipoison", FightResult.cure(plugin, plan).getName());
 					}
 					String cure = prayer == RaidPrayer.TOA ? "Anti-venom+" : "Superantipoison";
-					int cures = prayer == RaidPrayer.TFA && plan.getGroups().stream()
-						.noneMatch(room -> "Moia".equals(room.getGroup().getLabel())) ? 0 : 1;
-					assertEquals(key, cures, Collections.frequency(brought, "Bring in: " + cure));
+					// Both forms of the mandatory Archive Guardian poison even on the Dreadnoth route.
+					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + cure));
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					if (prayer == RaidPrayer.TOB)
 						assertTrue("Expected a later-room boost", brought.size() > 2);
@@ -353,9 +360,9 @@ public class PanelLayoutTest
 						assertEquals(key, Packing.CELLS, inventory.size());
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
-						assertEquals(key, cures, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
+						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
 							&& c.get(1) == id).count());
-						assertEquals(key, brought.size() - 1 - cures, inventory.stream()
+						assertEquals(key, brought.size() - 2, inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()

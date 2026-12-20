@@ -112,7 +112,8 @@ public class Access
 		// whatever a shop stocks, in any currency.
 		if (settings.getMode() == SearchMode.UNLIMITED)
 		{
-			return settings.getShopStock() == null || settings.getShopStock().stocks(item);
+			return settings.getShopStock() != null ? settings.getShopStock().stocks(item)
+				: !settings.isTradeableOnly() || owns(item) || buyable(item);
 		}
 		if (owns(item) && ammoShortfall(item) == 0)
 		{
@@ -124,7 +125,7 @@ public class Access
 			// It still costs what buying it would (itemCost), so the result shows the price to pay.
 			return item.getSlot() != null && lockedItem(item.getSlot()) == item;
 		}
-		if (DiaryRewards.isReward(item.getId()) || !purchasable(item))
+		if (!buyable(item))
 		{
 			return false;
 		}
@@ -142,6 +143,12 @@ public class Access
 		return lock == null || lock.getKind() != Lock.Kind.ITEM ? null : data.getItem(slot, lock.getItemId());
 	}
 
+	/** Bought rather than earned: never a diary reward, which needs its diary tier. */
+	private boolean buyable(Gear item)
+	{
+		return !DiaryRewards.isReward(item.getId()) && purchasable(item);
+	}
+
 	/**
 	 * Tradeable, or bought through tradable components (a charged staff, a demonic weapon's synapse, an
 	 * imbued ring). Other untradeables (fire capes, quest gear) count in owned modes only when owned. With No GE,
@@ -150,8 +157,26 @@ public class Access
 	private boolean purchasable(Gear item)
 	{
 		ShopStock shops = settings.getShopStock();
-		return !OwnershipRules.requiresOwnership(item.getId()) && (shops != null ? shops.stocks(item)
-			: item.isTradeable() || ItemCosts.hasTradableComponents(item.getId()));
+		if (OwnershipRules.requiresOwnership(item.getId()) || item.isEarnedCosmetic())
+		{
+			// Earned gear is bought only as a reviewed upgrade of an earned item the player owns (an Avernic defender's
+			// hilt for a dragon defender), whose price counts just the parts to buy. Shops don't sell those parts.
+			return upgradable(item) && ItemCosts.isKnown(price(item));
+		}
+		return shops != null ? shops.stocks(item) : item.isTradeable() || ItemCosts.hasTradableComponents(item.getId());
+	}
+
+	/** Earned gear whose reviewed upgrade the player could buy onto an owned base, priced or not. */
+	private boolean upgradable(Gear item)
+	{
+		return (OwnershipRules.requiresOwnership(item.getId()) || item.isEarnedCosmetic()) && settings.getShopStock() == null
+			&& OwnershipRules.upgradeBases(item.getId()).stream().anyMatch(this::ownsItem);
+	}
+
+	private boolean ownsItem(int id)
+	{
+		Gear base = data.findItem(id);
+		return base != null ? owns(base) : owned.test(id);
 	}
 
 
@@ -176,6 +201,13 @@ public class Access
 		{
 			return "no shop stocks it (No GE)";
 		}
+		// Only a missing price stops an upgrade of an owned earned base.
+		String unpriced = "it has no current Grand Exchange price";
+		if (settings.getMode() == SearchMode.UNLIMITED)
+		{
+			return upgradable(item) && !ItemCosts.isKnown(price(item)) ? unpriced
+				: "you don't own it and it can't be bought (Tradeable only)";
+		}
 		if (DiaryRewards.isReward(item.getId()))
 		{
 			return settings.getMode() == SearchMode.INVENTORY_ONLY ? "this diary tier isn't in your inventory or equipment"
@@ -191,11 +223,11 @@ public class Access
 		}
 		if (!purchasable(item))
 		{
-			return settings.getShopStock() != null ? "it must be earned and you don't own it"
+			return upgradable(item) ? unpriced : settings.getShopStock() != null ? "it must be earned and you don't own it"
 				: "it's untradeable and you don't own it";
 		}
 		long price = price(item);
-		return !ItemCosts.isKnown(price) ? "it has no current Grand Exchange price"
+		return !ItemCosts.isKnown(price) ? unpriced
 			: "it costs " + Budget.format(price) + ", over your " + Budget.format(settings.getBudget()) + " budget";
 	}
 

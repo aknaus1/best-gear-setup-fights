@@ -248,7 +248,7 @@ final class Panels
 		}
 		Point at = c == root ? new Point() : javax.swing.SwingUtilities.convertPoint(c.getParent(), c.getLocation(), root);
 		// A label or tick box narrower than its text is cut short; Best Gear Setup's own result view is laid out as there.
-		boolean own = !mirrored && !(c instanceof ResultView);
+		boolean own = !mirrored && !(c instanceof SetupView);
 		if (at.x < 0 || at.x + c.getWidth() > width || own && (c instanceof javax.swing.JLabel || c instanceof javax.swing.JCheckBox)
 			&& c.getWidth() < c.getPreferredSize().width)
 		{

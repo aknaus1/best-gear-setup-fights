@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Share setup rows and prices without rebuilding them from label text. Keep a smaller catalog and settings card.
+- Use the saved fight choices directly when planning and reuse the item strips on plan pages.
+- Sync the engine and monster catalog, apply Tradeable only to hosted searches and account for both Archive Guardian forms poisoning.
 - Read Best Gear Setup's Tradeable only for hosted plans and plan again when it changes. Plans leave out untradeable gear from the next engine sync.
 
 - Follow Best Gear Setup's latest account snapshot whichever thread it comes on, ignore replies to an offer handed back, and plan once when a reply comes late.

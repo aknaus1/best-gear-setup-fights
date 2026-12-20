@@ -11,8 +11,7 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
-wrote that the source no longer has are deleted. The classes in UNUSED are left out, with the resources only they load:
-nothing here calls them, and they would count against the Plugin Hub's size cap.
+wrote that the source no longer has are deleted. The host-only classes in UNUSED are left out, with the resources only they load.
 """
 
 import hashlib
@@ -22,14 +21,15 @@ import subprocess
 import sys
 
 PACKAGES = ("data", "calc")
-# Engine classes nothing in this plugin calls. The build fails if a mirrored class comes to need one: take it out of here.
-UNUSED = ("calc/WildernessTargets.java", "data/EquipmentRequirements.java", "data/GameDataLoader.java")
-# The look: self-contained but for Sidebar's small helpers and SettingRows, which ui/ here has its own of.
-UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarSection.java", "ui/SpriteCache.java")
+# Host-only classes. Fights provides its own MonsterCatalog for the shared Game snapshot.
+UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/EquipmentRequirements.java",
+    "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
+# The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
+UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
 # The result view and what it shows. These name the plugin class, Sidebar's helpers and the owned items, which this repo
 # has its own of under the same names, so the view is fed through them and never edited.
 VIEW_FILES = ("SearchResults.java", "account/BoostAccess.java", "supplies/GodWarsProtection.java", "supplies/RuneUse.java",
-    "supplies/Runes.java", "supplies/Supplies.java", "ui/ResultView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
+    "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
 SOURCE_PACKAGE = re.compile(r"\bcom\.bestgearsetup\b")

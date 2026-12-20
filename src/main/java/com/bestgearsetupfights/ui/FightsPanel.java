@@ -30,8 +30,7 @@ public class FightsPanel extends PluginPanel
 	private final JTextField budget = new JTextField();
 	private final JPanel budgetRow;
 	private final FightSettings settings;
-	private final transient SidebarSection.Accordion cards = new SidebarSection.Accordion(true);
-	private final transient SettingRows rows;
+	private final SidebarCard card = new SidebarCard("fightSettings", "Fight settings");
 	private final JButton plan = new JButton("Loading game data...");
 	private final JPanel holder = Sidebar.clearPanel(new BorderLayout());
 	private boolean syncing;
@@ -119,8 +118,6 @@ public class FightsPanel extends PluginPanel
 		content.add(Sidebar.spacer(4));
 
 		settings = new FightSettings(config, actions, true);
-		rows = new SettingRows(settings::changed);
-		SidebarSection card = cards.create("fightSettings", "Fight settings");
 		card.setAlignmentX(LEFT_ALIGNMENT);
 		card.getContent().add(settings);
 		content.add(card);
@@ -200,7 +197,7 @@ public class FightsPanel extends PluginPanel
 	private void follow()
 	{
 		budgetRow.setVisible(mode.getSelectedItem() == SearchMode.BUDGET);
-		cards.summarise(rows);
+		card.setCount(settings.changed());
 		revalidate();
 		repaint();
 	}

@@ -23,135 +23,49 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.ColorScheme;
 
-/**
- * Not mirrored: one page of a fight plan shown by Best Gear Setup's own result view, so a phase looks as a search of
- * it does there. Only the cost differs: it is the whole fight's gear, worn and carried, since that is what is bought.
- */
-final class FightResult extends ResultView
+/** One page of a fight, always priced for the whole kit and timed for the plan even when trying on swaps. */
+final class FightResult extends SetupView
 {
-	/** Unset while the result view builds itself, which then shows its own setup's cost. */
-	private transient BestGearSetupPlugin account;
-	private transient Collection<Gear> gear;
-	private int ammo;
-	private String plannedTime;
-	/** Set when it shows the gear worn going in: the overheads to show, see {@link #goingIn}. */
-	private transient Map<Overheads.Overhead, List<String>> overheads;
-	private transient SearchResults shown;
-	private transient SpriteCache icons;
+	private final String plannedTime;
+	/** By phase for Going in, empty on a raid's opening page, null on an ordinary target page. */
+	private final transient Map<Overheads.Overhead, List<String>> overheads;
 
 	FightResult(SearchResults results, BestGearSetupPlugin plugin, ItemManager items, SpriteCache sprites, SkillIconManager skillIcons,
-		Style.Type kept, BiConsumer<Style.Type, Integer> onPick, Collection<Gear> gear, String plannedTime)
+		Style.Type kept, BiConsumer<Style.Type, Integer> onPick, Collection<Gear> gear, String plannedTime,
+		Map<Overheads.Overhead, List<String>> overheads)
 	{
-		super(results, plugin, items, sprites, skillIcons, plugin.getAmmoCount(), kept, Map.of(), onPick);
+		super(results, plugin, items, sprites, skillIcons, plugin.getAmmoCount(), Map.of(), onPick, gear, overheads != null);
 		this.plannedTime = plannedTime;
-		this.account = plugin;
-		this.gear = gear;
-		this.ammo = plugin.getAmmoCount();
-		this.shown = results;
-		this.icons = sprites;
-		refreshSupplies();
-	}
-
-	/** The shared view computes TTK for a full monster. Keep the plan's time even when previewing a swap. */
-	@Override
-	JPanel statsBox(Dps d, Thrall thrall, RuneUse runes, boolean sunfire, boolean poweredStaff)
-	{
-		JPanel box = super.statsBox(d, thrall, runes, sunfire, poweredStaff);
-		for (Component component : box.getComponents())
-		{
-			if (component instanceof JLabel && ((JLabel) component).getText().startsWith("<html>TTK:"))
-			{
-				JLabel label = (JLabel) component;
-				label.setName("plannedTime");
-				label.setText(plannedTime);
-				label.setToolTipText("Combat time for the plan, including specials. Previewing gear does not change it.");
-			}
-		}
-		return box;
-	}
-
-	/**
-	 * Shows the setup as the gear worn going in, from results without an offensive prayer: each overhead the fight's
-	 * phases advise, by the phases it is for, in place of the target's (none for a raid); no prayer lines; its potions
-	 * as the ones to drink before.
-	 */
-	FightResult goingIn(Map<Overheads.Overhead, List<String>> overheads)
-	{
 		this.overheads = overheads;
-		refreshSupplies();
-		return this;
+		openInitial(kept);
 	}
 
-	/** The going-in page's changes to Best Gear Setup's view, once its rows are built (see {@link #goingIn}). */
-	private void dressGoingIn(Outfit worn)
+	@Override
+	void addKillTime(JPanel box, Dps d)
 	{
-		List<Component> all = new ArrayList<>();
-		collect(this, all);
-		Set<String> potions = new HashSet<>();
-		potionsFor(shown, EngineAccess.tabType(worn), EngineAccess.classOf(worn)).forEach(p -> potions.add(Game.titleCase(p.getName())));
-		Set<String> prayers = new HashSet<>();
-		shown.getPrayers().values().forEach(p -> prayers.add(Game.titleCase(p.getName())));
-		Container boosts = null;
-		for (Component c : all)
+		line(box, "", "plannedTime", "Combat time for the plan, including specials. Previewing gear does not change it.")
+			.setText(plannedTime);
+	}
+
+	@Override
+	void addPrayerIcons(JPanel boosts)
+	{
+		if (overheads == null)
 		{
-			String name = c.getName();
-			Container parent = c.getParent();
-			String tip = c instanceof JComponent ? ((JComponent) c).getToolTipText() : null;
-			String text = c instanceof JLabel ? ((JLabel) c).getText() : null;
-			if ("overheadIcon".equals(name) || prayers.contains(tip) || prayers.contains(text))
-			{
-				boosts = parent;
-				parent.remove(c);
-			}
-			else if ("prayerPerKill".equals(name) || "protectionPrayer".equals(name))
-			{
-				// A divided line hands its divider to the next one.
-				int at = parent.getComponentZOrder(c);
-				if (at + 1 < parent.getComponentCount() && ((JComponent) c).getBorder() != null)
-				{
-					((JComponent) parent.getComponent(at + 1)).setBorder(((JComponent) c).getBorder());
-				}
-				parent.remove(c);
-			}
-			else if ((c instanceof JLabel && potions.contains(tip)) || "antifireIcon".equals(name) || "cureIcon".equals(name))
-			{
-				// Going in lists these separately under Pre pot and Bring in.
-				boosts = boosts != null ? boosts : parent;
-				parent.remove(c);
-			}
-			else if ("thrallIcon".equals(name))
-			{
-				boosts = boosts != null ? boosts : parent;
-			}
-		}
-		if (boosts == null)
-		{
+			super.addPrayerIcons(boosts);
 			return;
 		}
-		int at = 0;
 		for (Map.Entry<Overheads.Overhead, List<String>> entry : overheads.entrySet())
 		{
 			String phases = String.join(", ", entry.getValue());
 			Integer sprite = entry.getKey() == null ? null : PrayerBook.SPRITES.get(entry.getKey().toString().toLowerCase(Locale.ROOT));
 			if (entry.getKey() == null)
 			{
-				boosts.add(new Sprite(SpriteID.Staticons.PRAYER, "No overhead needed: " + phases, true), at++);
+				boosts.add(new Sprite(SpriteID.Staticons.PRAYER, "No overhead needed: " + phases, true));
 			}
 			else if (sprite != null)
 			{
-				boosts.add(new Sprite(sprite, entry.getKey() + ": " + phases, false), at++);
-			}
-		}
-	}
-
-	private static void collect(Container from, List<Component> into)
-	{
-		for (Component c : from.getComponents())
-		{
-			into.add(c);
-			if (c instanceof Container)
-			{
-				collect((Container) c, into);
+				boosts.add(new Sprite(sprite, entry.getKey() + ": " + phases, false));
 			}
 		}
 	}
@@ -189,7 +103,7 @@ final class FightResult extends ResultView
 		@Override
 		protected void paintComponent(Graphics g)
 		{
-			BufferedImage img = icons.get(id, this::repaint);
+			BufferedImage img = sprites.get(id, this::repaint);
 			if (img != null)
 			{
 				g.drawImage(img, (getWidth() - img.getWidth()) / 2, (getHeight() - img.getHeight()) / 2, null);
@@ -230,55 +144,6 @@ final class FightResult extends ResultView
 			}
 		}
 		return found;
-	}
-
-	/** Best Gear Setup's cost box, saying the fight's gear in place of the one setup's. */
-	@Override
-	JPanel costBox(Outfit l, SpecialPlan special)
-	{
-		JPanel box = super.costBox(l, special);
-		if (gear == null)
-		{
-			return box;
-		}
-		if (overheads != null)
-		{
-			dressGoingIn(l);
-		}
-		long total = 0;
-		long owned = 0;
-		int unpriced = 0;
-		List<String> other = new ArrayList<>();
-		for (Gear item : gear)
-		{
-			boolean stack = Weapons.consumedPerAttack(item);
-			long price = account.price(item);
-			long units = stack ? Math.max(0, ammo) : 1;
-			long ownedUnits = !account.owns(item) ? 0 : stack ? Math.min(units, account.heldQuantity(item)) : 1;
-			if (!ItemCosts.isKnown(price))
-			{
-				unpriced += ownedUnits < units ? 1 : 0;
-				continue;
-			}
-			String currency = ownedUnits < units ? account.shopCurrency(item) : null;
-			if (currency != null)
-			{
-				other.add((units - ownedUnits > 1 ? (units - ownedUnits) + " x " : "") + currency);
-			}
-			total += price * units;
-			owned += price * ownedUnits;
-		}
-		long buy = total - owned;
-		String unknown = unpriced == 0 ? "" : " + <font color='#FF6B6B'>" + unpriced + " unpriced</font>";
-		String green = Controls.hex(Theme.color("owned"));
-		JLabel label = (JLabel) box.getComponent(0);
-		label.setText("<html>Cost: <font color='" + green + "'>" + Budget.format(total) + "</font>" + unknown
-			+ " (own <font color='" + green + "'>" + Budget.format(owned) + "</font>)<br>To buy: <font color='"
-			+ (buy == 0 && unpriced == 0 ? "#FFFFFF" : "#FFD24D") + "'>" + Budget.format(buy) + "</font>" + unknown
-			+ (other.isEmpty() ? "" : " + " + Sidebar.escape(String.join(" + ", other))) + "</html>");
-		label.setToolTipText("The fight's gear, worn and carried. Cost minus owned = to buy; " + (unpriced > 0 ? "unpriced left out"
-			: ammo > 0 ? "ammo x" + ammo + " included" : "ammo not counted"));
-		return box;
 	}
 
 	/** The fight's gear to cost: what is worn going in with its loaded ammunition, and what is carried; each once. */

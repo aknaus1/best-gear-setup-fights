@@ -16,6 +16,7 @@ You'll need JDK 11 (the Plugin Hub recommends Eclipse Temurin 11).
 ```
 com.bestgearsetupfights
   data/, calc/        the combat engine, mirrored from Best Gear Setup (never edited here)
+  data/MonsterCatalog this plugin?s own catalog for the shared Game, without the single-target picker
   calc/EngineAccess   this plugin's own: the engine calls the planner needs, made public
   plan/               the fights (boss-fights.json), FightPlan and FightPlanner, FightSearch, FightChoices
   account/            owned items and the account snapshot a plan reads
@@ -25,6 +26,9 @@ com.bestgearsetupfights
 
 ## The engine mirror
 
+The shared setup renderer and settings card live in `ui/SetupView` and `ui/SidebarCard`. Fights provides its own
+monster catalog, sidebar helpers, and plugin adapter. Check the manifest for the full set of generated files.
+
 `data/` and `calc/` and the data files they read are copied from Best Gear Setup by
 
 ```bash
@@ -33,7 +37,7 @@ python tools/sync_engine.py <path-to-a-best-gear-setup-checkout>
 
 which rewrites the package names, records the source commit in `ENGINE_VERSION` and every copied file's hash in
 `tools/engine-manifest.txt`. `EngineMirrorTest` fails if a mirrored file differs from that manifest, so fix engine
-bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names engine classes nothing here calls; they are
+bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
 left out to save size, so take a class off the list if new code needs it. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 

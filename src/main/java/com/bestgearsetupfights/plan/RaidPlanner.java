@@ -98,7 +98,7 @@ final class RaidPlanner
 		List<Prepared> prepared = new ArrayList<>();
 		for (int g = 0; g < request.getFight().getGroups().size(); g++)
 		{
-			if (!request.getExcluded().contains(g))
+			if (!request.getChoices().getExcluded().contains(g))
 			{
 				Prepared group = new Prepared(request, g, cancelled);
 				group.model.specsOff = true;

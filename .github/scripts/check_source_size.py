@@ -2,7 +2,7 @@
 
 The Plugin Hub reviews plugins under about 200k tokens of comment-stripped source. The exact tokenizer isn't
 available here, so this counts characters and estimates 3.5 per token, which is on the cautious side for Java.
-It fails above the cap and warns above 90% of it, and prints the engine mirror (data/, calc/) and this
+It fails above the cap and warns above 90% of it, and prints the files listed in the engine manifest and this
 plugin's own code separately.
 
   python .github/scripts/check_source_size.py
@@ -25,10 +25,12 @@ def stripped(text):
 
 
 def main():
+    manifest = (ROOT / "tools/engine-manifest.txt").read_text(encoding="utf-8")
+    copied = {line.split("  ", 1)[1] for line in manifest.splitlines() if line and not line.startswith("#")}
     mirror = own = 0
     for path in sorted(SOURCE.rglob("*.java")):
         size = len(stripped(path.read_text(encoding="utf-8")))
-        mirrored = path.parent.name in ("data", "calc") and path.name != "EngineAccess.java"
+        mirrored = path.relative_to(ROOT).as_posix() in copied
         mirror += size if mirrored else 0
         own += 0 if mirrored else size
     tokens = (mirror + own) / CHARS_PER_TOKEN

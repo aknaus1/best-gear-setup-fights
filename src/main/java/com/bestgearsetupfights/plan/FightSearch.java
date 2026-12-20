@@ -315,8 +315,7 @@ public class FightSearch
 				}
 				Result result = FightPlanner.plan(Request.builder().fight(job.fight).targets(searched)
 					.limits(n >= firstThrall ? arceuus : normal).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
-					.bossMaxSwitches(choices.getBoss()).targetMaxSwitches(choices.getMaxSwitches()).styles(choices.getStyles()).weapons(choices.getWeapons())
-					.noMelee(choices.getNoMelee()).groupMaxSwitches(choices.getGroupMax()).excluded(choices.getExcluded()).order(choices.order(job.fight)).build(), cancelled);
+					.choices(choices).order(choices.order(job.fight)).build(), cancelled);
 				if (result != null)
 				{
 					plans.merge(choices, result, BinaryOperator.minBy(BY_STYLE));
@@ -376,10 +375,7 @@ public class FightSearch
 		return limits(Job.builder().account(account).build());
 	}
 
-	/**
-	 * The job's settings as the engine reads them; the Wilderness limit only for a Wilderness fight. Tradeable only
-	 * ({@code Account.tradeableOnly}) joins them once the engine copy has it, and with them the search key.
-	 */
+	/** The job's settings for both the engine and the search key, with Wilderness limits only for a Wilderness fight. */
 	public static Limits limits(Job job)
 	{
 		Account account = job.account;
@@ -388,6 +384,7 @@ public class FightSearch
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
 		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
 		return Limits.builder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books).killSpecials(true)
+			.tradeableOnly(account.isTradeableOnly())
 			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3)
 			.expensiveItemThreshold(risked ? job.wildernessThreshold : 1_000_000).maxTotalRisk(risked ? job.wildernessMaxRisk : 0)
 			.ammoCount(account.getAmmoCount()).shopStock(account.getShops()).locks(account.getLocks())

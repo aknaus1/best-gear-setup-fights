@@ -72,7 +72,7 @@ public class BgsBridgeTest
 
 	private void form(int id, String page) throws Exception
 	{
-		var match = plugin.data.matchNpc(id, null, 0);
+		var match = plugin.data.byId(id);
 		AtomicBoolean handled = new AtomicBoolean();
 		receive("bestgearsetupfights", "encounter", "version", 1, "npcId", id,
 			"monsters", match == null ? List.of() : List.of(match.getName()), "handled", handled);
@@ -106,12 +106,12 @@ public class BgsBridgeTest
 		hostTombs();
 		for (int id = 11709; id <= 11718; id++)
 		{
-			assertTrue("path NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+			assertTrue("path NPC " + id, encounter(plugin.data.byId(id).getName()));
 		}
 		// Engage the boss, her summon, and the boss again across all three forms.
 		for (int id : new int[]{11778, 11781, 11779, 11780, 11778})
 		{
-			assertTrue("boss room NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+			assertTrue("boss room NPC " + id, encounter(plugin.data.byId(id).getName()));
 			SwingUtilities.invokeAndWait(() ->
 				assertEquals("Ba-Ba", ((JComboBox<?>) find(plugin.section, "pageTitle")).getSelectedItem()));
 		}
@@ -593,22 +593,13 @@ public class BgsBridgeTest
 		assertEquals("false is the same as none", 3, plans.size());
 	}
 
-	/** Once the engine copy can leave out what can't be bought, a plan's settings must say so. */
 	@Test
-	public void tradeableOnlyReachesTheEngineOnceItHasTheSetting() throws Exception
+	public void tradeableOnlyReachesTheEngineAndChangesTheSearchKey()
 	{
 		Account account = Account.builder().mode(SearchMode.UNLIMITED).tradeableOnly(true).build();
-		java.lang.reflect.Method getter;
-		try
-		{
-			getter = com.bestgearsetupfights.calc.Limits.class.getMethod("isTradeableOnly");
-		}
-		catch (NoSuchMethodException e)
-		{
-			// The engine copy predates Tradeable only; a sync brings it.
-			return;
-		}
-		assertEquals("set it in FightSearch.limits", true, getter.invoke(FightSearch.limits(account)));
+		var limits = FightSearch.limits(account);
+		assertTrue(limits.isTradeableOnly());
+		assertNotEquals(limits, FightSearch.limits(account.toBuilder().tradeableOnly(false).build()));
 	}
 
 	private static Map<String, Object> message(Object... keysAndValues)

@@ -76,36 +76,18 @@ public final class FightPlanner
 		/** Items a target's setup may change from the worn one, unless overridden. */
 		@Builder.Default
 		int maxSwitches = DEFAULT_MAX_SWITCHES;
-		/** The boss's own Max switches, or null for the default. */
-		Integer bossMaxSwitches;
-		/** Max switches by target index, overriding the boss's and the default. */
+		/** The choices for this layout, including its room exclusions and per-target overrides. */
 		@Builder.Default
-		Map<Integer, Integer> targetMaxSwitches = Map.of();
-		/** The result tab picked by target index; absent for Auto. */
-		@Builder.Default
-		Map<Integer, Style.Type> styles = Map.of();
-		/** A picked tab may also require a particular weapon. */
-		@Builder.Default
-		Map<Integer, Integer> weapons = Map.of();
-		/** Target indices that may not use melee, including for specials. */
-		@Builder.Default
-		Set<Integer> noMelee = Set.of();
-		/** A raid's Max switches by group index, between the raid's and its targets'. */
-		@Builder.Default
-		Map<Integer, Integer> groupMaxSwitches = Map.of();
-		/** A raid's groups left out of the plan. */
-		@Builder.Default
-		Set<Integer> excluded = Set.of();
-		/** A raid's groups in the order its rooms are met; those it lacks follow in the catalog's. */
+		FightChoices choices = FightChoices.NONE;
+		/** The resolved raid order, including fixed rooms omitted from an automatic route. */
 		@Builder.Default
 		List<Integer> order = List.of();
 
 		/** Its own override, else its group's, else the boss's or raid's, else the default. */
 		int maxSwitches(int target, int group)
 		{
-			Integer own = targetMaxSwitches.get(target);
-			Integer shared = own != null ? own : groupMaxSwitches.get(group);
-			return Math.max(0, shared != null ? shared : bossMaxSwitches != null ? bossMaxSwitches : maxSwitches);
+			Integer shared = choices.getGroupMax().getOrDefault(group, choices.getBoss());
+			return Math.max(0, choices.getMaxSwitches().getOrDefault(target, shared == null ? maxSwitches : shared));
 		}
 	}
 
@@ -268,7 +250,7 @@ public final class FightPlanner
 			maxSwitches = new int[n];
 			for (int i = 0; i < n; i++)
 			{
-				if (request.noMelee.contains(offset + i))
+				if (request.choices.getNoMelee().contains(offset + i))
 				{
 					targets.set(i, targets.get(i).withoutMelee());
 				}
@@ -285,7 +267,7 @@ public final class FightPlanner
 						setups.forEach(setup -> candidates.putIfAbsent(setup.getLoadout(), setup));
 					}
 				});
-				Style.Type pick = request.styles.get(offset + i);
+				Style.Type pick = request.choices.getStyles().get(offset + i);
 				List<Setup> picked = pick == null ? null : one.of(pick);
 				if (pick != null && !target.allows(pick))
 				{
@@ -346,7 +328,7 @@ public final class FightPlanner
 						if (!trial)
 						{
 							notes.add(group.getTargets().get(i).getLabel() + ": no " + pickName(i, pick)
-								+ (request.weapons.containsKey(offset + i) ? " setup is available under these settings" : plan == null
+								+ (request.choices.getWeapons().containsKey(offset + i) ? " setup is available under these settings" : plan == null
 								? " setup allowed damages it" : " setup fits " + slots + " switch slots and " + maxSwitches[i]
 								+ " Max switches") + ", so it is planned on Auto.");
 						}
@@ -364,7 +346,7 @@ public final class FightPlanner
 
 		String pickName(int i, Style.Type pick)
 		{
-			return name(pick) + (request.weapons.containsKey(offset + i) ? " (picked weapon)" : "");
+			return name(pick) + (request.choices.getWeapons().containsKey(offset + i) ? " (picked weapon)" : "");
 		}
 
 		/** The group's rows from its plan, none set up when there is no plan. */
@@ -480,7 +462,7 @@ public final class FightPlanner
 		{
 			Style.Type tab = EngineAccess.tabType(outfit);
 			Style.Type pick = group.honoured.get(i);
-			Integer weapon = pick == null ? null : group.request.weapons.get(group.offset + i);
+			Integer weapon = pick == null ? null : group.request.choices.getWeapons().get(group.offset + i);
 			return allows(outfit, i) && (pick == null || pick == tab)
 				&& (weapon == null || weapon == (outfit.getWeapon() == null ? 0 : outfit.getWeapon().getId()))
 				? searched.get(i).engine.dps(outfit, drains) : 0;
