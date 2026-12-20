@@ -136,6 +136,4 @@ final class Sidebar
 		box.setPreferredSize(new Dimension(40, box.getPreferredSize().height));
 		return box;
 	}
-
-	/** The hand cursor, over something that can be clicked. */
 }
