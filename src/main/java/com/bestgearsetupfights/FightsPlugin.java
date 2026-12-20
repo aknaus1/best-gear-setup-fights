@@ -301,12 +301,19 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	}
 
 	/**
-	 * Any thread: Best Gear Setup searched a target, or its items or settings changed; else it sent the same snapshot,
-	 * maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
+	 * Swing thread, while hosted: Best Gear Setup searched a target, or its items or settings changed; else it sent the
+	 * same snapshot, maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
 	 */
 	void onAccount(boolean changed)
 	{
-		SwingUtilities.invokeLater(changed ? this::target : this::entry);
+		if (changed)
+		{
+			target();
+		}
+		else
+		{
+			entry();
+		}
 	}
 
 	/** Swing thread, while hosted: the shown fight's entry, offered again. */

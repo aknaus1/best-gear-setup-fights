@@ -5,6 +5,7 @@ import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -18,6 +19,8 @@ import net.runelite.client.events.PluginMessage;
  * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which keeps the card among its
  * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
  * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
+ * The snapshot may come on any thread and at any time after it is asked for; it is followed on the
+ * Swing thread, against the one last followed there.
  * The offer names the raids, which Best Gear Setup's search then lists as items of their own: one searched is the
  * snapshot's target and shows the plan at once; each has the picture of the monster the offer names for it, and
  * "icon" asks for a monster's picture for this plugin's own page picker. For a monster that is a boss fight it offers an entry for Best Gear Setup's Version picker ("offer"); while that entry is
@@ -44,8 +47,9 @@ public class BgsBridge
 	/** Swing thread: the content is back, detached. */
 	private final Runnable onUnhosted;
 	/**
-	 * Any thread: an account snapshot arrived, true when a search sees it differently from the last one. The same one
-	 * again can follow Best Gear Setup rebuilding its Version picker, which drops the entry.
+	 * Swing thread, while hosted: an account snapshot arrived, true when a search sees it differently from the one last
+	 * followed (by this or by being hosted). The same one again can follow Best Gear Setup rebuilding its Version picker,
+	 * which drops the entry.
 	 */
 	private final Consumer<Boolean> onAccount;
 	/** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
@@ -64,8 +68,10 @@ public class BgsBridge
 	private volatile boolean selected;
 	/** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 	private volatile boolean offered;
-	/** Best Gear Setup's latest account snapshot while hosted, else null. */
-	private volatile Shared account;
+	/** Best Gear Setup's latest account snapshot, from any thread; null once handed back. */
+	private final AtomicReference<Shared> account = new AtomicReference<>();
+	/** Swing thread: the snapshot the plan last followed while hosted, else null. */
+	private Shared followed;
 
 	/** Best Gear Setup's owned items and search settings. */
 	@Value
@@ -88,7 +94,7 @@ public class BgsBridge
 
 	public Shared getAccount()
 	{
-		return hosted ? account : null;
+		return hosted ? account.get() : null;
 	}
 
 	/** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
@@ -183,7 +189,8 @@ public class BgsBridge
 		offered = false;
 		hosted = false;
 		selected = false;
-		account = null;
+		account.set(null);
+		followed = null;
 	}
 
 	/** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
@@ -222,6 +229,8 @@ public class BgsBridge
 				{
 					bankSections = Boolean.TRUE.equals(data.get("bankSections"));
 					hosted = true;
+					// Followed by onHosted; a snapshot that came before this and is followed after it changes nothing.
+					followed = account.get();
 					onHosted.run();
 				}
 			});
@@ -234,7 +243,8 @@ public class BgsBridge
 				offered = false;
 				hosted = false;
 				selected = false;
-				account = null;
+				account.set(null);
+				followed = null;
 				if (was)
 				{
 					onUnhosted.run();
@@ -262,16 +272,30 @@ public class BgsBridge
 		}
 		else if ("account".equals(name))
 		{
-			// Compared as a search sees them, so a stack that changes nothing it reads (food, coins) plans nothing again.
 			Shared shared = parse(data);
-			Shared last = account;
 			if (shared != null)
 			{
 				// Kept either way: the next plan shows the food and stacks held now.
-				account = shared;
-				onAccount.accept(!seen(shared).equals(last == null ? null : seen(last)));
+				account.set(shared);
+				swing(this::follow);
 			}
 		}
+	}
+
+	/**
+	 * Swing thread: follow the latest snapshot while hosted. Compared as a search sees them, so a stack that changes
+	 * nothing it reads (food, coins) plans nothing again, nor does a snapshot already followed, however late it is.
+	 */
+	private void follow()
+	{
+		Shared now = account.get();
+		if (!hosted || now == null)
+		{
+			return;
+		}
+		Shared last = followed;
+		followed = now;
+		onAccount.accept(last == null || !seen(now).equals(seen(last)));
 	}
 
 	private Shared seen(Shared shared)

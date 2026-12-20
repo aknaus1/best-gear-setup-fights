@@ -544,6 +544,50 @@ public class BgsBridgeTest
 		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
 	}
 
+	/** The reply to the account request can come on another thread, after the request and after "hosted". */
+	@Test
+	public void aLateAccountReplyFromAnotherThreadStillPlansOnce() throws Exception
+	{
+		host();
+		flush();
+		assertTrue("nothing to plan before the reply", plans.isEmpty());
+		Map<String, Object> data = new HashMap<>();
+		Object[] reply = snapshot(1);
+		for (int i = 0; i < reply.length; i += 2)
+		{
+			data.put((String) reply[i], reply[i + 1]);
+		}
+		Thread client = new Thread(() -> plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", data)));
+		client.start();
+		client.join();
+		flush();
+		assertEquals(Collections.singletonList("zulrah"), plans);
+		assertTrue(plugin.account(null).isShared());
+	}
+
+	/** A reply stored before "hosted" is handled, but followed after it, plans nothing more than being hosted does. */
+	@Test
+	public void aReplyOvertakingHostedPlansOnce() throws Exception
+	{
+		plugin.bridge.offer();
+		Map<String, Object> reply = new HashMap<>();
+		Object[] snapshot = snapshot(1);
+		for (int i = 0; i < snapshot.length; i += 2)
+		{
+			reply.put((String) snapshot[i], snapshot[i + 1]);
+		}
+		Thread client = new Thread(() ->
+		{
+			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "hosted", Map.of("version", 1)));
+			plugin.bridge.onPluginMessage(new PluginMessage("bestgearsetupfights", "account", reply));
+		});
+		client.start();
+		client.join();
+		flush();
+		flush();
+		assertEquals(Collections.singletonList("zulrah"), plans);
+	}
+
 	@Test
 	public void aSnapshotChangingNothingASearchReadsPlansNothingAgain() throws Exception
 	{
