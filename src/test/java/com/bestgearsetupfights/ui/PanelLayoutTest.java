@@ -54,13 +54,13 @@ public class PanelLayoutTest
 			String[] pages = {"Brawlers", "Throwers", "Mages", "Brawlers", "Throwers", "Mages", "Shamans"};
 			for (int i = 0; i < pages.length; i++)
 			{
-				String name = data.byId(11709 + i).getName();
+				String name = FightPlans.byId(data, 11709 + i).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith(pages[i]));
 			}
 			for (int id : new int[]{11716, 11717, 11718, 11781})
 			{
-				String name = data.byId(id).getName();
+				String name = FightPlans.byId(data, id).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shamans"));
 			}

@@ -16,7 +16,7 @@ You'll need JDK 11 (the Plugin Hub recommends Eclipse Temurin 11).
 ```
 com.bestgearsetupfights
   data/, calc/        the combat engine, mirrored from Best Gear Setup (never edited here)
-  data/MonsterCatalog this plugin?s own catalog for the shared Game, without the single-target picker
+  data/MonsterCatalog this plugin's own catalog for the shared Game, without the single-target picker
   calc/EngineAccess   this plugin's own: the engine calls the planner needs, made public
   plan/               the fights (boss-fights.json), FightPlan and FightPlanner, FightSearch, FightChoices
   account/            owned items and the account snapshot a plan reads

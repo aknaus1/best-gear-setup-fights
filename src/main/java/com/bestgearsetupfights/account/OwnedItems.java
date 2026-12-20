@@ -21,7 +21,7 @@ import net.runelite.client.game.ItemVariationMapping;
 /**
  * The items this account holds in the bank, inventory, worn equipment and looting bag, by canonical id, saved per
  * RuneScape profile so the bank is remembered once opened. Only what the engine reads is kept, as owned or not: the
- * catalogue's gear and the boosting potions (hosted searches also use ammo stacks from Best Gear Setup), so
+ * catalogue's gear, earned upgrade bases and boosting potions (hosted searches also use ammo stacks from Best Gear Setup), so
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
@@ -76,10 +76,10 @@ public class OwnedItems
 	private volatile Set<Integer> readable;
 	private volatile Map<Integer, Set<Integer>> verdicts = new ConcurrentHashMap<>();
 
-	/** The catalogue's gear with its variants, and the boosting potions: what a search asks whether is owned. */
+	/** Items checked for ownership, including earned upgrade bases that cannot themselves be equipped. */
 	public static Set<Integer> readable(Game game)
 	{
-		Set<Integer> ids = new HashSet<>();
+		Set<Integer> ids = new HashSet<>(OwnershipRules.upgradeBaseIds());
 		for (Gear item : game.allItems())
 		{
 			ids.add(item.getId());

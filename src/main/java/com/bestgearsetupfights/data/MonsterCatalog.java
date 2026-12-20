@@ -13,10 +13,4 @@ public class MonsterCatalog
 	{
 		monsters = Collections.unmodifiableList(new ArrayList<>(source));
 	}
-
-	/** The first bundled variant with this ID, as the host would match it. */
-	public Summary byId(int id)
-	{
-		return monsters.stream().filter(m -> m.getIds().contains(id)).findFirst().orElse(null);
-	}
 }

@@ -2,8 +2,10 @@ package com.bestgearsetupfights.plan;
 
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.Specials;
+import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.Slot;
+import com.bestgearsetupfights.data.Summary;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,6 +20,12 @@ public final class FightPlans
 {
 	private FightPlans()
 	{
+	}
+
+	/** The first bundled variant the host would send, or null for a form without a catalog entry. */
+	public static Summary byId(Game game, int id)
+	{
+		return game.getMonsters().stream().filter(m -> m.getIds().contains(id)).findFirst().orElse(null);
 	}
 
 	/** Max switches that never limit a phase. */

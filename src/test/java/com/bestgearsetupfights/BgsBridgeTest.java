@@ -13,6 +13,7 @@ import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Monsters;
 import com.bestgearsetupfights.data.WikiData;
 import com.bestgearsetupfights.plan.FightPlanner;
+import com.bestgearsetupfights.plan.FightPlans;
 import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
@@ -72,7 +73,7 @@ public class BgsBridgeTest
 
 	private void form(int id, String page) throws Exception
 	{
-		var match = plugin.data.byId(id);
+		var match = FightPlans.byId(plugin.data, id);
 		AtomicBoolean handled = new AtomicBoolean();
 		receive("bestgearsetupfights", "encounter", "version", 1, "npcId", id,
 			"monsters", match == null ? List.of() : List.of(match.getName()), "handled", handled);
@@ -106,12 +107,12 @@ public class BgsBridgeTest
 		hostTombs();
 		for (int id = 11709; id <= 11718; id++)
 		{
-			assertTrue("path NPC " + id, encounter(plugin.data.byId(id).getName()));
+			assertTrue("path NPC " + id, encounter(FightPlans.byId(plugin.data, id).getName()));
 		}
 		// Engage the boss, her summon, and the boss again across all three forms.
 		for (int id : new int[]{11778, 11781, 11779, 11780, 11778})
 		{
-			assertTrue("boss room NPC " + id, encounter(plugin.data.byId(id).getName()));
+			assertTrue("boss room NPC " + id, encounter(FightPlans.byId(plugin.data, id).getName()));
 			SwingUtilities.invokeAndWait(() ->
 				assertEquals("Ba-Ba", ((JComboBox<?>) find(plugin.section, "pageTitle")).getSelectedItem()));
 		}

@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Keep earned upgrade bases such as the bonecrusher in ownership checks even when they cannot be equipped.
 - Share setup rows and prices without rebuilding them from label text. Keep a smaller catalog and settings card.
 - Use the saved fight choices directly when planning and reuse the item strips on plan pages.
 - Sync the engine and monster catalog, apply Tradeable only to hosted searches and account for both Archive Guardian forms poisoning.
