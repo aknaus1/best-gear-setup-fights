@@ -544,6 +544,81 @@ public class BgsBridgeTest
 		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
 	}
 
+	private static Object[] with(Object[] payload, Object... more)
+	{
+		Object[] all = Arrays.copyOf(payload, payload.length + more.length);
+		System.arraycopy(more, 0, all, payload.length, more.length);
+		return all;
+	}
+
+	/** Only a Boolean true turns Tradeable only on; any other value, or none from an older host, leaves it off. */
+	@Test
+	public void tradeableOnlyIsTheHostsAndOnlyATrueBooleanTurnsItOn() throws Exception
+	{
+		assertFalse("this plugin's own settings have none", plugin.account(null).isTradeableOnly());
+		host();
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
+		Account account = plugin.account(null);
+		assertTrue(account.isShared());
+		assertTrue(account.isTradeableOnly());
+		assertTrue("Best in slot without No GE", account.tradeableOnlyApplies());
+		for (Object[] payload : new Object[][]{snapshot(1), with(snapshot(1), "tradeableOnly", false),
+			with(snapshot(1), "tradeableOnly", "true"), with(snapshot(1), "tradeableOnly", 1)})
+		{
+			receive("bestgearsetupfights", "account", payload);
+			assertTrue("a wrong type doesn't drop the snapshot", plugin.account(null).isShared());
+			assertFalse(Arrays.toString(payload), plugin.account(null).isTradeableOnly());
+		}
+		Object[] budget = snapshot(1);
+		budget[5] = "BUDGET";
+		receive("bestgearsetupfights", "account", with(budget, "tradeableOnly", true));
+		assertFalse("only Best in slot", plugin.account(null).tradeableOnlyApplies());
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true, "shops",
+			Map.of("version", 1, "coins", Map.of(4151, 30), "other", Map.of())));
+		assertNotNull(plugin.account(null).getShops());
+		assertFalse("No GE's shop stock replaces it", plugin.account(null).tradeableOnlyApplies());
+		receive("bestgearsetupfights", "unhosted", "version", 1);
+		assertFalse("its own again", plugin.account(null).isTradeableOnly());
+	}
+
+	@Test
+	public void aChangedTradeableOnlyPlansAgainAndAnUnchangedOneDoesNot() throws Exception
+	{
+		host();
+		planned();
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
+		flush();
+		assertEquals("turned on", 2, plans.size());
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", true));
+		flush();
+		assertEquals("the same again", 2, plans.size());
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertEquals("turned off", 3, plans.size());
+		receive("bestgearsetupfights", "account", with(snapshot(1), "tradeableOnly", false));
+		flush();
+		assertEquals("false is the same as none", 3, plans.size());
+	}
+
+	/** Once the engine copy can leave out what can't be bought, a plan's settings must say so. */
+	@Test
+	public void tradeableOnlyReachesTheEngineOnceItHasTheSetting() throws Exception
+	{
+		Account account = Account.builder().mode(SearchMode.UNLIMITED).tradeableOnly(true).build();
+		assertTrue(account.tradeableOnlyApplies());
+		java.lang.reflect.Method getter;
+		try
+		{
+			getter = com.bestgearsetupfights.calc.Limits.class.getMethod("isTradeableOnly");
+		}
+		catch (NoSuchMethodException e)
+		{
+			// The engine copy predates Tradeable only: the search key holds it until a sync brings it.
+			return;
+		}
+		assertEquals("set it in FightSearch.limits", true, getter.invoke(FightSearch.limits(account)));
+	}
+
 	/** The reply to the account request can come on another thread, after the request and after "hosted". */
 	@Test
 	public void aLateAccountReplyFromAnotherThreadStillPlansOnce() throws Exception

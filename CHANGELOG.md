@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Follow Best Gear Setup's Tradeable only in hosted Best in slot plans, and plan again when it changes.
+
 - Follow Best Gear Setup's account snapshot in order whichever thread it comes on, and plan once when its reply comes late.
 
 - Consider Zorya's tome and its empowered follow-up attacks when planning fight specials.

@@ -26,6 +26,14 @@ public class Account
 	int ammoCount;
 	ShopStock shops;
 	boolean shopsUnavailable;
+	/** Best Gear Setup's Tradeable only, as its own search applies it; never set from this plugin's own settings. */
+	boolean tradeableOnly;
+
+	/** Whether Tradeable only applies: in Best in slot and without No GE's shop stock, which already limits purchases. */
+	public boolean tradeableOnlyApplies()
+	{
+		return tradeableOnly && mode == SearchMode.UNLIMITED && shops == null;
+	}
 
 	/** Price for purchases. Keep GE values separate for Wilderness risk. */
 	public static long price(Gear item, ShopStock stock, Map<Integer, Long> prices)

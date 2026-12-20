@@ -751,8 +751,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 			// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
 			boolean missing = !shared.isShopSettingKnown() && !shared.getMode().isHeldOnly() && Boolean.parseBoolean(host("noGe"));
 			account.ammoCount(count).shopsUnavailable(missing).shops(missing ? ShopStock.of(Map.of(), Map.of()) : shared.getShops());
-			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).locks(Lock.parse(shared.getLocks()))
-				.excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
+			account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly())
+				.locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded())
+				.owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
 			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
 			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");

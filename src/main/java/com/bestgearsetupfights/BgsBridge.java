@@ -18,8 +18,8 @@ import net.runelite.client.events.PluginMessage;
  * This plugin's side of Best Gear Setup's extension messages (version 1; only JDK types cross the plugins'
  * classloaders). It offers the fight plan and the settings card to Best Gear Setup, which keeps the card among its
  * Assumptions and says "hosted"; "unhosted" hands both back. While hosted it subscribes to Best Gear Setup's account
- * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks and exclusions.
- * The snapshot may come on any thread and at any time after it is asked for; it is followed on the
+ * snapshot, so plans are for the target it searched and use the same owned items, mode, budget, locks, exclusions and
+ * Tradeable only. The snapshot may come on any thread and at any time after it is asked for; it is followed on the
  * Swing thread, against the one last followed there.
  * The offer names the raids, which Best Gear Setup's search then lists as items of their own: one searched is the
  * snapshot's target and shows the plan at once; each has the picture of the monster the offer names for it, and
@@ -90,6 +90,8 @@ public class BgsBridge
 		boolean onTask;
 		ShopStock shops;
 		boolean shopSettingKnown;
+		/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
+		boolean tradeableOnly;
 	}
 
 	public Shared getAccount()
@@ -364,7 +366,7 @@ public class BgsBridge
 		{
 			return new Shared(Collections.unmodifiableMap(items), SearchMode.valueOf((String) mode), Math.max(0, (Long) budget),
 				(String) locks, Collections.unmodifiableSet(ids), target instanceof String ? (String) target : "",
-				Boolean.TRUE.equals(data.get("onTask")), shops, stock != null);
+				Boolean.TRUE.equals(data.get("onTask")), shops, stock != null, Boolean.TRUE.equals(data.get("tradeableOnly")));
 		}
 		catch (IllegalArgumentException e)
 		{
