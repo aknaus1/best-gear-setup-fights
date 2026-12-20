@@ -388,20 +388,8 @@ final class FightResult extends SetupView
 		return inventory(plugin, account, plan, preparation, restores, laterBoosts, null);
 	}
 
-	/** The packed bottles, including brews but excluding ordinary food and supplies that did not fit. */
-	static Map<Integer, String> bringIn(BestGearSetupPlugin plugin, Account account, Result plan, boolean bankSections)
-	{
-		Map<Integer, String> names = new HashMap<>();
-		Map<Integer, String> packed = new LinkedHashMap<>();
-		for (List<Integer> cell : inventory(plugin, account, plan, bankSections ? new ArrayList<>() : null, List.of(), List.of(), names))
-		{
-			if (!cell.isEmpty() && names.containsKey(cell.get(1)))
-				packed.put(cell.get(1), names.get(cell.get(1)));
-		}
-		return packed;
-	}
-
-	private static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, Result plan,
+	/** Collect the bottles for Going in in the same pass that assigns the bank's inventory cells. */
+	static List<List<Integer>> inventory(BestGearSetupPlugin plugin, Account account, Result plan,
 		List<List<Integer>> preparation, List<Supply> restores, List<Potion> laterBoosts, Map<Integer, String> bottles)
 	{
 		Set<Integer> runes = new LinkedHashSet<>();
@@ -444,6 +432,8 @@ final class FightResult extends SetupView
 		for (Potion potion : laterBoosts)
 		{
 			int id = potion.getId();
+			if (bottles != null)
+				bottles.put(id, Game.titleCase(potion.getName()));
 			ids.put(id, new ArrayList<>(BoostAccess.itemIds(potion)));
 			counts.put(id, 1);
 			kinds.put(id, BOOST);
@@ -451,6 +441,8 @@ final class FightResult extends SetupView
 		for (Supply restore : restores)
 		{
 			int first = restore.getIds().get(0);
+			if (bottles != null)
+				bottles.put(first, restore.getName());
 			ids.put(first, restore.getIds());
 			counts.put(first, restore.getCount());
 			kinds.put(first, RESTORE);
@@ -516,21 +508,31 @@ final class FightResult extends SetupView
 		{
 			cells.remove(cells.size() - 1);
 		}
-		return cells;
+		// Raids show everything assumed up to resupply, even when the player needs to free slots.
+		// A boss trip shows only the bottles that fit, in inventory order.
+		if (bottles != null && !plan.getFight().isRaid())
+		{
+			Map<Integer, String> names = new HashMap<>(bottles);
+			bottles.clear();
+			for (List<Integer> cell : cells)
+				if (!cell.isEmpty() && names.containsKey(cell.get(1)))
+					bottles.put(cell.get(1), names.get(cell.get(1)));
+		}
+		return List.copyOf(cells);
 	}
 
 	private static List<Integer> spellCell(int rune)
 	{
 		List<Integer> cell = new ArrayList<>(List.of(SPELL, rune));
 		cell.addAll(Runes.substitutes(rune));
-		return cell;
+		return List.copyOf(cell);
 	}
 
 	static List<Integer> bankCell(int kind, Collection<Integer> ids)
 	{
 		List<Integer> entry = new ArrayList<>(List.of(kind));
 		entry.addAll(ids);
-		return entry;
+		return List.copyOf(entry);
 	}
 
 	/** {@code count} of a supply into the free cells from {@code at}, what doesn't fit left out; where the next goes. */

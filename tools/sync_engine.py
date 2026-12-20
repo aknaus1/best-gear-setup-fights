@@ -26,9 +26,8 @@ UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/Equipmen
     "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
-# The result view and what it shows. These name the plugin class, Sidebar's helpers and the owned items, which this repo
-# has its own of under the same names, so the view is fed through them and never edited.
-VIEW_FILES = ("SearchResults.java", "account/BoostAccess.java", "supplies/GodWarsProtection.java", "supplies/RuneUse.java",
+# The result view and what it shows. Each client implements SetupActions for its own account and settings.
+VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/GodWarsProtection.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")

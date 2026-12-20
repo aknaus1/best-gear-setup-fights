@@ -976,7 +976,7 @@ public class BgsBridgeTest
 		Object bank = last().getData().get("inventory");
 		assertTrue(encounter("zulrah (magma)"));
 		assertEquals(List.of(10828, 22323), last().getData().get("phaseGear"));
-		assertEquals(bank, last().getData().get("inventory"));
+		assertSame("Page changes reuse the whole bank layout", bank, last().getData().get("inventory"));
 		assertTrue(encounter("zulrah (serpentine)"));
 		assertEquals(List.of(10828, 12926), last().getData().get("phaseGear"));
 		assertEquals(2, plans.size());

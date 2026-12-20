@@ -114,51 +114,10 @@ public final class EngineAccess
 	 */
 	public Map<Combat, List<Potion>> potions(Predicate<Potion> boosts)
 	{
-		String[] skills = {"attack", "strength", "ranged", "magic"};
-		Combat[] classes = {Combat.MELEE, Combat.MELEE, Combat.RANGED, Combat.MAGIC};
-		Levels levels = ctx.getLevels();
-		int[] base = {levels.getAttack(), levels.getStrength(), levels.getRanged(), levels.getMagic()};
-		Potion[] picks = new Potion[base.length];
-		for (int i = 0; i < base.length; i++)
-		{
-			picks[i] = PotionChoice.resolve(data, skills[i], base[i], boosts, monster);
-		}
-		Integer combo = picks[0] == null || picks[1] == null ? null : BoostAccess.combined(picks[0].getId(), picks[1].getId());
-		if (combo != null)
-		{
-			Potion attack = data.getPotions(skills[0]).stream().filter(p -> p.getId() == combo).findFirst().orElse(null);
-			Potion strength = data.getPotions(skills[1]).stream().filter(p -> p.getId() == combo).findFirst().orElse(null);
-			if (attack != null && strength != null && boosts.test(attack) && boosts.test(strength)
-				&& attack.boost(base[0]) >= picks[0].boost(base[0]) && strength.boost(base[1]) >= picks[1].boost(base[1]))
-			{
-				picks[0] = attack;
-				picks[1] = strength;
-			}
-		}
-		Map<Combat, List<Potion>> out = new EnumMap<>(Combat.class);
-		for (int i = 0; i < base.length; i++)
-		{
-			Potion p = picks[i];
-			List<Potion> list = out.computeIfAbsent(classes[i], k -> new ArrayList<>());
-			if (p == null)
-			{
-				continue;
-			}
-			int same = -1;
-			for (int n = 0; n < list.size(); n++)
-			{
-				same = list.get(n).getId() == p.getId() ? n : same;
-			}
-			if (same < 0)
-			{
-				list.add(p);
-			}
-			else if (i == 1)
-			{
-				// A combat potion stays as its Strength boost, the one the atlatl uses.
-				list.set(same, p);
-			}
-		}
+		Map<Combat, List<Potion>> out = BoostAccess.potionsUsed(data, ctx.getLevels(), monster, boosts);
+		// Fight rows expect a list even for classes with no available potion.
+		for (Combat cls : Combat.values())
+			out.computeIfAbsent(cls, ignored -> new ArrayList<>());
 		return out;
 	}
 
@@ -404,8 +363,7 @@ public final class EngineAccess
 	/** The combat class a result tab attacks with. */
 	public static Combat classOf(Style.Type type)
 	{
-		return type == Style.Type.MAGIC ? Combat.MAGIC
-			: type == Style.Type.RANGED || type == Style.Type.ATLATL ? Combat.RANGED : Combat.MELEE;
+		return Weapons.classOf(type);
 	}
 
 	/** The result tab the setup belongs to (stab, slash, ..., atlatl), or null without a style. */

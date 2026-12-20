@@ -32,7 +32,7 @@ public class FightsPanel extends PluginPanel
 	private final FightSettings settings;
 	private final SidebarCard card = new SidebarCard("fightSettings", "Fight settings");
 	private final JButton plan = new JButton("Loading game data...");
-	private final JPanel holder = Sidebar.clearPanel(new BorderLayout());
+	private final JPanel holder = PanelParts.clearPanel(new BorderLayout());
 	private boolean syncing;
 
 	public FightsPanel(FightsConfig config, FightSection section, FightSection.Actions actions)
@@ -41,13 +41,13 @@ public class FightsPanel extends PluginPanel
 		this.section = section;
 		fights.addAll(Fights.raids());
 		JPanel content = new JPanel();
-		Sidebar.column(content);
+		PanelParts.column(content);
 
 		JLabel title = new JLabel("Best Gear Setup: Fights");
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(ColorScheme.BRAND_ORANGE);
 		title.setBorder(new EmptyBorder(0, 0, 4, 0));
-		content.add(Sidebar.left(title));
+		content.add(PanelParts.left(title));
 
 		List<String> names = new ArrayList<>();
 		fights.forEach(fight -> names.add(fight.getName()));
@@ -62,7 +62,7 @@ public class FightsPanel extends PluginPanel
 			{
 				return c;
 			}
-			JPanel line = Sidebar.clearPanel(new BorderLayout());
+			JPanel line = PanelParts.clearPanel(new BorderLayout());
 			line.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ColorScheme.LIGHT_GRAY_COLOR));
 			line.add(c);
 			return line;
@@ -134,9 +134,9 @@ public class FightsPanel extends PluginPanel
 		content.add(holder);
 
 		JPanel tip = Controls.framed(null, 5, 7, Theme.color("accent"));
-		Sidebar.clearColumn(tip);
+		PanelParts.clearColumn(tip);
 		tip.setName("recommendation");
-		JLabel kicker = Sidebar.small("COMPANION PLUGIN", Theme.color("accent"));
+		JLabel kicker = PanelParts.small("COMPANION PLUGIN", Theme.color("accent"));
 		Controls.ownColours(kicker);
 		JLabel name = new JLabel("Best Gear Setup");
 		name.setFont(FontManager.getRunescapeBoldFont());
@@ -148,7 +148,7 @@ public class FightsPanel extends PluginPanel
 			ColorScheme.LIGHT_GRAY_COLOR)));
 		for (String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"})
 		{
-			JLabel line = Sidebar.small(point, Color.WHITE);
+			JLabel line = PanelParts.small(point, Color.WHITE);
 			line.setIcon(new Tick());
 			line.setIconTextGap(6);
 			line.setBorder(new EmptyBorder(2, 0, 1, 0));

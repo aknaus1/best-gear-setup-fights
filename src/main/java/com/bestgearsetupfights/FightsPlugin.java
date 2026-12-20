@@ -359,26 +359,13 @@ public class FightsPlugin extends Plugin implements FightSection.Actions
 	@Override
 	public void publishLayout()
 	{
-		FightPlanner.Result result = section == null ? null : section.getResult();
-		if (bridge == null)
-		{
+		if (!hosted() || !bridge.isSelected())
 			return;
-		}
-		// Without a plan's gear an empty layout, so the bank doesn't keep the last plan's.
-		boolean gear = result != null && result.getWorn() != null;
-		Map<String, Integer> worn = new LinkedHashMap<>();
-		for (Slot slot : gear ? Slot.values() : new Slot[0])
-		{
-			Gear item = result.getWorn().get(slot);
-			if (item != null)
-			{
-				worn.put(slot.name(), item.getId());
-			}
-		}
-		List<List<Integer>> preparation = new ArrayList<>();
-		List<List<Integer>> inventory = gear ? section.inventory(bankSections() ? preparation : null) : List.of();
-		bridge.layout(worn, inventory, gear ? result.specItems() : List.of(), preparation,
-			gear ? section.phaseGear() : List.of());
+		FightSection.PackedPlan plan = section == null ? null : section.layout(bankSections());
+		if (plan == null)
+			bridge.layout(Map.of(), List.of(), List.of(), List.of(), List.of());
+		else
+			bridge.layout(plan.getWorn(), plan.getInventory(), plan.getSpecItems(), plan.getPreparation(), section.phaseGear());
 	}
 
 	/**

@@ -27,6 +27,7 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
+import static com.bestgearsetupfights.ui.PanelParts.*;
 import static com.bestgearsetupfights.ui.Sidebar.*;
 import static com.bestgearsetupfights.ui.Controls.*;
 
@@ -132,6 +133,7 @@ public class FightSection extends JPanel
 	private transient Result result;
 	private transient Account account;
 	private transient List<Supplies.Supply> restores = List.of();
+	private transient PackedPlan packed;
 	/** The job the shown plan was made for, or null. */
 	private transient FightSearch.Job job;
 	/** The route shown by Auto, separate from the saved choices used to replan. */
@@ -170,6 +172,7 @@ public class FightSection extends JPanel
 	public void setHosted(boolean hosted)
 	{
 		this.hosted = hosted;
+		packed = null;
 		// A Best Gear Setup started again answers afresh the pictures still asked of it.
 		pictures.values().removeIf(Objects::isNull);
 		render();
@@ -184,6 +187,7 @@ public class FightSection extends JPanel
 		}
 		if (fight != shown || focus != room)
 		{
+			packed = null;
 			pageGroup = UNSET;
 			pageTarget = 0;
 		}
@@ -249,6 +253,7 @@ public class FightSection extends JPanel
 	private void reset()
 	{
 		result = null;
+		packed = null;
 		restores = List.of();
 		view = null;
 		account = null;
@@ -259,20 +264,79 @@ public class FightSection extends JPanel
 		percent = -1;
 	}
 
+	/** The account, result and resolved route are replaced together in showResult. These inputs can change in place. */
+	@Value
+	private static class PackingOptions
+	{
+		boolean sections;
+		List<Integer> order;
+		Set<Integer> excluded;
+		boolean fillFood;
+		int kills;
+		boolean sunfire;
+	}
+
+	/** An immutable bank layout for the whole plan, shared with Going in. Only the phase outlines change per page. */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+	public static final class PackedPlan
+	{
+		private final PackingOptions options;
+		private final Row against;
+		private final List<Potion> prepots;
+		private final Map<Integer, String> bring;
+		@Getter private final Map<String, Integer> worn;
+		@Getter private final List<Integer> specItems;
+		@Getter private final List<List<Integer>> preparation;
+		@Getter private final List<List<Integer>> inventory;
+	}
+
+	/** What to send to the host, or null to clear the previous layout. */
+	public PackedPlan layout(boolean sections)
+	{
+		return result == null || result.getWorn() == null ? null : pack(displayedChoices(), sections);
+	}
+
 	/** The bank inventory, with separate preparation cells when the host supports them. */
 	public List<List<Integer>> inventory(List<List<Integer>> preparation)
 	{
 		if (result == null)
 			return List.of();
+		PackedPlan plan = pack(displayedChoices(), preparation != null);
+		if (preparation != null)
+			preparation.addAll(plan.preparation);
+		return plan.inventory;
+	}
+
+	private PackedPlan pack(FightChoices choices, boolean sections)
+	{
+		List<Integer> order = fight.isRaid() ? choices.order(fight) : List.of();
+		PackingOptions options = new PackingOptions(sections, order, view == null ? Set.of() : view.getExcluded(),
+			view != null && view.fillFood(), view == null ? 0 : view.getKillsPerTrip(), view != null && view.isSunfireRunes());
+		if (packed != null && packed.options.equals(options))
+			return packed;
+
 		List<Row> drunk = new ArrayList<>();
-		if (view != null && (preparation != null || fight.isRaid()))
-			opening(displayedChoices(), drunk);
-		if (preparation != null && view != null)
+		Row against = opening(order, drunk);
+		List<Potion> prepots = view == null ? List.of() : FightResult.prepots(drunk, account);
+		List<List<Integer>> preparation = new ArrayList<>();
+		if (sections)
+			prepots.forEach(p -> preparation.add(FightResult.bankCell(FightResult.BOOST, BoostAccess.itemIds(p))));
+		Map<Integer, String> bring = new LinkedHashMap<>();
+		List<List<Integer>> inventory = FightResult.inventory(view, account, result, sections ? preparation : null,
+			restores, laterBoosts(drunk), bring);
+		Map<String, Integer> worn = new LinkedHashMap<>();
+		if (result.getWorn() != null)
 		{
-			FightResult.prepots(drunk, account).forEach(potion ->
-				preparation.add(FightResult.bankCell(FightResult.BOOST, BoostAccess.itemIds(potion))));
+			for (Slot slot : Slot.values())
+			{
+				Gear item = result.getWorn().get(slot);
+				if (item != null)
+					worn.put(slot.name(), item.getId());
+			}
 		}
-		return FightResult.inventory(view, account, result, preparation, restores, laterBoosts(drunk));
+		packed = new PackedPlan(options, against, List.copyOf(prepots), Collections.unmodifiableMap(bring),
+			Collections.unmodifiableMap(worn), List.copyOf(result.specItems()), List.copyOf(preparation), inventory);
+		return packed;
 	}
 
 	/** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
@@ -285,7 +349,7 @@ public class FightSection extends JPanel
 		return FightResult.prepots(later, account);
 	}
 
-	private Row opening(FightChoices choices, List<Row> drunk)
+	private Row opening(List<Integer> order, List<Row> drunk)
 	{
 		boolean raid = fight.isRaid();
 		// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
@@ -295,7 +359,7 @@ public class FightSection extends JPanel
 		if (result != null && result.getWorn() != null)
 		{
 			List<Row> rows = FightResult.rows(result);
-			for (int g : raid ? choices.order(fight) : Collections.<Integer>emptyList())
+			for (int g : order)
 			{
 				Fights.Group group = group(g);
 				against = against != null ? against : rows.stream().filter(row -> result.getGroups().stream()
@@ -367,6 +431,7 @@ public class FightSection extends JPanel
 		}
 		Account plannedFor = plannedWith.getAccount();
 		result = planned;
+		packed = null;
 		recommendation = resolved;
 		job = plannedWith;
 		account = plannedFor;
@@ -837,19 +902,19 @@ public class FightSection extends JPanel
 				"Most items worth 1m or more the plan may take; 0 for no limit"));
 		}
 		into.add(spacer(4));
-		Outfit worn = result == null ? null : result.getWorn();
-		List<Row> drunk = new ArrayList<>();
-		Row against = opening(choices, drunk);
 		if (result == null)
 		{
 			into.add(spacer(4));
 			into.add(unplanned());
 			return;
 		}
-		if (against == null || view == null)
-		{
+		Outfit worn = result.getWorn();
+		if (worn == null || view == null)
 			return;
-		}
+		PackedPlan plan = pack(choices, !hosted || actions.bankSections());
+		Row against = plan.against;
+		if (against == null)
+			return;
 		long undamaged = undamaged(result);
 		if (undamaged == 0)
 		{
@@ -868,7 +933,7 @@ public class FightSection extends JPanel
 		pageLines.add("Figures against " + against.getLabel() + ".");
 		EngineAccess engine = against.getSearched().getEngine();
 		defence(into, engine);
-		List<Potion> prepots = FightResult.prepots(drunk, account);
+		List<Potion> prepots = plan.prepots;
 		into.add(left(new FightResult(FightResult.results(against.getSearched(),
 			Collections.singletonMap(EngineAccess.tabType(worn), Collections.singletonList(FightResult.worn(engine, worn))), account, prepots),
 			view, items, sprites, skillIcons, null, (type, id) ->
@@ -877,32 +942,16 @@ public class FightSection extends JPanel
 		Map<Integer, String> before = new LinkedHashMap<>();
 		prepots.forEach(p -> before.put(p.getId(), Game.titleCase(p.getName())));
 		potionRow(into, "Pre pot", before);
-		List<Potion> boosts = laterBoosts(drunk);
-		if (fight.isRaid())
-		{
-			// Include outside boosts assumed in later rooms and restores through the planned resupply.
-			Map<Integer, String> bring = new LinkedHashMap<>();
-			Supplies.Supply cure = FightResult.cure(view, result);
-			if (cure != null)
-				bring.put(cure.getIds().get(0), cure.getName());
-			boosts.forEach(p -> bring.put(p.getId(), Game.titleCase(p.getName())));
-			restores.forEach(r -> bring.put(r.getIds().get(0), r.getName()));
-			potionRow(into, "Bring in", bring);
-		}
-		else
-		{
-			potionRow(into, "Bring in", FightResult.bringIn(view, account, result, !hosted || actions.bankSections()));
-		}
+		potionRow(into, "Bring in", plan.bring);
 		RaidPrayer prayer = RaidPrayer.forPlan(result);
 		if (prayer != null)
 		{
 			String amount = restores.isEmpty() ? "starting points cover planned combat" : Supplies.summary(restores);
 			if (!restores.isEmpty())
 			{
-				List<List<Integer>> prep = !hosted || actions.bankSections() ? new ArrayList<>() : null;
-				long packed = FightResult.inventory(view, account, result, prep, restores, boosts).stream()
+				long bottles = plan.inventory.stream()
 					.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE).count();
-				long missing = restores.get(0).getCount() - packed;
+				long missing = restores.get(0).getCount() - bottles;
 				if (missing > 0)
 					amount += ". Free " + missing + " more inventory slot" + (missing == 1 ? "" : "s") + " to fit all restores.";
 			}

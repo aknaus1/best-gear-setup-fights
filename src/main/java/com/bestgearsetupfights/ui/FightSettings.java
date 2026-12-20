@@ -27,7 +27,7 @@ public class FightSettings extends JPanel
 		this.config = config;
 		this.actions = actions;
 		setName("fightSettings");
-		Sidebar.clearColumn(this);
+		PanelParts.clearColumn(this);
 		add("maxSwitches", "Max switches", 0, 11, config::maxSwitches, FightPlanner.DEFAULT_MAX_SWITCHES,
 			"Items a phase's gear may change from the gear worn going in; a fight or phase can set its own");
 		add("switchSlots", "Switch slots", 0, 27, config::switchSlots, FightPlanner.DEFAULT_SWITCH_SLOTS,

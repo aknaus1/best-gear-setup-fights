@@ -280,6 +280,57 @@ public class PanelLayoutTest
 			assertFalse(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BH_RUNE_POUCH)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
+			FightSection.PackedPlan legacy = section.layout(false);
+			assertTrue(legacy.getPreparation().isEmpty());
+			assertEquals(inventory, legacy.getInventory());
+			assertEquals(packed, section.layout(true).getInventory());
+		});
+	}
+
+	@Test
+	public void pageTurnsReusePackingUntilTheInputsChange() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Map<String, String> settings = new HashMap<>();
+			FightSection section = Panels.section(settings, data);
+			section.setFight(queen.getFight(), -1);
+			Account account = Account.builder().mode(SearchMode.UNLIMITED).build();
+			section.showResult(queen, Panels.job(account));
+			FightSection.PackedPlan first = section.layout(true);
+			List<List<Integer>> preparation = new ArrayList<>();
+			assertSame(first.getInventory(), section.inventory(preparation));
+			assertEquals(first.getPreparation(), preparation);
+			assertTrue(first.getInventory().stream().anyMatch(cell -> !cell.isEmpty()
+				&& cell.get(0) == FightResult.ANTI && cell.get(1) == ItemID._4DOSE2ANTIPOISON));
+			assertThrows(UnsupportedOperationException.class, () -> first.getInventory().clear());
+			assertThrows(UnsupportedOperationException.class, () -> first.getInventory().get(0).add(1));
+			assertThrows(UnsupportedOperationException.class, () -> first.getWorn().clear());
+
+			section.show(0, 0);
+			section.show(0, 1);
+			assertSame(first, section.layout(true));
+			settings.put("excluded", String.valueOf(ItemID._4DOSE2ANTIPOISON));
+			FightSection.PackedPlan excluded = section.layout(true);
+			assertNotSame(first, excluded);
+			assertFalse(excluded.getInventory().stream().anyMatch(cell -> !cell.isEmpty()
+				&& cell.get(0) == FightResult.ANTI && cell.get(1) == ItemID._4DOSE2ANTIPOISON));
+			settings.put("killsPerTrip", "5");
+			FightSection.PackedPlan longer = section.layout(true);
+			assertNotSame(excluded, longer);
+			settings.put("fillFood", "false");
+			FightSection.PackedPlan food = section.layout(true);
+			assertNotSame(longer, food);
+			assertNotSame(food, section.layout(false));
+			FightSection.PackedPlan separate = section.layout(true);
+			settings.put("sunfireRunes", "true");
+			FightSection.PackedPlan sunfire = section.layout(true);
+			assertNotSame(separate, sunfire);
+			section.showResult(queen, Panels.job(Account.builder().build()));
+			assertNotSame(sunfire, section.layout(true));
+			section.forget();
+			assertNull(section.layout(true));
+			assertTrue(section.inventory(preparation).isEmpty());
 		});
 	}
 
@@ -328,7 +379,8 @@ public class PanelLayoutTest
 				assertFalse(key, actual.isEmpty());
 				SwingUtilities.invokeAndWait(() ->
 				{
-					FightSection section = Panels.section(new HashMap<>(), data);
+					Map<String, String> saved = new HashMap<>();
+					FightSection section = Panels.section(saved, data);
 					section.setFight(plan.getFight(), -1);
 					section.showResult(plan, Panels.job(account));
 					if ("Layout".equals(text(section, "pageTitle")))
@@ -368,6 +420,13 @@ public class PanelLayoutTest
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
+					if (prayer == RaidPrayer.TOA)
+					{
+						FightSection.PackedPlan opening = section.layout(true);
+						FightChoices changed = FightChoices.NONE.withOrder(List.of(2, 0, 1, 3, 4, 5)).withManual(true);
+						saved.put("choices", FightChoices.format(Map.of(key, changed)));
+						assertNotSame("Changing the opening path repacks pre-pots", opening, section.layout(true));
+					}
 					if (prayer == RaidPrayer.TOB)
 						checkPrayerTimeAndCapacity(plan, account, section);
 				});

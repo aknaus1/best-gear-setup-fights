@@ -13,12 +13,10 @@ import javax.swing.JOptionPane;
 import lombok.Setter;
 
 /**
- * Not mirrored, and not a plugin: what Best Gear Setup's result view asks of its plugin, answered for a fight plan.
- * The mirrored view classes (the result view, its equipment grid and menus) are built against Best Gear Setup's
- * plugin class by name, so this stands under that name here. Ownership and prices are the plan's {@link Account};
- * the settings are Best Gear Setup's own while the plan shows there, and changes to them are asked of it.
+ * Adapts the shared setup controls to a fight plan. Prices and ownership come from its account.
+ * While hosted, changes to rules and supplies are sent to the host through its message protocol.
  */
-public class BestGearSetupPlugin
+public class BestGearSetupPlugin implements SetupActions
 {
 	/** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
 	public interface Host
@@ -281,6 +279,12 @@ public class BestGearSetupPlugin
 		{
 			ask("excluded", ids.stream().map(String::valueOf).collect(Collectors.joining(",")));
 		}
+	}
+
+	@Override
+	public boolean isManual(int id)
+	{
+		return getOwnedItems().isManual(id);
 	}
 
 	public void setManualOwned(int itemId, boolean owned)

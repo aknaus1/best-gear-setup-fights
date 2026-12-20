@@ -6,6 +6,7 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.calc.Limits;
+import com.bestgearsetupfights.calc.Scaling;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.SpellFilter;
 import com.bestgearsetupfights.calc.Style;
@@ -25,6 +26,7 @@ public class FightSearchTest
 	private static Game data;
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
+	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
 	private final CountDownLatch entered = new CountDownLatch(1);
@@ -55,7 +57,15 @@ public class FightSearchTest
 			}
 		}
 		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cancelled, progress);
-	});
+	})
+	{
+		@Override
+		Monster scaled(Monster base, Fights.Target target, Scaling.Settings settings)
+		{
+			copies.incrementAndGet();
+			return super.scaled(base, target, settings);
+		}
+	};
 
 	@BeforeClass
 	public static void load() throws Exception
@@ -406,6 +416,56 @@ public class FightSearchTest
 		FightPlanner.Result auto = plan(job(raid, FEW).choices(pick).build());
 		assertFalse(auto.getNotes().isEmpty());
 		assertEquals(reference.getTotalSeconds(), auto.getTotalSeconds(), 1e-8);
+	}
+
+	@Test
+	public void scalingAndPhasesPreserveTheRaidClassificationUsedForCacheKeys() throws Exception
+	{
+		Monsters monsters = Monsters.get(RuneLiteAPI.GSON);
+		List<Fights.Fight> fights = new ArrayList<>(Fights.all());
+		fights.addAll(Fights.raids());
+		List<Scaling.Settings> profiles = List.of(Scaling.Settings.builder().build(),
+			Scaling.Settings.builder().partySize(4).toaRaidLevel(300).toaPathLevel(2).build(),
+			Scaling.Settings.builder().partySize(8).toaRaidLevel(600).toaPathLevel(6).coxChallengeMode(true).build());
+		for (Fights.Fight fight : fights)
+		{
+			for (Fights.Group group : fight.getGroups())
+			{
+				for (Fights.Target target : group.getTargets())
+				{
+					Monster base = monsters.monster(target.getMonster());
+					Scaling.Raid raid = Scaling.raid(base);
+					for (Scaling.Settings profile : profiles)
+					{
+						Monster scaled = search.scaled(base, target, profile);
+						assertNotSame(base, scaled);
+						assertEquals(target.getMonster(), raid, Scaling.raid(scaled));
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void autoScalesOnlyMissingTargetsAndKeepsSpellbookAlternativesOutOfTheCache() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Account enabled = owning(4151, 12954, 9185, 9144, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
+		FightSearch.Job both = job(toa, enabled).raidLevel(300).party(4).build();
+		FightPlanner.Result first = plan(both);
+		assertEquals(48, lastLayout);
+		assertEquals("52 distinct searches per spellbook across 24 routes", 104, searches.get());
+		assertEquals(searches.get(), copies.get());
+		FightChoices winner = selected;
+		assertEquals(first.getTotalSeconds(), plan(both).getTotalSeconds(), 0);
+		assertEquals(winner, selected);
+
+		Account arceuus = enabled.toBuilder().excludedSpellbooks(Set.of("standard", "ancient")).build();
+		FightPlanner.Result only = plan(job(toa, arceuus).raidLevel(300).party(4).build());
+		assertEquals(24, lastLayout);
+		only.getGroups().forEach(group -> group.getRows().forEach(row -> assertNull(row.getSearched().getAlternative())));
+		assertEquals("warm routes reuse both books", 104, searches.get());
+		assertEquals("no scaled copies on either warm job", 104, copies.get());
 	}
 
 	@Test

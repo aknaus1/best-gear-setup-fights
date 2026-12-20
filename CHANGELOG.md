@@ -5,6 +5,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Prepare raid targets once per uncached evaluation and keep each route's spellbook alternatives together.
+- Share the setup display controls, style searches, prayer ranking and potion selection with Best Gear Setup.
+- Reuse the plan's packing decisions in Going in and the bank layout.
+
 - Keep earned upgrade bases such as the bonecrusher in ownership checks even when they cannot be equipped.
 - Share setup rows and prices without rebuilding them from label text. Keep a smaller catalog and settings card.
 - Use the saved fight choices directly when planning and reuse the item strips on plan pages.
