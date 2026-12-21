@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Count production Java with indentation and keep both tokenizer estimates below 190,000 in CI.
+- Refresh the shared engine with the more compact Java layout from Best Gear Setup.
 - Look up gear supplied by the fight once per catalog instead of scanning equipment slots during each ownership check.
 - Prepare raid targets once per uncached evaluation and keep each route's spellbook alternatives together.
 - Share the setup display controls, style searches, prayer ranking and potion selection with Best Gear Setup.

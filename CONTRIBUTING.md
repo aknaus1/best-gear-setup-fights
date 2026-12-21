@@ -53,8 +53,25 @@ keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves al
   Lombok and JetBrains annotations.
 - Keep within the Plugin Hub's rules: no reflection, no file access, no `new Gson()`, no combat aids. Plans are
   made before the fight; nothing may read the live fight to say when to switch.
-- Mind the size: the Plugin Hub reviews plugins under 200k tokens of comment-free `src/main/java`. The engine
-  mirror takes most of that, so keep this plugin's own code compact (under about 50k tokens).
-  `python .github/scripts/check_source_size.py` prints an estimate, and CI fails over the cap.
+- Check the [source size](#source-size) after changing production Java or syncing the engine.
 - If you change `LICENSE` or `THIRD_PARTY_NOTICES.md`, copy it to `src/main/resources/META-INF/` as well;
   `DistributionNoticesTest` checks they match.
+
+## Source size
+
+CI requires fewer than **190,000 tokens** to leave room under the Plugin Hub's 200,000-token
+automatic review threshold. The Hub does not publish its exact counting method. We estimate the size with
+`tiktoken` and check both `o200k_base` and `cl100k_base`. Each total counts files under
+`src/main/java` separately, preserving indentation and excluding comments and blank lines.
+The first run downloads the encoding tables. Later runs can reuse the local cache.
+The Python dependency is only for this check.
+The totals include the engine mirror. The checker also shows each part separately.
+
+Run these commands with Python 3.12. The dependency is only for development and CI. The first
+size check downloads the encoding tables and caches them locally.
+
+```bash
+python -m pip install -r .github/scripts/requirements.txt
+python -B -m unittest discover -s .github/scripts -p "test_*.py"
+python .github/scripts/check_source_size.py
+```

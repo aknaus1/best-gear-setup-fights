@@ -63,8 +63,13 @@ jobs:
           gradle-version: ${{ steps.hub.outputs.gradle }}
       - name: Check runelite-plugin.properties
         run: python3 .github/scripts/check_plugin_manifest.py
-      - name: Check the source size against the Plugin Hub's cap
-        run: python3 .github/scripts/check_source_size.py
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r .github/scripts/requirements.txt
+      - run: python -B -m unittest discover -s .github/scripts -p "test_*.py"
+      - name: Keep production Java below 190,000 tokens
+        run: python .github/scripts/check_source_size.py
       # build=standard discards build.gradle and settings.gradle and compiles src/main with the hub's own
       # build file, using the Gradle and RuneLite versions the hub currently builds with.
       - name: Compile as the Plugin Hub does
