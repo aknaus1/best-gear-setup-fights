@@ -12,22 +12,19 @@ import lombok.*;
  * Plans one group of a fight from the engine's searches of its targets: the candidates are each target's best
  * setups, scored on every target by its own engine, with the player's style picks and Max switches.
  */
-public final class FightPlanner
-{
+public final class FightPlanner {
 	public static final int DEFAULT_MAX_SWITCHES = 4;
 	public static final int DEFAULT_SWITCH_SLOTS = 8;
 	/** A raid's switch slots: the 20 items the earlier raid kits of Best Gear Setup allowed. */
 	public static final int DEFAULT_RAID_SLOTS = 20;
 
-	private FightPlanner()
-	{
+	private FightPlanner(){
 	}
 
 	/** One target as searched: its engine, its best setups per combat class and per result tab searched, best first. */
 	@Value
 	@AllArgsConstructor
-	public static class Searched
-	{
+	public static class Searched {
 		EngineAccess engine;
 		Map<Combat, List<Setup>> setups;
 		Map<Style.Type, List<Setup>> typed;
@@ -37,20 +34,17 @@ public final class FightPlanner
 		@lombok.With
 		Searched alternative;
 
-		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups, Map<Style.Type, List<Setup>> typed, boolean raidPotions)
-		{
+		public Searched(EngineAccess engine, Map<Combat, List<Setup>> setups, Map<Style.Type, List<Setup>> typed, boolean raidPotions){
 			this(engine, setups, typed, raidPotions, null);
 		}
 
 		/** The search that supplies this tab and its what-if swaps. */
-		public Searched tab(Style.Type type)
-		{
+		public Searched tab(Style.Type type){
 			return alternative != null && !typed.containsKey(type) ? alternative : this;
 		}
 
 		/** Its setups attacking with this tab. */
-		List<Setup> of(Style.Type type)
-		{
+		List<Setup> of(Style.Type type){
 			List<Setup> found = typed.get(type);
 			return found != null ? found : setups.getOrDefault(EngineAccess.classOf(type), Collections.<Setup>emptyList()).stream()
 				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).collect(Collectors.toList());
@@ -59,8 +53,7 @@ public final class FightPlanner
 
 	@Value
 	@Builder
-	public static class Request
-	{
+	public static class Request {
 		Fights.Fight fight;
 		/** The group planned; a boss fight has only group 0. */
 		int group;
@@ -84,8 +77,7 @@ public final class FightPlanner
 		List<Integer> order = List.of();
 
 		/** Its own override, else its group's, else the boss's or raid's, else the default. */
-		int maxSwitches(int target, int group)
-		{
+		int maxSwitches(int target, int group){
 			Integer shared = choices.getGroupMax().getOrDefault(group, choices.getBoss());
 			return Math.max(0, choices.getMaxSwitches().getOrDefault(target, shared == null ? maxSwitches : shared));
 		}
@@ -93,8 +85,7 @@ public final class FightPlanner
 
 	/** A planned group, ready to show. */
 	@Value
-	public static class Result
-	{
+	public static class Result {
 		Fights.Fight fight;
 		Fights.Group group;
 		/** The setup to wear going in; null when no allowed setup damages any target. */
@@ -115,20 +106,15 @@ public final class FightPlanner
 		List<Result> groups;
 
 		/** Carried items used only for special attacks, excluding ordinary gear from every room. */
-		public List<Integer> specItems()
-		{
+		public List<Integer> specItems(){
 			Set<Integer> special = new HashSet<>();
 			Set<Integer> regular = new HashSet<>();
-			for (Result part : groups.isEmpty() ? List.of(this) : groups)
-			{
-				for (SpecUse spec : part.specs)
-				{
+			for(Result part : groups.isEmpty() ? List.of(this) : groups){
+				for(SpecUse spec : part.specs){
 					FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
 				}
-				for (Row row : part.rows)
-				{
-					if (row.outfit != null)
-					{
+				for(Row row : part.rows){
+					if(row.outfit != null){
 						FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
 					}
 				}
@@ -138,8 +124,7 @@ public final class FightPlanner
 		}
 
 		/** Seconds over the targets something damages. */
-		public double getTotalSeconds()
-		{
+		public double getTotalSeconds(){
 			return rows.stream().mapToDouble(Row::getSeconds).filter(Double::isFinite).sum()
 				+ groups.stream().mapToDouble(Result::getTotalSeconds).sum();
 		}
@@ -147,8 +132,7 @@ public final class FightPlanner
 
 	/** One target of the plan. */
 	@Value
-	public static class Row
-	{
+	public static class Row {
 		String label;
 		String monster;
 		/** The result tab picked, or null for Auto. */
@@ -171,16 +155,14 @@ public final class FightPlanner
 		Searched searched;
 
 		/** The items of its setup that this going-in setup doesn't wear. */
-		public List<Gear> changedFrom(Outfit goingIn)
-		{
+		public List<Gear> changedFrom(Outfit goingIn){
 			return outfit == null ? List.of() : FightPlan.changed(goingIn, outfit);
 		}
 	}
 
 	/** Special attacks with one weapon on one target. */
 	@Value
-	public static class SpecUse
-	{
+	public static class SpecUse {
 		/** The worn setup holding the spec weapon. */
 		Outfit held;
 		String special;
@@ -191,10 +173,8 @@ public final class FightPlanner
 	}
 
 	/** The plan, or null when cancelled. Picks that can't be honoured are dropped, with a note why. */
-	public static Result plan(Request request, BooleanSupplier cancelled)
-	{
-		if (request.fight.isRaid())
-		{
+	public static Result plan(Request request, BooleanSupplier cancelled){
+		if(request.fight.isRaid()){
 			return RaidPlanner.plan(request, cancelled);
 		}
 		Prepared group = new Prepared(request, request.group, cancelled);
@@ -204,8 +184,7 @@ public final class FightPlanner
 	}
 
 	/** One group's targets ready to plan: their work, health bars, Max switches, candidates and engines. */
-	static final class Prepared
-	{
+	static final class Prepared {
 		final Request request;
 		final Fights.Group group;
 		final int index;
@@ -222,23 +201,20 @@ public final class FightPlanner
 		final Predicate<Collection<Gear>> allowed;
 		final EngineModel model;
 
-		Prepared(Request request, int index, BooleanSupplier cancelled)
-		{
+		Prepared(Request request, int index, BooleanSupplier cancelled){
 			this.request = request;
 			this.index = index;
 			List<Fights.Group> groups = request.fight.getGroups();
 			group = groups.get(index);
 			int before = 0;
 			int total = 0;
-			for (int g = 0; g < groups.size(); g++)
-			{
+			for(int g = 0; g < groups.size(); g++){
 				before += g < index ? groups.get(g).getTargets().size() : 0;
 				total += groups.get(g).getTargets().size();
 			}
 			List<Fights.Target> targets = new ArrayList<>(group.getTargets());
 			n = targets.size();
-			if (request.targets.size() != total)
-			{
+			if(request.targets.size() != total){
 				throw new IllegalArgumentException(total + " targets searched as " + request.targets.size());
 			}
 			offset = before;
@@ -248,10 +224,8 @@ public final class FightPlanner
 			bar = new String[n];
 			cap = new double[n];
 			maxSwitches = new int[n];
-			for (int i = 0; i < n; i++)
-			{
-				if (request.choices.getNoMelee().contains(offset + i))
-				{
+			for(int i = 0; i < n; i++){
+				if(request.choices.getNoMelee().contains(offset + i)){
 					targets.set(i, targets.get(i).withoutMelee());
 				}
 				Fights.Target target = targets.get(i);
@@ -260,25 +234,18 @@ public final class FightPlanner
 				bar[i] = target.getBar();
 				cap[i] = target.cap(request.party, one.engine.getTargetHitpoints());
 				maxSwitches[i] = request.maxSwitches(offset + i, request.fight.isRaid() ? index : -1);
-				one.setups.forEach((cls, setups) ->
-				{
-					if (target.allows(cls))
-					{
+				one.setups.forEach((cls, setups) -> {
+					if(target.allows(cls)){
 						setups.forEach(setup -> candidates.putIfAbsent(setup.getLoadout(), setup));
 					}
 				});
 				Style.Type pick = request.choices.getStyles().get(offset + i);
 				List<Setup> picked = pick == null ? null : one.of(pick);
-				if (pick != null && !target.allows(pick))
-				{
+				if(pick != null && !target.allows(pick)){
 					notes.add(target.getLabel() + ": " + name(pick) + " can't attack it, so it is planned on Auto.");
-				}
-				else if (pick != null && picked.isEmpty())
-				{
+				} else if(pick != null && picked.isEmpty()){
 					notes.add(target.getLabel() + ": no " + pickName(i, pick) + " setup was found, so it is planned on Auto.");
-				}
-				else if (pick != null)
-				{
+				} else if(pick != null){
 					honoured.put(i, pick);
 					picked.forEach(setup -> candidates.putIfAbsent(setup.getLoadout(), setup));
 				}
@@ -299,34 +266,27 @@ public final class FightPlanner
 		 * needs more than fits, so it is planned again without. Only the plan within the player's own limits drops it for
 		 * good, with a note; a trial (a raid's tighter or one-spellbook try) keeps every pick afterwards.
 		 */
-		FightPlan.Plan plan(int slots, List<Outfit> pool, int most, boolean trial, BooleanSupplier cancelled)
-		{
+		FightPlan.Plan plan(int slots, List<Outfit> pool, int most, boolean trial, BooleanSupplier cancelled){
 			int[] max = Arrays.stream(maxSwitches).map(m -> Math.min(m, most)).toArray();
 			Map<Integer, Style.Type> picks = new HashMap<>(honoured);
-			try
-			{
-				while (true)
-				{
+			try {
+				while(true){
 					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
 						request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
 						request.limits.getLocks().keySet(), allowed, cancelled, !request.fight.isRaid());
 					// None, and no pick to blame: nothing allowed damages any target, as the rows say.
-					if (cancelled.getAsBoolean() || plan == null && (honoured.isEmpty()
-						|| pool.stream().noneMatch(outfit -> allowed.test(FightPlan.items(outfit)))))
-					{
+					if(cancelled.getAsBoolean() || plan == null && (honoured.isEmpty()
+						|| pool.stream().noneMatch(outfit -> allowed.test(FightPlan.items(outfit))))){
 						return null;
 					}
 					List<Integer> unfit = honoured.keySet().stream().sorted()
 						.filter(i -> plan == null || Double.isInfinite(plan.getSeconds()[i])).collect(Collectors.toList());
-					if (unfit.isEmpty())
-					{
+					if(unfit.isEmpty()){
 						return plan;
 					}
-					for (int i : unfit)
-					{
+					for(int i : unfit){
 						Style.Type pick = honoured.remove(i);
-						if (!trial)
-						{
+						if(!trial){
 							notes.add(group.getTargets().get(i).getLabel() + ": no " + pickName(i, pick)
 								+ (request.choices.getWeapons().containsKey(offset + i) ? " setup is available under these settings" : plan == null
 								? " setup allowed damages it" : " setup fits " + slots + " switch slots and " + maxSwitches[i]
@@ -334,33 +294,26 @@ public final class FightPlanner
 						}
 					}
 				}
-			}
-			finally
-			{
-				if (trial)
-				{
+			} finally {
+				if(trial){
 					honoured.putAll(picks);
 				}
 			}
 		}
 
-		String pickName(int i, Style.Type pick)
-		{
+		String pickName(int i, Style.Type pick){
 			return name(pick) + (request.choices.getWeapons().containsKey(offset + i) ? " (picked weapon)" : "");
 		}
 
 		/** The group's rows from its plan, none set up when there is no plan. */
-		Result result(FightPlan.Plan plan)
-		{
+		Result result(FightPlan.Plan plan){
 			List<Row> rows = new ArrayList<>();
-			for (int i = 0; i < n; i++)
-			{
+			for(int i = 0; i < n; i++){
 				Fights.Target target = group.getTargets().get(i);
 				Outfit used = plan == null ? null : plan.getUsed().get(i);
 				double seconds = plan == null ? Double.POSITIVE_INFINITY : plan.getSeconds()[i];
 				boolean damaged = Double.isFinite(seconds);
-				if (!damaged)
-				{
+				if(!damaged){
 					notes.add(target.getLabel() + ": nothing allowed damages it.");
 				}
 				rows.add(new Row(target.getLabel(), target.getMonster(), honoured.get(i), maxSwitches[i], used,
@@ -368,8 +321,7 @@ public final class FightPlanner
 					used == null ? List.of() : plan.switches(i), seconds,
 					damaged ? request.targets.get(offset + i).engine.stats(used) : null, request.targets.get(offset + i)));
 			}
-			if (plan == null)
-			{
+			if(plan == null){
 				return new Result(request.fight, group, null, List.of(), 0, request.switchSlots, rows,
 					List.of(), 0, notes, List.of());
 			}
@@ -382,14 +334,11 @@ public final class FightPlanner
 	}
 
 	/** One purchase per id, including darts used both as a thrown weapon and loaded ammunition. */
-	static long purchaseCost(Collection<Gear> items, ToLongFunction<Gear> cost)
-	{
+	static long purchaseCost(Collection<Gear> items, ToLongFunction<Gear> cost){
 		Set<Integer> seen = new HashSet<>();
 		long total = 0;
-		for (Gear item : items)
-		{
-			if (seen.add(item.getId()))
-			{
+		for(Gear item : items){
+			if(seen.add(item.getId())){
 				total += cost.applyAsLong(item);
 			}
 		}
@@ -400,19 +349,16 @@ public final class FightPlanner
 	 * GP lost dying with all of these, worn and carried: each different item's risk value but the most valuable ones
 	 * kept, counted only up to just past the limit's total risk; 0 when no total risk is set.
 	 */
-	static long lost(Collection<Gear> items, ToLongFunction<Gear> value, Limits limits)
-	{
+	static long lost(Collection<Gear> items, ToLongFunction<Gear> value, Limits limits){
 		long cap = limits.getMaxTotalRisk();
-		if (!limits.isWildernessRiskLimited() || cap <= 0)
-		{
+		if(!limits.isWildernessRiskLimited() || cap <= 0){
 			return 0;
 		}
 		Map<Integer, Long> values = new HashMap<>();
 		items.forEach(item -> values.put(item.getId(), value.applyAsLong(item)));
 		long[] sorted = values.values().stream().mapToLong(v -> -v).sorted().map(v -> -v).toArray();
 		long lost = 0;
-		for (int i = Math.max(0, limits.getMaxExpensiveItems()); i < sorted.length && lost <= cap; i++)
-		{
+		for(int i = Math.max(0, limits.getMaxExpensiveItems()); i < sorted.length && lost <= cap; i++){
 			lost = sorted[i] > cap - lost ? cap + 1 : lost + sorted[i];
 		}
 		return lost;
@@ -422,23 +368,20 @@ public final class FightPlanner
 	 * The special attacks every target's search planned, each target's own, not only the candidates': a setup two
 	 * targets found is a candidate once, with one target's spec.
 	 */
-	static List<SpecialPlan> specials(List<Searched> targets)
-	{
+	static List<SpecialPlan> specials(List<Searched> targets){
 		Set<SpecialPlan> found = new LinkedHashSet<>();
 		targets.forEach(target -> Stream.concat(target.setups.values().stream(), target.typed.values().stream())
 			.forEach(setups -> setups.stream().map(Setup::getSpecial).filter(Objects::nonNull).forEach(found::add)));
 		return new ArrayList<>(found);
 	}
 
-	static String name(Style.Type type)
-	{
+	static String name(Style.Type type){
 		return Game.titleCase(type.name().toLowerCase(Locale.ROOT));
 	}
 
 	/** The plan's damage numbers from each target's engine. */
 	@RequiredArgsConstructor
-	static final class EngineModel implements FightPlan.Model
-	{
+	static final class EngineModel implements FightPlan.Model {
 		private final List<Fights.Target> targets;
 		private final List<Searched> searched;
 		/** A picked target is damaged only by setups of its pick; specials stay free. */
@@ -451,15 +394,13 @@ public final class FightPlanner
 		/** Set while a raid plans its groups' gear; it picks spec weapons for the whole raid afterwards. */
 		boolean specsOff;
 
-		private boolean allows(Outfit outfit, int i)
-		{
+		private boolean allows(Outfit outfit, int i){
 			Combat cls = EngineAccess.classOf(outfit);
 			return cls != null && targets.get(i).allows(cls);
 		}
 
 		@Override
-		public double dps(Outfit outfit, int i, Specials drains)
-		{
+		public double dps(Outfit outfit, int i, Specials drains){
 			Style.Type tab = EngineAccess.tabType(outfit);
 			Style.Type pick = group.honoured.get(i);
 			Integer weapon = pick == null ? null : group.request.choices.getWeapons().get(group.offset + i);
@@ -469,8 +410,7 @@ public final class FightPlanner
 		}
 
 		@Override
-		public double[] spec(Outfit held, int i, Specials drains)
-		{
+		public double[] spec(Outfit held, int i, Specials drains){
 			return allows(held, i) ? searched.get(i).engine.spec(held, drains) : new double[3];
 		}
 
@@ -479,20 +419,15 @@ public final class FightPlanner
 		 * Locked slots keep the worn items, so a locked weapon slot switches to no spec weapon.
 		 */
 		@Override
-		public List<Outfit> specs(Outfit worn)
-		{
-			if (!limits.isKillSpecials() || specsOff)
-			{
+		public List<Outfit> specs(Outfit worn){
+			if(!limits.isKillSpecials() || specsOff){
 				return List.of();
 			}
 			List<Outfit> held = planned.stream().map(special -> EngineAccess.specOutfit(worn, special))
 				.filter(Objects::nonNull).collect(Collectors.toList());
-			for (int i = 0; i < targets.size() && !cancelled.getAsBoolean(); i++)
-			{
-				for (Combat cls : Combat.values())
-				{
-					if (targets.get(i).allows(cls))
-					{
+			for(int i = 0; i < targets.size() && !cancelled.getAsBoolean(); i++){
+				for(Combat cls : Combat.values()){
+					if(targets.get(i).allows(cls)){
 						held.addAll(searched.get(i).engine.specOutfits(worn, cls, cancelled));
 					}
 				}
@@ -507,28 +442,24 @@ public final class FightPlanner
 		}
 
 		/** The spec weapon's special, from the first target it can be used on; null if none. */
-		SpecialAttack special(Outfit held)
-		{
+		SpecialAttack special(Outfit held){
 			return specials.computeIfAbsent(held, h -> searched.stream().map(target -> target.engine.special(h))
 				.filter(Objects::nonNull).findFirst()).orElse(null);
 		}
 
 		@Override
-		public int energy(Outfit held)
-		{
+		public int energy(Outfit held){
 			return special(held).getEnergy();
 		}
 
 		@Override
-		public Specials landed(Outfit held, Specials drains, double damage)
-		{
+		public Specials landed(Outfit held, Specials drains, double damage){
 			return limits.getDrainSpecs() == DrainSpecs.DAMAGE_ONLY ? drains
 				: drains.landed(special(held).getDrain(), (int) Math.round(damage));
 		}
 
 		@Override
-		public double regen(Outfit outfit)
-		{
+		public double regen(Outfit outfit){
 			return EngineAccess.regen(outfit);
 		}
 	}

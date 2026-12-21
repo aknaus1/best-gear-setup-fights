@@ -12,8 +12,7 @@ import lombok.Value;
  */
 @Value
 @Builder(toBuilder = true)
-public class Account
-{
+public class Account {
 	/** The account's base levels; 99s when not logged in. */
 	@Builder.Default
 	Levels levels = Levels.maxed();
@@ -33,8 +32,7 @@ public class Account
 	boolean tradeableOnly;
 
 	/** Price for purchases. Keep GE values separate for Wilderness risk. */
-	public static long price(Gear item, ShopStock stock, Map<Integer, Long> prices)
-	{
+	public static long price(Gear item, ShopStock stock, Map<Integer, Long> prices){
 		long shop = stock == null ? -1 : stock.price(item);
 		return shop >= 0 ? shop : prices.getOrDefault(item.getId(), ItemCosts.UNKNOWN);
 	}
@@ -52,8 +50,7 @@ public class Account
 	OwnedItems.Snapshot held;
 
 	/** What is held for showing a plan: everything where known, else what a search reads. */
-	public OwnedItems.Snapshot getHeld()
-	{
+	public OwnedItems.Snapshot getHeld(){
 		return held != null ? held : owned;
 	}
 	/** GP per item id, {@code ItemCosts.UNKNOWN} when it has no price. */

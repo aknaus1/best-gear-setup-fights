@@ -68,7 +68,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r .github/scripts/requirements.txt
       - run: python -B -m unittest discover -s .github/scripts -p "test_*.py"
-      - name: Keep production Java below 180,000 tokens
+      - name: Keep production Java below 170,000 tokens
         run: python .github/scripts/check_source_size.py
       # build=standard discards build.gradle and settings.gradle and compiles src/main with the hub's own
       # build file, using the Gradle and RuneLite versions the hub currently builds with.

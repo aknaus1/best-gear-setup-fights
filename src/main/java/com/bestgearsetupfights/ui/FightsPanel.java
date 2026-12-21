@@ -20,8 +20,7 @@ import net.runelite.client.ui.PluginPanel;
  * supplies (the fight, the mode and budget, the party and raid settings and a button to plan) above the same plan
  * section, built from the same controls. Swing thread only.
  */
-public class FightsPanel extends PluginPanel
-{
+public class FightsPanel extends PluginPanel {
 	private final transient FightsConfig config;
 	private final transient FightSection section;
 	private final transient List<Fights.Fight> fights = new ArrayList<>(Fights.all());
@@ -35,8 +34,7 @@ public class FightsPanel extends PluginPanel
 	private final JPanel holder = PanelParts.clearPanel(new BorderLayout());
 	private boolean syncing;
 
-	public FightsPanel(FightsConfig config, FightSection section, FightSection.Actions actions)
-	{
+	public FightsPanel(FightsConfig config, FightSection section, FightSection.Actions actions){
 		this.config = config;
 		this.section = section;
 		fights.addAll(Fights.raids());
@@ -55,11 +53,9 @@ public class FightsPanel extends PluginPanel
 		// The raids follow the boss fights, below a line.
 		int firstRaid = Fights.all().size();
 		ListCellRenderer<? super String> plain = picker.getRenderer();
-		picker.setRenderer((list, value, index, selected, focus) ->
-		{
+		picker.setRenderer((list, value, index, selected, focus) -> {
 			Component c = plain.getListCellRendererComponent(list, value, index, selected, focus);
-			if (index != firstRaid)
-			{
+			if(index != firstRaid){
 				return c;
 			}
 			JPanel line = PanelParts.clearPanel(new BorderLayout());
@@ -67,10 +63,8 @@ public class FightsPanel extends PluginPanel
 			line.add(c);
 			return line;
 		});
-		picker.addActionListener(e ->
-		{
-			if (!syncing)
-			{
+		picker.addActionListener(e -> {
+			if(!syncing){
 				Fights.Fight picked = fights.get(Math.max(0, picker.getSelectedIndex()));
 				actions.save("fight", picked.getKey());
 				section.setFight(picked, -1);
@@ -80,10 +74,8 @@ public class FightsPanel extends PluginPanel
 		content.add(Sidebar.captioned("Fight", picker, "The boss fight or raid to plan"));
 
 		mode = Sidebar.combo("mode", Arrays.asList(SearchMode.values()), config.mode());
-		mode.addActionListener(e ->
-		{
-			if (!syncing)
-			{
+		mode.addActionListener(e -> {
+			if(!syncing){
 				actions.save("mode", ((SearchMode) mode.getSelectedItem()).name());
 				follow();
 				section.replan();
@@ -95,21 +87,17 @@ public class FightsPanel extends PluginPanel
 		budget.setText(config.budget());
 		budget.setFont(FontManager.getRunescapeSmallFont());
 		Controls.field(budget);
-		Runnable commit = () ->
-		{
+		Runnable commit = () -> {
 			String text = budget.getText().trim();
-			if (!syncing && !text.equals(config.budget()))
-			{
+			if(!syncing && !text.equals(config.budget())){
 				actions.save("budget", text);
 				section.replan();
 			}
 		};
 		budget.addActionListener(e -> commit.run());
-		budget.addFocusListener(new FocusAdapter()
-		{
+		budget.addFocusListener(new FocusAdapter() {
 			@Override
-			public void focusLost(FocusEvent e)
-			{
+			public void focusLost(FocusEvent e){
 				commit.run();
 			}
 		});
@@ -146,19 +134,16 @@ public class FightsPanel extends PluginPanel
 		tip.add(Sidebar.clear(name));
 		tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there and this plan shows under its result.",
 			ColorScheme.LIGHT_GRAY_COLOR)));
-		for (String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"})
-		{
+		for(String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"}){
 			JLabel line = PanelParts.small(point, Color.WHITE);
 			line.setIcon(new Tick());
 			line.setIconTextGap(6);
 			line.setBorder(new EmptyBorder(2, 0, 1, 0));
 			tip.add(Sidebar.clear(line));
 		}
-		JPanel where = new JPanel(new BorderLayout())
-		{
+		JPanel where = new JPanel(new BorderLayout()) {
 			@Override
-			protected void paintComponent(Graphics g)
-			{
+			protected void paintComponent(Graphics g){
 				g.setColor(Theme.color("well"));
 				g.fillRect(0, 0, getWidth(), getHeight());
 				g.setColor(Theme.color("accent"));
@@ -179,23 +164,19 @@ public class FightsPanel extends PluginPanel
 	}
 
 	/** The saved fight, else the first. */
-	private Fights.Fight fight()
-	{
+	private Fights.Fight fight(){
 		Fights.Fight saved = Fights.get(config.fight());
 		return saved != null ? saved : fights.get(0);
 	}
 
-	private void label(Fights.Fight shown)
-	{
-		if (plan.isEnabled())
-		{
+	private void label(Fights.Fight shown){
+		if(plan.isEnabled()){
 			plan.setText(shown.isRaid() ? "Plan raid" : "Plan fight");
 		}
 	}
 
 	/** What follows from the settings: the budget only with its mode, and the card's count of changed settings. */
-	private void follow()
-	{
+	private void follow(){
 		budgetRow.setVisible(mode.getSelectedItem() == SearchMode.BUDGET);
 		card.setCount(settings.changed());
 		revalidate();
@@ -203,15 +184,13 @@ public class FightsPanel extends PluginPanel
 	}
 
 	/** The bundled data is ready: plans can start. */
-	public void setLoaded()
-	{
+	public void setLoaded(){
 		plan.setEnabled(true);
 		label(fight());
 	}
 
 	/** The plan section is shown here: at first, and when Best Gear Setup hands it back. */
-	public final void takeBack()
-	{
+	public final void takeBack(){
 		holder.add(section);
 		section.setHosted(false);
 		section.setFight(fight(), -1);
@@ -219,21 +198,16 @@ public class FightsPanel extends PluginPanel
 	}
 
 	/** Settings saved elsewhere (RuneLite's config panel): show them without saving them again. */
-	public void reload()
-	{
+	public void reload(){
 		syncing = true;
-		try
-		{
+		try {
 			picker.setSelectedIndex(fights.indexOf(fight()));
 			mode.setSelectedItem(config.mode());
-			if (!budget.hasFocus())
-			{
+			if(!budget.hasFocus()){
 				budget.setText(config.budget());
 			}
 			settings.reload();
-		}
-		finally
-		{
+		} finally {
 			syncing = false;
 		}
 		label(fight());
@@ -241,11 +215,9 @@ public class FightsPanel extends PluginPanel
 	}
 
 	/** A small tick in the theme's accent, before a point of the card. */
-	private static final class Tick implements Icon
-	{
+	private static final class Tick implements Icon {
 		@Override
-		public void paintIcon(Component c, Graphics graphics, int x, int y)
-		{
+		public void paintIcon(Component c, Graphics graphics, int x, int y){
 			Graphics2D g = (Graphics2D) graphics.create();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setColor(Theme.color("accent"));
@@ -255,27 +227,23 @@ public class FightsPanel extends PluginPanel
 		}
 
 		@Override
-		public int getIconWidth()
-		{
+		public int getIconWidth(){
 			return 10;
 		}
 
 		@Override
-		public int getIconHeight()
-		{
+		public int getIconHeight(){
 			return 10;
 		}
 	}
 
 	/** The side-panel button: a plain shield with two crossed blades. */
-	public static BufferedImage icon()
-	{
+	public static BufferedImage icon(){
 		return icon(1, ColorScheme.BRAND_ORANGE);
 	}
 
 	/** The same picture, {@code scale} times the size, its shield in this colour. */
-	static BufferedImage icon(int scale, Color fill)
-	{
+	static BufferedImage icon(int scale, Color fill){
 		BufferedImage icon = new BufferedImage(16 * scale, 16 * scale, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = icon.createGraphics();
 		g.scale(scale, scale);

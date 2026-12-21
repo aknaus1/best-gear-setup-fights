@@ -11,8 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 /** Prayer to bring from the bank, assuming a full bar at entry and no earlier refills. */
 @RequiredArgsConstructor
-public enum RaidPrayer
-{
+public enum RaidPrayer {
 	TOA("last ghost before Wardens", "Wardens"),
 	TOB("last chest before Xarpus", "Xarpus"),
 	TFA("resupply before room 3", null);
@@ -22,16 +21,14 @@ public enum RaidPrayer
 	private final String boss;
 
 	/** The resupply planned for this raid, or null for fights without a known cutoff. */
-	public static RaidPrayer forPlan(FightPlanner.Result plan)
-	{
+	public static RaidPrayer forPlan(FightPlanner.Result plan){
 		String raid = plan.getFight().getRaid();
 		return "toa".equals(raid) ? TOA : "tob".equals(raid) ? TOB : "tfa".equals(raid) ? TFA : null;
 	}
 
 	/** Sum the selected rooms before resupply, rounding to bottles only once for the whole route. */
 	public List<Supplies.Supply> restores(FightPlanner.Result plan, Account account,
-		ToDoubleFunction<FightPlanner.Result> points)
-	{
+		ToDoubleFunction<FightPlanner.Result> points){
 		// Use the catalog boundary even if a room is missing. Only the Archive counts selected rooms.
 		List<Fights.Group> rooms = plan.getFight().getGroups();
 		long end = rooms.stream().takeWhile(room -> !room.getLabel().equals(boss)).count();
