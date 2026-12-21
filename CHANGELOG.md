@@ -6,7 +6,6 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Sync the updated optimizer, combat calculations and shared equipment controls.
-
 - Sync the shared search, combat formulas and setup display from Best Gear Setup.
 - Count production Java with indentation and keep both tokenizer estimates below 170,000 in CI.
 - Refresh the shared engine with the more compact Java layout from Best Gear Setup.
