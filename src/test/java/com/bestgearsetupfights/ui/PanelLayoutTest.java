@@ -54,13 +54,13 @@ public class PanelLayoutTest
 			String[] pages = {"Brawlers", "Throwers", "Mages", "Brawlers", "Throwers", "Mages", "Shamans"};
 			for (int i = 0; i < pages.length; i++)
 			{
-				String name = data.matchNpc(11709 + i, null, 0).getName();
+				String name = FightPlans.byId(data, 11709 + i).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith(pages[i]));
 			}
 			for (int id : new int[]{11716, 11717, 11718, 11781})
 			{
-				String name = data.matchNpc(id, null, 0).getName();
+				String name = FightPlans.byId(data, id).getName();
 				assertTrue(name, view.follow(List.of(name), null));
 				assertTrue(name, ((JComboBox<?>) named(view, "pageTitle")).getSelectedItem().toString().endsWith("Shamans"));
 			}
@@ -130,8 +130,10 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setHosted(true);
 			view.setFight(Fights.get("tombs of amascut"), -1);
 			view.show(0, 0);
+			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 			assertNull(named(view, "raidPotions0"));
 			JCheckBox box = (JCheckBox) named(view, "requireSalts0");
 			assertFalse(box.isSelected());
@@ -280,6 +282,57 @@ public class PanelLayoutTest
 			assertFalse(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BH_RUNE_POUCH)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
+			FightSection.PackedPlan legacy = section.layout(false);
+			assertTrue(legacy.getPreparation().isEmpty());
+			assertEquals(inventory, legacy.getInventory());
+			assertEquals(packed, section.layout(true).getInventory());
+		});
+	}
+
+	@Test
+	public void pageTurnsReusePackingUntilTheInputsChange() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Map<String, String> settings = new HashMap<>();
+			FightSection section = Panels.section(settings, data);
+			section.setFight(queen.getFight(), -1);
+			Account account = Account.builder().mode(SearchMode.UNLIMITED).build();
+			section.showResult(queen, Panels.job(account));
+			FightSection.PackedPlan first = section.layout(true);
+			List<List<Integer>> preparation = new ArrayList<>();
+			assertSame(first.getInventory(), section.inventory(preparation));
+			assertEquals(first.getPreparation(), preparation);
+			assertTrue(first.getInventory().stream().anyMatch(cell -> !cell.isEmpty()
+				&& cell.get(0) == FightResult.ANTI && cell.get(1) == ItemID._4DOSE2ANTIPOISON));
+			assertThrows(UnsupportedOperationException.class, () -> first.getInventory().clear());
+			assertThrows(UnsupportedOperationException.class, () -> first.getInventory().get(0).add(1));
+			assertThrows(UnsupportedOperationException.class, () -> first.getWorn().clear());
+
+			section.show(0, 0);
+			section.show(0, 1);
+			assertSame(first, section.layout(true));
+			settings.put("excluded", String.valueOf(ItemID._4DOSE2ANTIPOISON));
+			FightSection.PackedPlan excluded = section.layout(true);
+			assertNotSame(first, excluded);
+			assertFalse(excluded.getInventory().stream().anyMatch(cell -> !cell.isEmpty()
+				&& cell.get(0) == FightResult.ANTI && cell.get(1) == ItemID._4DOSE2ANTIPOISON));
+			settings.put("killsPerTrip", "5");
+			FightSection.PackedPlan longer = section.layout(true);
+			assertNotSame(excluded, longer);
+			settings.put("fillFood", "false");
+			FightSection.PackedPlan food = section.layout(true);
+			assertNotSame(longer, food);
+			assertNotSame(food, section.layout(false));
+			FightSection.PackedPlan separate = section.layout(true);
+			settings.put("sunfireRunes", "true");
+			FightSection.PackedPlan sunfire = section.layout(true);
+			assertNotSame(separate, sunfire);
+			section.showResult(queen, Panels.job(Account.builder().build()));
+			assertNotSame(sunfire, section.layout(true));
+			section.forget();
+			assertNull(section.layout(true));
+			assertTrue(section.inventory(preparation).isEmpty());
 		});
 	}
 
@@ -291,6 +344,14 @@ public class PanelLayoutTest
 		assertEquals("Superantipoison", FightResult.cure(plugin, queen).getName());
 		settings.put("excluded", String.valueOf(ItemID._4DOSE2ANTIPOISON));
 		assertEquals("Antidote++", FightResult.cure(plugin, queen).getName());
+	}
+
+	@Test
+	public void bothArchiveGuardianFormsPoison() throws Exception
+	{
+		Monsters monsters = Monsters.get(RuneLiteAPI.GSON);
+		for (String form : List.of("archive guardian (flying)", "archive guardian (grounded)"))
+			assertEquals(form, "poison", monsters.monster(form).getPoisons());
 	}
 
 	@Test
@@ -320,7 +381,8 @@ public class PanelLayoutTest
 				assertFalse(key, actual.isEmpty());
 				SwingUtilities.invokeAndWait(() ->
 				{
-					FightSection section = Panels.section(new HashMap<>(), data);
+					Map<String, String> saved = new HashMap<>();
+					FightSection section = Panels.section(saved, data);
 					section.setFight(plan.getFight(), -1);
 					section.showResult(plan, Panels.job(account));
 					if ("Layout".equals(text(section, "pageTitle")))
@@ -341,9 +403,8 @@ public class PanelLayoutTest
 						assertEquals("Superantipoison", FightResult.cure(plugin, plan).getName());
 					}
 					String cure = prayer == RaidPrayer.TOA ? "Anti-venom+" : "Superantipoison";
-					int cures = prayer == RaidPrayer.TFA && plan.getGroups().stream()
-						.noneMatch(room -> "Moia".equals(room.getGroup().getLabel())) ? 0 : 1;
-					assertEquals(key, cures, Collections.frequency(brought, "Bring in: " + cure));
+					// Both forms of the mandatory Archive Guardian poison even on the Dreadnoth route.
+					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + cure));
 					assertEquals(key, 1, Collections.frequency(brought, "Bring in: " + actual.get(0).getName()));
 					if (prayer == RaidPrayer.TOB)
 						assertTrue("Expected a later-room boost", brought.size() > 2);
@@ -353,14 +414,21 @@ public class PanelLayoutTest
 						assertEquals(key, Packing.CELLS, inventory.size());
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
-						assertEquals(key, cures, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
+						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
 							&& c.get(1) == id).count());
-						assertEquals(key, brought.size() - 1 - cures, inventory.stream()
+						assertEquals(key, brought.size() - 2, inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
+					if (prayer == RaidPrayer.TOA)
+					{
+						FightSection.PackedPlan opening = section.layout(true);
+						FightChoices changed = FightChoices.NONE.withOrder(List.of(2, 0, 1, 3, 4, 5)).withManual(true);
+						saved.put("choices", FightChoices.format(Map.of(key, changed)));
+						assertNotSame("Changing the opening path repacks pre-pots", opening, section.layout(true));
+					}
 					if (prayer == RaidPrayer.TOB)
 						checkPrayerTimeAndCapacity(plan, account, section);
 				});
@@ -1121,7 +1189,8 @@ public class PanelLayoutTest
 		assertEquals(packed.stream().filter(cell -> !cell.isEmpty() && cell.get(0) >= FightResult.BOOST
 			&& cell.get(0) < FightResult.FOOD).map(cell -> cell.get(1)).distinct().count(),
 			((Container) named(view, "Bring in")).getComponentCount());
-		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST).count());
+		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST
+			&& drunk.stream().anyMatch(p -> p.getId() == cell.get(1))).count());
 		for (Potion potion : drunk)
 			assertTrue(preparation.stream().anyMatch(cell -> cell.get(0) == FightResult.BOOST && cell.get(1) == potion.getId()));
 		Container carried = (Container) named(view, "carried");

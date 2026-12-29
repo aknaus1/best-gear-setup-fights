@@ -1,23 +1,17 @@
 package com.bestgearsetupfights.calc;
 
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 
 /** Special attack energy available for each kill when specs are used during the fight. */
-@Getter
-@RequiredArgsConstructor
-public enum SpecEnergy
-{
-	/** Steady state over a trip: only the energy regenerated during the kill. */
-	REGENERATION("Regenerating"),
-	/** Each kill starts with a full bar, then regenerates. */
-	FULL_BAR("Full bar");
+@Getter @RequiredArgsConstructor
+public enum SpecEnergy {
 
-	private final String displayName;
+/** Steady state over a trip: only the energy regenerated during the kill. */
+REGENERATION("Regenerating"),
+/** Each kill starts with a full bar, then regenerates. */
+FULL_BAR("Full bar");
 
-	@Override
-	public String toString()
-	{
-		return displayName;
-	}
+private final String displayName;
+
+@Override public String toString(){return displayName;}
 }

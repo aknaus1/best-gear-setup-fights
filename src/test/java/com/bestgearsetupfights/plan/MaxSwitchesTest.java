@@ -204,11 +204,13 @@ public class MaxSwitchesTest
 	@Test
 	public void aTargetsOverrideBeatsTheBossesWhichBeatsTheDefault()
 	{
-		FightPlanner.Request request = FightPlanner.Request.builder().maxSwitches(4).bossMaxSwitches(2)
-			.targetMaxSwitches(Collections.singletonMap(1, 0)).build();
+		FightChoices choices = FightChoices.NONE.withBoss(2).withGroupMax(3, 1).withMaxSwitches(1, 0);
+		FightPlanner.Request request = FightPlanner.Request.builder().maxSwitches(4).choices(choices).build();
 		assertEquals(2, request.maxSwitches(0, -1));
 		assertEquals(0, request.maxSwitches(1, -1));
-		FightPlanner.Request plain = FightPlanner.Request.builder().targetMaxSwitches(Collections.singletonMap(2, 6)).build();
+		assertEquals(1, request.maxSwitches(0, 3));
+		assertEquals(0, request.maxSwitches(1, 3));
+		FightPlanner.Request plain = FightPlanner.Request.builder().choices(FightChoices.NONE.withMaxSwitches(2, 6)).build();
 		assertEquals(FightPlanner.DEFAULT_MAX_SWITCHES, plain.maxSwitches(0, -1));
 		assertEquals(6, plain.maxSwitches(2, -1));
 	}

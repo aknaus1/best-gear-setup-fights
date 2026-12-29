@@ -5,6 +5,26 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Apply hosted attack style, XP, equipment, spell, special attack and damage settings to fight and raid searches.
+- Refresh supplies and bank packing immediately when stock changes, even when new gear starts another search.
+- Give long raid options such as Require salts room at the hosted panel width. Clarify the empty plan and companion plugin instructions.
+- Correct the raid guide and Verzik phase one note to match the supplied Dawnbringer and bank packing.
+- Sync the Best Gear Setup 1.1.7 engine and catalog, including decorated gear requirements and prayer and magic rounding. Update the bundled data notices.
+- Include loaded darts in the bank's preparation rows and the whole plan's price, including carried and special attack blowpipes.
+
+- Sync the updated optimizer, combat calculations and shared equipment controls.
+- Sync the shared search, combat formulas and setup display from Best Gear Setup.
+- Count production Java with indentation and keep both tokenizer estimates below 170,000 in CI.
+- Refresh the shared engine with the more compact Java layout from Best Gear Setup.
+- Look up gear supplied by the fight once per catalog instead of scanning equipment slots during each ownership check.
+- Prepare raid targets once per uncached evaluation and keep each route's spellbook alternatives together.
+- Share the setup display controls, style searches, prayer ranking and potion selection with Best Gear Setup.
+- Reuse the plan's packing decisions in Going in and the bank layout.
+
+- Keep earned upgrade bases such as the bonecrusher in ownership checks even when they cannot be equipped.
+- Share setup rows and prices without rebuilding them from label text. Keep a smaller catalog and settings card.
+- Use the saved fight choices directly when planning and reuse the item strips on plan pages.
+- Sync the engine and monster catalog, apply Tradeable only to hosted searches and account for both Archive Guardian forms poisoning.
 - Read Best Gear Setup's Tradeable only for hosted plans and plan again when it changes. Plans leave out untradeable gear from the next engine sync.
 
 - Follow Best Gear Setup's latest account snapshot whichever thread it comes on, ignore replies to an offer handed back, and plan once when a reply comes late.

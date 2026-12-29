@@ -6,18 +6,13 @@ import lombok.RequiredArgsConstructor;
  * What the optimiser maximises. DPS breaks ties for the other modes.
  */
 @RequiredArgsConstructor
-public enum CalcMode
-{
-	DPS("DPS"),
-	ACCURACY("Accuracy"),
-	MAX_HIT("Max hit"),
-	AVERAGE_HIT("Average hit");
+public enum CalcMode {
 
-	private final String displayName;
+DPS("DPS"),
+ACCURACY("Accuracy"),
+MAX_HIT("Max hit"), AVERAGE_HIT("Average hit");
 
-	@Override
-	public String toString()
-	{
-		return displayName;
-	}
+private final String displayName;
+
+@Override public String toString(){return displayName;}
 }

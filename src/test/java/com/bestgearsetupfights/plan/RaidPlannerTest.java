@@ -261,12 +261,13 @@ public class RaidPlannerTest
 		check(raid, FightPlanner.DEFAULT_SWITCH_SLOTS, Collections.emptyMap());
 		assertEquals(items(raid.getGroups().get(0).getRows().get(0).getOutfit()), items(raid.getWorn()));
 
+		FightChoices skipFirst = FightChoices.NONE.withIncluded(0, false);
 		FightPlanner.Result later = FightPlanner.plan(FightPlanner.Request.builder().fight(TOB).targets(cached.getTargets())
-			.limits(cached.getLimits()).excluded(Collections.singleton(0)).order(Arrays.asList(4, 1)).build(), () -> false);
+			.limits(cached.getLimits()).choices(skipFirst).order(Arrays.asList(4, 1)).build(), () -> false);
 		assertEquals("Xarpus", later.getGroups().get(3).getGroup().getLabel());
 		assertEquals(items(later.getGroups().get(3).getRows().get(0).getOutfit()), items(later.getWorn()));
 		assertEquals("the same raid, dressed otherwise", FightPlanner.plan(FightPlanner.Request.builder().fight(TOB)
-			.targets(cached.getTargets()).limits(cached.getLimits()).excluded(Collections.singleton(0)).build(), () -> false)
+			.targets(cached.getTargets()).limits(cached.getLimits()).choices(skipFirst).build(), () -> false)
 			.getTotalSeconds(), later.getTotalSeconds(), 1e-6);
 	}
 
@@ -291,8 +292,13 @@ public class RaidPlannerTest
 	{
 		List<FightPlanner.Searched> none = new ArrayList<>(Collections.nCopies(
 			TOB.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum(), null));
+		FightChoices choices = FightChoices.NONE;
+		for (int g = 0; g < TOB.getGroups().size(); g++)
+		{
+			choices = choices.withIncluded(g, false);
+		}
 		FightPlanner.Request request = FightPlanner.Request.builder().fight(TOB).targets(none)
-			.limits(Limits.builder().build()).excluded(new HashSet<>(Arrays.asList(0, 1, 2, 3, 4, 5))).build();
+			.limits(Limits.builder().build()).choices(choices).build();
 		assertEquals(Collections.singletonList("Every group is left out."), FightPlanner.plan(request, () -> false).getNotes());
 	}
 
@@ -378,8 +384,13 @@ public class RaidPlannerTest
 			searched.add(new FightPlanner.Searched(new EngineAccess(data, ctx, limits, optimizer), setups, Collections.emptyMap(), true));
 		}
 		Fights.Fight raid = new Fights.Fight("test raid", "Test raid", null, groups, "tob", false, false, Layout.NONE);
+		FightChoices choices = FightChoices.NONE;
+		for (var pick : picks.entrySet())
+		{
+			choices = choices.withStyle(pick.getKey(), pick.getValue());
+		}
 		return FightPlanner.plan(FightPlanner.Request.builder().fight(raid).targets(searched).limits(limits).switchSlots(slots)
-			.styles(picks).build(), () -> false);
+			.choices(choices).build(), () -> false);
 	}
 
 	/** A request whose searches come from the engine directly, for the planner alone. */

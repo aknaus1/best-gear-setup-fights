@@ -7,18 +7,11 @@ import lombok.Data;
  * (or level) boost in percent; {@code strengthBoost} is the damage boost for ranged and magic.
  */
 @Data
-public class Prayer
-{
-	private String name;
-	private String prayerbook;
-	private double boost;
-	private double strengthBoost;
-	private int prayerLevel = 1;
-	private int defenceLevel = 1;
+public class Prayer {
 
-	@Override
-	public String toString()
-	{
-		return Game.titleCase(name == null ? "" : name);
-	}
+private String name, prayerbook;
+private double boost, strengthBoost;
+private int prayerLevel=1, defenceLevel=1;
+
+@Override public String toString(){return Game.titleCase(name==null ? "" : name);}
 }

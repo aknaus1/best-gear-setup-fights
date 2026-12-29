@@ -165,6 +165,18 @@ public class OwnedItemsTest
 	}
 
 	@Test
+	public void keepsEarnedUpgradeBasesEvenWhenTheyAreNotEquipment() throws Exception
+	{
+		owned.catalogue(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON));
+		int bonecrusher = 13116;
+		assertTrue(owned.relevant(held(bonecrusher)).containsKey(bonecrusher));
+		for (int id : OwnershipRules.upgradeBaseIds())
+		{
+			assertTrue("upgrade base " + id, owned.relevant(held(id)).containsKey(id));
+		}
+	}
+
+	@Test
 	public void anotherDoseOrChargeOfAnItemChangesNothingASearchSees() throws Exception
 	{
 		owned.catalogue(OwnedItems.readable(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON)));

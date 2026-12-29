@@ -6,6 +6,7 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.calc.Limits;
+import com.bestgearsetupfights.calc.Scaling;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.SpellFilter;
 import com.bestgearsetupfights.calc.Style;
@@ -25,6 +26,7 @@ public class FightSearchTest
 	private static Game data;
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
+	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
 	private final CountDownLatch entered = new CountDownLatch(1);
@@ -55,13 +57,65 @@ public class FightSearchTest
 			}
 		}
 		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cancelled, progress);
-	});
+	})
+	{
+		@Override
+		Monster scaled(Monster base, Fights.Target target, Scaling.Settings settings)
+		{
+			copies.incrementAndGet();
+			return super.scaled(base, target, settings);
+		}
+	};
 
 	@BeforeClass
 	public static void load() throws Exception
 	{
 		data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
 		queen = Fights.get("kalphite queen");
+	}
+
+	@Test
+	public void zulrahUsesTheSameRancourRequirementsAsTheHost() throws Exception
+	{
+		Monster serpent = Monsters.get(RuneLiteAPI.GSON).monster("zulrah (serpentine)");
+		for (int hp : new int[]{89, 90})
+		{
+			Levels levels = new Levels(99, 99, 99, 99, 99, 99, hp, 99);
+			assertEquals(hp >= 90, levels.canEquip(data.findItem(29804)));
+			for (boolean tradeable : new boolean[]{false, true})
+			{
+				Account account = Account.builder().mode(SearchMode.UNLIMITED).levels(levels).levelsKnown(true)
+					.tradeableOnly(tradeable).build();
+				FightPlanner.Searched found = FightSearch.searchTarget(data, serpent, Set.of(Combat.MELEE), account,
+					FightSearch.limits(account), false, true, false, () -> false, progress -> { });
+				for (Style.Type type : List.of(Style.Type.STAB, Style.Type.SLASH))
+				{
+					Gear neck = found.getTyped().get(type).get(0).getLoadout().get(Slot.NECK);
+					assertEquals(type + " at " + hp + " HP, Tradeable only " + tradeable, hp >= 90 ? 29801 : 19553, neck.getId());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void suppliedItemsFollowTheFirstMatchInEachCatalog()
+	{
+		Set<Integer> given = FightSearch.givenItems(data);
+		assertFalse(given.isEmpty());
+		for (Gear gear : data.allItems())
+			assertEquals(FightPlan.given(data.findItem(gear.getId())), given.contains(gear.getId()));
+		assertSame(given, FightSearch.givenItems(data));
+		assertThrows(UnsupportedOperationException.class, given::clear);
+
+		Gear first = new Gear();
+		first.setId(123);
+		first.setName("ordinary weapon");
+		Gear second = new Gear();
+		second.setId(123);
+		second.setName("Dawnbringer");
+		Game other = new Game(List.of(), Map.of(), List.of(first, second), List.of(), Map.of(), Map.of());
+		assertSame(first, other.findItem(123));
+		assertTrue(FightSearch.givenItems(other).isEmpty());
 	}
 
 	@After
@@ -406,6 +460,56 @@ public class FightSearchTest
 		FightPlanner.Result auto = plan(job(raid, FEW).choices(pick).build());
 		assertFalse(auto.getNotes().isEmpty());
 		assertEquals(reference.getTotalSeconds(), auto.getTotalSeconds(), 1e-8);
+	}
+
+	@Test
+	public void scalingAndPhasesPreserveTheRaidClassificationUsedForCacheKeys() throws Exception
+	{
+		Monsters monsters = Monsters.get(RuneLiteAPI.GSON);
+		List<Fights.Fight> fights = new ArrayList<>(Fights.all());
+		fights.addAll(Fights.raids());
+		List<Scaling.Settings> profiles = List.of(Scaling.Settings.builder().build(),
+			Scaling.Settings.builder().partySize(4).toaRaidLevel(300).toaPathLevel(2).build(),
+			Scaling.Settings.builder().partySize(8).toaRaidLevel(600).toaPathLevel(6).coxChallengeMode(true).build());
+		for (Fights.Fight fight : fights)
+		{
+			for (Fights.Group group : fight.getGroups())
+			{
+				for (Fights.Target target : group.getTargets())
+				{
+					Monster base = monsters.monster(target.getMonster());
+					Scaling.Raid raid = Scaling.raid(base);
+					for (Scaling.Settings profile : profiles)
+					{
+						Monster scaled = search.scaled(base, target, profile);
+						assertNotSame(base, scaled);
+						assertEquals(target.getMonster(), raid, Scaling.raid(scaled));
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void autoScalesOnlyMissingTargetsAndKeepsSpellbookAlternativesOutOfTheCache() throws Exception
+	{
+		Fights.Fight toa = Fights.get("tombs of amascut");
+		Account enabled = owning(4151, 12954, 9185, 9144, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
+		FightSearch.Job both = job(toa, enabled).raidLevel(300).party(4).build();
+		FightPlanner.Result first = plan(both);
+		assertEquals(48, lastLayout);
+		assertEquals("52 distinct searches per spellbook across 24 routes", 104, searches.get());
+		assertEquals(searches.get(), copies.get());
+		FightChoices winner = selected;
+		assertEquals(first.getTotalSeconds(), plan(both).getTotalSeconds(), 0);
+		assertEquals(winner, selected);
+
+		Account arceuus = enabled.toBuilder().excludedSpellbooks(Set.of("standard", "ancient")).build();
+		FightPlanner.Result only = plan(job(toa, arceuus).raidLevel(300).party(4).build());
+		assertEquals(24, lastLayout);
+		only.getGroups().forEach(group -> group.getRows().forEach(row -> assertNull(row.getSearched().getAlternative())));
+		assertEquals("warm routes reuse both books", 104, searches.get());
+		assertEquals("no scaled copies on either warm job", 104, copies.get());
 	}
 
 	@Test

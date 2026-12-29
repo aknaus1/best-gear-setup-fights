@@ -12,14 +12,12 @@ import lombok.*;
  * plan. {@link FightPlanner} feeds it from the engine; this class only sees outfits and the numbers a
  * {@link Model} gives.
  */
-public final class FightPlan
-{
+public final class FightPlan {
 	/** Seconds standing for "nothing damages this phase"; finite so the greedy can still rank the fixes. */
 	private static final double NEVER = 1e9;
 
 	@Value
-	private static class Outcome
-	{
+	private static class Outcome {
 		Specials drains;
 		double damage;
 	}
@@ -35,14 +33,12 @@ public final class FightPlan
 	/** Allows any items: no budget or risk limit, so a plan's switches depend only on its slots. */
 	public static final Predicate<Collection<Gear>> ANY = items -> true;
 
-	private FightPlan()
-	{
+	private FightPlan(){
 	}
 
 	/** A planned group: the setup to wear, the switch items to carry and the setup used in each phase. */
 	@Value
-	public static class Plan
-	{
+	public static class Plan {
 		Outfit worn;
 		/** Switch items, in the order they were chosen. */
 		List<Gear> carried;
@@ -59,30 +55,26 @@ public final class FightPlan
 		double energy;
 
 		/** Seconds over the phases something damages. */
-		public double getTotal()
-		{
+		public double getTotal(){
 			return Arrays.stream(seconds).filter(Double::isFinite).sum();
 		}
 
 		/** Every setup the fight uses: each phase's, then each special attack's. */
-		public List<Outfit> outfits()
-		{
+		public List<Outfit> outfits(){
 			List<Outfit> outfits = new ArrayList<>(used);
 			specs.forEach(spec -> outfits.add(spec.held));
 			return outfits;
 		}
 
 		/** The items switched in for this phase: as many as the clicks to equip them. */
-		public List<Gear> switches(int phase)
-		{
+		public List<Gear> switches(int phase){
 			return changed(worn, used.get(phase));
 		}
 	}
 
 	/** A special attack used in a phase: the worn setup holding the spec weapon, and how often. */
 	@Value
-	public static class Spec
-	{
+	public static class Spec {
 		Outfit held;
 		int phase;
 		int uses;
@@ -91,8 +83,7 @@ public final class FightPlan
 	}
 
 	/** The fight's damage numbers, each asked once per distinct input. */
-	public interface Model
-	{
+	public interface Model {
 		/** A setup's DPS in a phase after these drains landed; 0 when it may not attack it. */
 		double dps(Outfit outfit, int phase, Specials drains);
 
@@ -114,8 +105,7 @@ public final class FightPlan
 
 	/** A setup reachable from the worn one: the items it takes from the inventory, the free slots it needs and its seconds. */
 	@Value
-	static class Option
-	{
+	static class Option {
 		Outfit outfit;
 		List<Gear> in;
 		int room;
@@ -151,8 +141,7 @@ public final class FightPlan
 	 */
 	public static Plan plan(List<Outfit> candidates, double[] work, String[] bar, double[] cap, Model model, boolean fullBar,
 		int slots, int[] maxSwitches, Set<Slot> locked, Predicate<Collection<Gear>> allowed, BooleanSupplier cancelled,
-		boolean oneKit)
-	{
+		boolean oneKit){
 		Specs specs = new Specs(work, bar, cap, model, fullBar, maxSwitches);
 		Function<Outfit, double[]> time = specs::alone;
 		List<Outfit> pool = new ArrayList<>(new LinkedHashSet<>(candidates));
@@ -160,20 +149,16 @@ public final class FightPlan
 		worn.sort(Comparator.comparingDouble(outfit -> Arrays.stream(time.apply(outfit)).sum()));
 		Search search = new Search(pool, time, maxSwitches, locked, cancelled, oneKit ? EngineAccess::classOf : null);
 		List<Plan> plans = new ArrayList<>();
-		for (Outfit outfit : worn.subList(0, Math.min(WORN_TRIED, worn.size())))
-		{
-			if (cancelled.getAsBoolean())
-			{
+		for(Outfit outfit : worn.subList(0, Math.min(WORN_TRIED, worn.size()))){
+			if(cancelled.getAsBoolean()){
 				return null;
 			}
-			if (allowed.test(items(outfit)))
-			{
+			if(allowed.test(items(outfit))){
 				Plan plan = search.best(outfit, slots, allowed, 0);
 				plans.add(plan);
 				// The fight starts in the first phase's setup, so it is tried worn too.
 				Outfit first = plan.used.get(0);
-				if (!first.equals(outfit) && allowed.test(items(first)))
-				{
+				if(!first.equals(outfit) && allowed.test(items(first))){
 					plans.add(search.best(first, slots, allowed, 0));
 				}
 			}
@@ -182,14 +167,12 @@ public final class FightPlan
 		// The slack is on the time of the phases something damages, not on a dead phase's placeholder.
 		double limit = plans.stream().min(Comparator.comparingDouble(Plan::getTotal)).map(plan -> plan.getTotal()
 			+ Arrays.stream(plan.seconds).map(FightPlan::real).sum() * (DRESSED_SLACK - 1)).orElse(0.0);
-		if (plans.stream().anyMatch(plan -> dressed(plan) && plan.getTotal() <= limit))
-		{
+		if(plans.stream().anyMatch(plan -> dressed(plan) && plan.getTotal() <= limit)){
 			plans.removeIf(plan -> !dressed(plan) || plan.getTotal() > limit);
 		}
 		plans.sort(Comparator.comparingDouble(Plan::getTotal).thenComparingInt(Plan::getSlots));
 		Plan best = null;
-		for (Plan plain : plans.subList(0, Math.min(SPEC_WORN, plans.size())))
-		{
+		for(Plan plain : plans.subList(0, Math.min(SPEC_WORN, plans.size()))){
 			// Only the spec weapons that help the plan as it is.
 			List<Outfit> weapons = new ArrayList<>(new LinkedHashSet<>(model.specs(plain.worn)));
 			weapons.removeIf(held -> specs.allocate(plain, Collections.singletonList(held)).isEmpty());
@@ -197,32 +180,27 @@ public final class FightPlan
 			// Without a limit on the items the switches depend only on the slots left and the room kept.
 			Map<List<Integer>, Plan> switched = new HashMap<>();
 			List<Outfit> chosen = new ArrayList<>();
-			for (int round = 0; round < 2; round++)
-			{
+			for(int round = 0; round < 2; round++){
 				Plan found = null;
 				Outfit add = null;
-				for (Outfit weapon : weapons)
-				{
+				for(Outfit weapon : weapons){
 					List<Outfit> held = new ArrayList<>(chosen);
 					held.add(weapon);
 					Set<Gear> extra = new LinkedHashSet<>();
 					Set<Gear> taken = new LinkedHashSet<>();
 					int room = 0;
-					for (Outfit outfit : held)
-					{
+					for(Outfit outfit : held){
 						extra.addAll(changed(plain.worn, outfit));
 						taken.addAll(items(outfit));
 						room = Math.max(room, changed(outfit, plain.worn).size() - changed(plain.worn, outfit).size());
 					}
-					Predicate<Collection<Gear>> both = items ->
-					{
+					Predicate<Collection<Gear>> both = items -> {
 						Set<Gear> all = new LinkedHashSet<>(items);
 						all.addAll(taken);
 						return allowed.test(all);
 					};
 					int left = slots - extra.size();
-					if (chosen.contains(weapon) || left < room || !both.test(items(plain.worn)) || cancelled.getAsBoolean())
-					{
+					if(chosen.contains(weapon) || left < room || !both.test(items(plain.worn)) || cancelled.getAsBoolean()){
 						continue;
 					}
 					// The switches' room covers the spec weapons' too: they are never held at once.
@@ -233,14 +211,12 @@ public final class FightPlan
 					extra.addAll(gear.carried);
 					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.slots - gear.carried.size() + extra.size(),
 						gear.used, specs.seconds(gear.used, uses), uses, specs.energy(gear));
-					if (!uses.isEmpty() && (dressed(plan) || !dressed(plain)) && (found == null || faster(found, plan) == plan))
-					{
+					if(!uses.isEmpty() && (dressed(plan) || !dressed(plain)) && (found == null || faster(found, plan) == plan)){
 						found = plan;
 						add = weapon;
 					}
 				}
-				if (found == null || found.getTotal() > current.getTotal() - 1)
-				{
+				if(found == null || found.getTotal() > current.getTotal() - 1){
 					break;
 				}
 				current = found;
@@ -248,12 +224,10 @@ public final class FightPlan
 			}
 			best = best == null ? current : faster(best, current);
 		}
-		if (best == null || cancelled.getAsBoolean() || Arrays.stream(best.seconds).allMatch(seconds -> real(seconds) == 0))
-		{
+		if(best == null || cancelled.getAsBoolean() || Arrays.stream(best.seconds).allMatch(seconds -> real(seconds) == 0)){
 			return null;
 		}
-		for (int i = 0; i < work.length; i++)
-		{
+		for(int i = 0; i < work.length; i++){
 			best.seconds[i] = real(best.seconds[i]) > 0 ? best.seconds[i] : Double.POSITIVE_INFINITY;
 		}
 		return best;
@@ -263,8 +237,7 @@ public final class FightPlan
 	 * Whether the plan goes in wearing its first phase's setup: every slot the same, except the weapon and ammunition
 	 * when the worn setup holds an offhand that the first phase's (two-handed) weapon takes off, so it isn't carried.
 	 */
-	static boolean dressed(Plan plan)
-	{
+	static boolean dressed(Plan plan){
 		Outfit first = plan.used.get(0);
 		boolean offhand = plan.worn.get(Slot.SHIELD) != null && first.get(Slot.SHIELD) == null;
 		return Arrays.stream(Slot.values()).allMatch(slot -> Objects.equals(plan.worn.get(slot), first.get(slot))
@@ -272,22 +245,19 @@ public final class FightPlan
 	}
 
 	/** The plan with the lower total, the first on ties unless the other needs fewer slots. */
-	private static Plan faster(Plan first, Plan other)
-	{
+	private static Plan faster(Plan first, Plan other){
 		return other.getTotal() < first.getTotal() || other.getTotal() == first.getTotal() && other.slots < first.slots
 			? other : first;
 	}
 
 	/** The seconds, or 0 for the placeholder of a phase nothing damages. */
-	private static double real(double seconds)
-	{
+	private static double real(double seconds){
 		return seconds < NEVER / 2 ? seconds : 0;
 	}
 
 	/** Phase times with special attacks, on memoised damage numbers. */
 	@RequiredArgsConstructor
-	static final class Specs
-	{
+	static final class Specs {
 		private final double[] work;
 		private final String[] bar;
 		private final double[] cap;
@@ -299,8 +269,7 @@ public final class FightPlan
 		private final Map<Outfit, double[]> memo = new HashMap<>();
 
 		/** Each phase's seconds in a setup worn throughout, without specials; memoised. */
-		double[] alone(Outfit outfit)
-		{
+		double[] alone(Outfit outfit){
 			return memo.computeIfAbsent(outfit, o -> seconds(Collections.nCopies(work.length, o), Collections.emptyList()));
 		}
 
@@ -308,25 +277,19 @@ public final class FightPlan
 		 * A landed drain changes both the damage left to do and the rate at which it is dealt. Keep those outcomes
 		 * together until the phase ends, then carry only the drains forward to the next phase on the same bar.
 		 */
-		double[] seconds(List<Outfit> used, List<Spec> specs)
-		{
+		double[] seconds(List<Outfit> used, List<Spec> specs){
 			double[] seconds = new double[work.length];
 			Map<String, Map<Outcome, Double>> bars = new HashMap<>();
-			for (int i = 0; i < work.length; i++)
-			{
+			for(int i = 0; i < work.length; i++){
 				int phase = i;
 				Map<Outcome, Double> states = bars.getOrDefault(bar[i], FRESH);
-				for (Spec spec : specs)
-				{
-					for (int use = 0; use < (spec.phase == i ? spec.uses : 0); use++)
-					{
+				for(Spec spec : specs){
+					for(int use = 0; use < (spec.phase == i ? spec.uses : 0); use++){
 						Map<Outcome, Double> next = new LinkedHashMap<>();
-						for (Map.Entry<Outcome, Double> state : states.entrySet())
-						{
+						for(Map.Entry<Outcome, Double> state : states.entrySet()){
 							Outcome before = state.getKey();
 							double chance = state.getValue();
-							if (before.damage >= work[i])
-							{
+							if(before.damage >= work[i]){
 								next.merge(before, chance, Double::sum);
 								continue;
 							}
@@ -335,38 +298,32 @@ public final class FightPlan
 							seconds[i] += chance * hit[0];
 							double independent = hit.length > 3 ? hit[3] : 0;
 							double accuracy = Math.max(0, Math.min(1, hit[2]));
-							if (accuracy > 0)
-							{
+							if(accuracy > 0){
 								double landed = Math.min(cap[i], hit[1] / accuracy);
 								Specials drains = spec.drain ? model.landed(spec.held, before.drains, landed) : before.drains;
 								next.merge(new Outcome(drains, before.damage + Math.min(cap[i], landed + independent)), chance * accuracy, Double::sum);
 							}
-							if (accuracy < 1)
-							{
+							if(accuracy < 1){
 								next.merge(new Outcome(before.drains, before.damage + Math.min(cap[i], independent)), chance * (1 - accuracy), Double::sum);
 							}
 						}
 						states = next;
 					}
 				}
-				if (states != FRESH && bar[i] != null)
-				{
+				if(states != FRESH && bar[i] != null){
 					Map<Outcome, Double> carried = new LinkedHashMap<>();
 					states.forEach((outcome, chance) -> carried.merge(new Outcome(outcome.drains, 0), chance, Double::sum));
 					bars.put(bar[i], carried);
 				}
-				for (Map.Entry<Outcome, Double> state : states.entrySet())
-				{
+				for(Map.Entry<Outcome, Double> state : states.entrySet()){
 					Outcome outcome = state.getKey();
 					double left = work[i] - outcome.damage;
-					if (left <= 0)
-					{
+					if(left <= 0){
 						continue;
 					}
 					double rate = rates.computeIfAbsent(Arrays.asList(used.get(i), i, outcome.drains),
 						k -> model.dps(used.get(phase), phase, outcome.drains));
-					if (rate <= 0)
-					{
+					if(rate <= 0){
 						seconds[i] = NEVER;
 						break;
 					}
@@ -377,11 +334,9 @@ public final class FightPlan
 		}
 
 		/** Percent of energy the plan starts with: a full bar, or only what regenerates over its phases' setups. */
-		double energy(Plan plan)
-		{
+		double energy(Plan plan){
 			double energy = fullBar ? 100 : 0;
-			for (int i = 0; i < work.length; i++)
-			{
+			for(int i = 0; i < work.length; i++){
 				energy += model.regen(plan.used.get(i)) * real(plan.seconds[i]);
 			}
 			return Math.min(100, energy);
@@ -392,31 +347,23 @@ public final class FightPlan
 		 * energy lasts: each phase's uses are paid on entering it and, from a full bar, its seconds with those specials
 		 * then regenerate energy up to a full bar. A weapon is used only in phases whose Max switches allow its switch.
 		 */
-		List<Spec> allocate(Plan plan, List<Outfit> held)
-		{
+		List<Spec> allocate(Plan plan, List<Outfit> held){
 			int[][] uses = new int[held.size()][work.length];
 			List<Spec> specs = Collections.emptyList();
 			double total = plan.getTotal();
-			while (true)
-			{
+			while(true){
 				int[] pick = null;
 				List<Spec> picked = null;
-				for (int weapon = 0; weapon < held.size(); weapon++)
-				{
-					for (int i = 0; i < work.length; i++)
-					{
-						if (changed(plan.worn, held.get(weapon)).size() > maxSwitches[i])
-						{
+				for(int weapon = 0; weapon < held.size(); weapon++){
+					for(int i = 0; i < work.length; i++){
+						if(changed(plan.worn, held.get(weapon)).size() > maxSwitches[i]){
 							continue;
 						}
 						uses[weapon][i]++;
 						List<Spec> tried = new ArrayList<>();
-						for (int phase = 0; phase < work.length; phase++)
-						{
-							for (int w = 0; w < held.size(); w++)
-							{
-								if (uses[w][phase] > 0)
-								{
+						for(int phase = 0; phase < work.length; phase++){
+							for(int w = 0; w < held.size(); w++){
+								if(uses[w][phase] > 0){
 									tried.add(new Spec(held.get(w), phase, uses[w][phase], bar[phase] != null
 										&& model.landed(held.get(w), Specials.NONE, 1).isAny()));
 								}
@@ -424,29 +371,24 @@ public final class FightPlan
 						}
 						double[] seconds = seconds(plan.used, tried);
 						double left = energy(plan);
-						for (int phase = 0; left >= 0 && phase < work.length; phase++)
-						{
-							for (int w = 0; w < held.size(); w++)
-							{
+						for(int phase = 0; left >= 0 && phase < work.length; phase++){
+							for(int w = 0; w < held.size(); w++){
 								left -= uses[w][phase] * model.energy(held.get(w));
 							}
-							if (left >= 0 && fullBar)
-							{
+							if(left >= 0 && fullBar){
 								left = Math.min(100, left + model.regen(plan.used.get(phase)) * real(seconds[phase]));
 							}
 						}
 						uses[weapon][i]--;
 						double sum = Arrays.stream(seconds).sum();
-						if (left >= 0 && sum < total - 1e-9)
-						{
+						if(left >= 0 && sum < total - 1e-9){
 							total = sum;
 							pick = new int[]{weapon, i};
 							picked = tried;
 						}
 					}
 				}
-				if (pick == null)
-				{
+				if(pick == null){
 					return specs;
 				}
 				uses[pick[0]][pick[1]]++;
@@ -457,8 +399,7 @@ public final class FightPlan
 
 	/** The switch plans from a worn setup, its options built once and shared by every budget it is planned with. */
 	@RequiredArgsConstructor
-	static final class Search
-	{
+	static final class Search {
 		private final List<Outfit> pool;
 		private final Function<Outfit, double[]> time;
 		private final int[] maxSwitches;
@@ -473,18 +414,14 @@ public final class FightPlan
 		 *
 		 * @param room free slots kept anyway, for what spec weapon switches take off
 		 */
-		Plan best(Outfit worn, int slots, Predicate<Collection<Gear>> allowed, int room)
-		{
+		Plan best(Outfit worn, int slots, Predicate<Collection<Gear>> allowed, int room){
 			List<Option> from = options.computeIfAbsent(worn, this::options);
 			Plan best = null;
-			for (Function<Outfit, Object> kind : classes == null ? Collections.singletonList(classes) : Arrays.asList(classes, null))
-			{
-				for (boolean perSlot : new boolean[]{true, false})
-				{
+			for(Function<Outfit, Object> kind : classes == null ? Collections.singletonList(classes) : Arrays.asList(classes, null)){
+				for(boolean perSlot : new boolean[]{true, false}){
 					Plan plan = planFrom(worn, from, slots, allowed, perSlot, room, kind);
 					// Planned without sharing, a plan whose classes share their armour anyway is as good.
-					if (kind != null || classes == null || oneKit(plan))
-					{
+					if(kind != null || classes == null || oneKit(plan)){
 						best = best == null ? plan : faster(best, plan);
 					}
 				}
@@ -492,15 +429,12 @@ public final class FightPlan
 			return best;
 		}
 
-		private boolean oneKit(Plan plan)
-		{
+		private boolean oneKit(Plan plan){
 			List<Outfit> all = new ArrayList<>(plan.used);
 			all.add(plan.worn);
-			for (Outfit a : all)
-			{
+			for(Outfit a : all){
 				Object cls = classes.apply(a);
-				if (cls != null && all.stream().anyMatch(b -> cls.equals(classes.apply(b)) && !sameArmour(a, b)))
-				{
+				if(cls != null && all.stream().anyMatch(b -> cls.equals(classes.apply(b)) && !sameArmour(a, b))){
 					return false;
 				}
 			}
@@ -512,49 +446,39 @@ public final class FightPlan
 		 * its items put on the worn setup one at a time while that phase gets faster and its Max switches allow, the
 		 * weapon first: the best few items when fewer than all may change, and the fewest slots when few are free.
 		 */
-		List<Option> options(Outfit worn)
-		{
+		List<Option> options(Outfit worn){
 			Set<Outfit> seen = new LinkedHashSet<>();
-			for (Outfit to : pool)
-			{
+			for(Outfit to : pool){
 				Outfit whole = switchTo(worn, to, null, locked);
-				if (whole == null)
-				{
+				if(whole == null){
 					continue;
 				}
 				seen.add(whole);
 				Optional.ofNullable(switchTo(worn, to, HELD, locked)).ifPresent(seen::add);
 				Set<Slot> differing = RaidPlanner.differing(worn, whole);
-				for (int i = 0; i < maxSwitches.length; i++)
-				{
-					if (maxSwitches[i] <= 0 || differing.size() <= 1)
-					{
+				for(int i = 0; i < maxSwitches.length; i++){
+					if(maxSwitches[i] <= 0 || differing.size() <= 1){
 						continue;
 					}
 					Set<Slot> picked = EnumSet.noneOf(Slot.class);
-					if (differing.contains(Slot.WEAPON))
-					{
+					if(differing.contains(Slot.WEAPON)){
 						picked.add(Slot.WEAPON);
 					}
-					for (Outfit current = switchTo(worn, to, picked, locked); current != null; )
-					{
+					for(Outfit current = switchTo(worn, to, picked, locked); current != null; ){
 						seen.add(current);
 						Outfit next = null;
 						Slot added = null;
-						for (Slot slot : differing)
-						{
+						for(Slot slot : differing){
 							Set<Slot> more = EnumSet.copyOf(picked);
 							more.add(slot);
 							Outfit tried = picked.contains(slot) ? null : switchTo(worn, to, more, locked);
-							if (tried != null && changed(worn, tried).size() <= maxSwitches[i]
-								&& time.apply(tried)[i] < time.apply(next == null ? current : next)[i])
-							{
+							if(tried != null && changed(worn, tried).size() <= maxSwitches[i]
+								&& time.apply(tried)[i] < time.apply(next == null ? current : next)[i]){
 								next = tried;
 								added = slot;
 							}
 						}
-						if (next == null)
-						{
+						if(next == null){
 							break;
 						}
 						current = next;
@@ -564,8 +488,7 @@ public final class FightPlan
 			}
 			seen.remove(worn);
 			List<Option> out = new ArrayList<>();
-			for (Outfit outfit : seen)
-			{
+			for(Outfit outfit : seen){
 				List<Gear> in = changed(worn, outfit);
 				out.add(new Option(outfit, in, Math.max(0, changed(outfit, worn).size() - in.size()), time.apply(outfit)));
 			}
@@ -573,8 +496,7 @@ public final class FightPlan
 		}
 
 		private Plan planFrom(Outfit worn, List<Option> options, int slots, Predicate<Collection<Gear>> allowed,
-			boolean perSlot, int floor, Function<Outfit, Object> kind)
-		{
+			boolean perSlot, int floor, Function<Outfit, Object> kind){
 			double[] now = time.apply(worn).clone();
 			Outfit[] used = new Outfit[now.length];
 			Arrays.fill(used, worn);
@@ -583,17 +505,13 @@ public final class FightPlan
 			int room = floor;
 			// One spellbook per plan: the worn spell's, else the first switch's.
 			Spell cast = worn.getSpell();
-			while (true)
-			{
+			while(true){
 				Outfit[] pick = null;
 				double bestScore = 0;
-				for (Option option : options)
-				{
-					for (Outfit tried : onSharedArmour(worn, used, option.outfit, kind))
-					{
+				for(Option option : options){
+					for(Outfit tried : onSharedArmour(worn, used, option.outfit, kind)){
 						Outfit[] next = assign(worn, used, now, tried, kind);
-						if (next == null)
-						{
+						if(next == null){
 							continue;
 						}
 						// What the phases it changes bring in, losses of the phases it moves included.
@@ -602,10 +520,8 @@ public final class FightPlan
 						int needed = 0;
 						double gain = 0;
 						boolean book = true;
-						for (int i = 0; i < now.length; i++)
-						{
-							if (next[i] != used[i])
-							{
+						for(int i = 0; i < now.length; i++){
+							if(next[i] != used[i]){
 								List<Gear> in = changed(worn, next[i]);
 								added.addAll(in);
 								all.addAll(items(next[i]));
@@ -619,22 +535,18 @@ public final class FightPlan
 						all.addAll(added);
 						int cost = added.size() + Math.max(0, needed - room);
 						double score = perSlot ? gain / Math.max(1, cost) : gain;
-						if (carried.size() + room + cost <= slots && score > bestScore && book && allowed.test(all))
-						{
+						if(carried.size() + room + cost <= slots && score > bestScore && book && allowed.test(all)){
 							pick = next;
 							bestScore = score;
 						}
 					}
 				}
-				if (pick == null || cancelled.getAsBoolean())
-				{
+				if(pick == null || cancelled.getAsBoolean()){
 					return new Plan(worn, new ArrayList<>(carried), carried.size() + room, Arrays.asList(used), now,
 						Collections.emptyList(), 100);
 				}
-				for (int i = 0; i < now.length; i++)
-				{
-					if (pick[i] != used[i])
-					{
+				for(int i = 0; i < now.length; i++){
+					if(pick[i] != used[i]){
 						carried.addAll(changed(worn, pick[i]));
 						now[i] = time.apply(pick[i])[i];
 						used[i] = pick[i];
@@ -645,8 +557,7 @@ public final class FightPlan
 				taken = new LinkedHashSet<>(items(worn));
 				room = floor;
 				cast = worn.getSpell();
-				for (Outfit outfit : used)
-				{
+				for(Outfit outfit : used){
 					cast = cast == null ? outfit.getSpell() : cast;
 					List<Gear> in = changed(worn, outfit);
 					kept.addAll(in);
@@ -661,16 +572,13 @@ public final class FightPlan
 		 * The switch, and with it its weapon, shield and ammunition on the armour a setup of its class already wears:
 		 * how two phases of one class come to differ in what they hold alone.
 		 */
-		private List<Outfit> onSharedArmour(Outfit worn, Outfit[] used, Outfit outfit, Function<Outfit, Object> kind)
-		{
+		private List<Outfit> onSharedArmour(Outfit worn, Outfit[] used, Outfit outfit, Function<Outfit, Object> kind){
 			Object cls = kind == null ? null : kind.apply(outfit);
 			List<Outfit> out = new ArrayList<>(Collections.singletonList(outfit));
-			for (int i = -1; cls != null && out.size() < 2 && i < used.length; i++)
-			{
+			for(int i = -1; cls != null && out.size() < 2 && i < used.length; i++){
 				Outfit wearing = i < 0 ? worn : used[i];
 				Outfit held = cls.equals(kind.apply(wearing)) && !sameArmour(wearing, outfit) ? switchTo(wearing, outfit, HELD, locked) : null;
-				if (held != null && !held.equals(outfit) && !held.equals(wearing))
-				{
+				if(held != null && !held.equals(outfit) && !held.equals(wearing)){
 					out.add(held);
 				}
 			}
@@ -683,31 +591,24 @@ public final class FightPlan
 		 * whose setup of the switch's class wears other armour moves onto the switch's, keeping what it holds if that is
 		 * faster. Null when the worn setup's armour or a phase's Max switches don't allow that.
 		 */
-		private Outfit[] assign(Outfit worn, Outfit[] used, double[] now, Outfit outfit, Function<Outfit, Object> kind)
-		{
+		private Outfit[] assign(Outfit worn, Outfit[] used, double[] now, Outfit outfit, Function<Outfit, Object> kind){
 			Object cls = kind == null ? null : kind.apply(outfit);
-			if (cls != null && cls.equals(kind.apply(worn)) && !sameArmour(worn, outfit))
-			{
+			if(cls != null && cls.equals(kind.apply(worn)) && !sameArmour(worn, outfit)){
 				return null;
 			}
 			int clicks = changed(worn, outfit).size();
 			double[] seconds = time.apply(outfit);
 			Outfit[] next = used.clone();
-			for (int i = 0; i < used.length; i++)
-			{
+			for(int i = 0; i < used.length; i++){
 				boolean fits = clicks <= maxSwitches[i];
-				if (cls != null && cls.equals(kind.apply(used[i])) && !sameArmour(used[i], outfit))
-				{
+				if(cls != null && cls.equals(kind.apply(used[i])) && !sameArmour(used[i], outfit)){
 					Outfit held = switchTo(outfit, used[i], HELD, locked);
 					held = held != null && changed(worn, held).size() <= maxSwitches[i] ? held : null;
 					next[i] = !fits ? held : held != null && time.apply(held)[i] < seconds[i] ? held : outfit;
-					if (next[i] == null)
-					{
+					if(next[i] == null){
 						return null;
 					}
-				}
-				else if (fits && seconds[i] < now[i])
-				{
+				} else if(fits && seconds[i] < now[i]){
 					next[i] = outfit;
 				}
 			}
@@ -716,12 +617,9 @@ public final class FightPlan
 	}
 
 	/** Whether two setups wear the same items in every slot but the weapon, shield and ammunition. */
-	static boolean sameArmour(Outfit a, Outfit b)
-	{
-		for (Slot slot : Slot.values())
-		{
-			if (!HELD.contains(slot) && !Objects.equals(a.get(slot), b.get(slot)))
-			{
+	static boolean sameArmour(Outfit a, Outfit b){
+		for(Slot slot : Slot.values()){
+			if(!HELD.contains(slot) && !Objects.equals(a.get(slot), b.get(slot))){
 				return false;
 			}
 		}
@@ -732,26 +630,20 @@ public final class FightPlan
 	 * Worn with to's items in these slots switched in (null for all), with to's style when its weapon is held. Locked
 	 * slots keep the worn item; null when a two-hander would have to remove a locked shield.
 	 */
-	static Outfit switchTo(Outfit worn, Outfit to, Set<Slot> slots, Set<Slot> locked)
-	{
+	static Outfit switchTo(Outfit worn, Outfit to, Set<Slot> slots, Set<Slot> locked){
 		Outfit outfit = worn.copy();
-		for (Slot slot : Slot.values())
-		{
-			if (to.get(slot) != null && !locked.contains(slot) && (slots == null || slots.contains(slot)))
-			{
+		for(Slot slot : Slot.values()){
+			if(to.get(slot) != null && !locked.contains(slot) && (slots == null || slots.contains(slot))){
 				outfit.set(slot, to.get(slot));
 			}
 		}
-		if (outfit.getWeapon() != null && outfit.getWeapon().isTwoHanded())
-		{
-			if (locked.contains(Slot.SHIELD) && outfit.get(Slot.SHIELD) != null)
-			{
+		if(outfit.getWeapon() != null && outfit.getWeapon().isTwoHanded()){
+			if(locked.contains(Slot.SHIELD) && outfit.get(Slot.SHIELD) != null){
 				return null;
 			}
 			outfit.set(Slot.SHIELD, null);
 		}
-		if (Objects.equals(outfit.getWeapon(), to.getWeapon()))
-		{
+		if(Objects.equals(outfit.getWeapon(), to.getWeapon())){
 			outfit.setStyle(to.getStyle());
 			outfit.setSpell(to.getSpell());
 			outfit.setLoadedAmmo(to.getLoadedAmmo());
@@ -759,8 +651,7 @@ public final class FightPlan
 		// A weapon switched in without its ammunition can't fire what the worn setup left in the slot.
 		Gear weapon = outfit.getWeapon();
 		Gear ammo = outfit.get(Slot.AMMO);
-		if (weapon != null && Weapons.firesAmmoSlot(weapon) && (ammo == null || !weapon.getAmmunition().contains(ammo.getCombatId())))
-		{
+		if(weapon != null && Weapons.firesAmmoSlot(weapon) && (ammo == null || !weapon.getAmmunition().contains(ammo.getCombatId()))){
 			return null;
 		}
 		return outfit;
@@ -770,17 +661,14 @@ public final class FightPlan
 	 * An item the fight hands out, as Verzik's P1 does the Dawnbringer: had without owning or carrying it, and never
 	 * worn going in. The engine allows it only where it is handed out.
 	 */
-	static boolean given(Gear item)
-	{
+	static boolean given(Gear item){
 		return item != null && item.getName().equalsIgnoreCase("dawnbringer");
 	}
 
 	/** The outfit's items and its loaded ammunition, which the caller's limits count too. */
-	public static List<Gear> items(Outfit outfit)
-	{
+	public static List<Gear> items(Outfit outfit){
 		List<Gear> items = changed(new Outfit(), outfit);
-		if (outfit.getLoadedAmmo() != null)
-		{
+		if(outfit.getLoadedAmmo() != null){
 			items.add(outfit.getLoadedAmmo());
 		}
 		return items;
@@ -790,13 +678,10 @@ public final class FightPlan
 	 * Items of to that from doesn't wear in the same slot; from an empty outfit, all of to's items. From the worn
 	 * setup, the clicks a switch takes: a two-hander replacing weapon and shield is one, going back is two.
 	 */
-	static List<Gear> changed(Outfit from, Outfit to)
-	{
+	static List<Gear> changed(Outfit from, Outfit to){
 		List<Gear> items = new ArrayList<>();
-		for (Slot slot : Slot.values())
-		{
-			if (to.get(slot) != null && !to.get(slot).equals(from.get(slot)))
-			{
+		for(Slot slot : Slot.values()){
+			if(to.get(slot) != null && !to.get(slot).equals(from.get(slot))){
 				items.add(to.get(slot));
 			}
 		}

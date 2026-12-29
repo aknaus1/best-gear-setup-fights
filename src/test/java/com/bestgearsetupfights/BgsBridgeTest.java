@@ -13,6 +13,7 @@ import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.Monsters;
 import com.bestgearsetupfights.data.WikiData;
 import com.bestgearsetupfights.plan.FightPlanner;
+import com.bestgearsetupfights.plan.FightPlans;
 import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
@@ -72,7 +73,7 @@ public class BgsBridgeTest
 
 	private void form(int id, String page) throws Exception
 	{
-		var match = plugin.data.matchNpc(id, null, 0);
+		var match = FightPlans.byId(plugin.data, id);
 		AtomicBoolean handled = new AtomicBoolean();
 		receive("bestgearsetupfights", "encounter", "version", 1, "npcId", id,
 			"monsters", match == null ? List.of() : List.of(match.getName()), "handled", handled);
@@ -106,12 +107,12 @@ public class BgsBridgeTest
 		hostTombs();
 		for (int id = 11709; id <= 11718; id++)
 		{
-			assertTrue("path NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+			assertTrue("path NPC " + id, encounter(FightPlans.byId(plugin.data, id).getName()));
 		}
 		// Engage the boss, her summon, and the boss again across all three forms.
 		for (int id : new int[]{11778, 11781, 11779, 11780, 11778})
 		{
-			assertTrue("boss room NPC " + id, encounter(plugin.data.matchNpc(id, null, 0).getName()));
+			assertTrue("boss room NPC " + id, encounter(FightPlans.byId(plugin.data, id).getName()));
 			SwingUtilities.invokeAndWait(() ->
 				assertEquals("Ba-Ba", ((JComboBox<?>) find(plugin.section, "pageTitle")).getSelectedItem()));
 		}
@@ -593,22 +594,13 @@ public class BgsBridgeTest
 		assertEquals("false is the same as none", 3, plans.size());
 	}
 
-	/** Once the engine copy can leave out what can't be bought, a plan's settings must say so. */
 	@Test
-	public void tradeableOnlyReachesTheEngineOnceItHasTheSetting() throws Exception
+	public void tradeableOnlyReachesTheEngineAndChangesTheSearchKey()
 	{
 		Account account = Account.builder().mode(SearchMode.UNLIMITED).tradeableOnly(true).build();
-		java.lang.reflect.Method getter;
-		try
-		{
-			getter = com.bestgearsetupfights.calc.Limits.class.getMethod("isTradeableOnly");
-		}
-		catch (NoSuchMethodException e)
-		{
-			// The engine copy predates Tradeable only; a sync brings it.
-			return;
-		}
-		assertEquals("set it in FightSearch.limits", true, getter.invoke(FightSearch.limits(account)));
+		var limits = FightSearch.limits(account);
+		assertTrue(limits.isTradeableOnly());
+		assertNotEquals(limits, FightSearch.limits(account.toBuilder().tradeableOnly(false).build()));
 	}
 
 	private static Map<String, Object> message(Object... keysAndValues)
@@ -726,6 +718,59 @@ public class BgsBridgeTest
 		receive("bestgearsetupfights", "account", snapshot(2));
 		flush();
 		assertEquals(2, plans.size());
+	}
+
+	@Test
+	public void supplyChangesDuringAndAfterSearchRepackWithoutAnotherPlan() throws Exception
+	{
+		host();
+		planned();
+		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new AsyncBufferedImage(
+			plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
+		FightSearch.Job job = FightSearch.Job.builder().data(plugin.data).fight(plugin.section.getFight())
+			.account(plugin.account(null)).build();
+		var done = new java.util.concurrent.CompletableFuture<FightPlanner.Result>();
+		plugin.search.start(job, generation -> new FightSearch.Listener()
+		{
+			@Override
+			public void progress(double fraction) {}
+
+			@Override
+			public void done(FightPlanner.Result result, com.bestgearsetupfights.plan.FightChoices choices)
+			{
+				done.complete(result);
+			}
+
+			@Override
+			public void failed(Throwable e)
+			{
+				done.completeExceptionally(e);
+			}
+		});
+		receive("bestgearsetupfights", "account", with(snapshot(1), "owned", Map.of(4151, 1L, 13441, 30L)));
+		flush();
+		FightPlanner.Result result = done.get(2, java.util.concurrent.TimeUnit.MINUTES);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.section.showResult(result, job);
+			assertTrue(plugin.section.layout(false).getInventory().contains(List.of(5, 13441)));
+		});
+		posted.clear();
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertTrue("sharks replace anglerfish in the published layout", posted.stream()
+			.anyMatch(m -> "layout".equals(m.getName()) && ((List<?>) m.getData().get("inventory")).contains(List.of(5, 385))));
+		assertSame(result, plugin.section.getResult());
+		assertEquals(1, plans.size());
+
+		// New gear starts a replacement search. The visible plan should repack before it finishes.
+		posted.clear();
+		receive("bestgearsetupfights", "account", with(snapshot(1), "owned", Map.of(4151, 1L, 11802, 1L, 13441, 30L)));
+		flush();
+		assertEquals(2, plans.size());
+		assertSame(result, plugin.section.getResult());
+		assertTrue("the old plan gets the new food while replanning", posted.stream()
+			.anyMatch(m -> "layout".equals(m.getName()) && ((List<?>) m.getData().get("inventory")).contains(List.of(5, 13441))));
 	}
 
 	@Test
@@ -984,7 +1029,7 @@ public class BgsBridgeTest
 		Object bank = last().getData().get("inventory");
 		assertTrue(encounter("zulrah (magma)"));
 		assertEquals(List.of(10828, 22323), last().getData().get("phaseGear"));
-		assertEquals(bank, last().getData().get("inventory"));
+		assertSame("Page changes reuse the whole bank layout", bank, last().getData().get("inventory"));
 		assertTrue(encounter("zulrah (serpentine)"));
 		assertEquals(List.of(10828, 12926), last().getData().get("phaseGear"));
 		assertEquals(2, plans.size());

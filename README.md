@@ -6,15 +6,15 @@ slot, and uses the same combat engine as the [Best Gear Setup](https://github.co
 
 ## Getting started
 
-1. Enable **Best Gear Setup: Fights** in your development client. Enable **Best Gear Setup** too for the shared panel.
+1. Enable **Best Gear Setup: Fights** in RuneLite. Enable **Best Gear Setup** too for the shared panel.
 2. Log in and open your bank once so the plugin can see what you own.
 3. With Best Gear Setup: search a boss there and **Full fight** is picked in its Version picker, or search a raid
    by its name (such as Chambers of Xeric), with the plan in place of its result (see [With Best Gear Setup](#with-best-gear-setup)). Without it: open the **Best Gear Setup: Fights** side panel, pick
    a fight or raid and click **Plan fight** (or **Plan raid**).
 
 The first plan of a fight searches each of its phases, which takes a few seconds per phase. After that, changing
-a style, Max switches or Switch slots plans again straight away from the searches already made. So does a change to
-your items that isn't gear or a boosting potion: food, coins and loot never start a search.
+a style, Max switches or Switch slots reuses those searches. The hosted bank layout updates when your food
+or prayer restores change without rerunning the gear search.
 
 ## What a plan shows
 
@@ -30,7 +30,7 @@ the other setups found, and a folded **Search details**.
   **Carried** the switch items and any special attack weapon to bring. Search details has the time per kill and the
   switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows which potions to
   carry. A boost can appear in both rows. For raids, Bring in includes prayer restores and outside boosts
-  used in later rooms. The raid bank layout includes the restores but leaves those outside boosts for you to pack.
+  used in later rooms. The raid bank layout packs the outside boosts and restores that fit.
 - **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
   it. The selected style tab is the style planned; pick another tab to plan the phase with that style, and **Auto**
   to hand the choice back. The plan's setup is first in the list of setups, above the others the search found.
@@ -51,7 +51,7 @@ Downtime does not affect gear, Auto layout choices or special attack energy.
 
 ## Raids
 
-The Chambers of Xeric, Tombs of Amascut and Theatre of Blood are at the end of the fight list, below a line. You can't fetch
+The Chambers of Xeric, Tombs of Amascut, Theatre of Blood and The Fractured Archive are at the end of the fight list, below a line. You can't fetch
 gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
@@ -139,7 +139,8 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   you click through in order (down a pair of rows: slots 1, 5, 2, 6, 3, 7, 4, 8; down a pair of columns when a
   switch is too large for that), weapon first and shield last. Special attack weapons and rarely used pieces
   follow their style's block. With the updated bank layout, up to three runes and the pre-pots shown on
-  **Going in** sit below the worn gear. The pouch, any loose runes, Book of the dead, carried boosts,
+  **Going in** sit below the worn gear. Darts to load before entry appear beside the pre-pots, including darts for a carried blowpipe.
+  The pouch, any loose runes, Book of the dead, carried boosts,
   restores and food fill the free inventory slots. Older hosts show the runes in inventory.
 - **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
   Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
@@ -147,6 +148,9 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   page has the switch slots too, and the Chambers of Xeric's Layout page a Challenge Mode tick that sets Best Gear
   Setup's. A fight that
   scales with the party but isn't a raid, such as The Nightmare, has its Party size in the section.
+- **Search restrictions.** Plans respect Best Gear Setup's attack styles, XP filters, weapon hands, item availability,
+  ammo recovery, manual casting and special attack settings. Weapon poison, Charge and sunfire runes also affect
+  the damage calculation. Plans still compare routes by combat time.
 - **Purchase limits.** The plan prices the missing amount of each ammunition stack once across the fight.
   With **No GE** active, Field Guide supplies shop stock and prices. Wilderness risk still uses GE values.
   With an older host that has No GE checked but cannot send stock, the plan assumes no shops are available.
@@ -159,8 +163,8 @@ settings above the same plan.
 
 Best Gear Setup's **Slayer task** setting, its **Wilderness limit** (expensive items allowed, the price an item is
 expensive from and the max total risk) and the prayer unlocks it read from your account are the plan's there, in
-place of this plugin's On a Slayer task, Wilderness items risked and Unlocked prayers. The spellbooks are still this
-plugin's own.
+place of this plugin's On a Slayer task, Wilderness items risked and Unlocked prayers. Excluded spellbooks and
+individual spell restrictions come from Best Gear Setup while hosted.
 
 In a boss fight, the setups of one combat style share one kit: every melee phase wears the same armour, as do every
 ranged and every magic phase, the gear worn going in included, and they differ only in the weapon, shield and
@@ -168,8 +172,8 @@ ammunition. Raids are planned as before.
 
 ## Good to know
 
-- A plan is made before the fight from the bundled data. Nothing reads the fight itself, and nothing tells you
-  when to switch.
+- Plans use bundled data. Use the page picker or arrows to see a phase or room. While hosted, **Best setup** and
+  **Active encounter** can select a matching page in the current plan. The bank layout keeps the whole kit.
 - Combat times use expected damage. The planner tracks landed and missed specials separately, uses mean damage
   on a hit and reserves energy for all planned attempts. It does not simulate each normal damage roll, overkill,
   movement or switch timing. Phase
@@ -182,15 +186,14 @@ ammunition. Raids are planned as before.
   crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of her health per prayer and
   four shadows, her last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
   healed in P3; Maiden's nylocas killed one by one (no freezes or chins); each colour of wave nylocas a third of the
-  room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's P1 and nylocas, ToB Entry and Hard
+  room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
   Mode, and ToA invocations other than raid and path level aren't planned.
-- Verzik's P1 is left out because only the Dawnbringer's special gets past its damage caps, and the Dawnbringer is
-  handed out in the room rather than brought in.
+- Verzik's first phase uses the Dawnbringer supplied in the room. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
-- In a raid, each room's special attacks are paid from the energy that room's fights regenerate; energy isn't carried
-  from room to room. The first plan of a raid searches each of its targets, about 20 seconds in Best in slot.
+- By default each raid room uses the special attack energy regenerated in that room. The host's Full bar setting
+  changes the starting assumption for each room. The first plan of a raid searches each of its targets.
 
 ## Data and licence
 
