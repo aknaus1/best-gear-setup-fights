@@ -762,6 +762,15 @@ public class BgsBridgeTest
 			.anyMatch(m -> "layout".equals(m.getName()) && ((List<?>) m.getData().get("inventory")).contains(List.of(5, 385))));
 		assertSame(result, plugin.section.getResult());
 		assertEquals(1, plans.size());
+
+		// New gear starts a replacement search. The visible plan should repack before it finishes.
+		posted.clear();
+		receive("bestgearsetupfights", "account", with(snapshot(1), "owned", Map.of(4151, 1L, 11802, 1L, 13441, 30L)));
+		flush();
+		assertEquals(2, plans.size());
+		assertSame(result, plugin.section.getResult());
+		assertTrue("the old plan gets the new food while replanning", posted.stream()
+			.anyMatch(m -> "layout".equals(m.getName()) && ((List<?>) m.getData().get("inventory")).contains(List.of(5, 13441))));
 	}
 
 	@Test

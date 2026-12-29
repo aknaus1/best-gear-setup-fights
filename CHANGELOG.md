@@ -6,7 +6,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Apply hosted attack style, XP, equipment, spell, special attack and damage settings to fight and raid searches.
-- Refresh the displayed supplies and bank packing when stock changes, including while a search is running.
+- Refresh supplies and bank packing immediately when stock changes, even when new gear starts another search.
 - Give long raid options such as Require salts room at the hosted panel width. Clarify the empty plan and companion plugin instructions.
 - Correct the raid guide and Verzik phase one note to match the supplied Dawnbringer and bank packing.
 - Sync the Best Gear Setup 1.1.7 engine and catalog, including decorated gear requirements and prayer and magic rounding. Update the bundled data notices.

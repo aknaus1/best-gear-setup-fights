@@ -278,10 +278,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 	 * same snapshot, maybe with its Version picker rebuilt, so the entry is offered again and the plan made stays.
 	 */
 	void onAccount(boolean changed){
+		// A replacement search leaves the previous plan visible for the same fight.
+		if(section != null && (!changed || targetFight() == section.getFight()))
+			section.refreshHeld();
 		if(changed){
 			target();
 		} else {
-			if(section != null) section.refreshHeld();
 			entry();
 		}
 	}
