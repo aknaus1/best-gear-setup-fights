@@ -51,9 +51,12 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 	/** Best Gear Setup's raid settings a hosted raid plan is made with. */
 	private static final List<String> HOST_RAID_KEYS = Arrays.asList("raidPartySize", "toaRaidLevel", "toaPathLevel", "coxChallengeMode",
 		"excludedPrayers", "blockedSpells", "forcedSpells", "excludedSpellbooks", "thrall", "limitWildernessRisk", "maxExpensiveItems", "expensiveItemThreshold",
-		"maxTotalRisk", "ammoCount");
+		"maxTotalRisk", "ammoCount", "attackXp", "strengthXp", "defenceXp", "membersItems", "dmmItems", "betaItems",
+		"bountyHunterItems", "requireAtlatlAmmoRecovery", "weaponHands", "preventManualCast", "killSpecials",
+		"specEnergy", "drainSpecs", "weaponPoison", "charge", "sunfireRunes", "currentHitpoints", "soulreaperStacks",
+		"prayerUnlocks", "detectedKandarinHard");
 	/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
-	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood", "sunfireRunes");
+	private static final List<String> HOST_SUPPLY_KEYS = Arrays.asList("killsPerTrip", "fillFood");
 
 	@Inject
 	Client client;
@@ -278,8 +281,15 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 		if(changed){
 			target();
 		} else {
+			if(section != null) section.refreshHeld();
 			entry();
 		}
+	}
+
+	@Override
+	public Map<Integer, Long> held(){
+		BgsBridge.Shared current = shared();
+		return current == null ? null : current.getOwned();
 	}
 
 	/** Swing thread, while hosted: the shown fight's entry, offered again. */
@@ -384,6 +394,37 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 
 	private int ammoCount(){
 		return Math.max(0, hostSetting("ammoCount", 0));
+	}
+
+	private boolean enabled(String key){
+		return !"false".equals(host(key));
+	}
+
+	/** These host enums all default to their first entry. */
+	private <T extends Enum<T>> T choice(String key, T[] values){
+		String saved = host(key);
+		for(T value : values)
+			if(value.name().equals(saved)) return value;
+		return values[0];
+	}
+
+	/** Capture host constraints on the client thread. The planner still ranks complete routes by combat time. */
+	void hostRules(Account.AccountBuilder account, String unlocks, SpellFilter spells){
+		Set<Style.Type> styles = EnumSet.allOf(Style.Type.class);
+		styles.removeIf(type -> !enabled("style" + Game.titleCase(type.name().toLowerCase(Locale.ROOT))));
+		account.filters(Limits.builder().styles(styles).weaponHands(choice("weaponHands", WeaponHands.values()))
+			.attackXp(enabled("attackXp")).strengthXp(enabled("strengthXp")).defenceXp(enabled("defenceXp"))
+			.membersItems(enabled("membersItems")).dmmItems(Boolean.parseBoolean(host("dmmItems")))
+			.betaItems(Boolean.parseBoolean(host("betaItems"))).bountyHunterItems(Boolean.parseBoolean(host("bountyHunterItems")))
+			.requireAtlatlAmmoRecovery(enabled("requireAtlatlAmmoRecovery")).preventManualCast(Boolean.parseBoolean(host("preventManualCast")))
+			.killSpecials(enabled("killSpecials")).specEnergy(choice("specEnergy", SpecEnergy.values()))
+			.drainSpecs(choice("drainSpecs", DrainSpecs.values())).build());
+		account.modifiers(CombatModifiers.builder().charge(Boolean.parseBoolean(host("charge")))
+			.markOfDarkness(!spells.getBlocked().contains("mark of darkness"))
+			.sunfireRunes(Boolean.parseBoolean(host("sunfireRunes"))).weaponPoison(choice("weaponPoison", WeaponPoison.values()))
+			.currentHitpoints(hostSetting("currentHitpoints", 0)).soulreaperStacks(hostSetting("soulreaperStacks", 0))
+			.unlocks(unlocks == null ? Names.exact("unlock flags").keySet() : BestGearSetupPlugin.names(unlocks))
+			.kandarinDiary(Boolean.parseBoolean(configManager.getRSProfileConfiguration(BgsBridge.HOST, "detectedKandarinHard"))).build());
 	}
 
 	/** A whole-number setting of Best Gear Setup's, or the fallback when none is saved. */
@@ -620,8 +661,9 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 	Account account(Game game){
 		Levels levels = levels();
 		BgsBridge.Shared shared = shared();
+		SpellFilter spells = SpellFilter.parse(setting("blockedSpells"), setting("forcedSpells"));
 		Account.AccountBuilder account = Account.builder().levels(levels != null ? levels : Levels.maxed())
-			.levelsKnown(levels != null);
+			.levelsKnown(levels != null).spells(spells);
 		if(shared != null){
 			int count = ammoCount();
 			// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
@@ -633,6 +675,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
 			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
 			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");
+			hostRules(account, unlocks, spells);
 			if(unlocks != null){
 				Set<String> locked = new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
 				locked.removeAll(BestGearSetupPlugin.names(unlocks));
@@ -659,12 +702,10 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 				account.thrall(!"false".equals(saved == null ? configManager.getRSProfileConfiguration(BgsBridge.HOST, key) : saved));
 			}
 		}
-		String blocked = setting("blockedSpells");
-		String forced = setting("forcedSpells");
 		// The prices also cost the plan's gear, whichever mode it was searched in.
 		return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers")))
 			.excludedSpellbooks(BestGearSetupPlugin.names(setting("excludedSpellbooks")))
-			.spells(SpellFilter.parse(blocked == null ? "" : blocked, forced == null ? "" : forced)).prices(prices(game)).build();
+			.prices(prices(game)).build();
 	}
 
 	/**
@@ -803,7 +844,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 				if("theme".equals(key) || "customTheme".equals(key)){
 					theme();
 					section.render();
-				} else if(HOST_RAID_KEYS.contains(key)
+				} else if(HOST_RAID_KEYS.contains(key) || key.startsWith("style")
 					|| "noGe".equals(key) && shared() != null && !shared().isShopSettingKnown()){
 					section.replan();
 				} else if(HOST_SUPPLY_KEYS.contains(key)){

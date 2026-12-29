@@ -435,6 +435,7 @@ public final class FightPlanner {
 			Set<Slot> locked = limits.getLocks().keySet();
 			// The worst case has every draining special miss, so none is planned.
 			return held.stream().distinct()
+				.filter(h -> limits.getStyles().contains(EngineAccess.tabType(h)))
 				.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot), worn.get(slot))))
 				.filter(h -> special(h) != null && (limits.getDrainSpecs() != DrainSpecs.ALL_MISS
 					|| special(h).getDrain() == SpecialAttack.Drain.NONE))

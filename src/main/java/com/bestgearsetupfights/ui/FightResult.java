@@ -134,10 +134,29 @@ final class FightResult extends SetupView {
 			for(Slot slot : Slot.values()){
 				add(all, worn.get(slot));
 			}
-			add(all, worn.getLoadedAmmo());
 		}
 		plan.getCarried().forEach(item -> add(all, item));
+		all.putAll(loaded(plan));
 		return all.values();
+	}
+
+	/** Darts are loaded before entry, including those for a carried switch or a special. */
+	private static Map<Integer, Gear> loaded(Result plan){
+		Map<Integer, Gear> ammo = new LinkedHashMap<>();
+		if(plan.getWorn() != null)
+			add(ammo, plan.getWorn().getLoadedAmmo());
+		for(Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups()){
+			for(Row row : part.getRows())
+				if(row.getOutfit() != null && Double.isFinite(row.getSeconds()))
+					add(ammo, row.getOutfit().getLoadedAmmo());
+			for(FightPlanner.SpecUse spec : part.getSpecs())
+				add(ammo, spec.getHeld().getLoadedAmmo());
+		}
+		// A stack also thrown already has a gear cell and a price.
+		plan.getCarried().forEach(item -> ammo.remove(item.getId()));
+		if(plan.getWorn() != null && plan.getWorn().getWeapon() != null)
+			ammo.remove(plan.getWorn().getWeapon().getId());
+		return ammo;
 	}
 
 	private static void add(Map<Integer, Gear> all, Gear item){
@@ -162,7 +181,7 @@ final class FightResult extends SetupView {
 				potions.put(cls, prepots);
 			}
 		}
-		return new SearchResults(monster, engine.getTargetHitpoints(), byType, List.of(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), false,
+		return new SearchResults(monster, engine.getTargetHitpoints(), byType, List.of(), engine.getPrayers(), potions, !account.isLevelsKnown(), engine.locks(), account.getModifiers().isMarkOfDarkness(),
 			false, List.of(), engine.thrall(), null, monster.getDefenceLevel(), levels.getMagic(), engine.getMagic(), levels,
 			account.getExcludedPrayers(), Antifire.NONE, List.of(),
 			type -> searched.tab(type).getEngine().recalculator(type), null);
@@ -387,6 +406,9 @@ final class FightResult extends SetupView {
 			kinds.put(first, RESTORE);
 		}
 		List<List<Integer>> cells = new ArrayList<>();
+		// The host's second preparation group sits below the pouch runes. Loading costs no switch slot.
+		if(preparation != null)
+			loaded(plan).keySet().forEach(id -> preparation.add(List.of(BOOST, id)));
 		for(Gear item : Packing.cells(plan)){
 			cells.add(item == null ? List.of() : List.of(GEAR, item.getId()));
 		}

@@ -222,6 +222,7 @@ public final class EngineAccess {
 			for(Optimizer.Option o : way != null ? Collections.<Optimizer.Option>emptyList() : optimizer.options(weapon, cls, true)){
 				Outfit held = base.copy();
 				o.apply(held);
+				if(!limits.getStyles().contains(tabType(held))) continue;
 				SpecialAttack special = special(held);
 				double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getPrimaryDps() : -1;
 				if(dps > top){

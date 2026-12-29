@@ -4,6 +4,7 @@ import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.BoostAccess;
+import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.*;
@@ -48,6 +49,9 @@ public class FightSection extends JPanel {
 
 		/** Refresh the hosted inventory highlights when the displayed phase changes. */
 		default void publishLayout() {}
+
+		/** Complete stacks from the host, including supplies a search ignores. */
+		default Map<Integer, Long> held(){ return null; }
 
 		/** Plan the section's fight with its choices and the saved settings. */
 		void plan();
@@ -243,7 +247,7 @@ public class FightSection extends JPanel {
 		percent = -1;
 	}
 
-	/** The account, result and resolved route are replaced together in showResult. These inputs can change in place. */
+	/** Packing also depends on choices and supply settings that can change without replacing the plan. */
 	@Value
 	private static class PackingOptions {
 		boolean sections;
@@ -387,24 +391,55 @@ public class FightSection extends JPanel {
 		if(fight == null || !planned.getFight().getKey().equals(fight.getKey())){
 			return;
 		}
-		Account plannedFor = plannedWith.getAccount();
 		result = planned;
-		packed = null;
 		recommendation = resolved;
 		job = plannedWith;
-		account = plannedFor;
-		restores = FightResult.raidRestores(planned, account);
 		view = null;
 		for(Row row : FightResult.rows(planned)){
 			view = new BestGearSetupPlugin(row.getSearched().getEngine().getData(), actions);
-			view.setAccount(plannedFor);
 			view.setRaid(fight.isRaid());
 			break;
 		}
+		stock(latest(plannedWith.getAccount()));
 		searching = null;
 		status = "";
 		percent = -1;
 		render();
+	}
+
+	/** A search can finish after a supply change. Keep its gear inputs and pack from the newest stacks. */
+	private Account latest(Account source){
+		Map<Integer, Long> held = hosted && source.isShared() ? actions.held() : null;
+		return held == null || held.equals(source.getHeld().getQuantities()) ? source
+			: source.toBuilder().held(OwnedItems.Snapshot.of(held)).build();
+	}
+
+	private void stock(Account updated){
+		account = updated;
+		if(view != null) view.setAccount(account);
+		restores = FightResult.raidRestores(result, account);
+		packed = null;
+	}
+
+	/** Redraw the current page and bank without restarting a search or resetting its progress. */
+	public void refreshHeld(){
+		if(account == null) return;
+		Account updated = latest(account);
+		if(updated == account) return;
+		boolean counted = account.getAmmoCount() > 0 && account.getOwned().getIds().stream().anyMatch(id ->
+			!Objects.equals(account.getHeld().getQuantities().get(id), updated.getHeld().getQuantities().get(id)));
+		if(!counted && account.getHeld().getIds().equals(updated.getHeld().getIds())){
+			account = updated;
+			if(view != null) view.setAccount(account);
+			return;
+		}
+		PackedPlan previous = packed;
+		List<Supplies.Supply> before = restores;
+		stock(updated);
+		if(!counted && before.equals(restores) && previous != null && result.getWorn() != null
+			&& previous.inventory.equals(layout(previous.options.sections).inventory)) return;
+		render();
+		actions.publishLayout();
 	}
 
 	/** Only the progress and status controls change, so a control in use is left alone. */
@@ -433,7 +468,7 @@ public class FightSection extends JPanel {
 		for(JLabel[] card : waiting){
 			card[0].setText(busy ? "Planning..." : "No plan yet");
 			card[1].setText("<html><div style='text-align:center;width:118px'>" + (busy ? "The gear, the carried items and the switches"
-				+ " show here as soon as the search is done." : "What to wear, what to carry and when to switch show here once the "
+				+ " show here as soon as the search is done." : "Starting gear, carried items and phase setups appear once the "
 				+ (fight != null && fight.isRaid() ? "raid" : "fight") + " is planned.") + "</div></html>");
 		}
 	}
@@ -1475,8 +1510,13 @@ public class FightSection extends JPanel {
 				"Exclude melee attacks and specials for " + target.getLabel(),
 				on -> choose(c -> c.withPreventMelee(index, on), true)));
 		}
-		for(int i = 0; i < checks.size(); i += 2){
-			into.add(i + 1 < checks.size() ? pair(checks.get(i), checks.get(i + 1)) : checks.get(i));
+		for(int i = 0; i < checks.size(); i++){
+			JPanel check = checks.get(i);
+			// Allow long labels the full row in the 196 px hosted panel.
+			if(i + 1 < checks.size() && check.getPreferredSize().width <= 96 && checks.get(i + 1).getPreferredSize().width <= 96){
+				check = pair(check, checks.get(++i));
+			}
+			into.add(check);
 		}
 		if(!included){
 			into.add(note(group.getLabel() + " is left out, so nothing is carried for it."));

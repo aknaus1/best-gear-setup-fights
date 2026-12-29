@@ -30,6 +30,11 @@ public class Account {
 	 * stock. Never set from this plugin's own settings.
 	 */
 	boolean tradeableOnly;
+	/** Search preferences captured with the account, before adding the fight and route constraints. */
+	@Builder.Default
+	Limits filters = Limits.builder().killSpecials(true).build();
+	@Builder.Default
+	CombatModifiers modifiers = CombatModifiers.NONE;
 
 	/** Price for purchases. Keep GE values separate for Wilderness risk. */
 	public static long price(Gear item, ShopStock stock, Map<Integer, Long> prices){

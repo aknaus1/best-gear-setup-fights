@@ -75,6 +75,29 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void zulrahUsesTheSameRancourRequirementsAsTheHost() throws Exception
+	{
+		Monster serpent = Monsters.get(RuneLiteAPI.GSON).monster("zulrah (serpentine)");
+		for (int hp : new int[]{89, 90})
+		{
+			Levels levels = new Levels(99, 99, 99, 99, 99, 99, hp, 99);
+			assertEquals(hp >= 90, levels.canEquip(data.findItem(29804)));
+			for (boolean tradeable : new boolean[]{false, true})
+			{
+				Account account = Account.builder().mode(SearchMode.UNLIMITED).levels(levels).levelsKnown(true)
+					.tradeableOnly(tradeable).build();
+				FightPlanner.Searched found = FightSearch.searchTarget(data, serpent, Set.of(Combat.MELEE), account,
+					FightSearch.limits(account), false, true, false, () -> false, progress -> { });
+				for (Style.Type type : List.of(Style.Type.STAB, Style.Type.SLASH))
+				{
+					Gear neck = found.getTyped().get(type).get(0).getLoadout().get(Slot.NECK);
+					assertEquals(type + " at " + hp + " HP, Tradeable only " + tradeable, hp >= 90 ? 29801 : 19553, neck.getId());
+				}
+			}
+		}
+	}
+
+	@Test
 	public void suppliedItemsFollowTheFirstMatchInEachCatalog()
 	{
 		Set<Integer> given = FightSearch.givenItems(data);

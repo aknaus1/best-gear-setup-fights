@@ -130,8 +130,10 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
+			view.setHosted(true);
 			view.setFight(Fights.get("tombs of amascut"), -1);
 			view.show(0, 0);
+			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 			assertNull(named(view, "raidPotions0"));
 			JCheckBox box = (JCheckBox) named(view, "requireSalts0");
 			assertFalse(box.isSelected());
@@ -1187,7 +1189,8 @@ public class PanelLayoutTest
 		assertEquals(packed.stream().filter(cell -> !cell.isEmpty() && cell.get(0) >= FightResult.BOOST
 			&& cell.get(0) < FightResult.FOOD).map(cell -> cell.get(1)).distinct().count(),
 			((Container) named(view, "Bring in")).getComponentCount());
-		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST).count());
+		assertEquals(drunk.size(), preparation.stream().filter(cell -> cell.get(0) == FightResult.BOOST
+			&& drunk.stream().anyMatch(p -> p.getId() == cell.get(1))).count());
 		for (Potion potion : drunk)
 			assertTrue(preparation.stream().anyMatch(cell -> cell.get(0) == FightResult.BOOST && cell.get(1) == potion.getId()));
 		Container carried = (Container) named(view, "carried");

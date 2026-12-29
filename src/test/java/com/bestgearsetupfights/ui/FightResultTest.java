@@ -1,5 +1,6 @@
 package com.bestgearsetupfights.ui;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.*;
 import com.bestgearsetupfights.BestGearSetupPlugin;
@@ -8,6 +9,11 @@ import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.ItemCosts;
 import com.bestgearsetupfights.data.Slot;
+import com.bestgearsetupfights.plan.FightPlanner.Result;
+import com.bestgearsetupfights.plan.FightPlanner.Row;
+import com.bestgearsetupfights.plan.FightPlanner.SpecUse;
+import com.bestgearsetupfights.plan.Fights;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -15,6 +21,32 @@ import org.junit.Test;
 
 public class FightResultTest
 {
+	@Test
+	public void wornAndSwitchedBlowpipesPrepareAndPriceDartsOnceWithoutUsingInventorySpace()
+	{
+		Gear darts = new Gear();
+		darts.setId(11230);
+		darts.setSlot(Slot.AMMO);
+		Outfit loaded = new Outfit();
+		loaded.setLoadedAmmo(darts);
+		Row row = mock(Row.class);
+		when(row.getOutfit()).thenReturn(loaded);
+		SpecUse spec = new SpecUse(loaded, "Spec", 0, 1, false);
+		for (int scenario = 0; scenario < 4; scenario++)
+		{
+			Result part = new Result(Fights.get("zulrah"), null, scenario == 0 ? loaded : new Outfit(),
+				List.of(), 0, 8, scenario == 1 || scenario == 3 ? List.of(row) : List.of(),
+				scenario >= 2 ? List.of(spec) : List.of(), 100, List.of(), List.of());
+			Result plan = scenario == 3 ? new Result(Fights.get("tombs of amascut"), null, new Outfit(),
+				List.of(), 0, 20, List.of(), List.of(), 100, List.of(), List.of(part)) : part;
+			List<List<Integer>> preparation = new ArrayList<>();
+			assertTrue(FightResult.inventory(null, null, plan, preparation, List.of(), List.of()).isEmpty());
+			assertEquals(List.of(List.of(2, 11230)), preparation);
+			assertEquals(List.of(darts), new ArrayList<>(FightResult.gear(plan)));
+			assertTrue(FightResult.inventory(null, null, plan, null, List.of(), List.of()).isEmpty());
+		}
+	}
+
 	@Test
 	public void pricesOnlyThePlanAndQuotesOnlyTheMissingStack() throws Exception
 	{

@@ -132,7 +132,7 @@ public class FightsPanel extends PluginPanel {
 		name.setBorder(new EmptyBorder(3, 0, 0, 0));
 		tip.add(Sidebar.clear(kicker));
 		tip.add(Sidebar.clear(name));
-		tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there and this plan shows under its result.",
+		tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there to see the plan in the same panel.",
 			ColorScheme.LIGHT_GRAY_COLOR)));
 		for(String point : new String[]{"Uses your bank and storage", "Item locks and gear rules", "One panel for both"}){
 			JLabel line = PanelParts.small(point, Color.WHITE);

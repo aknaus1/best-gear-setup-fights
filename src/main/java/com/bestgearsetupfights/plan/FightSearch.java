@@ -266,7 +266,7 @@ public class FightSearch {
 				: scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel, paths)).build();
 			List<Object> key = Arrays.asList(job.data, name, target.getPhase(), allowed,
 				Scaling.raid(monster) == Scaling.Raid.NONE ? 0 : own, account.getLevels(),
-				limits, account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(),
+				limits, account.getModifiers(), account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(),
 				account.getLockedPrayers(), onTask, job.unlockedPrayers, handed, account.isThrall());
 			// Touch every occurrence for LRU order, but queue each miss only on its first appearance.
 			Searched cached;
@@ -382,7 +382,7 @@ public class FightSearch {
 		books.removeAll(account.getExcludedSpellbooks());
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
 		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
-		return Limits.builder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books).killSpecials(true)
+		return account.getFilters().toBuilder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books)
 			.tradeableOnly(account.isTradeableOnly())
 			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3)
 			.expensiveItemThreshold(risked ? job.wildernessThreshold : 1_000_000).maxTotalRisk(risked ? job.wildernessMaxRisk : 0)
@@ -442,7 +442,8 @@ public class FightSearch {
 		Predicate<Potion> boosts = boosts(account, limits, raidPotions);
 		int[] boosted = BoostAccess.boostedLevels(data, levels, monster, boosts);
 		Context ctx = new Context(monster, levels, onTask, boosted[0], boosted[1], boosted[2], boosted[3],
-			prayers(data, account, unlockedPrayers), account.isThrall() && limits.getSpellbooks().contains("arceuus")).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
+			prayers(data, account, unlockedPrayers), account.isThrall() && limits.getSpellbooks().contains("arceuus"))
+			.withModifiers(account.getModifiers()).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
 		// What the fight hands out is had in every mode. The kept engine starts afresh: a search's optimizer holds every
 		// special attack it scored, too much to keep for a raid's targets.
 		Set<Integer> given = givenItems(data);
@@ -450,7 +451,8 @@ public class FightSearch {
 		EngineAccess engine = EngineAccess.of(data, ctx, limits, had, id -> quantities.getOrDefault(id, 0L), account.getPrices());
 		TargetSearch tabs = new TargetSearch(limits, engine::optimizer);
 		List<Style.Type> types = new ArrayList<>();
-		for(Style.Type type : Style.Type.values()){
+		// TargetSearch narrows its optimizer to one tab, so skip disabled tabs before asking for one.
+		for(Style.Type type : limits.getStyles()){
 			if(styles.isEmpty() || styles.contains(EngineAccess.classOf(type))){
 				types.add(type);
 			}

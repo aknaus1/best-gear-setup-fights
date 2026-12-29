@@ -721,6 +721,50 @@ public class BgsBridgeTest
 	}
 
 	@Test
+	public void supplyChangesDuringAndAfterSearchRepackWithoutAnotherPlan() throws Exception
+	{
+		host();
+		planned();
+		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new AsyncBufferedImage(
+			plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
+		FightSearch.Job job = FightSearch.Job.builder().data(plugin.data).fight(plugin.section.getFight())
+			.account(plugin.account(null)).build();
+		var done = new java.util.concurrent.CompletableFuture<FightPlanner.Result>();
+		plugin.search.start(job, generation -> new FightSearch.Listener()
+		{
+			@Override
+			public void progress(double fraction) {}
+
+			@Override
+			public void done(FightPlanner.Result result, com.bestgearsetupfights.plan.FightChoices choices)
+			{
+				done.complete(result);
+			}
+
+			@Override
+			public void failed(Throwable e)
+			{
+				done.completeExceptionally(e);
+			}
+		});
+		receive("bestgearsetupfights", "account", with(snapshot(1), "owned", Map.of(4151, 1L, 13441, 30L)));
+		flush();
+		FightPlanner.Result result = done.get(2, java.util.concurrent.TimeUnit.MINUTES);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.section.showResult(result, job);
+			assertTrue(plugin.section.layout(false).getInventory().contains(List.of(5, 13441)));
+		});
+		posted.clear();
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertTrue("sharks replace anglerfish in the published layout", posted.stream()
+			.anyMatch(m -> "layout".equals(m.getName()) && ((List<?>) m.getData().get("inventory")).contains(List.of(5, 385))));
+		assertSame(result, plugin.section.getResult());
+		assertEquals(1, plans.size());
+	}
+
+	@Test
 	public void aSnapshotChangingNothingASearchReadsPlansNothingAgain() throws Exception
 	{
 		host();

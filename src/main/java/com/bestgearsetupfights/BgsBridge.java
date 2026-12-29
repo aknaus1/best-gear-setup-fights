@@ -121,7 +121,7 @@ public class BgsBridge {
 	 * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
 	 * antifire, 5 food) and its item ids, its own first. The optional specItems list identifies
 	 * special-only gear. Only phaseGear is outlined as ordinary gear in inventory.
-	 * Preparation uses the same cell format for pouch runes and pre-pots.
+	 * Preparation uses the same cell format for pouch runes and items used before entry (pre-pots and loaded darts).
 	 */
 	public void layout(Map<String, Integer> worn, List<List<Integer>> inventory, List<Integer> specItems,
 		List<List<Integer>> preparation, List<Integer> phaseGear){
