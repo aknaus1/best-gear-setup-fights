@@ -98,7 +98,7 @@ public class RaidPlannerTest
 		have.addAll(raid.getCarried());
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
 		assertEquals(slots, raid.getSlotLimit());
-		assertTrue(raid.getCarried().size() <= raid.getSlots());
+		assertEquals(raid.getCarried().size(), raid.getSlots());
 		assertTrue("nothing handed out is brought", have.stream().noneMatch(FightPlan::given));
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
@@ -147,6 +147,58 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void maidenFreezeUsesTheActualMaidenSwitchAndHonoursExclusions() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE.withFreeze(true).withMaxSwitches(1, 5);
+		for (int g = 1; g < TOB.getGroups().size(); g++)
+			choices = choices.withIncluded(g, false);
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{4151, 12954, 9185, 9144, 4675, 4091, 4093, 4095, 4097, 4089, 1712, 6889, 2412,
+			12002, 19544, 21006, 21018, 21021, 21024, 13235, 21791, 21793, 22323, 25985, 28313})
+			gear.put(id, 1L);
+		Account account = Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(gear)).build();
+		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account)
+			.switchSlots(12).choices(choices).party(4);
+		FightPlanner.Result result = plan(job);
+		List<FightPlanner.Row> rows = result.getGroups().get(0).getRows();
+		FightPlanner.Row freeze = rows.get(1);
+		assertTrue(Maiden.summary(freeze), Maiden.summary(freeze).contains("Guaranteed"));
+		assertEquals(1, freeze.getStats().getAccuracy(), 0);
+		assertEquals("ice barrage", freeze.getOutfit().getSpell().getLowerName());
+		assertTrue(freeze.changedFrom(rows.get(0).getOutfit()).size() <= 5);
+		assertEquals(freeze.changedFrom(rows.get(0).getOutfit()), freeze.getSwitchedIn());
+		assertTrue(freeze.getSeconds() > 0 && freeze.getSeconds() < 300);
+		assertTrue(result.getSlots() <= 12);
+		FightPlanner.Row blocked = plan(job.ancientMagicks(false)).getGroups().get(0).getRows().get(1);
+		assertTrue(Maiden.summary(blocked), Maiden.summary(blocked).contains("No freeze"));
+		Account low = Account.builder().mode(SearchMode.OWNED_ONLY)
+			.owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 4675, 1L, 4091, 1L))).build();
+		FightPlanner.Row shortfall = plan(job.ancientMagicks(true).account(low)).getGroups().get(0).getRows().get(1);
+		assertTrue(Maiden.summary(shortfall), Maiden.summary(shortfall).contains("can miss"));
+		assertTrue(shortfall.getStats().getAccuracy() < 1);
+	}
+
+	@Test
+	public void maidenThresholdUsesBaseMagicPrayerVoidAndSceptre()
+	{
+		Outfit o = new Outfit();
+		assertEquals(140, Maiden.minimum(o, 99, 99, 0));
+		assertEquals(103, Maiden.minimum(o, 99, 99, 25));
+		assertEquals(104, Maiden.minimum(o, 95, 95, 25));
+		assertEquals(84, Maiden.minimum(o, 99, 112, 25));
+		o.set(Slot.WEAPON, data.findItem(28262));
+		assertEquals(122, Maiden.minimum(o, 99, 99, 0));
+		o.set(Slot.HEAD, data.findItem(11663));
+		o.set(Slot.BODY, data.findItem(8839));
+		o.set(Slot.LEGS, data.findItem(8840));
+		o.set(Slot.HANDS, data.findItem(8842));
+		assertEquals(68, Maiden.minimum(o, 99, 99, 0));
+		o.set(Slot.WEAPON, null);
+		assertEquals(81, Maiden.minimum(o, 99, 99, 0));
+		assertEquals(40, Maiden.minimum(o, 99, 112, 25));
+	}
+
+	@Test
 	public void oneInventoryServesTheWholeRaid() throws Exception
 	{
 		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Collections.emptyMap()))
@@ -191,9 +243,7 @@ public class RaidPlannerTest
 	}
 
 	/**
-	 * A drop that frees more slots than were over, taking with it the setup that needed room to take an item off,
-	 * leaves room that a dropped item fills again: with these owned items the Chambers of Xeric carries one item per
-	 * switch slot.
+	 * All switch slots are available for gear, even with a defender worn and a two-hander carried.
 	 */
 	@Test
 	public void aRaidCarriesWhatItsSlotsAllow() throws Exception
@@ -208,6 +258,12 @@ public class RaidPlannerTest
 		check(raid, 14, Collections.emptyMap());
 		assertEquals(14, raid.getSlots());
 		assertEquals(14, raid.getCarried().size());
+		assertNotNull(raid.getWorn().get(Slot.SHIELD));
+		// The crossbows and twisted bow use different stacks without a quiver.
+		assertTrue(raid.getWorn().get(Slot.AMMO).getLowerCombatName().contains("bolt"));
+		assertEquals(1, raid.getCarried().stream().filter(g -> g.getSlot() == Slot.AMMO).count());
+		assertTrue(raid.getCarried().stream().anyMatch(g -> g.getLowerCombatName().contains("arrow")));
+		assertTrue(raid.getCarried().stream().anyMatch(Gear::isTwoHanded));
 	}
 
 	@Test
@@ -240,6 +296,36 @@ public class RaidPlannerTest
 		assertTrue(raid.getNotes().toString(), raid.getNotes().containsAll(Arrays.asList(
 			"Nylocas: Melee waves: Magic can't attack it, so it is planned on Auto.",
 			"Sotetseg: Sotetseg: no Stab setup was found, so it is planned on Auto.")));
+	}
+
+	@Test
+	public void skippingIndividualWavesKeepsVasiliasAndHisOverrides() throws Exception
+	{
+		for (int mask : new int[]{1, 2, 4, 7})
+		{
+			FightChoices choices = FightChoices.NONE.withMaxSwitches(7, 5);
+			List<String> remaining = new ArrayList<>();
+			for (int i = 0; i < 3; i++)
+			{
+				boolean include = (mask & (1 << i)) == 0;
+				choices = choices.withWave(3 + i, include);
+				if (include)
+				{
+					remaining.add(TOB.getGroups().get(2).getTargets().get(i).getLabel());
+				}
+			}
+			remaining.addAll(List.of("Vasilias melee", "Vasilias ranged", "Vasilias magic"));
+			FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account(Map.of()))
+				.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).choices(choices));
+			assertEquals(TOB.getGroups().size(), raid.getGroups().size());
+			FightPlanner.Result room = raid.getGroups().get(2);
+			List<String> actual = new ArrayList<>();
+			room.getRows().forEach(row -> actual.add(row.getLabel()));
+			assertEquals(remaining, actual);
+			assertEquals(5, room.getRows().get(actual.indexOf("Vasilias ranged")).getMaxSwitches());
+			assertTrue(room.getSpecs().stream().allMatch(spec -> spec.getRow() < actual.size()));
+			assertEquals("Sotetseg", raid.getGroups().get(3).getGroup().getLabel());
+		}
 	}
 
 	@Test

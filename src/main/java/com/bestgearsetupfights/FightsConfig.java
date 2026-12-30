@@ -88,9 +88,8 @@ public interface FightsConfig extends Config {
 	}
 
 	@ConfigItem(keyName = "unlockedPrayers", name = "Unlocked prayers", position = 12,
-		description = "Piety, Chivalry, Rigour, Augury, Deadeye, Mystic Vigour and Zeal are unlocked; "
-			+ "off, plans pray only what every account has. In Best Gear Setup's panel, the unlocks it read "
-			+ "from your account are used instead")
+		description = "Use the prayers your account has unlocked. Until known, assume all. "
+			+ "Off, use only prayers every account has. Best Gear Setup uses its own account data.")
 	default boolean unlockedPrayers(){
 		return true;
 	}

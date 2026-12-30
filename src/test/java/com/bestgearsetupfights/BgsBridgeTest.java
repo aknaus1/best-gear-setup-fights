@@ -338,7 +338,29 @@ public class BgsBridgeTest
 		assertFalse("its own again", plugin.onTask());
 	}
 
-	/** Its Wilderness limit and the prayer unlocks it read are the hosted plan's; this plugin's own are for its own panel. */
+	@Test
+	public void standaloneReadsPrayerUnlocksBeforePlanning() throws Exception
+	{
+		assertTrue(plugin.account(null).getLockedPrayers().isEmpty());
+		when(plugin.configManager.getRSProfileConfiguration("bestgearsetup", "prayerUnlocks")).thenReturn("rigour");
+		assertFalse(plugin.account(null).getLockedPrayers().contains("rigour"));
+		assertTrue(plugin.account(null).getLockedPrayers().contains("augury"));
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getIntStack()).thenReturn(new int[]{2});
+		assertFalse("use saved unlocks until levels load", plugin.account(null).getLockedPrayers().contains("rigour"));
+		verify(plugin.configManager, never()).setRSProfileConfiguration(eq(FightsConfig.GROUP), eq("prayerUnlocks"), anyString());
+		when(plugin.client.getRealSkillLevel(Skill.HITPOINTS)).thenReturn(99);
+		when(plugin.client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)).thenReturn(8);
+		when(plugin.client.getVarbitValue(5452)).thenReturn(1);
+		assertEquals(Set.of("rigour", "deadeye", "mystic vigour", "zeal"), plugin.account(null).getLockedPrayers());
+		verify(plugin.configManager).setRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks", "augury,chivalry,piety");
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		when(plugin.configManager.getRSProfileConfiguration("bestgearsetup", "prayerUnlocks")).thenReturn(null);
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks")).thenReturn("augury,chivalry,piety");
+		assertEquals(Set.of("rigour", "deadeye", "mystic vigour", "zeal"), plugin.account(null).getLockedPrayers());
+	}
+
+	/** Its Wilderness limit and the prayer unlocks it read are the hosted plan's. */
 	@Test
 	public void theHostsWildernessLimitAndPrayerUnlocksPlanAHostedFight() throws Exception
 	{
@@ -668,7 +690,7 @@ public class BgsBridgeTest
 		planned();
 		Outfit worn = new Outfit();
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
-		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 2, 5,
+		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 5,
 			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null)),
 			List.of(), 100, List.of(), List.of());
 		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result,
@@ -1004,7 +1026,7 @@ public class BgsBridgeTest
 		Outfit magic = worn.copy();
 		magic.set(Slot.WEAPON, gear(22323, Slot.WEAPON));
 		FightPlanner.Result result = new FightPlanner.Result(
-			plugin.section.getFight(), null, worn, Arrays.asList(magic.getWeapon(), held.getWeapon()), 2, 5,
+			plugin.section.getFight(), null, worn, Arrays.asList(magic.getWeapon(), held.getWeapon()), 5,
 			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null),
 				new FightPlanner.Row("Magma", "zulrah (magma)", null, 1, magic, null, null, List.of(magic.getWeapon()), 1, null, null)),
 			List.of(new FightPlanner.SpecUse(held, "Special", 0, 1, false)), 100, List.of(), List.of());
@@ -1065,7 +1087,7 @@ public class BgsBridgeTest
 		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
 		com.bestgearsetupfights.plan.FightPlanner.Result result = new com.bestgearsetupfights.plan.FightPlanner.Result(
-			plugin.section.getFight(), null, worn, Collections.emptyList(), 0, 5, Collections.emptyList(), Collections.emptyList(),
+			plugin.section.getFight(), null, worn, Collections.emptyList(), 5, Collections.emptyList(), Collections.emptyList(),
 			100, Collections.emptyList(), Collections.emptyList());
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
 			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
@@ -1144,9 +1166,9 @@ public class BgsBridgeTest
 		var special = new FightPlanner.SpecUse(held, "Special", 0, 1, false);
 		var row = new FightPlanner.Row("Room", "", null, 1, regular, null, null, List.of(), 1, null, null);
 		var carried = List.of(held.getWeapon(), held.getLoadedAmmo(), gear(4151, Slot.WEAPON));
-		var first = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(special), 100, List.of(), List.of());
-		var second = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(row), List.of(), 100, List.of(), List.of());
-		var raid = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(), 100, List.of(), List.of(first, second));
+		var first = new FightPlanner.Result(null, null, null, carried, 5, List.of(), List.of(special), 100, List.of(), List.of());
+		var second = new FightPlanner.Result(null, null, null, carried, 5, List.of(row), List.of(), 100, List.of(), List.of());
+		var raid = new FightPlanner.Result(null, null, null, carried, 5, List.of(), List.of(), 100, List.of(), List.of(first, second));
 		assertEquals(List.of(12926, 11230), first.specItems());
 		assertEquals(List.of(11230), raid.specItems());
 		assertTrue(second.specItems().isEmpty());

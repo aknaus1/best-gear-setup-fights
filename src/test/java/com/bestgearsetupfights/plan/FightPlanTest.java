@@ -55,6 +55,80 @@ public class FightPlanTest
 	}
 
 	@Test
+	public void wearBoltsOnMagicPhasesBeforeTestingTheOneClickRangedSwitch()
+	{
+		Outfit magic = outfit(gear(Slot.WEAPON, 10, 10, 0));
+		Gear bow = gear(Slot.WEAPON, 0, 0, 10);
+		Gear bolts = gear(Slot.AMMO, 0, 0, 0);
+		bolts.setName("runite bolts");
+		bow.setAmmunition(List.of(bolts.getId()));
+		Outfit ranged = outfit(bow, bolts);
+		double[] work = {100, 100, 100};
+		FightPlan.Plan result = FightPlans.plan(List.of(magic, ranged), work, this::dps, 1, new int[]{0, 0, 1},
+			NO_LOCKS, ANY, () -> false);
+		assertEquals(magic.getWeapon(), result.getWorn().getWeapon());
+		assertEquals(bolts, result.getWorn().get(Slot.AMMO));
+		assertNull(magic.get(Slot.AMMO));
+		assertEquals(List.of(bow), result.getCarried());
+		assertEquals(List.of(bow), result.switches(2));
+		assertEquals(30, result.getTotal(), 0);
+		assertNull(plan(1, NO_LOCKS, items -> !items.contains(bolts), work, magic, ranged).getWorn().get(Slot.AMMO));
+		assertNull(plan(0, NO_LOCKS, ANY, work, magic, ranged).getWorn().get(Slot.AMMO));
+
+		// The bow is the only item carried and clicked, even with a shield worn on entry.
+		bow.setTwoHanded(true);
+		magic.set(Slot.SHIELD, gear(Slot.SHIELD, 5, 5, 0));
+		result = plan(1, NO_LOCKS, ANY, work, magic, ranged);
+		assertEquals(bolts, result.getWorn().get(Slot.AMMO));
+		assertEquals(1, result.getSlots());
+		assertEquals(List.of(bow), result.getCarried());
+		assertEquals(List.of(bow), result.switches(2));
+	}
+
+	@Test
+	public void quiverHoldsOneAdditionalStackWhenTheWeaponCannotFireThePrimary()
+	{
+		Gear bow = gear(Slot.WEAPON, 10, 0, 0);
+		Gear crossbow = gear(Slot.WEAPON, 0, 10, 0);
+		Gear other = gear(Slot.WEAPON, 0, 0, 10);
+		Gear cape = gear(Slot.CAPE, 0, 0, 0);
+		cape.setName("Blessed Dizana's quiver");
+		Gear arrows = gear(Slot.AMMO, 0, 0, 0);
+		arrows.setName("Dragon arrow");
+		Gear bolts = gear(Slot.AMMO, 0, 0, 0);
+		bolts.setName("Dragon bolts");
+		Gear ruby = gear(Slot.AMMO, 0, 0, 0);
+		ruby.setName("Ruby bolts");
+		bow.setAmmunition(List.of(arrows.getId()));
+		crossbow.setAmmunition(List.of(bolts.getId()));
+		other.setAmmunition(List.of(ruby.getId()));
+		Outfit a = outfit(bow, arrows, cape);
+		Outfit b = outfit(crossbow, bolts, cape);
+		Outfit c = outfit(other, ruby, cape);
+		FightPlan.Plan result = plan(3, NO_LOCKS, ANY, new double[]{100, 100, 100}, a, b, c);
+		assertEquals(a, result.getWorn());
+		assertEquals(List.of(crossbow), result.switches(1));
+		assertEquals(3, result.getSlots());
+		assertFalse(result.getCarried().contains(bolts));
+		assertTrue(result.getCarried().contains(ruby));
+		// Each room has an empty local inventory. Only the raid's loaded stack can be omitted.
+		Gear stored = FightPlan.pocket(a, List.of(a, b, c));
+		assertEquals(result.getFreeAmmo(), stored);
+		FightPlan.Plan room = new FightPlan.Plan(a, List.of(), RaidPlanner.freeAmmo(a, a, stored), List.of(b, c),
+			new double[]{10, 10}, List.of(), 100);
+		assertEquals(List.of(crossbow), room.switches(0));
+		assertEquals(Set.of(other, ruby), new HashSet<>(room.switches(1)));
+		FightPlan.Plan reverse = new FightPlan.Plan(b, List.of(), RaidPlanner.freeAmmo(a, b, stored), List.of(a, c),
+			new double[]{10, 10}, List.of(), 100);
+		assertEquals(List.of(bow), reverse.switches(0));
+		assertEquals(Set.of(other, ruby), new HashSet<>(reverse.switches(1)));
+		assertEquals(arrows, RaidPlanner.freeAmmo(a, new Outfit(), null));
+		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
+		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
+		assertNull(FightPlan.pouch(a, b));
+	}
+
+	@Test
 	public void greedyCarriesTheFastestSwitch()
 	{
 		Outfit melee = outfit(gear(Slot.WEAPON, 10, 1));
@@ -86,7 +160,7 @@ public class FightPlanTest
 	}
 
 	@Test
-	public void twoHanderClearsTheShieldAndNeedsRoomForIt()
+	public void twoHanderClearsTheShieldAndUsesOneSlot()
 	{
 		Gear sword = gear(Slot.WEAPON, 10, 0);
 		Gear shield = gear(Slot.SHIELD, 2, 0);
@@ -95,20 +169,13 @@ public class FightPlanTest
 		Outfit swordAndShield = outfit(sword, shield);
 		double[] work = {120, 10};
 
-		// Switching to the bow from the sword and shield needs room for both, so in one slot the sword goes in alone.
 		FightPlan.Plan tight = plan(1, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(outfit(sword), tight.getWorn());
+		assertEquals(swordAndShield, tight.getWorn());
 		assertEquals(Collections.singletonList(bow), tight.getCarried());
-		assertEquals(outfit(sword), tight.getUsed().get(0));
-		assertEquals(12 + 2, tight.getTotal(), 1e-9);
-
-		// Wearing either and carrying the other ties at two slots; the fight starts in the first phase's.
-		FightPlan.Plan room = plan(2, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(swordAndShield, room.getWorn());
-		assertEquals(Collections.singletonList(bow), room.getCarried());
-		assertEquals(2, room.getSlots());
-		assertEquals(swordAndShield, room.getUsed().get(0));
-		assertEquals(12, room.getTotal(), 1e-9);
+		assertEquals(1, tight.getSlots());
+		assertEquals(swordAndShield, tight.getUsed().get(0));
+		assertNull(tight.getUsed().get(1).get(Slot.SHIELD));
+		assertEquals(12, tight.getTotal(), 1e-9);
 	}
 
 	@Test
@@ -477,7 +544,7 @@ public class FightPlanTest
 
 	private static FightPlan.Plan dressedIn(Outfit worn, Outfit first)
 	{
-		return new FightPlan.Plan(worn, Collections.emptyList(), 0, Collections.singletonList(first), new double[]{1},
+		return new FightPlan.Plan(worn, Collections.emptyList(), null, Collections.singletonList(first), new double[]{1},
 			Collections.emptyList(), 100);
 	}
 }

@@ -106,7 +106,7 @@ public class MaxSwitchesTest
 		assertEquals(outfit(sword, shield), plan.getWorn());
 		assertEquals(Collections.singletonList(bow), plan.switches(1));
 		assertNull(plan.getUsed().get(1).get(Slot.SHIELD));
-		assertEquals("the shield needs a free slot", 2, plan.getSlots());
+		assertEquals("only the bow is carried", 1, plan.getSlots());
 	}
 
 	@Test

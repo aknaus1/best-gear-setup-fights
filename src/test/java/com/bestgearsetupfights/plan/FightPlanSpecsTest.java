@@ -154,6 +154,44 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void crossbowSpecSharesTheQuiveredBoltsWithTheOrdinarySwitch()
+	{
+		Gear bow = gear(Slot.WEAPON, 10, 0);
+		Gear arrows = gear(Slot.AMMO, 0, 0);
+		Gear bolts = gear(Slot.AMMO, 0, 0);
+		Gear cape = gear(Slot.CAPE, 0, 0);
+		Gear crossbow = gear(Slot.WEAPON, 0, 10);
+		Gear special = specWeapon(false, 50, 100, 1, false);
+		arrows.setName("Dragon arrow");
+		bolts.setName("Dragon bolts");
+		cape.setName("Dizana's quiver");
+		bow.setAmmunition(List.of(arrows.getId()));
+		crossbow.setAmmunition(List.of(bolts.getId()));
+		special.setAmmunition(List.of(bolts.getId()));
+		alsoHeld.put(special.getId(), bolts);
+		Outfit start = outfit(bow, arrows, cape);
+		FightPlan.Plan result = plan(2, new int[]{1, 1}, new double[]{400, 400}, start, outfit(crossbow, bolts, cape));
+		assertEquals(start, result.getWorn());
+		assertEquals(Set.of(crossbow, special), new HashSet<>(result.getCarried()));
+		assertEquals(bolts, result.getFreeAmmo());
+		assertEquals(List.of(crossbow), result.switches(1));
+		assertFalse(result.getSpecs().isEmpty());
+
+		FightPlan.Plan only = plan(1, new int[]{1}, new double[]{400}, start);
+		assertEquals(List.of(special), only.getCarried());
+		assertEquals(bolts, only.getFreeAmmo());
+		assertFalse(only.getSpecs().isEmpty());
+		FightPlanner.SpecUse use = new FightPlanner.SpecUse(only.getSpecs().get(0).getHeld(), "Spec", 0, 1, false);
+		FightPlanner.Result boss = new FightPlanner.Result(null, null, start, only.getCarried(),
+			1, List.of(), List.of(use), 100, List.of(), List.of());
+		assertEquals(bolts, boss.quiverAmmo());
+		FightPlanner.Result raid = new FightPlanner.Result(null, null, start, only.getCarried(),
+			1, List.of(), List.of(), 100, List.of(), List.of(boss));
+		assertEquals(bolts, raid.quiverAmmo());
+		assertTrue(plan(1, new int[]{1}, new double[]{400}, outfit(bow, arrows)).getSpecs().isEmpty());
+	}
+
+	@Test
 	public void aSpecWeaponSwitchCountsAgainstThePhasesMaxSwitches()
 	{
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));
@@ -188,7 +226,7 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
-	public void aTwoHandedSpecAndATwoHandedSwitchShareTheRoomForTheShield()
+	public void aTwoHandedSpecAndATwoHandedSwitchFitInTwoSlots()
 	{
 		// The shield helps the first phase, so the bow isn't worn there with one item switched in.
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 1), gear(Slot.SHIELD, 5, 0));
@@ -196,9 +234,9 @@ public class FightPlanSpecsTest
 		bow.setTwoHanded(true);
 		Gear maul = specWeapon(true, 50, 100, 1, false);
 		double[] work = {400, 200};
-		FightPlan.Plan plan = plan(3, true, ANY, work, new int[]{1, 2}, work, worn, outfit(bow));
+		FightPlan.Plan plan = plan(2, true, ANY, work, new int[]{1, 2}, work, worn, outfit(bow));
 		assertEquals(new HashSet<>(Arrays.asList(bow, maul)), new HashSet<>(plan.getCarried()));
-		assertEquals("one free slot for the shield, whichever two-hander is held", 3, plan.getSlots());
+		assertEquals("one slot per weapon", 2, plan.getSlots());
 		assertFalse(plan.getSpecs().isEmpty());
 	}
 
@@ -411,7 +449,7 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
-	public void theWornWeaponsSpecNeedsNoSlotAndATwoHanderNeedsTwo()
+	public void theWornWeaponsSpecNeedsNoSlotAndATwoHanderNeedsOne()
 	{
 		Gear own = specWeapon(false, 50, 50, 1, false);
 		power.put(own.getId(), new double[]{10});
@@ -425,10 +463,10 @@ public class FightPlanSpecsTest
 
 		specs.clear();
 		Gear maul = specWeapon(true, 50, 50, 1, false);
-		assertTrue("the shield needs room too", plan(1, true, ANY, work, new int[]{1}, work, worn).getSpecs().isEmpty());
-		FightPlan.Plan carried = plan(2, true, ANY, work, new int[]{1}, work, worn);
+		assertTrue(plan(0, true, ANY, work, new int[]{1}, work, worn).getSpecs().isEmpty());
+		FightPlan.Plan carried = plan(1, true, ANY, work, new int[]{1}, work, worn);
 		assertEquals(Collections.singletonList(maul), carried.getCarried());
-		assertEquals(2, carried.getSlots());
+		assertEquals(1, carried.getSlots());
 		assertNull(carried.getSpecs().get(0).getHeld().get(Slot.SHIELD));
 	}
 

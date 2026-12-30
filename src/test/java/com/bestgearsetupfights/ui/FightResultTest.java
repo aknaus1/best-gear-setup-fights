@@ -35,10 +35,10 @@ public class FightResultTest
 		for (int scenario = 0; scenario < 4; scenario++)
 		{
 			Result part = new Result(Fights.get("zulrah"), null, scenario == 0 ? loaded : new Outfit(),
-				List.of(), 0, 8, scenario == 1 || scenario == 3 ? List.of(row) : List.of(),
+				List.of(), 8, scenario == 1 || scenario == 3 ? List.of(row) : List.of(),
 				scenario >= 2 ? List.of(spec) : List.of(), 100, List.of(), List.of());
 			Result plan = scenario == 3 ? new Result(Fights.get("tombs of amascut"), null, new Outfit(),
-				List.of(), 0, 20, List.of(), List.of(), 100, List.of(), List.of(part)) : part;
+				List.of(), 20, List.of(), List.of(), 100, List.of(), List.of(part)) : part;
 			List<List<Integer>> preparation = new ArrayList<>();
 			assertTrue(FightResult.inventory(null, null, plan, preparation, List.of(), List.of()).isEmpty());
 			assertEquals(List.of(List.of(2, 11230)), preparation);

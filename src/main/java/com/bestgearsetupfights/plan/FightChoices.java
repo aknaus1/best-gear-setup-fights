@@ -16,6 +16,7 @@ import lombok.*;
  * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
+ * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
  * its targets' tokens, each named by its group and its own label, e.g.
@@ -27,8 +28,8 @@ import lombok.*;
 @With(AccessLevel.PRIVATE)
 public class FightChoices {
 	public static final FightChoices NONE = new FightChoices(null, Set.of(), Map.of(), Map.of(), Map.of(),
-		Map.of(), Set.of(), Set.of(), List.of(), false, Set.of());
-	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)");
+		Map.of(), Set.of(), Set.of(), List.of(), false, Set.of(), Set.of(), false);
+	private static final Pattern TOKEN = Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 	/** The boss's Max switches, or null for the default. */
 	@With
@@ -55,6 +56,14 @@ public class FightChoices {
 	/** First group of each path that Auto must schedule after the supply drop. */
 	@With
 	Set<Integer> requiredSalts;
+	/** Omitted Nylocas waves, by catalog target index. */
+	Set<Integer> skipped;
+	@With
+	boolean freeze;
+
+	public FightChoices withWave(int target, boolean included){
+		return withSkipped(toggle(skipped, target, !included));
+	}
 
 	/** Exclude melee for this target, clearing a conflicting style pick. */
 	public FightChoices withPreventMelee(int target, boolean prevent){
@@ -138,7 +147,7 @@ public class FightChoices {
 	}
 
 	public FightChoices withOrder(List<Integer> groups){
-		return new FightChoices(boss, noMelee, styles, weapons, maxSwitches, groupMax, excluded, plain, List.copyOf(groups), manual, requiredSalts);
+		return new FightChoices(boss, noMelee, styles, weapons, maxSwitches, groupMax, excluded, plain, List.copyOf(groups), manual, requiredSalts, skipped, freeze);
 	}
 
 	/**
@@ -222,9 +231,10 @@ public class FightChoices {
 					int index = raid == null ? g : groupKeys.indexOf(name(groups[g]));
 					boolean out = token.startsWith("x");
 					boolean required = raid != null && "toa".equals(raid.getRaid()) && token.endsWith("s");
-					if(required){
+					boolean freeze = "maiden".equals(name(groups[g])) && token.endsWith("f");
+					if(required || freeze){
 						token = token.substring(0, token.length() - 1);
-						choices = choices.requireSalts(raid, index, true);
+						choices = freeze ? choices.withFreeze(true) : choices.requireSalts(raid, index, true);
 					}
 					boolean plain = token.endsWith("n");
 					choices = choices.withIncluded(index, !out).withRaidPotions(index, !plain)
@@ -244,6 +254,8 @@ public class FightChoices {
 					Integer weapon = number(m.group(3));
 					choices = style != null && weapon != null ? choices.withWeapon(index, style, weapon) : choices.withStyle(index, style);
 					choices = choices.withMaxSwitches(index, number(m.group(2))).withPreventMelee(index, !m.group(4).isEmpty());
+					if(!m.group(5).isEmpty() && name(token).matches("nylocas\\.[a-z]+waves"))
+						choices = choices.withWave(index, false);
 				}
 			}
 			if(raid != null && parts.length > 3){
@@ -291,9 +303,10 @@ public class FightChoices {
 			List<String> groupKeys = groupKeys(known);
 			for(int g = 0; g < groupKeys.size(); g++){
 				Integer max = choices.groupMax.get(g);
-				if(max != null || choices.excluded.contains(g) || choices.plain.contains(g) || choices.requiredSalts.contains(g)){
+				boolean freeze = choices.freeze && "maiden".equals(groupKeys.get(g));
+				if(max != null || choices.excluded.contains(g) || choices.plain.contains(g) || choices.requiredSalts.contains(g) || freeze){
 					groups.add(groupKeys.get(g) + "=" + (choices.excluded.contains(g) ? "x" : "") + (max == null ? "" : max)
-						+ (choices.plain.contains(g) ? "n" : "") + (choices.requiredSalts.contains(g) ? "s" : ""));
+						+ (choices.plain.contains(g) ? "n" : "") + (choices.requiredSalts.contains(g) ? "s" : freeze ? "f" : ""));
 				}
 			}
 			StringJoiner order = new StringJoiner(",");
@@ -361,7 +374,7 @@ public class FightChoices {
 		Integer max = choices.maxSwitches.get(target);
 		Integer weapon = choices.weapons.get(target);
 		return (style == null ? "" : style.name().toLowerCase(Locale.ROOT)) + (max == null ? "" : max)
-			+ (weapon == null ? "" : "@" + weapon) + (choices.noMelee.contains(target) ? "!" : "");
+			+ (weapon == null ? "" : "@" + weapon) + (choices.noMelee.contains(target) ? "!" : "") + (choices.skipped.contains(target) ? "-" : "");
 	}
 
 	private static Integer number(String text){

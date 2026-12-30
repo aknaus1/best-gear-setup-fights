@@ -38,6 +38,8 @@ public class PanelRenderTest
 		FightPlanner.Result zulrah = Panels.plan(search, data, "zulrah", bis);
 		FightPlanner.Result hydra = Panels.plan(search, data, "alchemical hydra", bis);
 		FightPlanner.Result tob = Panels.plan(search, data, "theatre of blood", bis);
+		FightChoices duties = FightChoices.NONE.withFreeze(true).withWave(4, false);
+		FightPlanner.Result freezer = Panels.plan(search, data, "theatre of blood", bis, duties);
 		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
 		search.stop();
@@ -70,6 +72,16 @@ public class PanelRenderTest
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob-nylocas.png"));
 
 			// As Best Gear Setup shows the section, in place of its result.
+			Map<String, String> settings = new HashMap<>();
+			settings.put("choices", FightChoices.format(Map.of("theatre of blood", duties)));
+			FightSection maiden = Panels.section(settings, data);
+			maiden.setHosted(true);
+			maiden.setFight(Fights.get("theatre of blood"), 0);
+			maiden.showResult(freezer, Panels.job(bis));
+			maiden.show(0, 1);
+			write(maiden, 196, new File(out, "hosted-freeze.png"));
+			maiden.show(2, 1);
+			write(maiden, 196, new File(out, "hosted-skipped-wave.png"));
 			FightSection hosted = Panels.section(new HashMap<>(), data);
 			hosted.setHosted(true);
 			Object[][] shots = {{"zulrah", zulrah, -1}, {"alchemical hydra", hydra, -1}, {"theatre of blood", tob, 3},

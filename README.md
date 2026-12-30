@@ -49,6 +49,16 @@ phase changes, puzzles or other delays. This is saved separately for each encoun
 Other encounters start at zero (combat only). A complete plan with downtime shows both combat and total time.
 Downtime does not affect gear, Auto layout choices or special attack energy.
 
+### Ammunition and switch space
+
+The plan wears ammunition on entry when the slot is free. Dizana's quiver can hold another stack of
+arrows or bolts when the weapon cannot fire the worn stack. If a weapon can fire both, it uses the
+worn ammunition first. **Carried** counts only gear you bring in your inventory, including special
+attack weapons. A two-handed weapon uses one switch slot even when you start with a shield.
+
+For Vorkath, the plan prefers **Crumble Undead** for the spawn. A hit kills it in one cast.
+Allow the Standard spellbook and Magic. If manual casting is disabled, a compatible staff must fit.
+
 ## Raids
 
 The Chambers of Xeric, Tombs of Amascut, Theatre of Blood and The Fractured Archive are at the end of the fight list, below a line. You can't fetch
@@ -70,6 +80,14 @@ are always the same a tick to include it. A Chambers of Xeric room also has an *
 Amascut room a **Smelling salts** tick: untick it to plan that room with the potions you bring instead of the
 raid's own. The page stays where you left it when a setting changes the plan.
 Changing into a room's setup isn't limited by Max switches; switching within the room is.
+
+In the Theatre of Blood, select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
+Magicks. The planner first aims for the [guaranteed freeze threshold](https://oldschool.runescape.wiki/w/Nylocas_Matomenos#Freezing_Nylocas_Matomenos)
+with your boosts and prayer, then uses the remaining switches for damage. **Target max** counts changes
+from the setup used against Maiden. Check the displayed Magic attack bonus before relying on a freeze.
+
+In **Nylocas**, untick a wave style on its page to leave those enemies to teammates. The page stays
+available to turn it back on. **Include room** controls the entire room, including Vasilias.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 
@@ -109,7 +127,8 @@ The result's pages follow the layout, and a room that isn't in it has no page an
   no such tick: its own **Slayer task** setting (Auto, On or Off) decides.
 - **Ancient Magicks** and **Arceuus spells** (default on): the spellbooks a plan may cast from, besides the standard one.
 - **Unlocked prayers** (default on): plans may use the prayers that need unlocking (Chivalry, Piety, Rigour, Augury,
-  Deadeye, Mystic Vigour, Zeal). Off, only the prayers every account has are used.
+  Deadeye, Mystic Vigour, Zeal). Standalone checks your account while logged in and uses saved unlocks
+  while logged out. Until known it assumes all are unlocked. Off, only prayers every account has are used.
 - **Wilderness items risked** (default 0, no limit, on the plan's first page): the most items worth 1m or more, or without a price, a Vet'ion or
   Calvar'ion plan may take.
 - **Per phase:** a style, picked with the page's style tabs (those the phase can be attacked with: Stab,
@@ -185,7 +204,7 @@ ammunition. Raids are planned as before.
   each target's Wiki stats and scaling. Approximated or left out: Bloat is planned as if always down; Vasa with two
   crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of her health per prayer and
   four shadows, her last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
-  healed in P3; Maiden's nylocas killed one by one (no freezes or chins); each colour of wave nylocas a third of the
+  healed in P3; Maiden's nylocas timed one by one even when freezing; each colour of wave nylocas a third of the
   room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
   Mode, and ToA invocations other than raid and path level aren't planned.
 - Verzik's first phase uses the Dawnbringer supplied in the room. It takes no space in the starting inventory.
