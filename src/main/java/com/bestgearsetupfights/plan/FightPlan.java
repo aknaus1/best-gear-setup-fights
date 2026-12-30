@@ -68,7 +68,10 @@ public final class FightPlan {
 
 		/** The items switched in for this phase: as many as the clicks to equip them. */
 		public List<Gear> switches(int phase){
-			return changed(worn, used.get(phase));
+			List<Gear> in = changed(worn, used.get(phase));
+			Gear ammo = pouch(worn, used.get(phase));
+			if(ammo != null && !carried.contains(ammo)) in.remove(ammo);
+			return in;
 		}
 	}
 
@@ -246,7 +249,8 @@ public final class FightPlan {
 
 	/** The plan with the lower total, the first on ties unless the other needs fewer slots. */
 	private static Plan faster(Plan first, Plan other){
-		return other.getTotal() < first.getTotal() || other.getTotal() == first.getTotal() && other.slots < first.slots
+		return other.getTotal() < first.getTotal() || other.getTotal() == first.getTotal()
+			&& (other.slots < first.slots || other.slots == first.slots && other.carried.size() < first.carried.size())
 			? other : first;
 	}
 
@@ -426,6 +430,16 @@ public final class FightPlan {
 					}
 				}
 			}
+			// Try wearing the stack before the switch limit is applied. With a tight cap
+			// the original plan may not have been able to take the ranged weapon at all.
+			if(worn.get(Slot.AMMO) == null && !locked.contains(Slot.AMMO)){
+				Outfit ready = armed(worn, best.used);
+				if(ready == worn) ready = armed(worn, pool);
+				if(ready != worn && allowed.test(items(ready))){
+					Plan loaded = best(ready, slots, allowed, room);
+					if(armed(worn, loaded.used).equals(ready)) best = faster(best, loaded);
+				}
+			}
 			return best;
 		}
 
@@ -497,6 +511,7 @@ public final class FightPlan {
 
 		private Plan planFrom(Outfit worn, List<Option> options, int slots, Predicate<Collection<Gear>> allowed,
 			boolean perSlot, int floor, Function<Outfit, Object> kind){
+			Gear stored = null;
 			double[] now = time.apply(worn).clone();
 			Outfit[] used = new Outfit[now.length];
 			Arrays.fill(used, worn);
@@ -507,10 +522,12 @@ public final class FightPlan {
 			Spell cast = worn.getSpell();
 			while(true){
 				Outfit[] pick = null;
+				Gear load = null;
 				double bestScore = 0;
 				for(Option option : options){
 					for(Outfit tried : onSharedArmour(worn, used, option.outfit, kind)){
-						Outfit[] next = assign(worn, used, now, tried, kind);
+						Gear stack = stored == null ? pouch(worn, tried) : stored;
+						Outfit[] next = assign(worn, used, now, tried, kind, stack);
 						if(next == null){
 							continue;
 						}
@@ -523,9 +540,10 @@ public final class FightPlan {
 						for(int i = 0; i < now.length; i++){
 							if(next[i] != used[i]){
 								List<Gear> in = changed(worn, next[i]);
-								added.addAll(in);
 								all.addAll(items(next[i]));
 								needed = Math.max(needed, changed(next[i], worn).size() - in.size());
+								if(stack != null && stack.equals(pouch(worn, next[i]))) in.remove(stack);
+								added.addAll(in);
 								gain += now[i] - time.apply(next[i])[i];
 								Spell spell = next[i].getSpell();
 								book &= cast == null || spell == null || Objects.equals(cast.getSpellbook(), spell.getSpellbook());
@@ -537,6 +555,7 @@ public final class FightPlan {
 						double score = perSlot ? gain / Math.max(1, cost) : gain;
 						if(carried.size() + room + cost <= slots && score > bestScore && book && allowed.test(all)){
 							pick = next;
+							load = stack;
 							bestScore = score;
 						}
 					}
@@ -553,6 +572,7 @@ public final class FightPlan {
 					}
 				}
 				// Carry only what a phase uses: a later switch can replace an earlier one and free its slots.
+				stored = load;
 				Set<Gear> kept = new HashSet<>();
 				taken = new LinkedHashSet<>(items(worn));
 				room = floor;
@@ -560,9 +580,10 @@ public final class FightPlan {
 				for(Outfit outfit : used){
 					cast = cast == null ? outfit.getSpell() : cast;
 					List<Gear> in = changed(worn, outfit);
-					kept.addAll(in);
 					taken.addAll(items(outfit));
 					room = Math.max(room, changed(outfit, worn).size() - in.size());
+					if(stored != null && stored.equals(pouch(worn, outfit))) in.remove(stored);
+					kept.addAll(in);
 				}
 				carried.retainAll(kept);
 			}
@@ -591,12 +612,13 @@ public final class FightPlan {
 		 * whose setup of the switch's class wears other armour moves onto the switch's, keeping what it holds if that is
 		 * faster. Null when the worn setup's armour or a phase's Max switches don't allow that.
 		 */
-		private Outfit[] assign(Outfit worn, Outfit[] used, double[] now, Outfit outfit, Function<Outfit, Object> kind){
+		private Outfit[] assign(Outfit worn, Outfit[] used, double[] now, Outfit outfit, Function<Outfit, Object> kind, Gear stored){
 			Object cls = kind == null ? null : kind.apply(outfit);
 			if(cls != null && cls.equals(kind.apply(worn)) && !sameArmour(worn, outfit)){
 				return null;
 			}
 			int clicks = changed(worn, outfit).size();
+			if(stored != null && stored.equals(pouch(worn, outfit))) clicks--;
 			double[] seconds = time.apply(outfit);
 			Outfit[] next = used.clone();
 			for(int i = 0; i < used.length; i++){
@@ -614,6 +636,39 @@ public final class FightPlan {
 			}
 			return next;
 		}
+	}
+
+	/** A free ammo slot can hold a later ranged weapon's stack from the start. */
+	static Outfit armed(Outfit worn, List<Outfit> choices){
+		if(worn.get(Slot.AMMO) == null){
+			for(Outfit o : choices){
+				if(Weapons.firesAmmoSlot(o.getWeapon()) && o.get(Slot.AMMO) != null){
+					Outfit ready = worn.copy();
+					ready.set(Slot.AMMO, o.get(Slot.AMMO));
+					return ready;
+				}
+			}
+		}
+		return worn;
+	}
+
+	/** Dizana's quiver can supply one extra arrow or bolt stack. The normal slot takes priority. */
+	static Gear pouch(Outfit worn, Outfit o){
+		Gear primary = worn.get(Slot.AMMO), ammo = o.get(Slot.AMMO), cape = o.get(Slot.CAPE);
+		if(primary == null || ammo == null || primary.equals(ammo) || cape == null
+			|| !cape.getLowerCombatName().contains("dizana's") || !Weapons.firesAmmoSlot(o.getWeapon())
+			|| o.getWeapon().getAmmunition().contains(primary.getCombatId())) return null;
+		String name = ammo.getLowerCombatName();
+		return name.contains("arrow") || name.contains("bolt") ? ammo : null;
+	}
+
+	static Gear pocket(Outfit worn, List<Outfit> outfits){
+		for(Outfit o : outfits){
+			Gear ammo = pouch(worn, o);
+			if(ammo != null && outfits.stream().noneMatch(other -> ammo.equals(other.get(Slot.AMMO))
+				&& Weapons.firesAmmoSlot(other.getWeapon()) && pouch(worn, other) == null)) return ammo;
+		}
+		return null;
 	}
 
 	/** Whether two setups wear the same items in every slot but the weapon, shield and ammunition. */

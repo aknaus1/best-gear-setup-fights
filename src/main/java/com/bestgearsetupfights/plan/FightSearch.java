@@ -216,6 +216,8 @@ public class FightSearch {
 				? job.fight.getLayout().alternatives(job.fight, choices) : List.of(choices);
 			Account account = job.account;
 			Limits normal = limits(job);
+			if(choices.isFreeze() && !choices.getExcluded().contains(0) && normal.getSpellbooks().contains("ancient"))
+				normal = normal.toBuilder().spellbooks(Set.of("ancient")).build();
 			boolean summon = account.isThrall() && normal.getSpellbooks().contains("arceuus")
 				&& !normal.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)
 				&& (normal.getMode() == SearchMode.UNLIMITED || account.getOwned().getIds().contains(ItemID.BOOK_OF_THE_DEAD))
@@ -246,7 +248,7 @@ public class FightSearch {
 				boolean in = job.fight.isRaid() ? !choices.getExcluded().contains(g) : g == 0;
 				int paths = "toa".equals(job.fight.getRaid()) && in ? job.fight.getLayout().place(order, g, choices.getExcluded()) : 0;
 				for(Fights.Target target : job.fight.getGroups().get(g).getTargets()){
-					keys.add(in ? lookup(target, paths, handed, account, limits) : null);
+					keys.add(in && !choices.getSkipped().contains(keys.size()) ? lookup(target, paths, handed, account, limits) : null);
 				}
 			}
 			return new Route(choices, limits, Collections.unmodifiableList(keys), alternative);
@@ -255,6 +257,7 @@ public class FightSearch {
 		private List<Object> lookup(Fights.Target target, int paths, boolean handed, Account account, Limits limits)
 			throws java.io.IOException {
 			String name = target.getMonster();
+			boolean freeze = job.choices.isFreeze() && Maiden.TARGET.equals(name);
 			Monster monster = bases.get(name);
 			if(monster == null){
 				monster = base(target);
@@ -264,7 +267,7 @@ public class FightSearch {
 			// Scaling and phase changes leave the raid classification intact. Potions can still boost unscaled targets.
 			Scaling.Settings own = paths == 0 || !Scaling.toaPath(monster) ? scaling
 				: scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel, paths)).build();
-			List<Object> key = Arrays.asList(job.data, name, target.getPhase(), allowed,
+			List<Object> key = Arrays.asList(job.data, name, target.getPhase(), allowed, freeze,
 				Scaling.raid(monster) == Scaling.Raid.NONE ? 0 : own, account.getLevels(),
 				limits, account.getModifiers(), account.getOwned(), priced(limits) ? account.getPrices() : null, account.getExcludedPrayers(),
 				account.getLockedPrayers(), onTask, job.unlockedPrayers, handed, account.isThrall());
@@ -277,7 +280,7 @@ public class FightSearch {
 				cached.getEngine().prices(account.getPrices());
 				found.put(key, cached);
 			} else if(!pending.containsKey(key)){
-				pending.put(key, new Evaluation(monster, target, own, allowed, account, limits, handed));
+				pending.put(key, new Evaluation(monster, target, own, freeze ? Set.of(Combat.MAGIC) : allowed, account, limits, handed));
 			}
 			return key;
 		}
@@ -300,6 +303,11 @@ public class FightSearch {
 					});
 				if(cancelled.getAsBoolean()){
 					return;
+				}
+				if(job.choices.isFreeze() && Maiden.TARGET.equals(task.target.getMonster())){
+					List<Setup> ice = task.limits.getStyles().contains(Style.Type.MAGIC)
+						? Maiden.search(searched.getEngine(), task.limits, cancelled) : List.of();
+					searched = new Searched(searched.getEngine(), Map.of(Combat.MAGIC, ice), Map.of(Style.Type.MAGIC, ice), task.potions);
 				}
 				found.put(entry.getKey(), searched);
 				synchronized (cache){
@@ -328,6 +336,12 @@ public class FightSearch {
 					.limits(route.limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 					.choices(choices).order(choices.order(job.fight)).build(), cancelled);
 				if(result != null){
+					if("vorkath".equals(job.fight.getKey()) && choices.getStyles().getOrDefault(1, Style.Type.MAGIC) == Style.Type.MAGIC){
+						if(job.account.getExcludedSpellbooks().contains("standard"))
+							result.getNotes().add("Crumble Undead needs the excluded Standard spellbook.");
+						else if(job.account.getSpells().getBlocked().contains("crumble undead"))
+							result.getNotes().add("Crumble Undead is blocked in spell rules.");
+					}
 					plans.merge(choices, result, BinaryOperator.minBy(BY_STYLE));
 				}
 			}
@@ -356,6 +370,7 @@ public class FightSearch {
 	static final Comparator<Result> BY_TIME = COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 	private static final Comparator<Result> BY_STYLE = COVERAGE
 		.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked() != null && row.getPicked() == row.getTab()).count())
+		.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())))
 		.thenComparingDouble(Result::getTotalSeconds);
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */

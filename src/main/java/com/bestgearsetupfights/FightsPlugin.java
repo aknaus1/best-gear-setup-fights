@@ -666,6 +666,7 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 		SpellFilter spells = SpellFilter.parse(setting("blockedSpells"), setting("forcedSpells"));
 		Account.AccountBuilder account = Account.builder().levels(levels != null ? levels : Levels.maxed())
 			.levelsKnown(levels != null).spells(spells);
+		String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");
 		if(shared != null){
 			int count = ammoCount();
 			// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
@@ -675,15 +676,20 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 				.locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded())
 				.owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(), count)))
 				.held(OwnedItems.Snapshot.of(shared.getOwned()));
-			// The unlocks Best Gear Setup read for this account; before it has read any, every prayer is assumed.
-			String unlocks = configManager.getRSProfileConfiguration(BgsBridge.HOST, "prayerUnlocks");
 			hostRules(account, unlocks, spells);
-			if(unlocks != null){
-				Set<String> locked = new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
-				locked.removeAll(BestGearSetupPlugin.names(unlocks));
-				account.lockedPrayers(locked);
-			}
 		} else {
+			if(client.getGameState() == GameState.LOGGED_IN){
+				Set<String> known = new TreeSet<>();
+				if(client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE) >= 8)
+					known.addAll(List.of("chivalry", "piety"));
+				Names.exact("unlock flags").forEach((name, id) -> {
+					if(client.getVarbitValue(id) == 1) known.add(name);
+				});
+				unlocks = String.join(",", known);
+				configManager.setRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks", unlocks);
+			} else if(unlocks == null){
+				unlocks = configManager.getRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks");
+			}
 			long budget = Budget.parse(config.budget());
 			if(budget < 0 && config.mode() == SearchMode.BUDGET){
 				throw new IllegalArgumentException("the budget \"" + config.budget() + "\" isn't an amount such as 50m");
@@ -692,6 +698,11 @@ public class FightsPlugin extends Plugin implements FightSection.Actions {
 				.bankKnown(ownedItems.isBankKnown());
 			account.locks(Lock.parse(setting("locks")));
 			account.excluded(BestGearSetupPlugin.ids(setting("excluded")));
+		}
+		if(unlocks != null){
+			Set<String> locked = new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
+			locked.removeAll(BestGearSetupPlugin.names(unlocks));
+			account.lockedPrayers(locked);
 		}
 		if(!"false".equals(setting("thrall"))){
 			String key = "kingdomDivided";

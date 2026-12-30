@@ -154,7 +154,49 @@ final class RaidPlanner {
 			}
 		}
 		best = dressed(honour(best));
+		if(groups.get(0).n > 1 && groups.get(0).model.freeze(1)){
+			freeze(best);
+			// Discard the accuracy ranking before allocating specials or calculating combat time.
+			groups.get(0).model.specsOff = false;
+			forget();
+			best.totals[0] = total(0, best.used[0]);
+		}
 		return cancelled.getAsBoolean() ? null : result(best);
+	}
+
+	/** A freezer swaps from the actual Maiden outfit. Try all subsets of the damage and accuracy kits. */
+	private void freeze(State state){
+		Prepared maiden = groups.get(0);
+		Outfit base = state.used[0][0];
+		state.bases[0] = base;
+		Outfit best = base;
+		double fastest = time(0, base)[1];
+		List<Outfit> kits = new ArrayList<>(maiden.candidates.keySet());
+		kits.add(state.used[0][1]);
+		for(Outfit kit : kits){
+			if(!Maiden.cast(kit)) continue;
+			List<Slot> slots = new ArrayList<>(differing(base, kit));
+			for(int mask = 0; mask < 1 << slots.size() && !cancelled.getAsBoolean(); mask++){
+				if(Integer.bitCount(mask) > maiden.maxSwitches[1]) continue;
+				Set<Slot> take = EnumSet.noneOf(Slot.class);
+				for(int i = 0; i < slots.size(); i++)
+					if((mask & 1 << i) != 0) take.add(slots.get(i));
+				Outfit o = switchTo(base, kit, take, locked);
+				if(o == null) continue;
+				if(o.getWeapon() != kit.getWeapon() && !maiden.request.getLimits().isPreventManualCast()){
+					o.setStyle(Style.MANUAL_CAST);
+					o.setSpell(kit.getSpell());
+				}
+				double seconds = time(0, o)[1];
+				if(seconds >= fastest) continue;
+				state.used[0][1] = o;
+				if(slots(state) <= limit && allowed(state)){
+					fastest = seconds;
+					best = o;
+				}
+			}
+		}
+		state.used[0][1] = best;
 	}
 
 	/**
@@ -171,6 +213,7 @@ final class RaidPlanner {
 			first = order.indexOf(groups.get(g).index) < order.indexOf(groups.get(first).index) ? g : first;
 		}
 		Outfit setup = state.used[first].length > 0 ? state.used[first][0] : state.bases[first];
+		if(!locked.contains(Slot.AMMO)) setup = armed(setup, state.outfits());
 		State whole = new State(state, setup.copy());
 		if(slots(whole) <= slots(state)){
 			return whole;
@@ -218,6 +261,16 @@ final class RaidPlanner {
 
 	/** Each group's plan put onto the going-in setup: its base keeps the going-in items in locked slots. */
 	private State start(Outfit worn, List<Plan> plans){
+		if(!locked.contains(Slot.AMMO) && worn.get(Slot.AMMO) == null){
+			for(Plan p : plans){
+				if(p == null) continue;
+				Outfit ready = armed(worn, p.getUsed());
+				if(ready != worn && groups.get(0).allowed.test(items(ready))){
+					worn = ready;
+					break;
+				}
+			}
+		}
 		State state = new State(worn, groups.size());
 		for(int g = 0; g < groups.size(); g++){
 			Plan plan = plans.get(g);
@@ -381,6 +434,7 @@ final class RaidPlanner {
 		have.removeIf(FightPlan::given);
 		String book = book(state);
 		List<Outfit> sources = new ArrayList<>(state.outfits());
+		Gear stored = pocket(state.worn, sources);
 		groups.forEach(g -> sources.addAll(g.candidates.keySet()));
 		int room = limit - pool(state).size();
 		for(int g = 0; g < groups.size() && !cancelled.getAsBoolean(); g++){
@@ -399,16 +453,21 @@ final class RaidPlanner {
 			Search search = new Search(new ArrayList<>(new LinkedHashSet<>(pool)),
 				o -> time(group, o), groups.get(g).maxSwitches, locked, cancelled, null);
 			for(Option option : search.options(base)){
-				Spell spell = option.getOutfit().getSpell();
+				Outfit o = option.getOutfit();
+				Spell spell = o.getSpell();
+				// A stack already in the quiver cannot become an extra carried switch.
+				if(stored != null && stored.equals(o.get(Slot.AMMO)) && Weapons.firesAmmoSlot(o.getWeapon())
+					&& pouch(state.worn, o) == null) continue;
+				if(stored != null && stored.equals(pouch(state.worn, o))) option.getIn().remove(stored);
 				// Only items already taken, so the mode's limits still hold.
-				if(!have.containsAll(items(option.getOutfit())) || count(state.worn) - count(option.getOutfit()) > room
+				if(!have.containsAll(items(o)) || count(state.worn) - count(o) > room
 					|| spell != null && book != null && !book.equals(spell.getSpellbook())){
 					continue;
 				}
 				for(int t = 0; t < state.used[g].length; t++){
 					if(option.getIn().size() <= groups.get(g).maxSwitches[t]
 						&& option.getSeconds()[t] < time(g, state.used[g][t])[t] - 1e-9){
-						state.used[g][t] = option.getOutfit();
+						state.used[g][t] = o;
 						book = spell != null ? spell.getSpellbook() : book;
 					}
 				}
@@ -468,7 +527,7 @@ final class RaidPlanner {
 				.filter(o -> EngineAccess.tabType(o) == pick).map(Outfit::getSpell).collect(Collectors.toList());
 			String other = book == null || spells.isEmpty() || spells.stream().anyMatch(s -> s == null
 				|| book.equals(s.getSpellbook())) ? null : spells.get(0).getSpellbook();
-			group.notes.add(group.group.getTargets().get(t).getLabel() + ": " + (other != null ? group.pickName(t, pick)
+			group.notes.add(group.targets.get(t).getLabel() + ": " + (other != null ? group.pickName(t, pick)
 				+ " needs the " + other + " spellbook, but the raid casts from the " + book + " one"
 				: "no " + group.pickName(t, pick) + " setup fits the raid's carried items") + ", so it is planned on Auto.");
 		});
@@ -529,6 +588,7 @@ final class RaidPlanner {
 				}
 				items.removeAll(worn(state.worn));
 				items.removeAll(pool(state));
+				items.remove(pocket(state.worn, state.outfits()));
 				items.removeIf(FightPlan::given);
 				Set<Gear> loaded = new HashSet<>(items);
 				taking.forEach(h -> loaded.addAll(items(h)));
@@ -615,8 +675,10 @@ final class RaidPlanner {
 	/** Carried items: every item the raid's setups wear that the going-in setup doesn't, but what the fight hands out. */
 	private static Set<Gear> pool(State state){
 		Set<Gear> pool = new LinkedHashSet<>();
-		state.outfits().forEach(o -> pool.addAll(worn(o)));
+		List<Outfit> outfits = state.outfits();
+		outfits.forEach(o -> pool.addAll(worn(o)));
 		pool.removeAll(worn(state.worn));
+		pool.remove(pocket(state.worn, outfits));
 		pool.removeIf(FightPlan::given);
 		return pool;
 	}

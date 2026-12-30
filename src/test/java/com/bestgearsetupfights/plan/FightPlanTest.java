@@ -55,6 +55,68 @@ public class FightPlanTest
 	}
 
 	@Test
+	public void wearBoltsOnMagicPhasesBeforeTestingTheOneClickRangedSwitch()
+	{
+		Outfit magic = outfit(gear(Slot.WEAPON, 10, 10, 0));
+		Gear bow = gear(Slot.WEAPON, 0, 0, 10);
+		Gear bolts = gear(Slot.AMMO, 0, 0, 0);
+		bolts.setName("runite bolts");
+		bow.setAmmunition(List.of(bolts.getId()));
+		Outfit ranged = outfit(bow, bolts);
+		double[] work = {100, 100, 100};
+		FightPlan.Plan result = FightPlans.plan(List.of(magic, ranged), work, this::dps, 1, new int[]{0, 0, 1},
+			NO_LOCKS, ANY, () -> false);
+		assertEquals(magic.getWeapon(), result.getWorn().getWeapon());
+		assertEquals(bolts, result.getWorn().get(Slot.AMMO));
+		assertNull(magic.get(Slot.AMMO));
+		assertEquals(List.of(bow), result.getCarried());
+		assertEquals(List.of(bow), result.switches(2));
+		assertEquals(30, result.getTotal(), 0);
+		assertNull(plan(1, NO_LOCKS, items -> !items.contains(bolts), work, magic, ranged).getWorn().get(Slot.AMMO));
+		assertNull(plan(0, NO_LOCKS, ANY, work, magic, ranged).getWorn().get(Slot.AMMO));
+
+		// A two-handed bow still needs a free cell for the shield. Only one item is carried and clicked.
+		bow.setTwoHanded(true);
+		magic.set(Slot.SHIELD, gear(Slot.SHIELD, 5, 5, 0));
+		result = plan(2, NO_LOCKS, ANY, work, magic, ranged);
+		assertEquals(bolts, result.getWorn().get(Slot.AMMO));
+		assertEquals(2, result.getSlots());
+		assertEquals(List.of(bow), result.getCarried());
+		assertEquals(List.of(bow), result.switches(2));
+	}
+
+	@Test
+	public void quiverHoldsOneAdditionalStackWhenTheWeaponCannotFireThePrimary()
+	{
+		Gear bow = gear(Slot.WEAPON, 10, 0, 0);
+		Gear crossbow = gear(Slot.WEAPON, 0, 10, 0);
+		Gear other = gear(Slot.WEAPON, 0, 0, 10);
+		Gear cape = gear(Slot.CAPE, 0, 0, 0);
+		cape.setName("Blessed Dizana's quiver");
+		Gear arrows = gear(Slot.AMMO, 0, 0, 0);
+		arrows.setName("Dragon arrow");
+		Gear bolts = gear(Slot.AMMO, 0, 0, 0);
+		bolts.setName("Dragon bolts");
+		Gear ruby = gear(Slot.AMMO, 0, 0, 0);
+		ruby.setName("Ruby bolts");
+		bow.setAmmunition(List.of(arrows.getId()));
+		crossbow.setAmmunition(List.of(bolts.getId()));
+		other.setAmmunition(List.of(ruby.getId()));
+		Outfit a = outfit(bow, arrows, cape);
+		Outfit b = outfit(crossbow, bolts, cape);
+		Outfit c = outfit(other, ruby, cape);
+		FightPlan.Plan result = plan(3, NO_LOCKS, ANY, new double[]{100, 100, 100}, a, b, c);
+		assertEquals(a, result.getWorn());
+		assertEquals(List.of(crossbow), result.switches(1));
+		assertEquals(3, result.getSlots());
+		assertFalse(result.getCarried().contains(bolts));
+		assertTrue(result.getCarried().contains(ruby));
+		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
+		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
+		assertNull(FightPlan.pouch(a, b));
+	}
+
+	@Test
 	public void greedyCarriesTheFastestSwitch()
 	{
 		Outfit melee = outfit(gear(Slot.WEAPON, 10, 1));

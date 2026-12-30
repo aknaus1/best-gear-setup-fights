@@ -267,9 +267,14 @@ final class Panels
 	/** A real plan of the fight on the search thread. */
 	static FightPlanner.Result plan(FightSearch search, Game data, String fight, Account account) throws Exception
 	{
+		return plan(search, data, fight, account, FightChoices.NONE);
+	}
+
+	static FightPlanner.Result plan(FightSearch search, Game data, String fight, Account account, FightChoices choices) throws Exception
+	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
 		Fights.Fight planned = Fights.get(fight);
-		search.start(FightSearch.Job.builder().data(data).account(account).fight(planned).party(planned.isRaid() ? 4 : 1)
+		search.start(FightSearch.Job.builder().data(data).account(account).fight(planned).choices(choices).party(planned.isRaid() ? 4 : 1)
 			.raidLevel(300).switchSlots(planned.isRaid() ? FightPlanner.DEFAULT_RAID_SLOTS : FightPlanner.DEFAULT_SWITCH_SLOTS)
 			.build(),
 			gen -> new FightSearch.Listener()

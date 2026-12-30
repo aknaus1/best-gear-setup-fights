@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Wear ammunition on entry and load a compatible second stack into Dizana's quiver. Show how many switch slots must stay empty for gear taken off.
+- Prefer Crumble Undead for Vorkath’s spawn when available. A successful cast kills it in one hit.
+- Add an optional Maiden freeze setup and separate controls for melee, ranged and magic Nylocas waves.
+- Standalone plans now check which prayers your account has unlocked.
+
 - Apply hosted attack style, XP, equipment, spell, special attack and damage settings to fight and raid searches.
 - Refresh supplies and bank packing immediately when stock changes, even when new gear starts another search.
 - Give long raid options such as Require salts room at the hosted panel width. Clarify the empty plan and companion plugin instructions.

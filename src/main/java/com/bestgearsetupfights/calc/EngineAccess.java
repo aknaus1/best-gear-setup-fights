@@ -161,12 +161,47 @@ public final class EngineAccess {
 
 	/** The setup's DPS on this target after these drains landed; 0 when it breaks the target's protection rules. */
 	public double dps(Outfit outfit, Specials drains){
+		// Treat reliable casts equally during selection so a tiny accuracy gain never costs a switch.
+		if(crumble(outfit)) return Calc.Bonuses.of(outfit).magic >= -63
+			? getTargetHitpoints() / (0.6 * Effects.castSpeed(outfit)) : stats(outfit).getDps();
 		return protectedSetup(outfit) ? Calc.calculate(outfit, ctx.withDrains(drains)).getPrimaryDps() : 0;
+	}
+
+	private static final String CRUMBLE = "crumble undead";
+
+	public boolean crumble(Outfit outfit){
+		return monster.getId() == 8063 && outfit != null && Mitigation.spell(outfit).equals(CRUMBLE);
+	}
+
+	/** Try a hand cast without changing Vorkath gear, or a legal autocast staff when manual casting is off. */
+	public boolean addCasts(List<Outfit> pool, BooleanSupplier cancelled){
+		if(!limits.getStyles().contains(Style.Type.MAGIC)) return false;
+		for(Spell spell : SpellRules.autocastSpells(data, getMagic(), monster, limits)){
+			if(!spell.getLowerName().equals(CRUMBLE)) continue;
+			int size = pool.size();
+			if(limits.isPreventManualCast()){
+				Set<Integer> excluded = new HashSet<>(limits.getExcluded());
+				for(Gear w : data.getItems(Slot.WEAPON))
+					if(!spell.castableWith(w.getCombatId())) excluded.add(w.getId());
+				optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(), Set.of(CRUMBLE)))
+					.killSpecials(false).build()).optimize(Combat.MAGIC, cancelled, f -> {})
+					.forEach(s -> pool.add(s.getLoadout()));
+			} else for(int i = 0; i < size; i++){
+				Outfit cast = pool.get(i).copy();
+				cast.setStyle(Style.MANUAL_CAST);
+				cast.setSpell(spell);
+				pool.add(cast);
+			}
+			return pool.size() > size;
+		}
+		return false;
 	}
 
 	/** The setup's attacks on this target, as a result shows them. */
 	public Dps stats(Outfit outfit){
-		return Calc.calculate(outfit, ctx);
+		Dps hit = Calc.calculate(outfit, ctx);
+		return crumble(outfit) ? Calc.result(getTargetHitpoints() * hit.getAccuracy(), getTargetHitpoints(),
+			hit.getAccuracy(), hit.getAttackSpeedTicks(), "Crumble Undead kills the spawn on hit") : hit;
 	}
 
 	/** Seconds, expected weapon damage, chance of landing a hit and independent thrall damage. */

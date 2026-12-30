@@ -143,6 +143,7 @@ final class FightResult extends SetupView {
 	/** Darts are loaded before entry, including those for a carried switch or a special. */
 	private static Map<Integer, Gear> loaded(Result plan){
 		Map<Integer, Gear> ammo = new LinkedHashMap<>();
+		add(ammo, plan.quiverAmmo());
 		if(plan.getWorn() != null)
 			add(ammo, plan.getWorn().getLoadedAmmo());
 		for(Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups()){
@@ -418,7 +419,7 @@ final class FightResult extends SetupView {
 			below = cells.get(i).isEmpty() ? below : i + 1;
 		}
 		boolean pouch = runes.stream().anyMatch(id -> id != ItemID.BOOK_OF_THE_DEAD);
-		if(preparation != null && pouch && plan.getCarried().size() < Packing.CELLS){
+		if(preparation != null && pouch && plan.getSlots() < Packing.CELLS){
 			int packed = 0;
 			for(Iterator<Integer> it = runes.iterator(); it.hasNext() && packed < 3; ){
 				int rune = it.next();
@@ -438,13 +439,13 @@ final class FightResult extends SetupView {
 			at = fill(cells, at, 1, spellCell(rune));
 		}
 		at = 0;
-		int free = Packing.CELLS - plan.getCarried().size() - spellSlots;
+		int free = Packing.CELLS - plan.getSlots() - spellSlots;
 		for(boolean food : new boolean[]{false, true}){
 			for(int id : ids.keySet()){
 				int count = counts.get(id);
 				int kind = kinds.get(id);
-				if((kind == FOOD) == food && (!food || free > 0)){
-					count = food ? Math.min(count, free) : count;
+				if((kind == FOOD) == food && free > 0){
+					count = Math.min(count, free);
 					free -= count;
 					at = fill(cells, at, count, bankCell(kind, ids.get(id)));
 				}

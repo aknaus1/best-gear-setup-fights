@@ -9,6 +9,21 @@ import org.junit.Test;
 public class FightChoicesTest
 {
 	@Test
+	public void maidenFreezeAndSkippedWavesAreSavedByName()
+	{
+		String raid = "theatre of blood";
+		int wave = targetIndex(raid, "nylocas.rangedwaves");
+		FightChoices settings = FightChoices.NONE.withWave(wave, false).withWeapon(wave, Style.Type.RANGED, 9185)
+			.withMaxSwitches(wave, 2).withFreeze(true).withGroupMax(0, 3).withIncluded(0, false);
+		String saved = FightChoices.format(Map.of(raid, settings));
+		assertEquals("theatre of blood:|maiden=x3f|nylocas.rangedwaves=ranged2@9185-", saved);
+		assertEquals(settings, FightChoices.parse(saved).get(raid).in(Fights.get(raid)));
+		assertEquals(Map.of(wave, 9185), settings.withWave(wave, true).getWeapons());
+		assertEquals(FightChoices.NONE, FightChoices.NONE.withWave(wave, false).withWave(wave, true));
+		assertTrue(FightChoices.parse("theatre of blood:||nylocas.vasiliasmelee=-,maiden.nylocas=-").isEmpty());
+	}
+
+	@Test
 	public void preventMeleeFollowsTheTargetAndClearsOnlyMeleePicks()
 	{
 		FightChoices choices = FightChoices.NONE.withStyle(0, Style.Type.SLASH).withPreventMelee(0, true)

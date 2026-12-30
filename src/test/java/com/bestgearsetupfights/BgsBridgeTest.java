@@ -338,7 +338,26 @@ public class BgsBridgeTest
 		assertFalse("its own again", plugin.onTask());
 	}
 
-	/** Its Wilderness limit and the prayer unlocks it read are the hosted plan's; this plugin's own are for its own panel. */
+	@Test
+	public void standaloneReadsPrayerUnlocksBeforePlanning() throws Exception
+	{
+		assertTrue(plugin.account(null).getLockedPrayers().isEmpty());
+		when(plugin.configManager.getRSProfileConfiguration("bestgearsetup", "prayerUnlocks")).thenReturn("rigour");
+		assertFalse(plugin.account(null).getLockedPrayers().contains("rigour"));
+		assertTrue(plugin.account(null).getLockedPrayers().contains("augury"));
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getIntStack()).thenReturn(new int[]{2});
+		when(plugin.client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)).thenReturn(8);
+		when(plugin.client.getVarbitValue(5452)).thenReturn(1);
+		assertEquals(Set.of("rigour", "deadeye", "mystic vigour", "zeal"), plugin.account(null).getLockedPrayers());
+		verify(plugin.configManager).setRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks", "augury,chivalry,piety");
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		when(plugin.configManager.getRSProfileConfiguration("bestgearsetup", "prayerUnlocks")).thenReturn(null);
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "prayerUnlocks")).thenReturn("augury,chivalry,piety");
+		assertEquals(Set.of("rigour", "deadeye", "mystic vigour", "zeal"), plugin.account(null).getLockedPrayers());
+	}
+
+	/** Its Wilderness limit and the prayer unlocks it read are the hosted plan's. */
 	@Test
 	public void theHostsWildernessLimitAndPrayerUnlocksPlanAHostedFight() throws Exception
 	{

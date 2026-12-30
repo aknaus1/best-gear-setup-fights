@@ -51,7 +51,7 @@
 	{"label": "Shadow flare", "target": "void flare (shadow)", "count": 4, "styles": ["ranged", "magic"]},
 	{"label": "Judge of Yama", "target": "judge of yama", "count": 2},
 	{"label": "Phase 3", "target": "yama (phase 3)", "share": "1/3"}]},
-"vorkath": {"note": "A zombified spawn is summoned by each freeze special; two per kill is an estimate. The freeze holds you until it dies, so it is attacked from range (Wiki).",
+"vorkath": {"note": "Each freeze summons a zombified spawn. The plan assumes two per kill and prefers Crumble Undead on the Standard spellbook. Each successful cast kills one spawn (Wiki).",
 	"phases": [
 	{"label": "Vorkath", "target": "vorkath (post-quest)"},
 	{"label": "Zombified spawn", "target": "zombified spawn (post-quest)", "count": 2, "styles": ["ranged", "magic"]}]},

@@ -411,7 +411,10 @@ public class PanelLayoutTest
 					for (boolean separate : new boolean[]{true, false})
 					{
 						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
-						assertEquals(key, Packing.CELLS, inventory.size());
+						int spare = plan.getSlots() - plan.getCarried().size();
+						assertEquals(key, Packing.CELLS - spare, inventory.stream().filter(c -> !c.isEmpty()).count());
+						if (spare > 0)
+							assertTrue(String.join(" ", texts(section)).contains(plan.getCarried().size() + " carried + " + spare + " empty"));
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
 						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
@@ -1045,6 +1048,38 @@ public class PanelLayoutTest
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
+		});
+	}
+
+	@Test
+	public void anOmittedWaveStaysEditableWithoutHidingTheRoom() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		Fights.Fight raid = Fights.get("theatre of blood");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(raid, 2);
+			view.show(2, 1);
+			((AbstractButton) named(view, "wave4")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			FightSection view = Panels.section(saved, data);
+			view.setFight(raid, 2);
+			view.show(2, 1);
+			assertTrue(text(view, "pagePosition").endsWith("skipped"));
+			assertTrue(((AbstractButton) named(view, "include2")).isSelected());
+			assertFalse(((AbstractButton) named(view, "wave4")).isSelected());
+			assertNull(named(view, "max4"));
+			view.show(2, 4);
+			assertNotNull(named(view, "max7"));
+			assertNull(named(view, "wave7"));
+			assertTrue(view.follow(List.of("nylocas toxobolos (small)"), null));
+			assertNotNull(named(view, "max7"));
+			view.show(2, 1);
+			((AbstractButton) named(view, "wave4")).doClick();
+			assertTrue(view.choices().getSkipped().isEmpty());
 		});
 	}
 

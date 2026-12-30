@@ -665,7 +665,7 @@ public class FightSection extends JPanel {
 		pageGroup = page.group;
 		pageTarget = page.target;
 		FightChoices choices = displayedChoices();
-		boolean skipped = fight.isRaid() && choices.getExcluded().contains(page.group);
+		boolean skipped = skipped(page, choices);
 		Row row = row(page, choices);
 		String time = page.group == LAYOUT ? "" : page.group == GOING_IN ? result == null ? "" : " · " + combatTime(result)
 			: skipped ? " · skipped" : row == null ? "" : " · " + time(row.getSeconds());
@@ -896,8 +896,11 @@ public class FightSection extends JPanel {
 				spellMenu("Exclude " + spell, () -> view.setSpellRule(spell.getLowerName(), SpellRule.BLOCK),
 					spell.getSpellbook()))));
 		}
+		Gear quiver = result.quiverAmmo();
+		if(quiver != null)
+			into.add(note("In quiver: " + Game.titleCase(quiver.getName())));
 		List<Gear> carried = result.getCarried();
-		if(!carried.isEmpty()){
+		if(result.getSlots() > 0){
 			JPanel heading = heading("Carried");
 			JLabel used = small(result.getSlots() + " of " + result.getSlotLimit() + " slots", ColorScheme.LIGHT_GRAY_COLOR);
 			used.setName("carriedSlots");
@@ -905,6 +908,10 @@ public class FightSection extends JPanel {
 			used.setBorder(new EmptyBorder(8, 4, 2, 0));
 			heading.add(used, BorderLayout.EAST);
 			into.add(heading);
+			int spare = result.getSlots() - carried.size();
+			if(spare > 0)
+				into.add(note(carried.size() + " carried + " + spare + " empty for gear taken off."));
+			if(carried.isEmpty()) return;
 			JPanel strip = iconStrip("carried");
 			for(Gear item : carried){
 				// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
@@ -1449,11 +1456,17 @@ public class FightSection extends JPanel {
 			.filter(r -> group.equals(r.getGroup())).findFirst().orElse(null);
 	}
 
-	/** A page's target as planned, or null before a plan and for a room left out. */
+	private boolean skipped(Page page, FightChoices choices){
+		return fight.isRaid() && (choices.getExcluded().contains(page.group) || choices.getSkipped().contains(page.index));
+	}
+
+	/** A page's target as planned, or null before a plan and for a room or wave left out. */
 	private Row row(Page page, FightChoices choices){
 		boolean raid = fight.isRaid();
-		Result planned = page.group < 0 || raid && choices.getExcluded().contains(page.group)
-			? null : planned(page);
+		Result planned = page.group < 0 || skipped(page, choices) ? null : planned(page);
+		// Nylocas pages stay available to re-enable a wave. The plan contains only selected rows.
+		if(planned != null && raid && planned.getRows().size() != group(page.group).getTargets().size())
+			return planned.getRows().stream().filter(r -> r.getLabel().equals(page.phase.getLabel())).findFirst().orElse(null);
 		int index = raid ? page.target : page.index;
 		return planned == null || index >= planned.getRows().size() ? null : planned.getRows().get(index);
 	}
@@ -1475,7 +1488,12 @@ public class FightSection extends JPanel {
 		JPanel roomRow = null;
 		if(raid){
 			int g = page.group;
-			JPanel inRow = tick("include" + g, "In the plan", included,
+			boolean wave = target.getLabel().endsWith(" waves");
+			if(included && Maiden.TARGET.equals(target.getMonster()))
+				checks.add(tick("freeze", "Freeze Nylocas", choices.isFreeze(),
+					"Prioritize a guaranteed ice spell, then damage within Target max",
+					on -> choose(c -> c.withFreeze(on).withStyle(index, null), true)));
+			JPanel inRow = tick("include" + g, wave ? "Include room" : "In the plan", included,
 				"Plan " + group.getLabel() + "; without it, its gear isn't carried",
 				on -> choose(c -> c.withIncluded(g, on), true));
 			inRow.getComponent(0).setVisible(ticked(g));
@@ -1484,6 +1502,9 @@ public class FightSection extends JPanel {
 			} else {
 				into.add(inRow);
 			}
+			if(included && wave)
+				checks.add(tick("wave" + index, target.getLabel(), !choices.getSkipped().contains(index),
+					"Plan this wave style independently of Vasilias", on -> choose(c -> c.withWave(index, on), true)));
 			boolean required = choices.getRequiredSalts().contains(fight.getLayout().unit(g).get(0));
 			String potions = "cox".equals(fight.getRaid()) ? "Overloads" : "toa".equals(fight.getRaid()) ? "Smelling salts" : null;
 			if(included && potions != null && choices.handsOut(fight, g)){
@@ -1522,11 +1543,18 @@ public class FightSection extends JPanel {
 			into.add(note(group.getLabel() + " is left out, so nothing is carried for it."));
 			return;
 		}
+		if(choices.getSkipped().contains(index)){
+			into.add(note(target.getLabel() + " skipped. Vasilias stays in the plan."));
+			return;
+		}
 		JComboBox<String> max = maxCombo("max" + index, inherited, choices.getMaxSwitches().get(index));
 		max.addActionListener(e -> choose(c -> c.withMaxSwitches(index, picked(max)), true));
 		JPanel maxRow = captioned(raid ? "Target max" : "Max switches", max, "Items its gear may change from the going-in gear");
 		into.add(roomRow != null ? pair(roomRow, maxRow) : maxRow);
 		into.add(spacer(4));
+		boolean freezing = choices.isFreeze() && Maiden.TARGET.equals(target.getMonster());
+		if(freezing && row != null)
+			into.add(note(Maiden.summary(row)));
 		if(row == null){
 			if(result == null){
 				into.add(unplanned());
@@ -1537,11 +1565,13 @@ public class FightSection extends JPanel {
 		boolean damaged = Double.isFinite(row.getSeconds()) && row.getSearched() != null && view != null;
 		if(damaged){
 			// In a raid the room's gear is changed into too; in a fight these are the phase's switches.
-			List<Gear> switched = raid && result.getWorn() != null ? row.changedFrom(result.getWorn()) : row.getSwitchedIn();
+			List<Gear> switched = raid && !freezing && result.getWorn() != null ? row.changedFrom(result.getWorn()) : row.getSwitchedIn();
+			if(raid && result.quiverAmmo() != null) switched.remove(result.quiverAmmo());
 			StringJoiner names = new StringJoiner(", ");
 			switched.forEach(item -> names.add(Game.titleCase(item.getName())));
 			EngineAccess engine = row.getSearched().getEngine();
-			pageLines.add(switched.isEmpty() ? "As worn going in." : (raid ? switched.size() + " changed from going in: "
+			String from = freezing ? "Maiden" : "going in";
+			pageLines.add(switched.isEmpty() ? "As worn " + (freezing ? "at Maiden." : "going in.") : (raid ? switched.size() + " changed from " + from + ": "
 				: switched.size() + " of " + row.getMaxSwitches() + " switches: ") + names + ".");
 			defence(into, engine);
 		}
@@ -1663,8 +1693,9 @@ public class FightSection extends JPanel {
 		}
 		Page current = pages.get(at());
 		Page match = null;
+		Set<Integer> skipped = "tob".equals(fight.getRaid()) ? displayedChoices().getSkipped() : Set.of();
 		for(Page page : pages){
-			if(page.phase == null) { continue; }
+			if(page.phase == null || skipped.contains(page.index)) { continue; }
 			if(id instanceof Integer && page.phase.getForms().contains(id)){
 				match = page;
 				break;
