@@ -42,8 +42,8 @@ public final class FightPlan {
 		Outfit worn;
 		/** Switch items, in the order they were chosen. */
 		List<Gear> carried;
-		/** One stack for the whole raid, including rooms with a different base outfit. */
-		Gear quiver;
+		/** The other stack already available from this base, in the quiver or worn on entry. */
+		Gear freeAmmo;
 		/** Per phase: the setup used, the worn one when it needs no switch. */
 		List<Outfit> used;
 		/** Per phase: seconds to deal its work, infinite when nothing damages it. */
@@ -73,8 +73,12 @@ public final class FightPlan {
 
 		/** The items switched in for this phase: as many as the clicks to equip them. */
 		public List<Gear> switches(int phase){
-			List<Gear> in = changed(worn, used.get(phase));
-			if(quiver != null) in.remove(quiver);
+			return switches(used.get(phase));
+		}
+
+		List<Gear> switches(Outfit outfit){
+			List<Gear> in = changed(worn, outfit);
+			if(freeAmmo != null) in.remove(freeAmmo);
 			return in;
 		}
 	}
@@ -202,15 +206,21 @@ public final class FightPlan {
 						all.addAll(taken);
 						return allowed.test(all);
 					};
-					int left = slots - extra.size();
+					int left = slots - extra.size() + (extra.contains(plain.freeAmmo) ? 1 : 0);
 					if(chosen.contains(weapon) || left < 0 || !both.test(items(plain.worn)) || cancelled.getAsBoolean()){
 						continue;
 					}
 					Plan gear = allowed == ANY ? switched.computeIfAbsent(left, k -> search.best(plain.worn, k, both))
 						: search.best(plain.worn, left, both);
-					List<Spec> uses = specs.allocate(gear, held);
+					if(extra.contains(gear.freeAmmo)){
+						if(held.stream().anyMatch(h -> gear.freeAmmo.equals(h.get(Slot.AMMO))
+							&& pouch(gear.worn, h) == null)) continue;
+						extra.remove(gear.freeAmmo);
+					}
 					extra.addAll(gear.carried);
-					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.quiver,
+					if(extra.size() > slots) continue;
+					List<Spec> uses = specs.allocate(gear, held);
+					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.freeAmmo,
 						gear.used, specs.seconds(gear.used, uses), uses, specs.energy(gear));
 					if(!uses.isEmpty() && (dressed(plan) || !dressed(plain)) && (found == null || faster(found, plan) == plan)){
 						found = plan;
@@ -358,7 +368,7 @@ public final class FightPlan {
 				List<Spec> picked = null;
 				for(int weapon = 0; weapon < held.size(); weapon++){
 					for(int i = 0; i < work.length; i++){
-						if(changed(plan.worn, held.get(weapon)).size() > maxSwitches[i]){
+						if(plan.switches(held.get(weapon)).size() > maxSwitches[i]){
 							continue;
 						}
 						uses[weapon][i]++;
@@ -565,7 +575,7 @@ public final class FightPlan {
 					}
 				}
 				// Carry only what a phase uses: a later switch can replace an earlier one and free its slots.
-				stored = load;
+				stored = null;
 				Set<Gear> kept = new HashSet<>();
 				taken = new LinkedHashSet<>(items(worn));
 				cast = worn.getSpell();
@@ -573,7 +583,10 @@ public final class FightPlan {
 					cast = cast == null ? outfit.getSpell() : cast;
 					List<Gear> in = changed(worn, outfit);
 					taken.addAll(items(outfit));
-					if(stored != null && stored.equals(pouch(worn, outfit))) in.remove(stored);
+					if(load != null && load.equals(pouch(worn, outfit))){
+						stored = load;
+						in.remove(load);
+					}
 					kept.addAll(in);
 				}
 				carried.retainAll(kept);

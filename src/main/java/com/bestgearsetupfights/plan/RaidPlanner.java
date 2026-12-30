@@ -456,7 +456,7 @@ private State improve(State state){
 			// A stack already in the quiver cannot become an extra carried switch.
 			if(stored!=null && stored.equals(o.get(Slot.AMMO)) && Weapons.firesAmmoSlot(o.getWeapon())
 				&& pouch(state.worn,o)==null) continue;
-			if(stored!=null && stored.equals(pouch(state.worn,o))) option.getIn().remove(stored);
+			option.getIn().remove(freeAmmo(state.worn,base,stored));
 			// Only items already taken, so the mode's limits still hold.
 			if(!have.containsAll(items(o))
 				|| spell!=null && book!=null && !book.equals(spell.getSpellbook())){
@@ -542,6 +542,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 	List<Plan> plans=new ArrayList<>();
 	List<Map<Gear,Outfit>> held=new ArrayList<>();
 	Set<Gear> weapons=new LinkedHashSet<>();
+	Gear stored=pocket(state.worn,state.outfits());
 	for(int g=0; g < groups.size(); g++){
 		Plan plan=plain(state,g);
 		plans.add(plan);
@@ -551,6 +552,8 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		Map<Gear,Outfit> mine=new LinkedHashMap<>();
 		Map<Gear,Double> saved=new HashMap<>();
 		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(state.bases[g])){
+			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(h.getWeapon())
+				&& pouch(state.worn,h)==null) continue;
 			List<Spec> one=specs.get(g).allocate(plan,List.of(h));
 			if(!one.isEmpty() && !mine.containsKey(h.getWeapon())){
 				mine.put(h.getWeapon(),h);
@@ -586,7 +589,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			}
 			items.removeAll(worn(state.worn));
 			items.removeAll(pool(state));
-			items.remove(pocket(state.worn,state.outfits()));
+			items.remove(stored);
 			items.removeIf(FightPlan::given);
 			Set<Gear> loaded=new HashSet<>(items);
 			taking.forEach(h -> loaded.addAll(items(h)));
@@ -629,7 +632,6 @@ private Result result(State state){
 	}
 	List<Result> results=new ArrayList<>();
 	Set<String> notes=new LinkedHashSet<>();
-	Gear quiver=pocket(state.worn,state.outfits());
 	for(int g=0; g < groups.size(); g++){
 		Prepared group=groups.get(g);
 		Plan plain=plain(state,g);
@@ -637,7 +639,7 @@ private Result result(State state){
 		for(int t=0; t < seconds.length; t++){
 			seconds[t]=seconds[t] < NEVER ? seconds[t] : Double.POSITIVE_INFINITY;
 		}
-		Plan plan=new Plan(state.bases[g],List.of(),quiver,plain.getUsed(),seconds,
+		Plan plan=new Plan(state.bases[g],List.of(),plain.getFreeAmmo(),plain.getUsed(),seconds,
 			uses.get(g),specs.get(g).energy(plain));
 		results.add(group.result(Arrays.stream(seconds).allMatch(Double::isInfinite) ? null : plan));
 		group.notes.forEach(note -> notes.add(group.group.getLabel()+": "+note));
@@ -649,10 +651,16 @@ private Result result(State state){
 		new ArrayList<>(notes),results);
 }
 
+/** A room starting on quivered ammo can switch back to the entry stack without a click. */
+static Gear freeAmmo(Outfit entry,Outfit base,Gear stored){
+	return stored!=null && stored.equals(base.get(Slot.AMMO)) ? entry.get(Slot.AMMO) : stored;
+}
+
 /** The group's setups as a plan without specials. */
 private Plan plain(State state,int g){
 	List<Outfit> used=Arrays.asList(state.used[g]);
-	return new Plan(state.bases[g],List.of(),null,used,
+	Gear free=freeAmmo(state.worn,state.bases[g],pocket(state.worn,state.outfits()));
+	return new Plan(state.bases[g],List.of(),free,used,
 		specs.get(g).seconds(used,List.of()),List.of(),100);
 }
 

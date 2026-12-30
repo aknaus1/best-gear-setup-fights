@@ -112,10 +112,16 @@ public class FightPlanTest
 		assertFalse(result.getCarried().contains(bolts));
 		assertTrue(result.getCarried().contains(ruby));
 		// Each room has an empty local inventory. Only the raid's loaded stack can be omitted.
-		FightPlan.Plan room = new FightPlan.Plan(a, List.of(), result.getQuiver(), List.of(b, c),
+		Gear stored = FightPlan.pocket(a, List.of(a, b, c));
+		assertEquals(result.getFreeAmmo(), stored);
+		FightPlan.Plan room = new FightPlan.Plan(a, List.of(), RaidPlanner.freeAmmo(a, a, stored), List.of(b, c),
 			new double[]{10, 10}, List.of(), 100);
 		assertEquals(List.of(crossbow), room.switches(0));
 		assertEquals(Set.of(other, ruby), new HashSet<>(room.switches(1)));
+		FightPlan.Plan reverse = new FightPlan.Plan(b, List.of(), RaidPlanner.freeAmmo(a, b, stored), List.of(a, c),
+			new double[]{10, 10}, List.of(), 100);
+		assertEquals(List.of(bow), reverse.switches(0));
+		assertEquals(Set.of(other, ruby), new HashSet<>(reverse.switches(1)));
 		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
 		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
 		assertNull(FightPlan.pouch(a, b));

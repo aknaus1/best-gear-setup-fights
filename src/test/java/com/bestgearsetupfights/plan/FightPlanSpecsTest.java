@@ -154,6 +154,31 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void crossbowSpecSharesTheQuiveredBoltsWithTheOrdinarySwitch()
+	{
+		Gear bow = gear(Slot.WEAPON, 10, 0);
+		Gear arrows = gear(Slot.AMMO, 0, 0);
+		Gear bolts = gear(Slot.AMMO, 0, 0);
+		Gear cape = gear(Slot.CAPE, 0, 0);
+		Gear crossbow = gear(Slot.WEAPON, 0, 10);
+		Gear special = specWeapon(false, 50, 100, 1, false);
+		arrows.setName("Dragon arrow");
+		bolts.setName("Dragon bolts");
+		cape.setName("Dizana's quiver");
+		bow.setAmmunition(List.of(arrows.getId()));
+		crossbow.setAmmunition(List.of(bolts.getId()));
+		special.setAmmunition(List.of(bolts.getId()));
+		alsoHeld.put(special.getId(), bolts);
+		Outfit start = outfit(bow, arrows, cape);
+		FightPlan.Plan result = plan(2, new int[]{1, 1}, new double[]{400, 400}, start, outfit(crossbow, bolts, cape));
+		assertEquals(start, result.getWorn());
+		assertEquals(Set.of(crossbow, special), new HashSet<>(result.getCarried()));
+		assertEquals(bolts, result.getFreeAmmo());
+		assertEquals(List.of(crossbow), result.switches(1));
+		assertFalse(result.getSpecs().isEmpty());
+	}
+
+	@Test
 	public void aSpecWeaponSwitchCountsAgainstThePhasesMaxSwitches()
 	{
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));
