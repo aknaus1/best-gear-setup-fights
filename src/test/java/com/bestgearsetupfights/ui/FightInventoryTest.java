@@ -22,7 +22,7 @@ public class FightInventoryTest
 	public void laterBoostsUseInventorySpaceBeforeRestores()
 	{
 		FightPlanner.Result raid = new FightPlanner.Result(Fights.get("theatre of blood"), null, null,
-			List.of(), 0, 0, List.of(), List.of(), 0, List.of(), List.of());
+			List.of(), 0, List.of(), List.of(), 0, List.of(), List.of());
 		HashMap<String, String> settings = new HashMap<>();
 		settings.put("fillFood", "false");
 		BestGearSetupPlugin plugin = new BestGearSetupPlugin(null, Panels.saving(settings));

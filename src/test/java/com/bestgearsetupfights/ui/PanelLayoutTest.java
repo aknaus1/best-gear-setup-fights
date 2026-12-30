@@ -157,8 +157,7 @@ public class PanelLayoutTest
 		outfit.setSpell(spell);
 		FightPlanner.Row cast = new FightPlanner.Row(later.getLabel(), later.getMonster(), null, 4, outfit,
 			Combat.MAGIC, Style.Type.MAGIC, List.of(), 10, later.getStats(), later.getSearched());
-		FightPlanner.Result plan = new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(),
-			queen.getSlots(), queen.getSlotLimit(), List.of(queen.getRows().get(0), cast), List.of(), 0, List.of(), List.of());
+		FightPlanner.Result plan = new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(), queen.getSlotLimit(), List.of(queen.getRows().get(0), cast), List.of(), 0, List.of(), List.of());
 		assertTrue(FightResult.spells(queen).isEmpty());
 		JLabel[] icon = new JLabel[1];
 		BufferedImage barrage = new BufferedImage(24, 24, BufferedImage.TYPE_INT_ARGB);
@@ -213,9 +212,9 @@ public class PanelLayoutTest
 		List<FightPlanner.Result> rooms = new ArrayList<>();
 		for (Fights.Group group : raid.getGroups().subList(0, 2))
 		{
-			rooms.add(new FightPlanner.Result(raid, group, outfit, List.of(), 0, 8, List.of(cast), List.of(), 0, List.of(), List.of()));
+			rooms.add(new FightPlanner.Result(raid, group, outfit, List.of(), 8, List.of(cast), List.of(), 0, List.of(), List.of()));
 		}
-		FightPlanner.Result whole = new FightPlanner.Result(raid, null, outfit, List.of(), 0, 8, List.of(), List.of(), 0, List.of(), rooms);
+		FightPlanner.Result whole = new FightPlanner.Result(raid, null, outfit, List.of(), 8, List.of(), List.of(), 0, List.of(), rooms);
 		assertEquals(Map.of(spell, Set.of("Baboons: Airborne", "Ba-Ba: Airborne")), FightResult.spells(whole));
 	}
 
@@ -411,10 +410,8 @@ public class PanelLayoutTest
 					for (boolean separate : new boolean[]{true, false})
 					{
 						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
-						int spare = plan.getSlots() - plan.getCarried().size();
-						assertEquals(key, Packing.CELLS - spare, inventory.stream().filter(c -> !c.isEmpty()).count());
-						if (spare > 0)
-							assertTrue(String.join(" ", texts(section)).contains(plan.getCarried().size() + " carried + " + spare + " empty"));
+						assertEquals(key, plan.getCarried().size(), plan.getSlots());
+						assertEquals(key, Packing.CELLS, inventory.stream().filter(c -> !c.isEmpty()).count());
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
 						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
@@ -455,9 +452,8 @@ public class PanelLayoutTest
 				row.getMaxSwitches(), row.getOutfit(), row.getStyle(), row.getTab(), row.getSwitchedIn(),
 				seconds, row.getStats(), row.getSearched());
 			FightPlanner.Result first = new FightPlanner.Result(plan.getFight(), room.getGroup(), room.getWorn(),
-				List.of(), 0, 0, List.of(timed), List.of(), 0, List.of(), List.of());
-			FightPlanner.Result raid = new FightPlanner.Result(plan.getFight(), null, plan.getWorn(), List.of(),
-				0, 0, List.of(), List.of(), 0, List.of(), List.of(first));
+				List.of(), 0, List.of(timed), List.of(), 0, List.of(), List.of());
+			FightPlanner.Result raid = new FightPlanner.Result(plan.getFight(), null, plan.getWorn(), List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(first));
 			List<Supplies.Supply> needed = FightResult.raidRestores(raid, account);
 			if (!Double.isFinite(seconds) || seconds == 1)
 			{
@@ -878,7 +874,7 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(saved, data);
 			view.setFight(toa, -1);
-			view.showResult(new FightPlanner.Result(toa, null, null, List.of(), 0, 8, List.of(), List.of(), 0,
+			view.showResult(new FightPlanner.Result(toa, null, null, List.of(), 8, List.of(), List.of(), 0,
 				List.of(), List.of()), Panels.job(Account.builder().build()), winner);
 			assertTrue(text(view, "layoutName4").startsWith("Zebak (level 0)"));
 			assertTrue(view.choices().automatic(toa));
@@ -1265,11 +1261,11 @@ public class PanelLayoutTest
 	{
 		FightPlanner.Row missing = new FightPlanner.Row("Missing", "", null, 0, null, null, null, List.of(),
 			Double.POSITIVE_INFINITY, null, null);
-		FightPlanner.Result empty = new FightPlanner.Result(queen.getFight(), null, null, List.of(), 0, 8,
+		FightPlanner.Result empty = new FightPlanner.Result(queen.getFight(), null, null, List.of(), 8,
 			List.of(missing), List.of(), 0, List.of(), List.of());
 		assertEquals("no damage", FightSection.combatTime(empty));
 		FightPlanner.Result raid = new FightPlanner.Result(Fights.get("theatre of blood"), null, queen.getWorn(),
-			List.of(), 0, 8, List.of(), List.of(), 0, List.of(), List.of(queen, empty));
+			List.of(), 8, List.of(), List.of(), 0, List.of(), List.of(queen, empty));
 		assertEquals("partial " + FightSection.time(queen.getTotalSeconds()), FightSection.combatTime(raid));
 	}
 
@@ -1706,18 +1702,18 @@ public class PanelLayoutTest
 			assertNull("nothing a bank would add", named(view, "fightWarnings"));
 			List<FightPlanner.Row> rows = new ArrayList<>(queen.getRows());
 			rows.add(new FightPlanner.Row("Unhurt", "x", null, 4, null, null, null, Collections.emptyList(), Double.POSITIVE_INFINITY, null, null));
-			view.showResult(new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(), queen.getSlots(),
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(),
 				queen.getSlotLimit(), rows, queen.getSpecs(), queen.getEnergy(), queen.getNotes(), queen.getGroups()),
 				Panels.job(Account.builder().build()));
 			details = ((JLabel) named(view, "searchDetails")).getText();
 			assertTrue(details, details.contains(", leaving out 1 target nothing damages"));
-			view.showResult(new FightPlanner.Result(queen.getFight(), null, null, Collections.emptyList(), 0, 8,
+			view.showResult(new FightPlanner.Result(queen.getFight(), null, null, Collections.emptyList(), 8,
 				Collections.emptyList(), Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()),
 				Panels.job(Account.builder().build()));
 			assertTrue(said(view, "No usable gear found."));
 			Fights.Fight tob = Fights.get("theatre of blood");
 			view.setFight(tob, -1);
-			view.showResult(new FightPlanner.Result(tob, null, null, Collections.emptyList(), 0, 8, Collections.emptyList(),
+			view.showResult(new FightPlanner.Result(tob, null, null, Collections.emptyList(), 8, Collections.emptyList(),
 				Collections.emptyList(), 0, Collections.emptyList(), Collections.emptyList()), Panels.job(Account.builder().build()));
 			assertTrue(said(view, "Every room is left out"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
@@ -1733,9 +1729,8 @@ public class PanelLayoutTest
 			Fights.Fight raid = Fights.get("tombs of amascut");
 			view.setFight(raid, -1);
 			List<String> notes = List.of("Room A: nothing allowed damages it.", "Room B: no Magic setup was found.");
-			FightPlanner.Result room = new FightPlanner.Result(raid, raid.getGroups().get(0), null, List.of(),
-				0, 8, List.of(), List.of(), 0, notes, List.of());
-			FightPlanner.Result empty = new FightPlanner.Result(raid, null, null, List.of(), 0, 8,
+			FightPlanner.Result room = new FightPlanner.Result(raid, raid.getGroups().get(0), null, List.of(), 8, List.of(), List.of(), 0, notes, List.of());
+			FightPlanner.Result empty = new FightPlanner.Result(raid, null, null, List.of(), 8,
 				List.of(), List.of(), 0, notes, List.of(room));
 			for (SearchMode mode : SearchMode.values())
 			{

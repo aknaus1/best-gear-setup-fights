@@ -687,7 +687,7 @@ public class BgsBridgeTest
 		planned();
 		Outfit worn = new Outfit();
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
-		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 2, 5,
+		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 5,
 			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null)),
 			List.of(), 100, List.of(), List.of());
 		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result,
@@ -1023,7 +1023,7 @@ public class BgsBridgeTest
 		Outfit magic = worn.copy();
 		magic.set(Slot.WEAPON, gear(22323, Slot.WEAPON));
 		FightPlanner.Result result = new FightPlanner.Result(
-			plugin.section.getFight(), null, worn, Arrays.asList(magic.getWeapon(), held.getWeapon()), 2, 5,
+			plugin.section.getFight(), null, worn, Arrays.asList(magic.getWeapon(), held.getWeapon()), 5,
 			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null),
 				new FightPlanner.Row("Magma", "zulrah (magma)", null, 1, magic, null, null, List.of(magic.getWeapon()), 1, null, null)),
 			List.of(new FightPlanner.SpecUse(held, "Special", 0, 1, false)), 100, List.of(), List.of());
@@ -1084,7 +1084,7 @@ public class BgsBridgeTest
 		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
 		com.bestgearsetupfights.plan.FightPlanner.Result result = new com.bestgearsetupfights.plan.FightPlanner.Result(
-			plugin.section.getFight(), null, worn, Collections.emptyList(), 0, 5, Collections.emptyList(), Collections.emptyList(),
+			plugin.section.getFight(), null, worn, Collections.emptyList(), 5, Collections.emptyList(), Collections.emptyList(),
 			100, Collections.emptyList(), Collections.emptyList());
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
 			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
@@ -1163,9 +1163,9 @@ public class BgsBridgeTest
 		var special = new FightPlanner.SpecUse(held, "Special", 0, 1, false);
 		var row = new FightPlanner.Row("Room", "", null, 1, regular, null, null, List.of(), 1, null, null);
 		var carried = List.of(held.getWeapon(), held.getLoadedAmmo(), gear(4151, Slot.WEAPON));
-		var first = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(special), 100, List.of(), List.of());
-		var second = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(row), List.of(), 100, List.of(), List.of());
-		var raid = new FightPlanner.Result(null, null, null, carried, 3, 5, List.of(), List.of(), 100, List.of(), List.of(first, second));
+		var first = new FightPlanner.Result(null, null, null, carried, 5, List.of(), List.of(special), 100, List.of(), List.of());
+		var second = new FightPlanner.Result(null, null, null, carried, 5, List.of(row), List.of(), 100, List.of(), List.of());
+		var raid = new FightPlanner.Result(null, null, null, carried, 5, List.of(), List.of(), 100, List.of(), List.of(first, second));
 		assertEquals(List.of(12926, 11230), first.specItems());
 		assertEquals(List.of(11230), raid.specItems());
 		assertTrue(second.specItems().isEmpty());

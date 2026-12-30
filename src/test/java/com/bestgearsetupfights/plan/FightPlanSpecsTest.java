@@ -188,7 +188,7 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
-	public void aTwoHandedSpecAndATwoHandedSwitchShareTheRoomForTheShield()
+	public void aTwoHandedSpecAndATwoHandedSwitchFitInTwoSlots()
 	{
 		// The shield helps the first phase, so the bow isn't worn there with one item switched in.
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 1), gear(Slot.SHIELD, 5, 0));
@@ -196,9 +196,9 @@ public class FightPlanSpecsTest
 		bow.setTwoHanded(true);
 		Gear maul = specWeapon(true, 50, 100, 1, false);
 		double[] work = {400, 200};
-		FightPlan.Plan plan = plan(3, true, ANY, work, new int[]{1, 2}, work, worn, outfit(bow));
+		FightPlan.Plan plan = plan(2, true, ANY, work, new int[]{1, 2}, work, worn, outfit(bow));
 		assertEquals(new HashSet<>(Arrays.asList(bow, maul)), new HashSet<>(plan.getCarried()));
-		assertEquals("one free slot for the shield, whichever two-hander is held", 3, plan.getSlots());
+		assertEquals("one slot per weapon", 2, plan.getSlots());
 		assertFalse(plan.getSpecs().isEmpty());
 	}
 
@@ -411,7 +411,7 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
-	public void theWornWeaponsSpecNeedsNoSlotAndATwoHanderNeedsTwo()
+	public void theWornWeaponsSpecNeedsNoSlotAndATwoHanderNeedsOne()
 	{
 		Gear own = specWeapon(false, 50, 50, 1, false);
 		power.put(own.getId(), new double[]{10});
@@ -425,10 +425,10 @@ public class FightPlanSpecsTest
 
 		specs.clear();
 		Gear maul = specWeapon(true, 50, 50, 1, false);
-		assertTrue("the shield needs room too", plan(1, true, ANY, work, new int[]{1}, work, worn).getSpecs().isEmpty());
-		FightPlan.Plan carried = plan(2, true, ANY, work, new int[]{1}, work, worn);
+		assertTrue(plan(0, true, ANY, work, new int[]{1}, work, worn).getSpecs().isEmpty());
+		FightPlan.Plan carried = plan(1, true, ANY, work, new int[]{1}, work, worn);
 		assertEquals(Collections.singletonList(maul), carried.getCarried());
-		assertEquals(2, carried.getSlots());
+		assertEquals(1, carried.getSlots());
 		assertNull(carried.getSpecs().get(0).getHeld().get(Slot.SHIELD));
 	}
 

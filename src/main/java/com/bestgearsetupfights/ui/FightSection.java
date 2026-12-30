@@ -900,18 +900,14 @@ private void goingIn(JPanel into,FightChoices choices){
 	if(quiver!=null)
 		into.add(note("In quiver: "+Game.titleCase(quiver.getName())));
 	List<Gear> carried=result.getCarried();
-	if(result.getSlots() > 0){
+	if(!carried.isEmpty()){
 		JPanel heading=heading("Carried");
 		JLabel used=small(result.getSlots()+" of "+result.getSlotLimit()+" slots",ColorScheme.LIGHT_GRAY_COLOR);
 		used.setName("carriedSlots");
-		used.setToolTipText("Inventory slots the carried gear takes, with room for what it swaps out, of the Switch slots allowed");
+		used.setToolTipText("Carried gear counts toward the switch slot limit");
 		used.setBorder(new EmptyBorder(8,4,2,0));
 		heading.add(used,BorderLayout.EAST);
 		into.add(heading);
-		int spare=result.getSlots()-carried.size();
-		if(spare > 0)
-			into.add(note(carried.size()+" carried + "+spare+" empty for gear taken off."));
-		if(carried.isEmpty()) return;
 		JPanel strip=iconStrip("carried");
 		for(Gear item : carried){
 			// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.

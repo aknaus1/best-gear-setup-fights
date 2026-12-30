@@ -92,8 +92,10 @@ public final class FightPlanner {
 		Outfit worn;
 		/** The switch and spec weapon items to carry. */
 		List<Gear> carried;
-		/** Inventory slots taken: the carried items and room for what they replace. */
-		int slots;
+		/** Each item carried into the fight takes one switch slot. */
+		public int getSlots(){
+			return carried.size();
+		}
 		/** The switch slots it was planned within. */
 		int slotLimit;
 		List<Row> rows;
@@ -348,13 +350,13 @@ public final class FightPlanner {
 					stats, model.searched.get(i)));
 			}
 			if(plan == null){
-				return new Result(request.fight, group, null, List.of(), 0, request.switchSlots, rows,
+				return new Result(request.fight, group, null, List.of(), request.switchSlots, rows,
 					List.of(), 0, notes, List.of());
 			}
 			List<SpecUse> specs = plan.getSpecs().stream().map(spec -> new SpecUse(spec.getHeld(),
 				model.special(spec.getHeld()).getName(), spec.getPhase(), spec.getUses(), spec.isDrain()))
 				.collect(Collectors.toList());
-			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), plan.getSlots(), request.switchSlots,
+			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), request.switchSlots,
 				rows, specs, plan.getEnergy(), notes, List.of());
 		}
 	}

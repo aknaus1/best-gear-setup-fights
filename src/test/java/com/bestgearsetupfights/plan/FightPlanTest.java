@@ -75,12 +75,12 @@ public class FightPlanTest
 		assertNull(plan(1, NO_LOCKS, items -> !items.contains(bolts), work, magic, ranged).getWorn().get(Slot.AMMO));
 		assertNull(plan(0, NO_LOCKS, ANY, work, magic, ranged).getWorn().get(Slot.AMMO));
 
-		// A two-handed bow still needs a free cell for the shield. Only one item is carried and clicked.
+		// The bow is the only item carried and clicked, even with a shield worn on entry.
 		bow.setTwoHanded(true);
 		magic.set(Slot.SHIELD, gear(Slot.SHIELD, 5, 5, 0));
-		result = plan(2, NO_LOCKS, ANY, work, magic, ranged);
+		result = plan(1, NO_LOCKS, ANY, work, magic, ranged);
 		assertEquals(bolts, result.getWorn().get(Slot.AMMO));
-		assertEquals(2, result.getSlots());
+		assertEquals(1, result.getSlots());
 		assertEquals(List.of(bow), result.getCarried());
 		assertEquals(List.of(bow), result.switches(2));
 	}
@@ -148,7 +148,7 @@ public class FightPlanTest
 	}
 
 	@Test
-	public void twoHanderClearsTheShieldAndNeedsRoomForIt()
+	public void twoHanderClearsTheShieldAndUsesOneSlot()
 	{
 		Gear sword = gear(Slot.WEAPON, 10, 0);
 		Gear shield = gear(Slot.SHIELD, 2, 0);
@@ -157,20 +157,13 @@ public class FightPlanTest
 		Outfit swordAndShield = outfit(sword, shield);
 		double[] work = {120, 10};
 
-		// Switching to the bow from the sword and shield needs room for both, so in one slot the sword goes in alone.
 		FightPlan.Plan tight = plan(1, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(outfit(sword), tight.getWorn());
+		assertEquals(swordAndShield, tight.getWorn());
 		assertEquals(Collections.singletonList(bow), tight.getCarried());
-		assertEquals(outfit(sword), tight.getUsed().get(0));
-		assertEquals(12 + 2, tight.getTotal(), 1e-9);
-
-		// Wearing either and carrying the other ties at two slots; the fight starts in the first phase's.
-		FightPlan.Plan room = plan(2, NO_LOCKS, ANY, work, swordAndShield, outfit(bow));
-		assertEquals(swordAndShield, room.getWorn());
-		assertEquals(Collections.singletonList(bow), room.getCarried());
-		assertEquals(2, room.getSlots());
-		assertEquals(swordAndShield, room.getUsed().get(0));
-		assertEquals(12, room.getTotal(), 1e-9);
+		assertEquals(1, tight.getSlots());
+		assertEquals(swordAndShield, tight.getUsed().get(0));
+		assertNull(tight.getUsed().get(1).get(Slot.SHIELD));
+		assertEquals(12, tight.getTotal(), 1e-9);
 	}
 
 	@Test
@@ -539,7 +532,7 @@ public class FightPlanTest
 
 	private static FightPlan.Plan dressedIn(Outfit worn, Outfit first)
 	{
-		return new FightPlan.Plan(worn, Collections.emptyList(), 0, Collections.singletonList(first), new double[]{1},
+		return new FightPlan.Plan(worn, Collections.emptyList(), Collections.singletonList(first), new double[]{1},
 			Collections.emptyList(), 100);
 	}
 }

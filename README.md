@@ -53,8 +53,8 @@ Downtime does not affect gear, Auto layout choices or special attack energy.
 
 The plan wears ammunition on entry when the slot is free. Dizana's quiver can hold another stack of
 arrows or bolts when the weapon cannot fire the worn stack. If a weapon can fire both, it uses the
-worn ammunition first. **Carried** shows the items to bring and any space to leave empty, for example
-when equipping a two-handed weapon puts your defender in your inventory.
+worn ammunition first. **Carried** counts only gear you bring in your inventory, including special
+attack weapons. A two-handed weapon uses one switch slot even when you start with a shield.
 
 For Vorkath, the plan prefers **Crumble Undead** for the spawn. A hit kills it in one cast.
 Allow the Standard spellbook and Magic. If manual casting is disabled, a compatible staff must fit.

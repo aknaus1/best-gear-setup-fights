@@ -98,7 +98,7 @@ public class RaidPlannerTest
 		have.addAll(raid.getCarried());
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
 		assertEquals(slots, raid.getSlotLimit());
-		assertTrue(raid.getCarried().size() <= raid.getSlots());
+		assertEquals(raid.getCarried().size(), raid.getSlots());
 		assertTrue("nothing handed out is brought", have.stream().noneMatch(FightPlan::given));
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
@@ -243,8 +243,7 @@ public class RaidPlannerTest
 	}
 
 	/**
-	 * A drop that frees more slots than were over, taking with it the setup that needed room to take an item off,
-	 * leaves room that a dropped item fills again. The arrows stay equipped and the defender needs a free cell.
+	 * All switch slots are available for gear, even with a defender worn and a two-hander carried.
 	 */
 	@Test
 	public void aRaidCarriesWhatItsSlotsAllow() throws Exception
@@ -258,10 +257,12 @@ public class RaidPlannerTest
 			.switchSlots(14).account(Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held)).build()));
 		check(raid, 14, Collections.emptyMap());
 		assertEquals(14, raid.getSlots());
-		assertEquals(13, raid.getCarried().size());
+		assertEquals(14, raid.getCarried().size());
 		assertNotNull(raid.getWorn().get(Slot.SHIELD));
-		assertNotNull(raid.getWorn().get(Slot.AMMO));
-		assertTrue(raid.getCarried().stream().noneMatch(g -> g.getSlot() == Slot.AMMO));
+		// The crossbows and twisted bow use different stacks without a quiver.
+		assertTrue(raid.getWorn().get(Slot.AMMO).getLowerCombatName().contains("bolt"));
+		assertEquals(1, raid.getCarried().stream().filter(g -> g.getSlot() == Slot.AMMO).count());
+		assertTrue(raid.getCarried().stream().anyMatch(g -> g.getLowerCombatName().contains("arrow")));
 		assertTrue(raid.getCarried().stream().anyMatch(Gear::isTwoHanded));
 	}
 
