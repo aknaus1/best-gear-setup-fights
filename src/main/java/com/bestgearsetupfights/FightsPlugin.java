@@ -678,7 +678,7 @@ Account account(Game game){
 			.held(OwnedItems.Snapshot.of(shared.getOwned()));
 		hostRules(account,unlocks,spells);
 	} else {
-		if(client.getGameState()==GameState.LOGGED_IN){
+		if(client.getGameState()==GameState.LOGGED_IN && client.getRealSkillLevel(Skill.HITPOINTS)>=10){
 			Set<String> known=new TreeSet<>();
 			if(client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)>=8)
 				known.addAll(List.of("chivalry","piety"));

@@ -111,6 +111,17 @@ public class VorkathPlanTest
 	}
 
 	@Test
+	public void fallbackAfterAnImpossibleStaffPickIncludesMissChance() throws Exception
+	{
+		FightChoices pick = FightChoices.NONE.withStyle(0, Style.Type.RANGED).withWeapon(1, Style.Type.MAGIC, 4170);
+		FightPlanner.Result result = plan(owning(), 0, pick);
+		FightPlanner.Row spawn = result.getRows().get(1);
+		assertNull(spawn.getPicked());
+		assertEquals("crumble undead", spawn.getOutfit().getSpell().getLowerName());
+		assertEquals(6 / spawn.getStats().getAccuracy(), spawn.getSeconds(), 1e-8);
+	}
+
+	@Test
 	public void carriesAnAutocastingStaffOnlyIfItFits() throws Exception
 	{
 		Account account = owning(4170).toBuilder().filters(Limits.builder().preventManualCast(true).build()).build();

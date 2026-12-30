@@ -1561,8 +1561,11 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback){
 	boolean damaged=Double.isFinite(row.getSeconds()) && row.getSearched()!=null && view!=null;
 	if(damaged){
 		// In a raid the room's gear is changed into too; in a fight these are the phase's switches.
-		List<Gear> switched=raid && !freezing && result.getWorn()!=null ? row.changedFrom(result.getWorn()) : row.getSwitchedIn();
-		if(raid && result.quiverAmmo()!=null) switched.remove(result.quiverAmmo());
+		List<Gear> switched=row.getSwitchedIn();
+		if(raid && !freezing && result.getWorn()!=null){
+			switched=row.changedFrom(result.getWorn());
+			switched.remove(result.quiverAmmo());
+		}
 		StringJoiner names=new StringJoiner(", ");
 		switched.forEach(item -> names.add(Game.titleCase(item.getName())));
 		EngineAccess engine=row.getSearched().getEngine();

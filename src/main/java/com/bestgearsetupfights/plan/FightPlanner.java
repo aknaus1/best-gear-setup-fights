@@ -446,6 +446,8 @@ public final class FightPlanner {
 			if(!allows(outfit, i) || pick != null && pick != tab
 				|| weapon != null && weapon != (outfit.getWeapon() == null ? 0 : outfit.getWeapon().getId())) return 0;
 			EngineAccess engine = searched.get(i).engine;
+			// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
+			if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
 			return freeze(i) ? Maiden.rate(outfit, engine, specsOff) : engine.dps(outfit, drains);
 		}
 

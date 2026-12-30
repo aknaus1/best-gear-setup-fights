@@ -347,6 +347,9 @@ public class BgsBridgeTest
 		assertTrue(plugin.account(null).getLockedPrayers().contains("augury"));
 		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(plugin.client.getIntStack()).thenReturn(new int[]{2});
+		assertFalse("use saved unlocks until levels load", plugin.account(null).getLockedPrayers().contains("rigour"));
+		verify(plugin.configManager, never()).setRSProfileConfiguration(eq(FightsConfig.GROUP), eq("prayerUnlocks"), anyString());
+		when(plugin.client.getRealSkillLevel(Skill.HITPOINTS)).thenReturn(99);
 		when(plugin.client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)).thenReturn(8);
 		when(plugin.client.getVarbitValue(5452)).thenReturn(1);
 		assertEquals(Set.of("rigour", "deadeye", "mystic vigour", "zeal"), plugin.account(null).getLockedPrayers());
