@@ -176,6 +176,19 @@ public class FightPlanSpecsTest
 		assertEquals(bolts, result.getFreeAmmo());
 		assertEquals(List.of(crossbow), result.switches(1));
 		assertFalse(result.getSpecs().isEmpty());
+
+		FightPlan.Plan only = plan(1, new int[]{1}, new double[]{400}, start);
+		assertEquals(List.of(special), only.getCarried());
+		assertEquals(bolts, only.getFreeAmmo());
+		assertFalse(only.getSpecs().isEmpty());
+		FightPlanner.SpecUse use = new FightPlanner.SpecUse(only.getSpecs().get(0).getHeld(), "Spec", 0, 1, false);
+		FightPlanner.Result boss = new FightPlanner.Result(null, null, start, only.getCarried(),
+			1, List.of(), List.of(use), 100, List.of(), List.of());
+		assertEquals(bolts, boss.quiverAmmo());
+		FightPlanner.Result raid = new FightPlanner.Result(null, null, start, only.getCarried(),
+			1, List.of(), List.of(), 100, List.of(), List.of(boss));
+		assertEquals(bolts, raid.quiverAmmo());
+		assertTrue(plan(1, new int[]{1}, new double[]{400}, outfit(bow, arrows)).getSpecs().isEmpty());
 	}
 
 	@Test

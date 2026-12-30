@@ -543,6 +543,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 	List<Map<Gear,Outfit>> held=new ArrayList<>();
 	Set<Gear> weapons=new LinkedHashSet<>();
 	Gear stored=pocket(state.worn,state.outfits());
+	Set<Gear> carried=pool(state);
 	for(int g=0; g < groups.size(); g++){
 		Plan plan=plain(state,g);
 		plans.add(plan);
@@ -554,7 +555,9 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(state.bases[g])){
 			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(h.getWeapon())
 				&& pouch(state.worn,h)==null) continue;
-			List<Spec> one=specs.get(g).allocate(plan,List.of(h));
+			Gear ammo=stored==null ? pouch(state.worn,h) : null;
+			Plan trial=ammo!=null && !carried.contains(ammo) ? plan.withFreeAmmo(ammo) : plan;
+			List<Spec> one=specs.get(g).allocate(trial,List.of(h));
 			if(!one.isEmpty() && !mine.containsKey(h.getWeapon())){
 				mine.put(h.getWeapon(),h);
 				saved.put(h.getWeapon(),state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum());
@@ -588,8 +591,10 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 				}
 			}
 			items.removeAll(worn(state.worn));
-			items.removeAll(pool(state));
+			items.removeAll(carried);
 			items.remove(stored);
+			Gear ammo=stored==null ? pocket(state.worn,taking) : null;
+			boolean load=ammo!=null && items.remove(ammo);
 			items.removeIf(FightPlan::given);
 			Set<Gear> loaded=new HashSet<>(items);
 			taking.forEach(h -> loaded.addAll(items(h)));
@@ -600,7 +605,8 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			double sum=0;
 			for(int g=0; g < groups.size(); g++){
 				List<Outfit> mine=trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(Collectors.toList());
-				List<Spec> spec=mine.isEmpty() ? List.of() : specs.get(g).allocate(plans.get(g),mine);
+				Plan trial=load ? plans.get(g).withFreeAmmo(ammo) : plans.get(g);
+				List<Spec> spec=mine.isEmpty() ? List.of() : specs.get(g).allocate(trial,mine);
 				plan.add(spec);
 				sum+=spec.isEmpty() ? state.totals[g] : Arrays.stream(specs.get(g).seconds(plans.get(g).getUsed(),spec)).sum();
 			}
@@ -653,7 +659,8 @@ private Result result(State state){
 
 /** A room starting on quivered ammo can switch back to the entry stack without a click. */
 static Gear freeAmmo(Outfit entry,Outfit base,Gear stored){
-	return stored!=null && stored.equals(base.get(Slot.AMMO)) ? entry.get(Slot.AMMO) : stored;
+	Gear ammo=base.get(Slot.AMMO);
+	return ammo==null || ammo.equals(stored) ? entry.get(Slot.AMMO) : stored;
 }
 
 /** The group's setups as a plan without specials. */

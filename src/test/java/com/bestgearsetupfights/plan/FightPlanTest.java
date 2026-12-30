@@ -122,6 +122,7 @@ public class FightPlanTest
 			new double[]{10, 10}, List.of(), 100);
 		assertEquals(List.of(bow), reverse.switches(0));
 		assertEquals(Set.of(other, ruby), new HashSet<>(reverse.switches(1)));
+		assertEquals(arrows, RaidPlanner.freeAmmo(a, new Outfit(), null));
 		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
 		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
 		assertNull(FightPlan.pouch(a, b));

@@ -43,6 +43,7 @@ public final class FightPlan {
 		/** Switch items, in the order they were chosen. */
 		List<Gear> carried;
 		/** The other stack already available from this base, in the quiver or worn on entry. */
+		@With
 		Gear freeAmmo;
 		/** Per phase: the setup used, the worn one when it needs no switch. */
 		List<Outfit> used;
@@ -184,7 +185,7 @@ public final class FightPlan {
 		for(Plan plain : plans.subList(0, Math.min(SPEC_WORN, plans.size()))){
 			// Only the spec weapons that help the plan as it is.
 			List<Outfit> weapons = new ArrayList<>(new LinkedHashSet<>(model.specs(plain.worn)));
-			weapons.removeIf(held -> specs.allocate(plain, Collections.singletonList(held)).isEmpty());
+			weapons.removeIf(held -> specs.allocate(forSpecs(plain, List.of(held)), List.of(held)).isEmpty());
 			Plan current = plain.withEnergy(specs.energy(plain));
 			// Without a limit on the items the switches depend only on the slots left.
 			Map<Integer, Plan> switched = new HashMap<>();
@@ -206,12 +207,13 @@ public final class FightPlan {
 						all.addAll(taken);
 						return allowed.test(all);
 					};
-					int left = slots - extra.size() + (extra.contains(plain.freeAmmo) ? 1 : 0);
+					int left = slots - extra.size() + (extra.contains(forSpecs(plain, held).freeAmmo) ? 1 : 0);
 					if(chosen.contains(weapon) || left < 0 || !both.test(items(plain.worn)) || cancelled.getAsBoolean()){
 						continue;
 					}
-					Plan gear = allowed == ANY ? switched.computeIfAbsent(left, k -> search.best(plain.worn, k, both))
+					Plan regular = allowed == ANY ? switched.computeIfAbsent(left, k -> search.best(plain.worn, k, both))
 						: search.best(plain.worn, left, both);
+					Plan gear = forSpecs(regular, held);
 					if(extra.contains(gear.freeAmmo)){
 						if(held.stream().anyMatch(h -> gear.freeAmmo.equals(h.get(Slot.AMMO))
 							&& pouch(gear.worn, h) == null)) continue;
@@ -640,6 +642,13 @@ public final class FightPlan {
 			}
 			return next;
 		}
+	}
+
+	/** A special attack can use the quiver when ordinary phases left it empty. */
+	private static Plan forSpecs(Plan plan, List<Outfit> held){
+		if(plan.freeAmmo != null) return plan;
+		Gear stack = pocket(plan.worn, held);
+		return stack == null || plan.carried.contains(stack) ? plan : plan.withFreeAmmo(stack);
 	}
 
 	/** A free ammo slot can hold a later ranged weapon's stack from the start. */

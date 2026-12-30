@@ -110,11 +110,16 @@ public final class FightPlanner {
 		/** Extra stack loaded into Dizana's quiver before entry. */
 		public Gear quiverAmmo(){
 			if(worn != null)
-				for(Result part : groups.isEmpty() ? List.of(this) : groups)
+				for(Result part : groups.isEmpty() ? List.of(this) : groups){
 					for(Row row : part.rows){
 						Gear ammo = row.outfit == null ? null : FightPlan.pouch(worn, row.outfit);
 						if(ammo != null && !carried.contains(ammo)) return ammo;
 					}
+					for(SpecUse spec : part.specs){
+						Gear ammo = FightPlan.pouch(worn, spec.held);
+						if(ammo != null && !carried.contains(ammo)) return ammo;
+					}
+				}
 			return null;
 		}
 
@@ -289,6 +294,7 @@ public final class FightPlanner {
 			if("vorkath".equals(request.fight.getKey()) && picks.getOrDefault(1, Style.Type.MAGIC) == Style.Type.MAGIC){
 				model.crumble = request.targets.get(1).engine.addCasts(pool, cancelled);
 			}
+			boolean preferCrumble = model.crumble;
 			try {
 				while(true){
 					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
@@ -309,6 +315,8 @@ public final class FightPlanner {
 					if(unfit.isEmpty()){
 						return plan;
 					}
+					// Retry the preferred spell when a failed weapon pick returns to Auto.
+					model.crumble = preferCrumble;
 					for(int i : unfit){
 						Style.Type pick = honoured.remove(i);
 						if(!trial){
