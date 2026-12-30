@@ -629,6 +629,7 @@ private Result result(State state){
 	}
 	List<Result> results=new ArrayList<>();
 	Set<String> notes=new LinkedHashSet<>();
+	Gear quiver=pocket(state.worn,state.outfits());
 	for(int g=0; g < groups.size(); g++){
 		Prepared group=groups.get(g);
 		Plan plain=plain(state,g);
@@ -636,7 +637,7 @@ private Result result(State state){
 		for(int t=0; t < seconds.length; t++){
 			seconds[t]=seconds[t] < NEVER ? seconds[t] : Double.POSITIVE_INFINITY;
 		}
-		Plan plan=new Plan(state.bases[g],List.of(),plain.getUsed(),seconds,
+		Plan plan=new Plan(state.bases[g],List.of(),quiver,plain.getUsed(),seconds,
 			uses.get(g),specs.get(g).energy(plain));
 		results.add(group.result(Arrays.stream(seconds).allMatch(Double::isInfinite) ? null : plan));
 		group.notes.forEach(note -> notes.add(group.group.getLabel()+": "+note));
@@ -651,7 +652,7 @@ private Result result(State state){
 /** The group's setups as a plan without specials. */
 private Plan plain(State state,int g){
 	List<Outfit> used=Arrays.asList(state.used[g]);
-	return new Plan(state.bases[g],List.of(),used,
+	return new Plan(state.bases[g],List.of(),null,used,
 		specs.get(g).seconds(used,List.of()),List.of(),100);
 }
 

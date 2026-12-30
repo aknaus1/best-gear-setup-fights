@@ -111,6 +111,11 @@ public class FightPlanTest
 		assertEquals(3, result.getSlots());
 		assertFalse(result.getCarried().contains(bolts));
 		assertTrue(result.getCarried().contains(ruby));
+		// Each room has an empty local inventory. Only the raid's loaded stack can be omitted.
+		FightPlan.Plan room = new FightPlan.Plan(a, List.of(), result.getQuiver(), List.of(b, c),
+			new double[]{10, 10}, List.of(), 100);
+		assertEquals(List.of(crossbow), room.switches(0));
+		assertEquals(Set.of(other, ruby), new HashSet<>(room.switches(1)));
 		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
 		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
 		assertNull(FightPlan.pouch(a, b));
@@ -532,7 +537,7 @@ public class FightPlanTest
 
 	private static FightPlan.Plan dressedIn(Outfit worn, Outfit first)
 	{
-		return new FightPlan.Plan(worn, Collections.emptyList(), Collections.singletonList(first), new double[]{1},
+		return new FightPlan.Plan(worn, Collections.emptyList(), null, Collections.singletonList(first), new double[]{1},
 			Collections.emptyList(), 100);
 	}
 }

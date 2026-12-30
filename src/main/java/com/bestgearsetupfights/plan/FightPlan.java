@@ -42,10 +42,8 @@ public final class FightPlan {
 		Outfit worn;
 		/** Switch items, in the order they were chosen. */
 		List<Gear> carried;
-		/** Each item carried into the fight takes one switch slot. */
-		public int getSlots(){
-			return carried.size();
-		}
+		/** One stack for the whole raid, including rooms with a different base outfit. */
+		Gear quiver;
 		/** Per phase: the setup used, the worn one when it needs no switch. */
 		List<Outfit> used;
 		/** Per phase: seconds to deal its work, infinite when nothing damages it. */
@@ -55,6 +53,11 @@ public final class FightPlan {
 		/** Percent of special attack energy the specials are planned from: a full bar, or what one kill regenerates. */
 		@With
 		double energy;
+
+		/** Each item carried into the fight takes one switch slot. */
+		public int getSlots(){
+			return carried.size();
+		}
 
 		/** Seconds over the phases something damages. */
 		public double getTotal(){
@@ -71,8 +74,7 @@ public final class FightPlan {
 		/** The items switched in for this phase: as many as the clicks to equip them. */
 		public List<Gear> switches(int phase){
 			List<Gear> in = changed(worn, used.get(phase));
-			Gear ammo = pouch(worn, used.get(phase));
-			if(ammo != null && !carried.contains(ammo)) in.remove(ammo);
+			if(quiver != null) in.remove(quiver);
 			return in;
 		}
 	}
@@ -208,7 +210,7 @@ public final class FightPlan {
 						: search.best(plain.worn, left, both);
 					List<Spec> uses = specs.allocate(gear, held);
 					extra.addAll(gear.carried);
-					Plan plan = new Plan(gear.worn, new ArrayList<>(extra),
+					Plan plan = new Plan(gear.worn, new ArrayList<>(extra), gear.quiver,
 						gear.used, specs.seconds(gear.used, uses), uses, specs.energy(gear));
 					if(!uses.isEmpty() && (dressed(plan) || !dressed(plain)) && (found == null || faster(found, plan) == plan)){
 						found = plan;
@@ -552,7 +554,7 @@ public final class FightPlan {
 					}
 				}
 				if(pick == null || cancelled.getAsBoolean()){
-					return new Plan(worn, new ArrayList<>(carried), Arrays.asList(used), now,
+					return new Plan(worn, new ArrayList<>(carried), carried.contains(stored) ? null : stored, Arrays.asList(used), now,
 						Collections.emptyList(), 100);
 				}
 				for(int i = 0; i < now.length; i++){
