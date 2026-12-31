@@ -417,6 +417,11 @@ public final class FightPlanner {
 		private final Map<Outfit, Optional<SpecialAttack>> specials = new HashMap<>();
 		/** Set while a raid plans its groups' gear; it picks spec weapons for the whole raid afterwards. */
 		boolean specsOff;
+		boolean raw;
+
+		boolean waves(){
+			return targets.stream().anyMatch(t -> FightSearch.wave(t.getMonster()));
+		}
 		boolean crumble;
 
 		boolean freeze(int i){
@@ -445,10 +450,10 @@ public final class FightPlanner {
 			// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
 			if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
 			// Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
-			if(specsOff && FightSearch.wave(targets.get(i).getMonster()) && engine.protectedSetup(outfit)){
+			if(specsOff && !raw && FightSearch.wave(targets.get(i).getMonster()) && engine.protectedSetup(outfit)){
 				Dps hit = engine.stats(outfit);
-				double rate = hit.getPrimaryDps();
-				return rate / (1 + rate * FightSearch.waveCost(hit) / group.cap[i]);
+				double hp = group.cap[i], rate = hit.getPrimaryDps();
+				return rate / (1 + rate * FightSearch.waveCost(hit, hp) / hp);
 			}
 			return freeze(i) ? Maiden.rate(outfit, engine, specsOff) : engine.dps(outfit, drains);
 		}

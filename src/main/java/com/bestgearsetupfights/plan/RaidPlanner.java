@@ -118,6 +118,17 @@ private Result plan(){
 			alone.add(plan);
 			books.addAll(books(plan));
 		}
+		// Also seed the raid with the room's damage-first kit. Otherwise losing a fast switch can
+		// look like losing a whole style, even when another room already brings a suitable weapon.
+		for(int i=0;i<groups.size();i++){
+			var g=groups.get(i);
+			if(!g.model.waves()) continue;
+			var shared=new ArrayList<>(alone);
+			g.model.raw=true;
+			shared.set(i,g.plan(limit,new ArrayList<>(g.candidates.keySet()),most,true,cancelled));
+			g.model.raw=false;
+			if(shared.stream().flatMap(p -> books(p).stream()).distinct().count()<=1) options.add(shared);
+		}
 		if(books.size()<=1) options.add(alone);
 		for(String book : books.size() > 1 ? books : Set.<String>of()){
 			var within=new ArrayList<Plan>();
@@ -151,7 +162,26 @@ private Result plan(){
 	groups.forEach(g -> g.model.specsOff=false);
 	forget();
 	for(int g=0;g<groups.size();g++) best.totals[g]=total(g,best.used[g]);
-	return cancelled.getAsBoolean() ? null : result(best);
+	if(cancelled.getAsBoolean()) return null;
+	Result full=result(best);
+	if(full==null || best.total()>=NEVER || slots(best)<limit
+		|| !groups.get(0).request.getLimits().isKillSpecials()) return full;
+	// Price the cheapest Nylocas armour switch against another spec, including its value on Vasilias.
+	var spare=pool(best);
+	for(int g=0;g<groups.size();g++){
+		spare.removeAll(worn(best.bases[g]));
+		if(!groups.get(g).model.waves())
+			for(Outfit o:best.used[g]) spare.removeAll(worn(o));
+	}
+	State lighter=null;
+	for(Gear item:spare){
+		if(paired(item.getSlot()) || item.getSlot()==Slot.CAPE) continue;
+		State next=without(best,item);
+		if(next.total()<NEVER && slots(next)<limit && (lighter==null || next.total()<lighter.total())) lighter=next;
+	}
+	if(lighter==null) return full;
+	Result other=result(lighter);
+	return other!=null && other.getTotalSeconds()<full.getTotalSeconds() ? other : full;
 }
 
 /** A freezer swaps from the actual Maiden outfit. Try all subsets of the damage and accuracy kits. */
@@ -447,17 +477,7 @@ private State improve(State state){
 			}
 		}
 		Outfit[] used=state.used[g];
-		// Strip optional armour switches from the waves. Keep anything needed to land a hit.
-		for(int t=0;t<used.length;t++){
-			if(!FightSearch.wave(groups.get(g).targets.get(t).getMonster())) continue;
-			for(Slot slot:differing(base,used[t])){
-				if(slot==Slot.WEAPON || slot==Slot.CAPE && pouch(state.worn,used[t])!=null) continue;
-				var keep=differing(base,used[t]);
-				keep.remove(slot);
-				var light=switchTo(base,used[t],keep,locked);
-				if(light!=null && time(g,light)[t]<NEVER) used[t]=light;
-			}
-		}
+		trim(state,g,base);
 		// An item every target switches to is better changed into with the base: fewer clicks, the same items.
 		for(Slot slot : Slot.values()){
 			Gear common=used[0].get(slot);
@@ -469,6 +489,32 @@ private State improve(State state){
 		state.totals[g]=total(g,state.used[g]);
 	}
 	return state;
+}
+
+/** Allow one extra attack over the entire wave, never one extra attack per dropped item. */
+private void trim(State state,int g,Outfit base){
+	var group=groups.get(g);
+	var used=state.used[g];
+	for(int t=0;t<used.length;t++){
+		if(!FightSearch.wave(group.targets.get(t).getMonster()) || time(g,used[t])[t]>=NEVER) continue;
+		double bound=time(g,used[t])[t]+0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		while(!cancelled.getAsBoolean()){
+			Outfit best=null;
+			double least=bound;
+			for(Slot slot:differing(base,used[t])){
+				if(slot==Slot.WEAPON || slot==Slot.CAPE && pouch(state.worn,used[t])!=null) continue;
+				var keep=differing(base,used[t]);
+				keep.remove(slot);
+				var light=switchTo(base,used[t],keep,locked);
+				if(light!=null && time(g,light)[t]<=least){
+					least=time(g,light)[t];
+					best=light;
+				}
+			}
+			if(best==null) break;
+			used[t]=best;
+		}
+	}
 }
 
 /** The spellbook the raid's setups cast from, or null. */

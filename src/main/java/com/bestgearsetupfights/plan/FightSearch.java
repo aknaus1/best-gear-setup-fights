@@ -325,7 +325,7 @@ public class FightSearch {
 			// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
 			Comparator<Result> byStyle = BY_STYLE.thenComparingDouble(plan -> plan.getTotalSeconds()
 				+ 84.0 / Math.max(1, job.party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
-					.mapToDouble(r -> waveCost(r.getStats())).sum());
+					.mapToDouble(r -> waveCost(r.getStats(), r.getSearched().getEngine().getTargetHitpoints())).sum());
 			for(int n = 0; n < routes.size() && !cancelled.getAsBoolean(); n++){
 				listener.planning(n + 1, routes.size(), (searches + n) / (double) steps);
 				Route route = routes.get(n);
@@ -501,9 +501,11 @@ public class FightSearch {
 		return new Searched(engine, setups, typed, raidPotions);
 	}
 
-	/** Two ticks per enemy for each speed tier after three ticks, up to five ticks. */
-	static double waveCost(Dps hit){
-		return 1.2 * Math.min(2, Math.max(0, hit.getAttackSpeedTicks() - 3));
+	/** At least one successful attack per small Nylo, plus two ticks per speed tier after three. */
+	static double waveCost(Dps hit, double hp){
+		if(hit.getPrimaryDps() <= 0) return 0;
+		return Math.max(0, 0.6 * hit.getExpectedSpeedTicks() / hit.getAccuracy() - hp / hit.getPrimaryDps())
+			+ 1.2 * Math.min(2, Math.max(0, hit.getAttackSpeedTicks() - 3));
 	}
 
 	static boolean wave(String name){

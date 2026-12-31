@@ -88,8 +88,11 @@ from the setup used against Maiden. Check the displayed Magic attack bonus befor
 
 In **Nylocas**, untick a wave style on its page to leave those enemies to teammates. The page stays
 available to turn it back on. **Include room** controls the entire room, including Vasilias.
-For waves, the planner favours attacks of three ticks or faster, then four ticks. It keeps the room's
-armour on where possible and changes the weapon and any gear needed to use it. Vasilias uses the normal damage ranking.
+For waves, the planner favours attacks of three ticks or faster, then four ticks. It weighs accuracy and
+damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
+first if they cost at most one extra attack in total across your share of that colour. Vasilias uses
+normal damage ranking. When the bag is full, the planner also checks whether trading a Nylocas armour
+switch for a special attack weapon saves time across the raid.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 

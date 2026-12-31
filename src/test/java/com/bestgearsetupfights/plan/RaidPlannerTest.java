@@ -370,13 +370,42 @@ public class RaidPlannerTest
 			Outfit melee = raid.getGroups().get(room).getRows().get(0).getOutfit();
 			assertEquals(22325, melee.getWeapon().getId());
 			assertEquals(11665, melee.get(Slot.HEAD).getId());
+			assertEquals(21295, melee.get(Slot.CAPE).getId());
 			assertEquals(19553, melee.get(Slot.NECK).getId());
 		}
 		assertTrue("raid took " + raid.getTotalSeconds(), raid.getTotalSeconds() < 1050);
+
+		// Two slots plus the entry weapon must cover all three styles. Share the boss weapons with waves.
+		for (boolean specs : new boolean[]{true, false})
+		{
+			var limited = account.toBuilder().filters(Limits.builder().killSpecials(specs).build()).build();
+			var tight = plan(FightSearch.Job.builder().fight(TOB).account(limited).switchSlots(2).maxSwitches(4).party(4));
+			check(tight, 2, Map.of());
+			assertEquals(22325, tight.getGroups().get(1).getRows().get(0).getOutfit().getWeapon().getId());
+			assertEquals(20997, tight.getGroups().get(2).getRows().get(1).getOutfit().getWeapon().getId());
+			assertTrue("two slots took " + tight.getTotalSeconds(), tight.getTotalSeconds() < 1300);
+		}
 	}
 
 	@Test
-	public void waveAttacksKeepTheRoomArmourEvenWithSpareSlots() throws Exception
+	public void shortbowCannotCrowdOutTheOneHandedMeleeKit() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{4151, 12006, 12954, 24219, 20997, 11212, 861, 892, 31113, 27275, 10551,
+			2503, 2497, 4091, 4093, 6737, 6585, 12002, 21295, 22109})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear))
+			.filters(Limits.builder().killSpecials(true).specEnergy(SpecEnergy.FULL_BAR).build()).build();
+		var raid = plan(FightSearch.Job.builder().fight(TOB).account(account).switchSlots(3).maxSwitches(4).party(4));
+		check(raid, 3, Map.of());
+		var melee = raid.getGroups().get(1).getRows().get(0).getOutfit();
+		assertEquals(12954, melee.get(Slot.SHIELD).getId());
+		assertEquals(10551, melee.get(Slot.BODY).getId());
+		assertTrue("raid took " + raid.getTotalSeconds(), raid.getTotalSeconds() < 1300);
+	}
+
+	@Test
+	public void wavesSkipLowValueSwapsAndRespectZeroEvenWithSpareSlots() throws Exception
 	{
 		Map<Integer, Long> gear = new HashMap<>();
 		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 25985,
@@ -401,6 +430,48 @@ public class RaidPlannerTest
 			.getGroups().get(2).getRows().get(2);
 		assertTrue(Double.isFinite(magic.getSeconds()));
 		assertTrue(magic.getSwitchedIn().isEmpty());
+	}
+
+	@Test
+	public void wavesCanKeepMoreThanFourUsefulSwitches() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{24419, 21295, 19553, 24417, 11832, 12954, 24421, 22981, 13239, 28307, 24219,
+			22109, 868, 11828, 1712, 6908, 4091, 4093, 7462, 11826, 19547, 11830, 4089, 2579, 6731, 4151})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.levels(new Levels(99, 99, 99, 99, 45, 99, 99, 99)).owned(OwnedItems.Snapshot.of(gear)).build();
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(1)
+			.switchSlots(16).maxSwitches(8));
+		check(raid, 16, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		var rows = raid.getGroups().get(2).getRows();
+		var magic = rows.get(2);
+		assertTrue(magic.getSwitchedIn().toString(), magic.getSwitchedIn().size() > 4);
+		assertTrue(magic.getSwitchedIn().size() < rows.get(5).getSwitchedIn().size());
+		assertTrue(magic.getStats().getAccuracy() > 0.95);
+	}
+
+	@Test
+	public void aRaidSpecialCanDisplaceANylocasSwitchWhenFull() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 25985, 19553,
+			21295, 13239, 28307, 7462, 22109, 13576, 13652, 11773, 11832, 11834, 11826, 11828, 11830, 12954})
+			gear.put(id, 1L);
+		var job = FightSearch.Job.builder().fight(TOB).party(1).switchSlots(7).maxSwitches(8);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear));
+		var limits = Limits.builder().specEnergy(SpecEnergy.FULL_BAR);
+		var regular = plan(job.account(account.filters(limits.killSpecials(false).build()).build()));
+		var specs = plan(job.account(account.filters(limits.killSpecials(true).build()).build()));
+		check(specs, 7, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		assertEquals(7, regular.getSlots());
+		assertTrue(regular.specItems().isEmpty());
+		assertEquals(7, specs.getSlots());
+		assertTrue(specs.specItems().contains(13576));
+		var waves = specs.getGroups().get(2).getRows();
+		assertEquals(2, waves.get(2).getSwitchedIn().size());
+		assertTrue(waves.get(5).getSwitchedIn().size() < regular.getGroups().get(2).getRows().get(5).getSwitchedIn().size());
+		assertTrue(specs.getTotalSeconds() < regular.getTotalSeconds());
 	}
 
 	@Test
