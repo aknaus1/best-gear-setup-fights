@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Reserve Dawnbringer for special attacks in Verzik's first phase, leaving both player-supplied spec choices available.
+- Prefer attacks of three ticks or faster for Nylocas waves, then four ticks. Keep slower weapons when needed and skip switches that save little time.
+- Compare Theatre of Blood setups that leave room for spec weapons against those that fill the bag with regular gear.
 - Keep worn ammunition and the quiver stack available when a raid room leaves its ammo slot empty.
 - Include the chosen antifire in Vorkath's gear search, Bring in list and bank layout. Respect potion and prayer exclusions.
 - Retry Crumble Undead when an unavailable Ranged weapon for Vorkath's spawn falls back to Auto.

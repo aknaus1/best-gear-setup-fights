@@ -17,8 +17,8 @@ import java.util.stream.Collectors;
  * and the carried items are dropped, least time lost per slot first, until they fit the raid's switch slots and the
  * mode's limits. A dropped item gives way to the going-in item or another carried one in that slot. Targets then take
  * the fastest switches the carried items allow. The same items are then worn as the first target's setup, as far as
- * the slots allow, so the raid starts dressed for it, and up to two spec weapons are added for the whole raid. One
- * spellbook serves the raid; locked slots keep the going-in item everywhere. A static pre-fight plan.
+ * the slots allow. Up to two spec weapons can be brought in addition to any handed out. One spellbook serves the
+ * raid and locked slots keep the going-in item everywhere. A static pre-fight plan.
  */
 final class RaidPlanner {
 /** Group bases tried as the going-in setup: those sharing the most items with the other bases. */
@@ -33,14 +33,15 @@ private static final int TARGETS=1000;
 private final List<Prepared> groups;
 private final List<Specs> specs=new ArrayList<>();
 private final Set<Slot> locked;
-private final int limit;
+private final int limit,capacity;
 private final BooleanSupplier cancelled;
 
-private RaidPlanner(List<Prepared> groups,Request request,BooleanSupplier cancelled){
+private RaidPlanner(List<Prepared> groups,Request request,int reserve,BooleanSupplier cancelled){
 	this.groups=groups;
 	this.cancelled=cancelled;
 	locked=request.getLimits().getLocks().keySet();
-	limit=request.getSwitchSlots();
+	capacity=request.getSwitchSlots();
+	limit=capacity-reserve;
 	forget();
 }
 
@@ -79,17 +80,32 @@ private static final class State {
 
 	/** Every setup the raid uses. */
 	List<Outfit> outfits(){
-		List<Outfit> all=new ArrayList<>(Arrays.asList(bases));
+		var all=new ArrayList<>(Arrays.asList(bases));
 		Arrays.stream(used).forEach(u -> all.addAll(Arrays.asList(u)));
 		return all;
 	}
 }
 
 static Result plan(Request request,BooleanSupplier cancelled){
-	List<Prepared> prepared=new ArrayList<>();
+	// A full kit can crowd out a spec that saves more than the weakest regular switches.
+	// Replan each smaller kit independently so a failed trial cannot release a pick in another.
+	int trials=request.getLimits().isKillSpecials() && "tob".equals(request.getFight().getRaid())
+		? Math.min(2,request.getSwitchSlots()) : 0;
+	Result best=null;
+	var order=FightSearch.byStyle(request.getParty(),request.getChoices().isFreeze());
+	for(int reserve=0;reserve<=trials;reserve++){
+		Result next=plan(request,reserve,cancelled);
+		if(next==null || cancelled.getAsBoolean()) return null;
+		if(best==null || order.compare(next,best)<0) best=next;
+	}
+	return best;
+}
+
+private static Result plan(Request request,int reserve,BooleanSupplier cancelled){
+	var prepared=new ArrayList<Prepared>();
 	for(int g=0; g < request.getFight().getGroups().size(); g++){
 		if(!request.getChoices().getExcluded().contains(g)){
-			Prepared group=new Prepared(request,g,cancelled);
+			var group=new Prepared(request,g,cancelled);
 			group.model.specsOff=true;
 			prepared.add(group);
 		}
@@ -99,7 +115,7 @@ static Result plan(Request request,BooleanSupplier cancelled){
 			List.of(),List.of(),0,List.of("Every group is left out."),
 			List.of());
 	}
-	return new RaidPlanner(prepared,request,cancelled).plan();
+	return new RaidPlanner(prepared,request,reserve,cancelled).plan();
 }
 
 private Result plan(){
@@ -107,24 +123,31 @@ private Result plan(){
 	// share, often faster once the raid's slots are shared), then again within each spellbook another group needs;
 	// the fastest raid of them all. Switches within the Max switches are added from the carried items later. Only the
 	// first, within the player's own limits, may drop a style pick that can't fit; the others are tries.
-	List<List<Plan>> options=new ArrayList<>();
+	var options=new ArrayList<List<Plan>>();
 	for(int most : new int[]{Integer.MAX_VALUE,2}){
-		List<Plan> alone=new ArrayList<>();
-		Set<String> books=new TreeSet<>();
+		var alone=new ArrayList<Plan>();
+		var books=new TreeSet<String>();
 		for(Prepared g : groups){
 			Plan plan=g.plan(limit,new ArrayList<>(g.candidates.keySet()),most,
 				most!=Integer.MAX_VALUE,cancelled);
-			if(cancelled.getAsBoolean()){
-				return null;
-			}
+			if(cancelled.getAsBoolean()) return null;
 			alone.add(plan);
 			books.addAll(books(plan));
 		}
-		if(books.size()<=1){
-			options.add(alone);
+		// Also seed the raid with the room's damage-first kit. Otherwise losing a fast switch can
+		// look like losing a whole style, even when another room already brings a suitable weapon.
+		for(int i=0;i<groups.size();i++){
+			var g=groups.get(i);
+			if(!g.model.waves()) continue;
+			var shared=new ArrayList<>(alone);
+			g.model.raw=true;
+			shared.set(i,g.plan(limit,new ArrayList<>(g.candidates.keySet()),most,true,cancelled));
+			g.model.raw=false;
+			if(shared.stream().flatMap(p -> books(p).stream()).distinct().count()<=1) options.add(shared);
 		}
+		if(books.size()<=1) options.add(alone);
 		for(String book : books.size() > 1 ? books : Set.<String>of()){
-			List<Plan> within=new ArrayList<>();
+			var within=new ArrayList<Plan>();
 			for(int g=0; g < groups.size(); g++){
 				Plan plan=alone.get(g);
 				if(!books(plan).isEmpty() && !books(plan).equals(Set.of(book))){
@@ -132,9 +155,7 @@ private Result plan(){
 						|| book.equals(o.getSpell().getSpellbook())).collect(Collectors.toList());
 					plan=groups.get(g).plan(limit,pool,most,true,cancelled);
 				}
-				if(cancelled.getAsBoolean()){
-					return null;
-				}
+				if(cancelled.getAsBoolean()) return null;
 				within.add(plan);
 			}
 			options.add(within);
@@ -144,9 +165,7 @@ private Result plan(){
 	for(List<Plan> plans : options){
 		for(Outfit worn : goingIn(plans)){
 			State state=improve(fit(start(worn,plans)));
-			if(cancelled.getAsBoolean()){
-				return null;
-			}
+			if(cancelled.getAsBoolean()) return null;
 			if(best==null || state.total() < best.total()-1e-9
 				|| state.total() < best.total()+1e-9 && slots(state) < slots(best)){
 				best=state;
@@ -154,13 +173,11 @@ private Result plan(){
 		}
 	}
 	best=dressed(honour(best));
-	if(groups.get(0).n > 1 && groups.get(0).model.freeze(1)){
-		freeze(best);
-		// Discard the accuracy ranking before allocating specials or calculating combat time.
-		groups.get(0).model.specsOff=false;
-		forget();
-		best.totals[0]=total(0,best.used[0]);
-	}
+	if(groups.get(0).n > 1 && groups.get(0).model.freeze(1)) freeze(best);
+	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
+	groups.forEach(g -> g.model.specsOff=false);
+	forget();
+	for(int g=0;g<groups.size();g++) best.totals[g]=total(g,best.used[g]);
 	return cancelled.getAsBoolean() ? null : result(best);
 }
 
@@ -171,17 +188,17 @@ private void freeze(State state){
 	state.bases[0]=base;
 	Outfit best=base;
 	double fastest=time(0,base)[1];
-	List<Outfit> kits=new ArrayList<>(maiden.candidates.keySet());
+	var kits=new ArrayList<>(maiden.candidates.keySet());
 	kits.add(state.used[0][1]);
 	for(Outfit kit : kits){
 		if(!Maiden.cast(kit)) continue;
-		List<Slot> slots=new ArrayList<>(differing(base,kit));
+		var slots=new ArrayList<>(differing(base,kit));
 		for(int mask=0; mask < 1 << slots.size() && !cancelled.getAsBoolean(); mask++){
 			if(Integer.bitCount(mask) > maiden.maxSwitches[1]) continue;
-			Set<Slot> take=EnumSet.noneOf(Slot.class);
+			var take=EnumSet.noneOf(Slot.class);
 			for(int i=0; i < slots.size(); i++)
 				if((mask & 1 << i)!=0) take.add(slots.get(i));
-			Outfit o=switchTo(base,kit,take,locked);
+			var o=switchTo(base,kit,take,locked);
 			if(o==null) continue;
 			if(o.getWeapon()!=kit.getWeapon() && !maiden.request.getLimits().isPreventManualCast()){
 				o.setStyle(Style.MANUAL_CAST);
@@ -206,7 +223,7 @@ private void freeze(State state){
 	 * their place is carried instead.
 	 */
 private State dressed(State state){
-	List<Integer> order=new ArrayList<>(groups.get(0).request.getOrder());
+	var order=new ArrayList<>(groups.get(0).request.getOrder());
 	groups.forEach(g -> order.add(g.index));
 	int first=0;
 	for(int g=1; g < groups.size(); g++){
@@ -214,15 +231,13 @@ private State dressed(State state){
 	}
 	Outfit setup=state.used[first].length > 0 ? state.used[first][0] : state.bases[first];
 	if(!locked.contains(Slot.AMMO)) setup=armed(setup,state.outfits());
-	State whole=new State(state,setup.copy());
-	if(slots(whole)<=slots(state)){
-		return whole;
-	}
-	List<Set<Slot>> parts=new ArrayList<>();
+	var whole=new State(state,setup.copy());
+	if(slots(whole)<=slots(state)) return whole;
+	var parts=new ArrayList<Set<Slot>>();
 	parts.add(HELD);
 	Arrays.stream(Slot.values()).filter(slot -> !HELD.contains(slot)).forEach(slot -> parts.add(EnumSet.of(slot)));
 	for(Set<Slot> part : parts){
-		Outfit worn=switchTo(state.worn,setup,part,locked);
+		var worn=switchTo(state.worn,setup,part,locked);
 		State next=worn==null ? null : new State(state,worn);
 		if(next!=null && (part==HELD ? slots(next)<=slots(state)
 			: slots(next)<=limit && allowed(next))){
@@ -234,7 +249,7 @@ private State dressed(State state){
 
 /** The spellbooks a plan casts from. */
 private static Set<String> books(Plan plan){
-	Set<String> books=new TreeSet<>();
+	var books=new TreeSet<String>();
 	if(plan!=null){
 		plan.outfits().stream().map(Outfit::getSpell).filter(Objects::nonNull).forEach(s -> books.add(s.getSpellbook()));
 		Optional.ofNullable(plan.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
@@ -246,16 +261,14 @@ private static Set<String> books(Plan plan){
 private static List<Outfit> goingIn(List<Plan> plans){
 	List<Outfit> bases=plans.stream().filter(Objects::nonNull).map(Plan::getWorn)
 		.filter(o -> worn(o).stream().noneMatch(FightPlan::given)).distinct().collect(Collectors.toList());
-	Map<Outfit,Integer> shared=new HashMap<>();
+	var shared=new HashMap<Outfit,Integer>();
 	for(Outfit base : bases){
-		Set<Gear> items=new HashSet<>(worn(base));
+		var items=new HashSet<>(worn(base));
 		shared.put(base,plans.stream().filter(Objects::nonNull)
 			.mapToInt(p -> (int) worn(p.getWorn()).stream().filter(items::contains).count()).sum());
 	}
 	bases.sort(Comparator.comparing(shared::get).reversed());
-	if(bases.isEmpty()){
-		bases.add(new Outfit());
-	}
+	if(bases.isEmpty()) bases.add(new Outfit());
 	return bases.subList(0,Math.min(WORN_TRIED,bases.size()));
 }
 
@@ -271,7 +284,7 @@ private State start(Outfit worn,List<Plan> plans){
 			}
 		}
 	}
-	State state=new State(worn,groups.size());
+	var state=new State(worn,groups.size());
 	for(int g=0; g < groups.size(); g++){
 		Plan plan=plans.get(g);
 		Outfit base=plan==null ? worn : or(switchTo(worn,plan.getWorn(),null,locked),worn);
@@ -293,7 +306,7 @@ private State start(Outfit worn,List<Plan> plans){
 	 */
 private State fit(State state){
 	State full=state;
-	List<Gear> dropped=new ArrayList<>();
+	var dropped=new ArrayList<Gear>();
 	for(int drops=pool(state).size(); drops>=0 && !cancelled.getAsBoolean()
 		&& (slots(state) > limit || !allowed(state)); drops--){
 		boolean over=slots(state) > limit;
@@ -322,9 +335,7 @@ private State fit(State state){
 			next=any;
 			drop=anyDrop;
 		}
-		if(next==null){
-			break;
-		}
+		if(next==null) break;
 		dropped.add(drop);
 		state=next;
 	}
@@ -349,9 +360,7 @@ private State refill(State full,List<Gear> dropped,State state){
 				back=item;
 			}
 		}
-		if(back==null){
-			break;
-		}
+		if(back==null) break;
 		dropped.remove(back);
 		state=best;
 	}
@@ -365,25 +374,23 @@ private State refill(State full,List<Gear> dropped,State state){
 	 * keeps ammunition it can't fire or loses the ammunition it needs.
 	 */
 private State without(State state,Gear item){
-	State next=new State(state,state.worn);
-	List<Outfit> outfits=state.outfits();
+	var next=new State(state,state.worn);
+	var outfits=state.outfits();
 	outfits.add(0,state.worn);
 	for(int g=0; g < groups.size(); g++){
 		Outfit base=state.bases[g];
 		Slot at=slotOf(base,item);
 		boolean affected=at!=null || Arrays.stream(state.used[g]).anyMatch(u -> slotOf(u,item)!=null);
-		if(!affected){
-			continue;
-		}
-		List<Outfit> bases=new ArrayList<>();
+		if(!affected) continue;
+		var bases=new ArrayList<Outfit>();
 		if(at==null){
 			bases.add(base);
 		} else {
-			Set<List<Gear>> seen=new HashSet<>();
+			var seen=new HashSet<List<Gear>>();
 			Set<Slot> slots=paired(at) ? HELD
 				: at==Slot.WEAPON && base.get(Slot.SHIELD)==null ? EnumSet.of(at,Slot.SHIELD) : EnumSet.of(at);
 			for(Outfit from : outfits){
-				List<Gear> there=new ArrayList<>();
+				var there=new ArrayList<Gear>();
 				slots.forEach(slot -> there.add(from.get(slot)));
 				Outfit to=!there.contains(item) && seen.add(there) ? switchTo(base,from,slots,locked) : null;
 				if(to!=null){
@@ -397,11 +404,9 @@ private State without(State state,Gear item){
 			Outfit[] used=new Outfit[state.used[g].length];
 			for(int t=0; t < used.length; t++){
 				Outfit u=state.used[g][t];
-				Set<Slot> switched=differing(base,u);
+				var switched=differing(base,u);
 				Slot in=slotOf(u,item);
-				if(in!=null && paired(in)){
-					switched.removeAll(HELD);
-				}
+				if(in!=null && paired(in)) switched.removeAll(HELD);
 				switched.removeIf(slot -> item.equals(u.get(slot)));
 				used[t]=or(switchTo(candidate,u,switched,locked),candidate);
 			}
@@ -427,23 +432,21 @@ private static boolean paired(Slot slot){
 	 */
 private State improve(State state){
 	// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
-	Set<Gear> have=new HashSet<>(items(state.worn));
+	var have=new HashSet<>(items(state.worn));
 	state.outfits().forEach(o -> have.addAll(items(o)));
 	// Only the target it is handed out for may use what the fight hands out.
 	have.removeIf(FightPlan::given);
 	String book=book(state);
-	List<Outfit> sources=new ArrayList<>(state.outfits());
+	var sources=new ArrayList<>(state.outfits());
 	Gear stored=pocket(state.worn,sources);
 	groups.forEach(g -> sources.addAll(g.candidates.keySet()));
 	for(int g=0; g < groups.size() && !cancelled.getAsBoolean(); g++){
 		Outfit base=roomBase(state.worn,state.bases[g]);
-		List<Outfit> pool=new ArrayList<>();
+		var pool=new ArrayList<Outfit>();
 		for(Outfit source : sources){
-			Set<Slot> held=EnumSet.noneOf(Slot.class);
+			var held=EnumSet.noneOf(Slot.class);
 			for(Slot slot : Slot.values()){
-				if(have.contains(source.get(slot))){
-					held.add(slot);
-				}
+				if(have.contains(source.get(slot))) held.add(slot);
 			}
 			Optional.ofNullable(switchTo(base,source,held,locked)).ifPresent(pool::add);
 		}
@@ -470,8 +473,9 @@ private State improve(State state){
 				}
 			}
 		}
-		// An item every target switches to is better changed into with the base: fewer clicks, the same items.
 		Outfit[] used=state.used[g];
+		trim(state,g,base);
+		// An item every target switches to is better changed into with the base: fewer clicks, the same items.
 		for(Slot slot : Slot.values()){
 			Gear common=used[0].get(slot);
 			if(common!=null && !common.equals(state.bases[g].get(slot))
@@ -484,9 +488,35 @@ private State improve(State state){
 	return state;
 }
 
+/** Allow one extra attack over the entire wave, never one extra attack per dropped item. */
+private void trim(State state,int g,Outfit base){
+	var group=groups.get(g);
+	var used=state.used[g];
+	for(int t=0;t<used.length;t++){
+		if(!FightSearch.wave(group.targets.get(t).getMonster()) || time(g,used[t])[t]>=NEVER) continue;
+		double bound=time(g,used[t])[t]+0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		while(!cancelled.getAsBoolean()){
+			Outfit best=null;
+			double least=bound;
+			for(Slot slot:differing(base,used[t])){
+				if(slot==Slot.WEAPON || slot==Slot.CAPE && pouch(state.worn,used[t])!=null) continue;
+				var keep=differing(base,used[t]);
+				keep.remove(slot);
+				var light=switchTo(base,used[t],keep,locked);
+				if(light!=null && time(g,light)[t]<=least){
+					least=time(g,light)[t];
+					best=light;
+				}
+			}
+			if(best==null) break;
+			used[t]=best;
+		}
+	}
+}
+
 /** The spellbook the raid's setups cast from, or null. */
 private static String book(State state){
-	List<Outfit> setups=new ArrayList<>(state.outfits());
+	var setups=new ArrayList<>(state.outfits());
 	setups.add(state.worn);
 	return setups.stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook).findFirst()
 		.orElse(null);
@@ -498,18 +528,14 @@ private static String book(State state){
 	 */
 private State honour(State state){
 	String book=book(state);
-	Map<Integer,Style.Type> dropped=new HashMap<>();
+	var dropped=new HashMap<Integer,Style.Type>();
 	for(int g=0; g < groups.size(); g++){
 		Prepared group=groups.get(g);
 		for(int t : new ArrayList<>(group.honoured.keySet())){
-			if(time(g,state.used[g][t])[t]>=NEVER){
-				dropped.put(g*TARGETS+t,group.honoured.remove(t));
-			}
+			if(time(g,state.used[g][t])[t]>=NEVER) dropped.put(g*TARGETS+t,group.honoured.remove(t));
 		}
 	}
-	if(dropped.isEmpty()){
-		return state;
-	}
+	if(dropped.isEmpty()) return state;
 	forget();
 	improve(state);
 	dropped.forEach((at,pick) -> {
@@ -536,29 +562,38 @@ private State honour(State state){
 	return state;
 }
 
-/** Up to two spec weapons for the whole raid, each in the slots its items need, while one saves a second. */
+/** Up to two player-supplied spec weapons for the whole raid, each in the slots its items need, while one saves a second. */
 private List<List<Spec>> specs(State state,Set<Gear> extra){
 	List<List<Spec>> uses=new ArrayList<>();
-	List<Plan> plans=new ArrayList<>();
-	List<Map<Gear,Outfit>> held=new ArrayList<>();
-	Set<Gear> weapons=new LinkedHashSet<>();
+	var plans=new ArrayList<Plan>();
+	var held=new ArrayList<Map<Gear,Outfit>>();
+	var weapons=new LinkedHashSet<Gear>();
 	Gear stored=pocket(state.worn,state.outfits());
-	Set<Gear> carried=pool(state);
+	var available=pool(state);
+	int free=capacity-available.size();
+	available.addAll(worn(state.worn));
+	available.add(stored);
 	for(int g=0; g < groups.size(); g++){
 		Plan plan=plain(state,g);
 		plans.add(plan);
 		uses.add(List.of());
 		Prepared group=groups.get(g);
-		group.model.specsOff=false;
-		Map<Gear,Outfit> mine=new LinkedHashMap<>();
-		Map<Gear,Double> saved=new HashMap<>();
+		var mine=new LinkedHashMap<Gear,Outfit>();
+		var saved=new HashMap<Gear,Double>();
 		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(plan.getWorn())){
 			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(h.getWeapon())
 				&& pouch(state.worn,h)==null) continue;
 			Gear ammo=stored==null ? pouch(state.worn,h) : null;
-			Plan trial=ammo!=null && !carried.contains(ammo) ? plan.withFreeAmmo(ammo) : plan;
-			List<Spec> one=specs.get(g).allocate(trial,List.of(h));
-			if(!one.isEmpty() && !mine.containsKey(h.getWeapon())){
+			Plan trial=ammo!=null && !available.contains(ammo) ? plan.withFreeAmmo(ammo) : plan;
+			// Check fit before deduplicating. The same weapon without an optional offhand may fit.
+			if(mine.containsKey(h.getWeapon())) continue;
+			var add=changed(state.worn,h);
+			add.removeAll(available);
+			add.remove(ammo);
+			add.removeIf(FightPlan::given);
+			if(add.size()>free || !allowed(state,items(h).toArray(new Gear[0]))) continue;
+			var one=specs.get(g).allocate(trial,List.of(h));
+			if(!one.isEmpty()){
 				mine.put(h.getWeapon(),h);
 				saved.put(h.getWeapon(),state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum());
 			}
@@ -566,47 +601,34 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		held.add(mine);
 		mine.keySet().stream().sorted(Comparator.comparing(saved::get).reversed()).limit(SPECS_KEPT).forEach(weapons::add);
 	}
-	List<Gear> chosen=new ArrayList<>();
+	var chosen=new ArrayList<Gear>();
 	double total=state.total();
-	for(int round=0; round < 2 && !cancelled.getAsBoolean(); round++){
+	while(!cancelled.getAsBoolean()){
 		Gear add=null;
 		List<List<Spec>> found=null;
 		double best=total-1;
 		Set<Gear> addItems=null;
 		for(Gear weapon : weapons){
-			if(chosen.contains(weapon)){
-				continue;
-			}
-			List<Gear> trying=new ArrayList<>(chosen);
+			if(chosen.contains(weapon) || !given(weapon) && chosen.stream().filter(w -> !given(w)).count()>=2) continue;
+			var trying=new ArrayList<>(chosen);
 			trying.add(weapon);
-			Set<Gear> items=new LinkedHashSet<>();
-			List<Outfit> taking=new ArrayList<>();
-			for(int g=0; g < groups.size(); g++){
-				for(Gear w : trying){
-					Outfit h=held.get(g).get(w);
-					if(h!=null){
-						items.addAll(changed(state.bases[g],h));
-						taking.add(h);
-					}
-				}
-			}
-			items.removeAll(worn(state.worn));
-			items.removeAll(carried);
-			items.remove(stored);
+			var taking=held.stream().flatMap(room -> trying.stream().map(room::get))
+				.filter(Objects::nonNull).collect(Collectors.toList());
+			var items=new LinkedHashSet<Gear>();
+			taking.forEach(h -> items.addAll(worn(h)));
+			items.removeAll(available);
 			Gear ammo=stored==null ? pocket(state.worn,taking) : null;
 			boolean load=ammo!=null && items.remove(ammo);
 			items.removeIf(FightPlan::given);
-			Set<Gear> loaded=new HashSet<>(items);
+			var loaded=new HashSet<Gear>();
 			taking.forEach(h -> loaded.addAll(items(h)));
-			if(slots(state)+items.size() > limit || !allowed(state,loaded.toArray(new Gear[0]))){
-				continue;
-			}
-			List<List<Spec>> plan=new ArrayList<>();
+			if(items.size()>free || !allowed(state,loaded.toArray(new Gear[0]))) continue;
+			var plan=new ArrayList<List<Spec>>();
 			double sum=0;
 			for(int g=0; g < groups.size(); g++){
-				List<Outfit> mine=trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(Collectors.toList());
+				var mine=trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(Collectors.toList());
 				Plan trial=load ? plans.get(g).withFreeAmmo(ammo) : plans.get(g);
-				List<Spec> spec=mine.isEmpty() ? List.of() : specs.get(g).allocate(trial,mine);
+				var spec=specs.get(g).allocate(trial,mine);
 				plan.add(spec);
 				sum+=spec.isEmpty() ? state.totals[g] : Arrays.stream(specs.get(g).seconds(plans.get(g).getUsed(),spec)).sum();
 			}
@@ -617,9 +639,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 				addItems=items;
 			}
 		}
-		if(add==null){
-			break;
-		}
+		if(add==null) break;
 		chosen.add(add);
 		uses=found;
 		total=best;
@@ -630,14 +650,12 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 }
 
 private Result result(State state){
-	Set<Gear> extra=new LinkedHashSet<>();
+	var extra=new LinkedHashSet<Gear>();
 	List<List<Spec>> uses=groups.get(0).request.getLimits().isKillSpecials()
 		? specs(state,extra) : Collections.nCopies(groups.size(),List.of());
-	if(cancelled.getAsBoolean()){
-		return null;
-	}
-	List<Result> results=new ArrayList<>();
-	Set<String> notes=new LinkedHashSet<>();
+	if(cancelled.getAsBoolean()) return null;
+	var results=new ArrayList<Result>();
+	var notes=new LinkedHashSet<String>();
 	for(int g=0; g < groups.size(); g++){
 		Prepared group=groups.get(g);
 		Plan plain=plain(state,g);
@@ -650,10 +668,10 @@ private Result result(State state){
 		results.add(group.result(Arrays.stream(seconds).allMatch(Double::isInfinite) ? null : plan));
 		group.notes.forEach(note -> notes.add(group.group.getLabel()+": "+note));
 	}
-	List<Gear> carried=new ArrayList<>(pool(state));
+	var carried=new ArrayList<>(pool(state));
 	carried.addAll(extra);
 	return new Result(groups.get(0).request.getFight(),null,state.worn,carried,
-		limit,List.of(),List.of(),0,
+		capacity,List.of(),List.of(),0,
 		new ArrayList<>(notes),results);
 }
 
@@ -672,7 +690,7 @@ static Gear freeAmmo(Outfit entry,Outfit base,Gear stored){
 
 /** The group's setups as a plan without specials. */
 private Plan plain(State state,int g){
-	List<Outfit> used=Arrays.asList(state.used[g]);
+	var used=Arrays.asList(state.used[g]);
 	Outfit base=roomBase(state.worn,state.bases[g]);
 	Gear free=freeAmmo(state.worn,base,pocket(state.worn,state.outfits()));
 	return new Plan(base,List.of(),free,used,
@@ -694,8 +712,8 @@ private double total(int g,Outfit[] used){
 
 /** Carried items: every item the raid's setups wear that the going-in setup doesn't, but what the fight hands out. */
 private static Set<Gear> pool(State state){
-	Set<Gear> pool=new LinkedHashSet<>();
-	List<Outfit> outfits=state.outfits();
+	var pool=new LinkedHashSet<Gear>();
+	var outfits=state.outfits();
 	outfits.forEach(o -> pool.addAll(worn(o)));
 	pool.removeAll(worn(state.worn));
 	pool.remove(pocket(state.worn,outfits));
@@ -709,7 +727,7 @@ private static int slots(State state){
 
 /** Whether the going-in and carried items, loaded ammunition and these extra items may be taken together. */
 private boolean allowed(State state,Gear... extra){
-	Set<Gear> all=new LinkedHashSet<>(Arrays.asList(extra));
+	var all=new LinkedHashSet<>(Arrays.asList(extra));
 	state.outfits().forEach(o -> all.addAll(items(o)));
 	all.addAll(items(state.worn));
 	return groups.get(0).allowed.test(all);
@@ -721,20 +739,16 @@ private static List<Gear> worn(Outfit outfit){
 
 /** Slots where to wears an item from doesn't. */
 static Set<Slot> differing(Outfit from,Outfit to){
-	Set<Slot> slots=EnumSet.noneOf(Slot.class);
+	var slots=EnumSet.noneOf(Slot.class);
 	for(Slot slot : Slot.values()){
-		if(to.get(slot)!=null && !to.get(slot).equals(from.get(slot))){
-			slots.add(slot);
-		}
+		if(to.get(slot)!=null && !to.get(slot).equals(from.get(slot))) slots.add(slot);
 	}
 	return slots;
 }
 
 private static Slot slotOf(Outfit outfit,Gear item){
 	for(Slot slot : Slot.values()){
-		if(item.equals(outfit.get(slot))){
-			return slot;
-		}
+		if(item.equals(outfit.get(slot))) return slot;
 	}
 	return null;
 }

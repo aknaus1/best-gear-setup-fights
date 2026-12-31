@@ -207,10 +207,7 @@ public class RaidPlannerTest
 		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
 	}
 
-	/**
-	 * Verzik's P1 is fought with the Dawnbringer the room hands out, and its special: never worn going in, carried or
-	 * held anywhere else.
-	 */
+	/** Dawnbringer is a P1 special only. Normal attacks come from the raid kit. */
 	@Test
 	public void verzikHandsOutTheDawnbringer() throws Exception
 	{
@@ -221,12 +218,21 @@ public class RaidPlannerTest
 		{
 			for (FightPlanner.Row row : group.getRows())
 			{
-				boolean p1 = group.getGroup().getLabel().equals("Verzik") && row.getLabel().equals("P1");
-				assertEquals(row.getLabel(), p1, FightPlan.given(row.getOutfit().getWeapon()));
+				assertFalse(row.getLabel(), FightPlan.given(row.getOutfit().getWeapon()));
+				assertTrue(row.getSearched().getTyped().values().stream().flatMap(List::stream)
+					.noneMatch(s -> FightPlan.given(s.getLoadout().getWeapon())));
 			}
 		}
 		FightPlanner.Result verzik = raid.getGroups().get(raid.getGroups().size() - 1);
+		assertTrue(Double.isFinite(verzik.getRows().get(0).getSeconds()));
 		assertTrue(verzik.getSpecs().stream().anyMatch(spec -> spec.getRow() == 0 && spec.getSpecial().equals("Dawnbringer")));
+
+		Account noSpecs = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build()).build();
+		FightPlanner.Result plain = plan(FightSearch.Job.builder().fight(TOB).account(noSpecs).party(4));
+		FightPlanner.Result last = plain.getGroups().get(plain.getGroups().size() - 1);
+		assertTrue(last.getSpecs().isEmpty());
+		assertFalse(FightPlan.given(last.getRows().get(0).getOutfit().getWeapon()));
+		assertTrue(Double.isFinite(last.getRows().get(0).getSeconds()));
 	}
 
 	@Test
@@ -296,6 +302,185 @@ public class RaidPlannerTest
 		assertTrue(raid.getNotes().toString(), raid.getNotes().containsAll(Arrays.asList(
 			"Nylocas: Melee waves: Magic can't attack it, so it is planned on Auto.",
 			"Sotetseg: Sotetseg: no Stab setup was found, so it is planned on Auto.")));
+	}
+
+	@Test
+	public void waveSpeedIsChosenPerStyleBeforeDamageAndDoesNotChangeReportedTime() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE;
+		for (int g = 0; g < TOB.getGroups().size(); g++)
+			if (g != 2) choices = choices.withIncluded(g, false);
+		Map<Integer, Long> gear = new HashMap<>();
+		// The swift blade competes with several higher DPS melee weapons. Rapid makes the shortbow three ticks.
+		for (int id : new int[]{4151, 12006, 22324, 4587, 22978, 24219, 12954, 861, 892, 9185, 9144, 23983,
+			11907, 31113, 27275, 21018, 21021, 21024})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account)
+			.switchSlots(12).maxSwitches(6).choices(choices).party(4);
+		FightPlanner.Result raid = plan(job);
+		check(raid, 12, Map.of(2, 6));
+		List<FightPlanner.Row> rows = raid.getGroups().get(0).getRows();
+		for (int i = 0; i < 3; i++)
+		{
+			FightPlanner.Row row = rows.get(i);
+			assertEquals(row.getLabel(), 3, row.getStats().getAttackSpeedTicks());
+			double work = TOB.getGroups().get(2).getTargets().get(i).work(4, row.getSearched().getEngine().getTargetHitpoints());
+			assertEquals(work / row.getStats().getPrimaryDps(), row.getSeconds(), 1e-6);
+		}
+		assertEquals(4, rows.get(3).getStats().getAttackSpeedTicks());
+		assertEquals(4151, plan(job.choices(choices.withWeapon(3, Style.Type.SLASH, 4151))).getGroups().get(0)
+			.getRows().get(0).getOutfit().getWeapon().getId());
+
+		gear.put(868, 1L); // Rapid rune knives
+		gear.remove(861);
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices)).getGroups().get(0).getRows();
+		assertEquals(2, rows.get(1).getStats().getAttackSpeedTicks());
+
+		gear.keySet().removeAll(Set.of(24219, 868, 31113));
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices)).getGroups().get(0).getRows();
+		for (int i = 0; i < 3; i++)
+			assertEquals(rows.get(i).getLabel(), 4, rows.get(i).getStats().getAttackSpeedTicks());
+		gear.remove(23983);
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices.withWave(3, false))).getGroups().get(0).getRows();
+		assertEquals("Ranged waves", rows.get(0).getLabel());
+		assertEquals(5, rows.get(0).getStats().getAttackSpeedTicks());
+	}
+
+	@Test
+	public void waveSpeedDoesNotCostTheWholeRaidItsMeleeGear() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 20997, 11212, 24219, 868, 31113, 27275, 13072, 13073, 8842, 11663,
+			11664, 11665, 19553, 19547, 12002, 21295, 22109, 13239, 11773})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account)
+			.switchSlots(3).maxSwitches(4).party(4));
+		check(raid, 3, Map.of());
+		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
+		// Keeping all three fast weapons used to cost the scythe its melee helm, cape and amulet.
+		for (int room : new int[]{0, 1, 3, 4})
+		{
+			Outfit melee = raid.getGroups().get(room).getRows().get(0).getOutfit();
+			assertEquals(22325, melee.getWeapon().getId());
+			assertEquals(11665, melee.get(Slot.HEAD).getId());
+			assertEquals(21295, melee.get(Slot.CAPE).getId());
+			assertEquals(19553, melee.get(Slot.NECK).getId());
+		}
+		assertTrue("raid took " + raid.getTotalSeconds(), raid.getTotalSeconds() < 1050);
+
+		// Two slots plus the entry weapon must cover all three styles. Share the boss weapons with waves.
+		for (boolean specs : new boolean[]{true, false})
+		{
+			var limited = account.toBuilder().filters(Limits.builder().killSpecials(specs).build()).build();
+			var tight = plan(FightSearch.Job.builder().fight(TOB).account(limited).switchSlots(2).maxSwitches(4).party(4));
+			check(tight, 2, Map.of());
+			assertEquals(22325, tight.getGroups().get(1).getRows().get(0).getOutfit().getWeapon().getId());
+			assertEquals(20997, tight.getGroups().get(2).getRows().get(1).getOutfit().getWeapon().getId());
+			assertTrue("two slots took " + tight.getTotalSeconds(), tight.getTotalSeconds() < 1300);
+		}
+	}
+
+	@Test
+	public void shortbowCannotCrowdOutTheOneHandedMeleeKit() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{4151, 12006, 12954, 24219, 20997, 11212, 861, 892, 31113, 27275, 10551,
+			2503, 2497, 4091, 4093, 6737, 6585, 12002, 21295, 22109})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear))
+			.filters(Limits.builder().killSpecials(true).specEnergy(SpecEnergy.FULL_BAR).build()).build();
+		var raid = plan(FightSearch.Job.builder().fight(TOB).account(account).switchSlots(3).maxSwitches(4).party(4));
+		check(raid, 3, Map.of());
+		var melee = raid.getGroups().get(1).getRows().get(0).getOutfit();
+		assertEquals(12954, melee.get(Slot.SHIELD).getId());
+		assertEquals(10551, melee.get(Slot.BODY).getId());
+		assertTrue("raid took " + raid.getTotalSeconds(), raid.getTotalSeconds() < 1300);
+	}
+
+	@Test
+	public void wavesSkipLowValueSwapsAndRespectZeroEvenWithSpareSlots() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 25985,
+			19553, 21295, 13239, 28307, 7462, 22109})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account).party(4)
+			.switchSlots(16).maxSwitches(6);
+		FightPlanner.Result raid = plan(job);
+		check(raid, 16, Map.of(0, 6, 1, 6, 2, 6, 3, 6, 4, 6, 5, 6));
+		List<FightPlanner.Row> rows = raid.getGroups().get(2).getRows();
+		for (FightPlanner.Row wave : rows.subList(0, 3))
+		{
+			// Recoverable knives need the selected recovery cape. Magic needs no robe or shield switch.
+			assertTrue(wave.getLabel(), wave.getSwitchedIn().stream().allMatch(g -> g.getSlot() == Slot.WEAPON
+				|| wave.getStyle() == Combat.RANGED && g.getId() == 22109));
+			assertTrue(wave.getLabel(), wave.getStats().getAttackSpeedTicks() <= 3);
+		}
+		assertTrue("Vasilias still uses the magic armour", rows.get(5).getSwitchedIn().size() > 1);
+		FightPlanner.Row magic = plan(job.choices(FightChoices.NONE.withMaxSwitches(5, 0)))
+			.getGroups().get(2).getRows().get(2);
+		assertTrue(Double.isFinite(magic.getSeconds()));
+		assertTrue(magic.getSwitchedIn().isEmpty());
+	}
+
+	@Test
+	public void wavesCanKeepMoreThanFourUsefulSwitches() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{24419, 21295, 19553, 24417, 11832, 12954, 24421, 22981, 13239, 28307, 24219,
+			22109, 868, 11828, 1712, 6908, 4091, 4093, 7462, 11826, 19547, 11830, 4089, 2579, 6731, 4151})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.levels(new Levels(99, 99, 99, 99, 45, 99, 99, 99)).owned(OwnedItems.Snapshot.of(gear)).build();
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(1)
+			.switchSlots(16).maxSwitches(8));
+		check(raid, 16, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		var rows = raid.getGroups().get(2).getRows();
+		var magic = rows.get(2);
+		assertTrue(magic.getSwitchedIn().toString(), magic.getSwitchedIn().size() > 4);
+		assertTrue(magic.getSwitchedIn().size() < rows.get(5).getSwitchedIn().size());
+		assertTrue(magic.getStats().getAccuracy() > 0.95);
+	}
+
+	@Test
+	public void aRaidSpecialCanDisplaceANylocasSwitchWhenFull() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 25985, 19553,
+			21295, 13239, 28307, 7462, 22109, 13576, 13652, 11773, 11832, 11834, 11826, 11828, 11830, 12954})
+			gear.put(id, 1L);
+		var job = FightSearch.Job.builder().fight(TOB).party(1).switchSlots(7).maxSwitches(8);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear));
+		var limits = Limits.builder().specEnergy(SpecEnergy.FULL_BAR);
+		var regular = plan(job.account(account.filters(limits.killSpecials(false).build()).build()));
+		var specs = plan(job.account(account.filters(limits.killSpecials(true).build()).build()));
+		check(specs, 7, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		assertEquals(7, regular.getSlots());
+		assertTrue(regular.specItems().isEmpty());
+		assertEquals(7, specs.getSlots());
+		assertTrue(specs.specItems().contains(13576));
+		var waves = specs.getGroups().get(2).getRows();
+		assertTrue(waves.get(2).getSwitchedIn().size() <= 2);
+		assertEquals(3, waves.get(2).getStats().getAttackSpeedTicks());
+		assertTrue(waves.get(5).getSwitchedIn().size() < regular.getGroups().get(2).getRows().get(5).getSwitchedIn().size());
+		assertTrue(specs.getTotalSeconds() < regular.getTotalSeconds());
+
+		// The room supplies Dawnbringer. It should not displace either of the two weapons we bring.
+		var extra = plan(job.switchSlots(9));
+		check(extra, 9, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		assertTrue(extra.specItems().containsAll(List.of(13576, 13652)));
+		assertTrue(extra.getGroups().get(5).getSpecs().stream()
+			.anyMatch(s -> s.getRow() == 0 && FightPlan.given(s.getHeld().getWeapon())));
+		assertTrue(extra.getTotalSeconds() < specs.getTotalSeconds());
 	}
 
 	@Test

@@ -73,7 +73,7 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
   Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
   the items that differ from the going-in gear outlined.
-- The special attacks planned (at most two spec weapons for the raid).
+- The special attacks planned (up to two weapons you supply, plus Dawnbringer in Theatre of Blood).
 
 Each page of a room has the room's own **Max switches**, above the target's Max switches, and in a raid whose rooms
 are always the same a tick to include it. A Chambers of Xeric room also has an **Overloads** tick and a Tombs of
@@ -88,6 +88,11 @@ from the setup used against Maiden. Check the displayed Magic attack bonus befor
 
 In **Nylocas**, untick a wave style on its page to leave those enemies to teammates. The page stays
 available to turn it back on. **Include room** controls the entire room, including Vasilias.
+For waves, the planner favours attacks of three ticks or faster, then four ticks. It weighs accuracy and
+damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
+first if they cost at most one extra attack in total across your share of that colour. Vasilias uses
+normal damage ranking. With specials enabled, the Theatre of Blood planner also tries reserving one or
+two inventory slots for spec gear and compares the complete raid plans.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 
@@ -207,7 +212,7 @@ ammunition. Raids are planned as before.
   healed in P3; Maiden's nylocas timed one by one even when freezing; each colour of wave nylocas a third of the
   room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
   Mode, and ToA invocations other than raid and path level aren't planned.
-- Verzik's first phase uses the Dawnbringer supplied in the room. It takes no space in the starting inventory.
+- Verzik's first phase uses the room's Dawnbringer only for special attacks. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
