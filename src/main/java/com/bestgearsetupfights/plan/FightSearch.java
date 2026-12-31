@@ -328,6 +328,9 @@ public class FightSearch {
 			batch.evaluate(steps, listener, cancelled);
 
 			Map<FightChoices, Result> plans = new LinkedHashMap<>();
+			Comparator<Result> byStyle = BY_STYLE.thenComparingDouble(plan -> plan.getTotalSeconds()
+				+ 84.0 / Math.max(1, job.party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
+					.mapToDouble(r -> waveCost(r.getStats())).sum());
 			for(int n = 0; n < routes.size() && !cancelled.getAsBoolean(); n++){
 				listener.planning(n + 1, routes.size(), (searches + n) / (double) steps);
 				Route route = routes.get(n);
@@ -343,11 +346,11 @@ public class FightSearch {
 						else if(job.account.getSpells().getBlocked().contains("crumble undead"))
 							result.getNotes().add("Crumble Undead is blocked in spell rules.");
 					}
-					plans.merge(choices, result, BinaryOperator.minBy(BY_STYLE));
+					plans.merge(choices, result, BinaryOperator.minBy(byStyle));
 				}
 			}
 			if(!cancelled.getAsBoolean()){
-				plans.entrySet().stream().min(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty() ? BY_TIME : BY_STYLE))
+				plans.entrySet().stream().min(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty() ? BY_TIME : byStyle))
 					.ifPresent(best -> listener.done(best.getValue(), best.getKey().in(job.fight)));
 			}
 		} catch(Throwable e){
@@ -371,10 +374,7 @@ public class FightSearch {
 	static final Comparator<Result> BY_TIME = COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 	private static final Comparator<Result> BY_STYLE = COVERAGE
 		.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked() != null && row.getPicked() == row.getTab()).count())
-		.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())))
-		.thenComparingInt(plan -> rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
-			.mapToInt(r -> waveTier(r.getStats())).sum())
-		.thenComparingDouble(Result::getTotalSeconds);
+		.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())));
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 	private static Set<Combat> classes(Fights.Fight fight, Fights.Target target){
@@ -508,9 +508,9 @@ public class FightSearch {
 		return new Searched(engine, setups, typed, raidPotions);
 	}
 
-	/** Three ticks or faster, four ticks, then any remaining weapon. */
-	static int waveTier(Dps hit){
-		return Math.min(2, Math.max(0, hit.getAttackSpeedTicks() - 3));
+	/** Two ticks per enemy for each speed tier after three ticks, up to five ticks. */
+	static double waveCost(Dps hit){
+		return 1.2 * Math.min(2, Math.max(0, hit.getAttackSpeedTicks() - 3));
 	}
 
 	static boolean wave(String name){

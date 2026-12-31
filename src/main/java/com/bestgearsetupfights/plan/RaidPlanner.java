@@ -470,8 +470,19 @@ private State improve(State state){
 				}
 			}
 		}
-		// An item every target switches to is better changed into with the base: fewer clicks, the same items.
 		Outfit[] used=state.used[g];
+		// Strip optional armour switches from the waves. Keep anything needed to land a hit.
+		for(int t=0;t<used.length;t++){
+			if(!FightSearch.wave(groups.get(g).targets.get(t).getMonster())) continue;
+			for(Slot slot:differing(base,used[t])){
+				if(slot==Slot.WEAPON || slot==Slot.CAPE && pouch(state.worn,used[t])!=null) continue;
+				Set<Slot> keep=differing(base,used[t]);
+				keep.remove(slot);
+				Outfit light=switchTo(base,used[t],keep,locked);
+				if(light!=null && time(g,light)[t]<NEVER) used[t]=light;
+			}
+		}
+		// An item every target switches to is better changed into with the base: fewer clicks, the same items.
 		for(Slot slot : Slot.values()){
 			Gear common=used[0].get(slot);
 			if(common!=null && !common.equals(state.bases[g].get(slot))

@@ -346,6 +346,58 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void waveSpeedDoesNotCostTheWholeRaidItsMeleeGear() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 20997, 11212, 24219, 868, 31113, 27275, 13072, 13073, 8842, 11663,
+			11664, 11665, 19553, 19547, 12002, 21295, 22109, 13239, 11773})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account)
+			.switchSlots(3).maxSwitches(4).party(4));
+		check(raid, 3, Map.of());
+		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
+		// Keeping all three fast weapons used to cost the scythe its melee helm, cape and amulet.
+		for (int room : new int[]{0, 1, 3, 4})
+		{
+			Outfit melee = raid.getGroups().get(room).getRows().get(0).getOutfit();
+			assertEquals(22325, melee.getWeapon().getId());
+			assertEquals(11665, melee.get(Slot.HEAD).getId());
+			assertEquals(19553, melee.get(Slot.NECK).getId());
+		}
+		assertTrue("raid took " + raid.getTotalSeconds(), raid.getTotalSeconds() < 1050);
+	}
+
+	@Test
+	public void waveAttacksKeepTheRoomArmourEvenWithSpareSlots() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 25985,
+			19553, 21295, 13239, 28307, 7462, 22109})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account).party(4)
+			.switchSlots(16).maxSwitches(6);
+		FightPlanner.Result raid = plan(job);
+		check(raid, 16, Map.of(0, 6, 1, 6, 2, 6, 3, 6, 4, 6, 5, 6));
+		List<FightPlanner.Row> rows = raid.getGroups().get(2).getRows();
+		for (FightPlanner.Row wave : rows.subList(0, 3))
+		{
+			// Recoverable knives need the selected recovery cape. Magic needs no robe or shield switch.
+			assertTrue(wave.getLabel(), wave.getSwitchedIn().stream().allMatch(g -> g.getSlot() == Slot.WEAPON
+				|| wave.getStyle() == Combat.RANGED && g.getId() == 22109));
+			assertTrue(wave.getLabel(), wave.getStats().getAttackSpeedTicks() <= 3);
+		}
+		assertTrue("Vasilias still uses the magic armour", rows.get(5).getSwitchedIn().size() > 1);
+		FightPlanner.Row magic = plan(job.choices(FightChoices.NONE.withMaxSwitches(5, 0)))
+			.getGroups().get(2).getRows().get(2);
+		assertTrue(Double.isFinite(magic.getSeconds()));
+		assertTrue(magic.getSwitchedIn().isEmpty());
+	}
+
+	@Test
 	public void skippingIndividualWavesKeepsVasiliasAndHisOverrides() throws Exception
 	{
 		for (int mask : new int[]{1, 2, 4, 7})
