@@ -207,7 +207,7 @@ ammunition. Raids are planned as before.
   healed in P3; Maiden's nylocas timed one by one even when freezing; each colour of wave nylocas a third of the
   room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
   Mode, and ToA invocations other than raid and path level aren't planned.
-- Verzik's first phase uses the Dawnbringer supplied in the room. It takes no space in the starting inventory.
+- Verzik's first phase uses the room's Dawnbringer only for special attacks. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.

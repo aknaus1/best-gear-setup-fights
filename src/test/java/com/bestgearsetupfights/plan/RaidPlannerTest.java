@@ -207,10 +207,7 @@ public class RaidPlannerTest
 		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
 	}
 
-	/**
-	 * Verzik's P1 is fought with the Dawnbringer the room hands out, and its special: never worn going in, carried or
-	 * held anywhere else.
-	 */
+	/** Dawnbringer is a P1 special only. Normal attacks come from the raid kit. */
 	@Test
 	public void verzikHandsOutTheDawnbringer() throws Exception
 	{
@@ -221,12 +218,21 @@ public class RaidPlannerTest
 		{
 			for (FightPlanner.Row row : group.getRows())
 			{
-				boolean p1 = group.getGroup().getLabel().equals("Verzik") && row.getLabel().equals("P1");
-				assertEquals(row.getLabel(), p1, FightPlan.given(row.getOutfit().getWeapon()));
+				assertFalse(row.getLabel(), FightPlan.given(row.getOutfit().getWeapon()));
+				assertTrue(row.getSearched().getTyped().values().stream().flatMap(List::stream)
+					.noneMatch(s -> FightPlan.given(s.getLoadout().getWeapon())));
 			}
 		}
 		FightPlanner.Result verzik = raid.getGroups().get(raid.getGroups().size() - 1);
+		assertTrue(Double.isFinite(verzik.getRows().get(0).getSeconds()));
 		assertTrue(verzik.getSpecs().stream().anyMatch(spec -> spec.getRow() == 0 && spec.getSpecial().equals("Dawnbringer")));
+
+		Account noSpecs = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build()).build();
+		FightPlanner.Result plain = plan(FightSearch.Job.builder().fight(TOB).account(noSpecs).party(4));
+		FightPlanner.Result last = plain.getGroups().get(plain.getGroups().size() - 1);
+		assertTrue(last.getSpecs().isEmpty());
+		assertFalse(FightPlan.given(last.getRows().get(0).getOutfit().getWeapon()));
+		assertTrue(Double.isFinite(last.getRows().get(0).getSeconds()));
 	}
 
 	@Test

@@ -77,6 +77,8 @@ public final class EngineAccess {
 			Optimizer optimizer = new Optimizer(data, ctx, l, had, held, price){
 				@Override
 				List<Option> options(Gear weapon, Combat cls, boolean anyType){
+					// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
+					if(!anyType && weapon.getName().equalsIgnoreCase("dawnbringer")) return List.of();
 					List<Option> options = super.options(weapon, cls, anyType);
 					if(ticks > 0) options.removeIf(option -> {
 						Outfit o = new Outfit();
