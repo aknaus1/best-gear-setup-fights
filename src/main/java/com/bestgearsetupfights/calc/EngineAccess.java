@@ -74,12 +74,12 @@ public final class EngineAccess {
 		ToLongFunction<Gear> ge = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
 		ToLongFunction<Gear> price = item -> Account.price(item, limits.getShopStock(), priced.get());
 		BiFunction<Limits, Integer, Optimizer> maker = (l, ticks) -> {
-			Optimizer optimizer = new Optimizer(data, ctx, l, had, held, price){
+			var optimizer = new Optimizer(data, ctx, l, had, held, price){
 				@Override
 				List<Option> options(Gear weapon, Combat cls, boolean anyType){
 					// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
 					if(!anyType && weapon.getName().equalsIgnoreCase("dawnbringer")) return List.of();
-					List<Option> options = super.options(weapon, cls, anyType);
+					var options = super.options(weapon, cls, anyType);
 					if(ticks > 0) options.removeIf(option -> {
 						Outfit o = new Outfit();
 						o.set(Slot.WEAPON, weapon);
@@ -99,9 +99,7 @@ public final class EngineAccess {
 	}
 
 	/** An optimizer of this target for other limits. */
-	public Optimizer optimizer(Limits other){
-		return maker.apply(other, 0);
-	}
+	public Optimizer optimizer(Limits other){return maker.apply(other, 0);}
 
 	/** Search a wave's legal attack modes before the per-weapon and DPS cuts. */
 	public List<Setup> wave(Style.Type type, int ticks, BooleanSupplier cancelled){
@@ -111,21 +109,17 @@ public final class EngineAccess {
 
 	/** Costs from now on read these prices, which no search unpriced by them reads. */
 	public void prices(Map<Integer, Long> now){
-		if(prices != null){
-			prices.set(now);
-		}
+		if(prices != null) prices.set(now);
 	}
 
-	public int getTargetHitpoints(){
-		return ctx.getTargetHitpoints();
-	}
+	public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
 
 	/**
 	 * The boosts each class's setups assume, as a result shows them: each skill's strongest allowed potion, a combat
 	 * potion in place of the attack and strength potions it matches.
 	 */
 	public Map<Combat, List<Potion>> potions(Predicate<Potion> boosts){
-		Map<Combat, List<Potion>> out = BoostAccess.potionsUsed(data, ctx.getLevels(), monster, boosts);
+		var out = BoostAccess.potionsUsed(data, ctx.getLevels(), monster, boosts);
 		// Fight rows expect a list even for classes with no available potion.
 		for(Combat cls : Combat.values())
 			out.computeIfAbsent(cls, ignored -> new ArrayList<>());
@@ -136,38 +130,24 @@ public final class EngineAccess {
 	 * Swing thread: {GP to buy what the account lacks of the setup, items among those without a price}, as a result's
 	 * row says it (as the search costs its setups), at the latest prices.
 	 */
-	public long[] cost(Outfit l){
-		return new long[]{shown.cost(l), shown.unpricedItems(l)};
-	}
+	public long[] cost(Outfit l){return new long[]{shown.cost(l), shown.unpricedItems(l)};}
 
 	/** The offensive prayer each class's setups were scored with. */
-	public Map<Combat, OffensivePrayer> getPrayers(){
-		return ctx.getPrayers();
-	}
+	public Map<Combat, OffensivePrayer> getPrayers(){return ctx.getPrayers();}
 
-	public Levels getLevels(){
-		return ctx.getLevels();
-	}
+	public Levels getLevels(){return ctx.getLevels();}
 
 	/** The thrall tier available against this target, if any. */
-	public Thrall thrall(){
-		return ctx.isThrall() && ctx.thrallTarget() ? ctx.getThrall() : null;
-	}
+	public Thrall thrall(){return ctx.isThrall() && ctx.thrallTarget() ? ctx.getThrall() : null;}
 
 	/** Support spells assumed by the same calculation used to score this outfit. */
-	public Set<SupportSpell> support(Outfit outfit){
-		return SupportSpell.assumed(outfit, ctx);
-	}
+	public Set<SupportSpell> support(Outfit outfit){return SupportSpell.assumed(outfit, ctx);}
 
 	/** The boosted Magic level the search used. */
-	public int getMagic(){
-		return ctx.getMagic();
-	}
+	public int getMagic(){return ctx.getMagic();}
 
 	/** One special attack with the held setup, as a result shows it. */
-	public Dps specStats(Outfit held){
-		return Calc.calculate(held, specCtx);
-	}
+	public Dps specStats(Outfit held){return Calc.calculate(held, specCtx);}
 
 	/** Search thread: the optimizer a result tab's what-if swaps are worked out with; the search's own without a maker. */
 	public Optimizer recalculator(Style.Type type){
@@ -176,9 +156,7 @@ public final class EngineAccess {
 	}
 
 	/** How each locked slot fared in this target's search. */
-	public List<LockStatus> locks(){
-		return lockStatus;
-	}
+	public List<LockStatus> locks(){return lockStatus;}
 
 	/** The setup's DPS on this target after these drains landed; 0 when it breaks the target's protection rules. */
 	public double dps(Outfit outfit, Specials drains){
@@ -302,9 +280,7 @@ public final class EngineAccess {
 	}
 
 	/** The held setup's damaging special attack on this target, or null. */
-	public SpecialAttack special(Outfit held){
-		return held.getStyle() == null ? null : SpecialAttack.of(held, specCtx);
-	}
+	public SpecialAttack special(Outfit held){return held.getStyle() == null ? null : SpecialAttack.of(held, specCtx);}
 
 	/** Required protection (dragonfire, Slayer equipment) and, when required, an ammunition recovery cape. */
 	public boolean protectedSetup(Outfit l){
@@ -321,19 +297,13 @@ public final class EngineAccess {
 	}
 
 	/** GP to get the item for this search: nothing when owned, ammunition by the stack. */
-	public long itemCost(Gear item){
-		return optimizer.getAccess().itemCost(item);
-	}
+	public long itemCost(Gear item){return optimizer.getAccess().itemCost(item);}
 
 	/** GP the item weighs against the Wilderness limit's total risk. */
-	public long riskValue(Gear item){
-		return optimizer.getAccess().riskValue(item);
-	}
+	public long riskValue(Gear item){return optimizer.getAccess().riskValue(item);}
 
 	/** Whether the item counts against the Wilderness risk limit. */
-	public boolean expensive(Gear item){
-		return optimizer.getAccess().expensive(item);
-	}
+	public boolean expensive(Gear item){return optimizer.getAccess().expensive(item);}
 
 	/** The worn setup holding a setup's planned spec weapon (with its off-hand and ammunition), or null without one. */
 	public static Outfit specOutfit(Outfit worn, SpecialPlan special){
@@ -366,14 +336,10 @@ public final class EngineAccess {
 	}
 
 	/** The combat class the setup attacks with, or null without a style. */
-	public static Combat classOf(Outfit l){
-		return l.getStyle() == null ? null : Weapons.classOf(l.getStyle());
-	}
+	public static Combat classOf(Outfit l){return l.getStyle() == null ? null : Weapons.classOf(l.getStyle());}
 
 	/** The combat class a result tab attacks with. */
-	public static Combat classOf(Style.Type type){
-		return Weapons.classOf(type);
-	}
+	public static Combat classOf(Style.Type type){return Weapons.classOf(type);}
 
 	/** The result tab the setup belongs to (stab, slash, ..., atlatl), or null without a style. */
 	public static Style.Type tabType(Outfit l){
