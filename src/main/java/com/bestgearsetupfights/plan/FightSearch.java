@@ -336,7 +336,8 @@ public class FightSearch {
 					.limits(route.limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 					.choices(choices).order(choices.order(job.fight)).build(), cancelled);
 				if(result != null){
-					if("vorkath".equals(job.fight.getKey()) && choices.getStyles().getOrDefault(1, Style.Type.MAGIC) == Style.Type.MAGIC){
+					if("vorkath".equals(job.fight.getKey()) && (result.getRows().get(1).getPicked() == null
+						|| result.getRows().get(1).getPicked() == Style.Type.MAGIC)){
 						if(job.account.getExcludedSpellbooks().contains("standard"))
 							result.getNotes().add("Crumble Undead needs the excluded Standard spellbook.");
 						else if(job.account.getSpells().getBlocked().contains("crumble undead"))

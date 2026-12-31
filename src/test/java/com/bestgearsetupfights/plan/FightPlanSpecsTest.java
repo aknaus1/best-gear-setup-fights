@@ -192,6 +192,38 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void raidRoomWithNoAmmoCanSpecFromEitherLoadedStackWithOneClick()
+	{
+		Gear arrows = gear(Slot.AMMO, 0);
+		Gear bolts = gear(Slot.AMMO, 0);
+		Gear cape = gear(Slot.CAPE, 0);
+		cape.setName("Dizana's quiver");
+		arrows.setName("Dragon arrow");
+		bolts.setName("Dragon bolts");
+		Outfit entry = outfit(gear(Slot.WEAPON, 10), cape, arrows);
+		Outfit base = RaidPlanner.roomBase(entry, outfit(gear(Slot.WEAPON, 10), cape));
+		for (Gear stack : List.of(arrows, bolts))
+		{
+			Gear weapon = specWeapon(false, 50, 100, 1, false);
+			weapon.setAmmunition(List.of(stack.getId()));
+			alsoHeld.put(weapon.getId(), stack);
+		}
+		List<Outfit> held = fight.specs(base);
+		Gear stored = FightPlan.pocket(entry, held);
+		assertEquals(bolts, stored);
+		double[] work = {400};
+		FightPlan.Specs planner = new FightPlan.Specs(work, new String[]{"own"}, work, fight, true, new int[]{1});
+		FightPlan.Plan room = new FightPlan.Plan(base, List.of(), RaidPlanner.freeAmmo(entry, base, stored),
+			List.of(base), new double[]{40}, List.of(), 100);
+		for (Outfit spec : held)
+		{
+			assertEquals(List.of(spec.getWeapon()), room.switches(spec));
+			assertFalse(planner.allocate(room, List.of(spec)).isEmpty());
+		}
+		assertTrue(planner.allocate(room.withFreeAmmo(null), List.of(held.get(1))).isEmpty());
+	}
+
+	@Test
 	public void aSpecWeaponSwitchCountsAgainstThePhasesMaxSwitches()
 	{
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));

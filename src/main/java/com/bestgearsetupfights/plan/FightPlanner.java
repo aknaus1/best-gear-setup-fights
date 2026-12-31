@@ -291,12 +291,16 @@ public final class FightPlanner {
 		FightPlan.Plan plan(int slots, List<Outfit> pool, int most, boolean trial, BooleanSupplier cancelled){
 			int[] max = Arrays.stream(maxSwitches).map(m -> Math.min(m, most)).toArray();
 			Map<Integer, Style.Type> picks = new HashMap<>(honoured);
-			if("vorkath".equals(request.fight.getKey()) && picks.getOrDefault(1, Style.Type.MAGIC) == Style.Type.MAGIC){
-				model.crumble = request.targets.get(1).engine.addCasts(pool, cancelled);
-			}
-			boolean preferCrumble = model.crumble;
+			boolean checkCasts = "vorkath".equals(request.fight.getKey());
+			boolean preferCrumble = false;
 			try {
 				while(true){
+					// A ranged weapon pick may be dropped later. Add casts once Auto or Magic applies.
+					if(checkCasts && honoured.getOrDefault(1, Style.Type.MAGIC) == Style.Type.MAGIC){
+						checkCasts = false;
+						preferCrumble = request.targets.get(1).engine.addCasts(pool, cancelled);
+						model.crumble = preferCrumble;
+					}
 					FightPlan.Plan plan = FightPlan.plan(pool, work, bar, cap, model,
 						request.limits.getSpecEnergy() == SpecEnergy.FULL_BAR, slots, max,
 						request.limits.getLocks().keySet(), allowed, cancelled, !request.fight.isRaid());

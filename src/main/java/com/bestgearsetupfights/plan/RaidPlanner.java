@@ -436,7 +436,7 @@ private State improve(State state){
 	Gear stored=pocket(state.worn,sources);
 	groups.forEach(g -> sources.addAll(g.candidates.keySet()));
 	for(int g=0; g < groups.size() && !cancelled.getAsBoolean(); g++){
-		Outfit base=state.bases[g];
+		Outfit base=roomBase(state.worn,state.bases[g]);
 		List<Outfit> pool=new ArrayList<>();
 		for(Outfit source : sources){
 			Set<Slot> held=EnumSet.noneOf(Slot.class);
@@ -552,7 +552,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		group.model.specsOff=false;
 		Map<Gear,Outfit> mine=new LinkedHashMap<>();
 		Map<Gear,Double> saved=new HashMap<>();
-		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(state.bases[g])){
+		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(plan.getWorn())){
 			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(h.getWeapon())
 				&& pouch(state.worn,h)==null) continue;
 			Gear ammo=stored==null ? pouch(state.worn,h) : null;
@@ -645,7 +645,7 @@ private Result result(State state){
 		for(int t=0; t < seconds.length; t++){
 			seconds[t]=seconds[t] < NEVER ? seconds[t] : Double.POSITIVE_INFINITY;
 		}
-		Plan plan=new Plan(state.bases[g],List.of(),plain.getFreeAmmo(),plain.getUsed(),seconds,
+		Plan plan=new Plan(plain.getWorn(),List.of(),plain.getFreeAmmo(),plain.getUsed(),seconds,
 			uses.get(g),specs.get(g).energy(plain));
 		results.add(group.result(Arrays.stream(seconds).allMatch(Double::isInfinite) ? null : plan));
 		group.notes.forEach(note -> notes.add(group.group.getLabel()+": "+note));
@@ -657,17 +657,25 @@ private Result result(State state){
 		new ArrayList<>(notes),results);
 }
 
+/** A room that specifies no ammo keeps the entry stack. The quiver remains available separately. */
+static Outfit roomBase(Outfit entry,Outfit base){
+	if(base.get(Slot.AMMO)!=null || entry.get(Slot.AMMO)==null) return base;
+	Outfit equipped=base.copy();
+	equipped.set(Slot.AMMO,entry.get(Slot.AMMO));
+	return equipped;
+}
+
 /** A room starting on quivered ammo can switch back to the entry stack without a click. */
 static Gear freeAmmo(Outfit entry,Outfit base,Gear stored){
-	Gear ammo=base.get(Slot.AMMO);
-	return ammo==null || ammo.equals(stored) ? entry.get(Slot.AMMO) : stored;
+	return stored!=null && stored.equals(base.get(Slot.AMMO)) ? entry.get(Slot.AMMO) : stored;
 }
 
 /** The group's setups as a plan without specials. */
 private Plan plain(State state,int g){
 	List<Outfit> used=Arrays.asList(state.used[g]);
-	Gear free=freeAmmo(state.worn,state.bases[g],pocket(state.worn,state.outfits()));
-	return new Plan(state.bases[g],List.of(),free,used,
+	Outfit base=roomBase(state.worn,state.bases[g]);
+	Gear free=freeAmmo(state.worn,base,pocket(state.worn,state.outfits()));
+	return new Plan(base,List.of(),free,used,
 		specs.get(g).seconds(used,List.of()),List.of(),100);
 }
 

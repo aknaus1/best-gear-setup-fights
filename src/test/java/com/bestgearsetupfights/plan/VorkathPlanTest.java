@@ -111,6 +111,36 @@ public class VorkathPlanTest
 	}
 
 	@Test
+	public void unavailableRangedWeaponRestoresAutoCrumbleButOwnedCrossbowKeepsRanged() throws Exception
+	{
+		Account account = owning();
+		FightChoices boss = FightChoices.NONE.withStyle(0, Style.Type.RANGED);
+		FightPlanner.Row automatic = plan(account, 0, boss).getRows().get(1);
+		assertEquals("crumble undead", automatic.getOutfit().getSpell().getLowerName());
+
+		FightPlanner.Row ranged = plan(account, 0, boss.withWeapon(1, Style.Type.RANGED, 9185)).getRows().get(1);
+		assertEquals(Style.Type.RANGED, ranged.getPicked());
+		assertEquals(Style.Type.RANGED, ranged.getTab());
+		assertEquals(9185, ranged.getOutfit().getWeapon().getId());
+		assertNull(ranged.getOutfit().getSpell());
+
+		// The Armadyl crossbow is unavailable, but Ranged itself is still a valid option.
+		FightChoices unavailable = boss.withWeapon(1, Style.Type.RANGED, 11785);
+		FightPlanner.Row fallback = plan(account, 0, unavailable).getRows().get(1);
+		assertNull(fallback.getPicked());
+		assertEquals(Style.Type.MAGIC, fallback.getTab());
+		assertEquals(automatic.getOutfit().getSpell(), fallback.getOutfit().getSpell());
+		assertEquals(automatic.getSeconds(), fallback.getSeconds(), 1e-8);
+
+		Account blocked = account.toBuilder().excludedSpellbooks(Set.of("standard")).build();
+		FightPlanner.Result restricted = plan(blocked, 0, unavailable);
+		assertTrue(restricted.getNotes().stream().anyMatch(n -> n.contains("Standard")));
+		assertTrue(Double.isFinite(restricted.getRows().get(1).getSeconds()));
+		assertTrue(plan(blocked, 0, boss.withWeapon(1, Style.Type.RANGED, 9185)).getNotes().stream()
+			.noneMatch(n -> n.contains("Crumble Undead")));
+	}
+
+	@Test
 	public void fallbackAfterAnImpossibleStaffPickIncludesMissChance() throws Exception
 	{
 		FightChoices pick = FightChoices.NONE.withStyle(0, Style.Type.RANGED).withWeapon(1, Style.Type.MAGIC, 4170);
