@@ -196,6 +196,11 @@ public final class EngineAccess {
 		return false;
 	}
 
+	/** Use the search's potion in the trip supplies, even when a full protection setup was unavailable. */
+	public Antifire antifire(){
+		return Dragonfire.takesPotion(monster) ? limits.getAntifire() : Antifire.NONE;
+	}
+
 	/** The setup's attacks on this target, as a result shows them. */
 	public Dps stats(Outfit outfit){
 		Dps hit = Calc.calculate(outfit, ctx);

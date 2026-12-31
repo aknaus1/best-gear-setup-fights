@@ -8,6 +8,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Reserve Dawnbringer for special attacks in Verzik's first phase. Use the raid kit for normal attacks.
 - Prefer attacks of three ticks or faster for each Nylocas wave style, then four ticks if needed. Skip optional armour switches on waves. Keep slower weapons available when gear or switch limits require them.
 - Keep worn ammunition and the quiver stack available when a raid room leaves its ammo slot empty.
+- Include the chosen antifire in Vorkath's gear search, Bring in list and bank layout. Respect potion and prayer exclusions.
 - Retry Crumble Undead when an unavailable Ranged weapon for Vorkath's spawn falls back to Auto.
 
 - Wear ammunition on entry and load a compatible second stack into Dizana's quiver, even when only a special attack needs it. A third stack counts as a switch.

@@ -1,6 +1,7 @@
 package com.bestgearsetupfights.account;
 
 import com.bestgearsetupfights.FightsConfig;
+import com.bestgearsetupfights.calc.Antifire;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Weapons;
 import com.bestgearsetupfights.data.*;
@@ -82,6 +83,10 @@ public class OwnedItems {
 		}
 		for(String skill : new String[]{"attack", "strength", "defence", "ranged", "magic"}){
 			game.getPotions(skill).forEach(p -> ids.add(p.getId()));
+		}
+		for(Antifire potion : List.of(Antifire.REGULAR, Antifire.SUPER)){
+			ids.add(potion.getItemId());
+			ids.add(potion.getExtendedId());
 		}
 		return ids;
 	}

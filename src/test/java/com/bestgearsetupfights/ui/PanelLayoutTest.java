@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Antifire;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Style;
@@ -233,6 +234,68 @@ public class PanelLayoutTest
 			assertNull(row.getSearched().tab(Style.Type.MAGIC).getEngine().thrall());
 			assertEquals("fire strike", FightResult.setups(row, plan.getGroup().getTargets().get(0), null)
 				.get(Style.Type.MAGIC).get(0).getLoadout().getSpell().getLowerName());
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void vorkathPacksTheSearchedAntifireOnceAlongsideVenomProtection() throws Exception
+	{
+		OwnedItems items = new OwnedItems(null, null);
+		items.catalogue(data);
+		int partial = ItemID._2DOSE4ANTIDRAGON;
+		Map<Integer, Long> held = Map.of(9185, 1L, 9144, 200L, 1540, 1L, partial, 1L);
+		Account account = Account.builder().owned(OwnedItems.Snapshot.of(items.relevant(held))).build();
+		assertEquals(Antifire.SUPER, FightSearch.limits(account).getAntifire());
+		assertEquals(Antifire.REGULAR, FightSearch.limits(Account.builder().build()).getAntifire());
+		assertEquals(Antifire.SUPER, FightSearch.limits(Account.builder().mode(SearchMode.BUDGET).build()).getAntifire());
+		assertFalse(FightSearch.limits(account.toBuilder().excludedPrayers(Set.of("protect from magic")).build())
+			.isProtectMagic());
+		FightSearch search = Panels.search();
+		try
+		{
+			for (Antifire potion : List.of(Antifire.SUPER, Antifire.REGULAR, Antifire.NONE))
+			{
+				int regular = Antifire.REGULAR.getItemId();
+				int stronger = Antifire.SUPER.getItemId();
+				Set<Integer> excluded = potion == Antifire.SUPER ? Set.of()
+					: potion == Antifire.REGULAR ? Set.of(stronger) : Set.of(stronger, regular);
+				Account current = account.toBuilder().excluded(excluded).build();
+				FightPlanner.Result plan = Panels.plan(search, data, "vorkath", current);
+				assertEquals(potion, plan.getRows().get(0).getSearched().getEngine().antifire());
+				assertEquals(Antifire.NONE, plan.getRows().get(1).getSearched().getEngine().antifire());
+				SwingUtilities.invokeAndWait(() ->
+				{
+					Map<String, String> settings = new HashMap<>();
+					settings.put("excluded", excluded.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+					FightSection section = Panels.section(settings, data);
+					section.setFight(plan.getFight(), -1);
+					section.showResult(plan, Panels.job(current));
+					List<String> brought = new ArrayList<>();
+					tips((Container) named(section, "Bring in"), brought);
+					assertTrue(brought.toString(), brought.contains("Bring in: Anti-venom+"));
+					for (Antifire kind : List.of(Antifire.REGULAR, Antifire.SUPER))
+					{
+						int expected = kind == potion ? 1 : 0;
+						assertEquals(brought.toString(), expected, Collections.frequency(brought, "Bring in: " + kind));
+						for (boolean sections : new boolean[]{true, false})
+						{
+							List<List<Integer>> cells = section.layout(sections).getInventory();
+							assertEquals(expected, cells.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
+								&& c.get(1) == kind.getItemId() && c.contains(kind.getExtendedId())).count());
+						}
+					}
+					assertEquals(potion == Antifire.SUPER, section.layout(true).getInventory().stream().anyMatch(c -> c.contains(partial)));
+					assertFalse(section.layout(true).getPreparation().stream().anyMatch(c -> c.contains(stronger) || c.contains(regular)));
+					section.show(0, 0);
+					assertEquals(potion != Antifire.NONE, named(section, "antifireIcon") != null);
+					section.show(0, 1);
+					assertNull(named(section, "antifireIcon"));
+				});
+			}
 		}
 		finally
 		{
