@@ -26,66 +26,66 @@ public final class EngineAccess {
 	@Getter
 	private final Monster monster;
 	/** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
-	private final BiFunction<Limits, Integer, Optimizer> maker;
-	private final Map<Style.Type, Optimizer> recalculators = new EnumMap<>(Style.Type.class);
+	private final BiFunction<Limits,Integer,Optimizer> maker;
+	private final Map<Style.Type,Optimizer> recalculators=new EnumMap<>(Style.Type.class);
 	private final boolean slayerEquipment;
 	private final boolean recovery;
 	private final List<LockStatus> lockStatus;
 	/** The Swing thread's own, for {@link #cost}: the optimizers' caches are the search thread's. */
 	private final Access shown;
 	/** The prices costs are read at, made newer when a kept search is planned again; null for a fixed optimizer. */
-	private final AtomicReference<Map<Integer, Long>> prices;
+	private final AtomicReference<Map<Integer,Long>> prices;
 	/** Per combat class, each usable spec weapon's strongest way to attack with its special on this target. */
-	private final Map<Combat, Map<Gear, Optimizer.Option>> specOptions = new EnumMap<>(Combat.class);
+	private final Map<Combat,Map<Gear,Optimizer.Option>> specOptions=new EnumMap<>(Combat.class);
 
 	/** For the target the optimizer was made with, from the same data, context and limits. */
-	public EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer){
-		this(data, ctx, limits, optimizer, null, optimizer.getAccess(), null);
+	public EngineAccess(Game data,Context ctx,Limits limits,Optimizer optimizer){
+		this(data,ctx,limits,optimizer,null,optimizer.getAccess(),null);
 	}
 
-	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, BiFunction<Limits, Integer, Optimizer> maker,
-		Access shown, AtomicReference<Map<Integer, Long>> prices){
-		this.data = data;
-		this.limits = limits;
-		this.optimizer = optimizer;
-		this.maker = maker;
-		this.shown = shown;
-		this.prices = prices;
-		this.ctx = ctx.withFightOptions(ctx.getAoeTargets(), limits.getTargetDistance());
-		specCtx = this.ctx.withModifiers(this.ctx.getModifiers().toBuilder().specialAttack(true).build());
-		monster = ctx.getMonster();
-		slayerEquipment = SlayerEquipment.applies(monster, limits);
+	private EngineAccess(Game data,Context ctx,Limits limits,Optimizer optimizer,BiFunction<Limits,Integer,Optimizer> maker,
+		Access shown,AtomicReference<Map<Integer,Long>> prices){
+		this.data=data;
+		this.limits=limits;
+		this.optimizer=optimizer;
+		this.maker=maker;
+		this.shown=shown;
+		this.prices=prices;
+		this.ctx=ctx.withFightOptions(ctx.getAoeTargets(),limits.getTargetDistance());
+		specCtx=this.ctx.withModifiers(this.ctx.getModifiers().toBuilder().specialAttack(true).build());
+		monster=ctx.getMonster();
+		slayerEquipment=SlayerEquipment.applies(monster,limits);
 		// Settled here, on the thread that makes it, so nothing is filled in later while two threads read it.
 		optimizer.isFireProtectionRequired();
-		Lock lock = limits.getLocks().get(Slot.CAPE);
-		recovery = limits.isRequireAtlatlAmmoRecovery() && data.getItems(Slot.CAPE).stream().anyMatch(cape ->
-			Weapons.isAmmoRecoveryCape(cape) && optimizer.getAccess().usable(cape) && (lock == null
-				|| lock.getKind() == Lock.Kind.FILL || lock.getKind() == Lock.Kind.ITEM && lock.getItemId() == cape.getId()));
-		lockStatus = LockStatus.check(data, optimizer, limits.getLocks());
+		Lock lock=limits.getLocks().get(Slot.CAPE);
+		recovery=limits.isRequireAtlatlAmmoRecovery() && data.getItems(Slot.CAPE).stream().anyMatch(cape ->
+			Weapons.isAmmoRecoveryCape(cape) && optimizer.getAccess().usable(cape) && (lock==null
+				|| lock.getKind()==Lock.Kind.FILL || lock.getKind()==Lock.Kind.ITEM && lock.getItemId()==cape.getId()));
+		lockStatus=LockStatus.check(data,optimizer,limits.getLocks());
 	}
 
 	/**
 	 * For the target of the optimizers this makes, from the same data and context, for an account holding what
 	 * {@code had} and {@code held} say, at these prices.
 	 */
-	public static EngineAccess of(Game data, Context ctx, Limits limits, IntPredicate had, IntToLongFunction held,
-		Map<Integer, Long> prices){
-		AtomicReference<Map<Integer, Long>> priced = new AtomicReference<>(prices);
-		ToLongFunction<Gear> ge = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
-		ToLongFunction<Gear> price = item -> Account.price(item, limits.getShopStock(), priced.get());
-		BiFunction<Limits, Integer, Optimizer> maker = (l, ticks) -> {
-			var optimizer = new Optimizer(data, ctx, l, had, held, price){
+	public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate had,IntToLongFunction held,
+		Map<Integer,Long> prices){
+		AtomicReference<Map<Integer,Long>> priced=new AtomicReference<>(prices);
+		ToLongFunction<Gear> ge=item -> priced.get().getOrDefault(item.getId(),ItemCosts.UNKNOWN);
+		ToLongFunction<Gear> price=item -> Account.price(item,limits.getShopStock(),priced.get());
+		BiFunction<Limits,Integer,Optimizer> maker=(l,ticks) -> {
+			var optimizer=new Optimizer(data,ctx,l,had,held,price){
 				@Override
-				List<Option> options(Gear weapon, Combat cls, boolean anyType){
+				List<Option> options(Gear weapon,Combat cls,boolean anyType){
 					// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
 					if(!anyType && weapon.getName().equalsIgnoreCase("dawnbringer")) return List.of();
-					var options = super.options(weapon, cls, anyType);
+					var options=super.options(weapon,cls,anyType);
 					if(ticks > 0) options.removeIf(option -> {
-						Outfit o = new Outfit();
-						o.set(Slot.WEAPON, weapon);
+						Outfit o=new Outfit();
+						o.set(Slot.WEAPON,weapon);
 						option.apply(o);
-						int speed = o.getSpell() == null ? Weapons.attackSpeed(weapon, o.getStyle()) : Effects.castSpeed(o);
-						return Math.max(3, speed) != ticks;
+						int speed=o.getSpell()==null ? Weapons.attackSpeed(weapon,o.getStyle()) : Effects.castSpeed(o);
+						return Math.max(3,speed)!=ticks;
 					});
 					return options;
 				}
@@ -93,18 +93,18 @@ public final class EngineAccess {
 			optimizer.getAccess().setRiskPriceFn(ge);
 			return optimizer;
 		};
-		Access shown = new Access(data, limits, ctx.getLevels(), ctx.getMonster(), had, held, price);
+		Access shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
 		shown.setRiskPriceFn(ge);
-		return new EngineAccess(data, ctx, limits, maker.apply(limits, 0), maker, shown, priced);
+		return new EngineAccess(data,ctx,limits,maker.apply(limits,0),maker,shown,priced);
 	}
 
 	/** An optimizer of this target for other limits. */
-	public Optimizer optimizer(Limits other){return maker.apply(other, 0);}
+	public Optimizer optimizer(Limits other){return maker.apply(other,0);}
 
 	/** Search a wave's legal attack modes before the per-weapon and DPS cuts. */
-	public List<Setup> wave(Style.Type type, int ticks, BooleanSupplier cancelled){
-		Limits only = limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
-		return maker.apply(only, ticks).optimize(classOf(type), cancelled, f -> {});
+	public List<Setup> wave(Style.Type type,int ticks,BooleanSupplier cancelled){
+		Limits only=limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
+		return maker.apply(only,ticks).optimize(classOf(type),cancelled,f -> {});
 	}
 
 	/** Costs from now on read these prices, which no search unpriced by them reads. */

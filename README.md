@@ -88,6 +88,8 @@ from the setup used against Maiden. Check the displayed Magic attack bonus befor
 
 In **Nylocas**, untick a wave style on its page to leave those enemies to teammates. The page stays
 available to turn it back on. **Include room** controls the entire room, including Vasilias.
+For waves, the planner favours attacks of three ticks or faster, then four ticks. It keeps the room's
+armour on where possible and changes the weapon and any gear needed to use it. Vasilias uses the normal damage ranking.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 

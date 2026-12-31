@@ -328,6 +328,7 @@ public class FightSearch {
 			batch.evaluate(steps, listener, cancelled);
 
 			Map<FightChoices, Result> plans = new LinkedHashMap<>();
+			// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
 			Comparator<Result> byStyle = BY_STYLE.thenComparingDouble(plan -> plan.getTotalSeconds()
 				+ 84.0 / Math.max(1, job.party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
 					.mapToDouble(r -> waveCost(r.getStats())).sum());
