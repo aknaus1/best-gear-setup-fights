@@ -399,6 +399,8 @@ public class FightSearch {
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
 		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
 		return account.getFilters().toBuilder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books)
+			.antifire(BoostAccess.antifire(account.getMode(), account.getOwned().getIds(), account.getExcluded()))
+			.protectMagic(!account.getExcludedPrayers().contains("protect from magic"))
 			.tradeableOnly(account.isTradeableOnly())
 			.wildernessRiskLimited(risked).maxExpensiveItems(risked ? job.wildernessItems : 3)
 			.expensiveItemThreshold(risked ? job.wildernessThreshold : 1_000_000).maxTotalRisk(risked ? job.wildernessMaxRisk : 0)
