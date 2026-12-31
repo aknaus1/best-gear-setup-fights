@@ -18,6 +18,7 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.List;
 import java.util.function.*;
+import java.util.stream.Collectors;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import lombok.*;
@@ -1592,10 +1593,13 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback){
 	}
 	if(damaged){
 		int place=planned.getRows().indexOf(row);
-		FightPlanner.SpecUse spec=planned.getSpecs().stream().filter(use -> use.getRow()==place).findFirst().orElse(null);
+		var specs=planned.getSpecs().stream().filter(use -> use.getRow()==place).collect(Collectors.toList());
+		if(specs.size()>1)
+			into.add(note(specs.stream().map(s -> s.getUses()+" × "+s.getSpecial()).collect(Collectors.joining(" → "))));
 		// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 		into.add(left(new FightResult(FightResult.results(row.getSearched(),
-			FightResult.setups(row,prevent ? target.withoutMelee() : target,spec),account,null),view,items,sprites,skillIcons,row.getTab(),
+			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0)),account,null),
+			view,items,sprites,skillIcons,row.getTab(),
 			(type,id) -> choose(c -> id==null ? c.withStyle(index,type) : c.withWeapon(index,type,id),false),
 			FightResult.gear(result),"Planned phase: "+time(row.getSeconds()),null)));
 	}

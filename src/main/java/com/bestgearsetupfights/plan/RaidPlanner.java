@@ -7,7 +7,7 @@ import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.FightPlanner.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
-import java.util.stream.Collectors;
+import static java.util.stream.Collectors.toList;
 
 /**
  * Plans a raid, where nothing can be fetched between rooms: one setup worn going in and one carried set shared by
@@ -151,8 +151,8 @@ private Result plan(){
 			for(int g=0; g < groups.size(); g++){
 				Plan plan=alone.get(g);
 				if(!books(plan).isEmpty() && !books(plan).equals(Set.of(book))){
-					List<Outfit> pool=groups.get(g).candidates.keySet().stream().filter(o -> o.getSpell()==null
-						|| book.equals(o.getSpell().getSpellbook())).collect(Collectors.toList());
+					var pool=groups.get(g).candidates.keySet().stream().filter(o -> o.getSpell()==null
+						|| book.equals(o.getSpell().getSpellbook())).collect(toList());
 					plan=groups.get(g).plan(limit,pool,most,true,cancelled);
 				}
 				if(cancelled.getAsBoolean()) return null;
@@ -260,7 +260,7 @@ private static Set<String> books(Plan plan){
 /** The going-in setups tried: group bases, those sharing the most items with the other bases first. */
 private static List<Outfit> goingIn(List<Plan> plans){
 	List<Outfit> bases=plans.stream().filter(Objects::nonNull).map(Plan::getWorn)
-		.filter(o -> worn(o).stream().noneMatch(FightPlan::given)).distinct().collect(Collectors.toList());
+		.filter(o -> worn(o).stream().noneMatch(FightPlan::given)).distinct().collect(toList());
 	var shared=new HashMap<Outfit,Integer>();
 	for(Outfit base : bases){
 		var items=new HashSet<>(worn(base));
@@ -453,21 +453,22 @@ private State improve(State state){
 		int group=g;
 		Search search=new Search(new ArrayList<>(new LinkedHashSet<>(pool)),
 			o -> time(group,o),groups.get(g).maxSwitches,locked,cancelled,null);
-		for(Option option : search.options(base)){
-			Outfit o=option.getOutfit();
+		for(Outfit o : search.options(base)){
 			Spell spell=o.getSpell();
 			// A stack already in the quiver cannot become an extra carried switch.
 			if(stored!=null && stored.equals(o.get(Slot.AMMO)) && Weapons.firesAmmoSlot(o.getWeapon())
 				&& pouch(state.worn,o)==null) continue;
-			option.getIn().remove(freeAmmo(state.worn,base,stored));
+			var in=changed(base,o);
+			in.remove(freeAmmo(state.worn,base,stored));
 			// Only items already taken, so the mode's limits still hold.
 			if(!have.containsAll(items(o))
 				|| spell!=null && book!=null && !book.equals(spell.getSpellbook())){
 				continue;
 			}
+			var seconds=time(g,o);
 			for(int t=0; t < state.used[g].length; t++){
-				if(option.getIn().size()<=groups.get(g).maxSwitches[t]
-					&& option.getSeconds()[t] < time(g,state.used[g][t])[t]-1e-9){
+				if(in.size()<=groups.get(g).maxSwitches[t]
+					&& seconds[t] < time(g,state.used[g][t])[t]-1e-9){
 					state.used[g][t]=o;
 					book=spell!=null ? spell.getSpellbook() : book;
 				}
@@ -547,8 +548,8 @@ private State honour(State state){
 			return;
 		}
 		// Only setups of another spellbook attack with the pick: the raid's one spellbook rules it out.
-		List<Spell> spells=groups.stream().flatMap(o -> o.candidates.keySet().stream())
-			.filter(o -> EngineAccess.tabType(o)==pick).map(Outfit::getSpell).collect(Collectors.toList());
+		var spells=groups.stream().flatMap(o -> o.candidates.keySet().stream())
+			.filter(o -> EngineAccess.tabType(o)==pick).map(Outfit::getSpell).collect(toList());
 		String other=book==null || spells.isEmpty() || spells.stream().anyMatch(s -> s==null
 			|| book.equals(s.getSpellbook())) ? null : spells.get(0).getSpellbook();
 		group.notes.add(group.targets.get(t).getLabel()+": "+(other!=null ? group.pickName(t,pick)
@@ -613,7 +614,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			var trying=new ArrayList<>(chosen);
 			trying.add(weapon);
 			var taking=held.stream().flatMap(room -> trying.stream().map(room::get))
-				.filter(Objects::nonNull).collect(Collectors.toList());
+				.filter(Objects::nonNull).collect(toList());
 			var items=new LinkedHashSet<Gear>();
 			taking.forEach(h -> items.addAll(worn(h)));
 			items.removeAll(available);
@@ -626,7 +627,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			var plan=new ArrayList<List<Spec>>();
 			double sum=0;
 			for(int g=0; g < groups.size(); g++){
-				var mine=trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(Collectors.toList());
+				var mine=trying.stream().map(held.get(g)::get).filter(Objects::nonNull).collect(toList());
 				Plan trial=load ? plans.get(g).withFreeAmmo(ammo) : plans.get(g);
 				var spec=specs.get(g).allocate(trial,mine);
 				plan.add(spec);

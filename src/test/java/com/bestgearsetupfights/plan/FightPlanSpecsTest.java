@@ -32,6 +32,8 @@ public class FightPlanSpecsTest
 	private int specCalls;
 	private double thrallDamage;
 	private double drainBonus = 0.5;
+	private int players = 1;
+	private double followUp;
 
 	private Gear gear(Slot slot, double... perPhase)
 	{
@@ -91,7 +93,14 @@ public class FightPlanSpecsTest
 		{
 			specCalls++;
 			double[] spec = specs.get(held.getWeapon().getId());
-			return new double[]{3, spec[1] * spec[2], spec[2], thrallDamage};
+			double bonus = drains.isAny() && spec[3] == 0 ? followUp : 0;
+			return new double[]{3, (spec[1] + bonus) * spec[2], spec[2], thrallDamage};
+		}
+
+		@Override
+		public int players(int phase)
+		{
+			return players;
 		}
 
 		@Override
@@ -385,6 +394,48 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void teammatesRollDrainsIndependentlyAndShareOnlyTheDamage()
+	{
+		players = 2;
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		specWeapon(false, 100, 40, 0.5, true);
+		double[] work = {300};
+		var result = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		// One round of attacks. Zero, one and two hits leave 300, 280 and 260 per player.
+		assertEquals(3 + 0.25 * 300 / 10 + 0.5 * 280 / 15 + 0.25 * 260 / 20, result.getTotal(), 1e-9);
+		assertEquals(1, result.getSpecs().get(0).getUses());
+	}
+
+	@Test
+	public void teamDrainPrecedesDamageEvenWhenDamageWeaponIsListedFirst()
+	{
+		players = 4;
+		followUp = 60;
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		Gear claws = specWeapon(false, 50, 120, 1, false);
+		Gear hammer = specWeapon(false, 50, 20, 1, true);
+		double[] work = {350};
+		var result = plan(2, true, ANY, work, new int[]{1}, work, worn);
+		assertEquals(List.of(new FightPlan.Spec(holding(worn, hammer), 0, 1, true),
+			new FightPlan.Spec(holding(worn, claws), 0, 1, false)), result.getSpecs());
+		// Four landed drains triple DPS. Damage, energy and attack time are counted once per player.
+		assertEquals(6 + (350 - 20 - 180) / 30.0, result.getTotal(), 1e-9);
+	}
+
+	@Test
+	public void onlyDamageSpecsCanSpendEnergyRegeneratedDuringTheTarget()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		Gear claws = specWeapon(false, 50, 50, 1, false);
+		double[] work = {1600};
+		// Three uses leave 154 seconds of combat, enough to start the last attack at 150.
+		assertEquals(3, plan(1, true, ANY, work, new int[]{1}, work, worn).getSpecs().get(0).getUses());
+		specs.get(claws.getId())[3] = 1;
+		drainBonus = 0;
+		assertEquals(2, plan(1, true, ANY, work, new int[]{1}, work, worn).getSpecs().get(0).getUses());
+	}
+
+	@Test
 	public void energyIsPaidInPhaseOrderAndRegenerates()
 	{
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));
@@ -395,12 +446,12 @@ public class FightPlanSpecsTest
 		// Each use saves 2 s. A full bar pays two; the first phase's 16 s with them regenerate under 6%.
 		assertEquals(Collections.singletonList(new FightPlan.Spec(held, 0, 2, false)),
 			plan(8, true, ANY, work, bar, work, worn).getSpecs());
-		// 16 s at 3% a second is 48%, still short of a third use: the phase's time with its specials counts.
-		regen = 3;
+		// A third attack must start by 31 seconds (16 + 18 minus its own 3 seconds).
+		regen = 1.6;
 		assertEquals(Collections.singletonList(new FightPlan.Spec(held, 0, 2, false)),
 			plan(8, true, ANY, work, bar, work, worn).getSpecs());
-		// At 4% a second the first phase pays a third use in the second.
-		regen = 4;
+		// At 2% per second a third use becomes available during the second phase.
+		regen = 2;
 		FightPlan.Plan plan = plan(8, true, ANY, work, bar, work, worn);
 		assertEquals(Arrays.asList(new FightPlan.Spec(held, 0, 2, false), new FightPlan.Spec(held, 1, 1, false)),
 			plan.getSpecs());
