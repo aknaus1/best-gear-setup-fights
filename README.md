@@ -73,7 +73,7 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
   Melee waves). A page shows the whole setup worn against that target, made only of worn and carried items, with
   the items that differ from the going-in gear outlined.
-- The special attacks planned (at most two spec weapons for the raid).
+- The special attacks planned (up to two weapons you supply, plus Dawnbringer in Theatre of Blood).
 
 Each page of a room has the room's own **Max switches**, above the target's Max switches, and in a raid whose rooms
 are always the same a tick to include it. A Chambers of Xeric room also has an **Overloads** tick and a Tombs of
@@ -91,8 +91,8 @@ available to turn it back on. **Include room** controls the entire room, includi
 For waves, the planner favours attacks of three ticks or faster, then four ticks. It weighs accuracy and
 damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
 first if they cost at most one extra attack in total across your share of that colour. Vasilias uses
-normal damage ranking. When the bag is full, the planner also checks whether trading a Nylocas armour
-switch for a special attack weapon saves time across the raid.
+normal damage ranking. With specials enabled, the Theatre of Blood planner also tries reserving one or
+two inventory slots for spec gear and compares the complete raid plans.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 

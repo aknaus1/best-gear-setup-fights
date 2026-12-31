@@ -469,9 +469,18 @@ public class RaidPlannerTest
 		assertEquals(7, specs.getSlots());
 		assertTrue(specs.specItems().contains(13576));
 		var waves = specs.getGroups().get(2).getRows();
-		assertEquals(2, waves.get(2).getSwitchedIn().size());
+		assertTrue(waves.get(2).getSwitchedIn().size() <= 2);
+		assertEquals(3, waves.get(2).getStats().getAttackSpeedTicks());
 		assertTrue(waves.get(5).getSwitchedIn().size() < regular.getGroups().get(2).getRows().get(5).getSwitchedIn().size());
 		assertTrue(specs.getTotalSeconds() < regular.getTotalSeconds());
+
+		// The room supplies Dawnbringer. It should not displace either of the two weapons we bring.
+		var extra = plan(job.switchSlots(9));
+		check(extra, 9, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		assertTrue(extra.specItems().containsAll(List.of(13576, 13652)));
+		assertTrue(extra.getGroups().get(5).getSpecs().stream()
+			.anyMatch(s -> s.getRow() == 0 && FightPlan.given(s.getHeld().getWeapon())));
+		assertTrue(extra.getTotalSeconds() < specs.getTotalSeconds());
 	}
 
 	@Test

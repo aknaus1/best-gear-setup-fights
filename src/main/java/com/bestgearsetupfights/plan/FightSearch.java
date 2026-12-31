@@ -322,10 +322,7 @@ public class FightSearch {
 			batch.evaluate(steps, listener, cancelled);
 
 			var plans=new LinkedHashMap<FightChoices,Result>();
-			// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
-			Comparator<Result> byStyle = BY_STYLE.thenComparingDouble(plan -> plan.getTotalSeconds()
-				+ 84.0 / Math.max(1, job.party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
-					.mapToDouble(r -> waveCost(r.getStats(), r.getSearched().getEngine().getTargetHitpoints())).sum());
+			var byStyle=byStyle(job.party,baseChoices.isFreeze());
 			for(int n = 0; n < routes.size() && !cancelled.getAsBoolean(); n++){
 				listener.planning(n + 1, routes.size(), (searches + n) / (double) steps);
 				Route route = routes.get(n);
@@ -370,6 +367,16 @@ public class FightSearch {
 	private static final Comparator<Result> BY_STYLE = COVERAGE
 		.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked() != null && row.getPicked() == row.getTab()).count())
 		.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())));
+
+	static Comparator<Result> byStyle(int party,boolean freeze){
+		// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
+		return BY_STYLE.thenComparingInt(p -> freeze ? rows(p).filter(r -> Maiden.TARGET.equals(r.getMonster())
+			&& r.getStats()!=null).mapToInt(r -> Math.max(0, Maiden.minimum(r.getOutfit(),r.getSearched().getEngine())
+				- Maiden.bonus(r.getOutfit()))).sum() : 0)
+			.thenComparingDouble(plan -> plan.getTotalSeconds()
+				+ 84.0 / Math.max(1, party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
+					.mapToDouble(r -> waveCost(r.getStats(), r.getSearched().getEngine().getTargetHitpoints())).sum());
+	}
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 	private static Set<Combat> classes(Fights.Fight fight, Fights.Target target){

@@ -70,7 +70,7 @@ public final class EngineAccess {
 	 */
 	public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate had,IntToLongFunction held,
 		Map<Integer,Long> prices){
-		AtomicReference<Map<Integer,Long>> priced=new AtomicReference<>(prices);
+		var priced=new AtomicReference<>(prices);
 		ToLongFunction<Gear> ge=item -> priced.get().getOrDefault(item.getId(),ItemCosts.UNKNOWN);
 		ToLongFunction<Gear> price=item -> Account.price(item,limits.getShopStock(),priced.get());
 		BiFunction<Limits,Integer,Optimizer> maker=(l,ticks) -> {
@@ -81,7 +81,7 @@ public final class EngineAccess {
 					if(!anyType && weapon.getName().equalsIgnoreCase("dawnbringer")) return List.of();
 					var options=super.options(weapon,cls,anyType);
 					if(ticks > 0) options.removeIf(option -> {
-						Outfit o=new Outfit();
+						var o=new Outfit();
 						o.set(Slot.WEAPON,weapon);
 						option.apply(o);
 						int speed=o.getSpell()==null ? Weapons.attackSpeed(weapon,o.getStyle()) : Effects.castSpeed(o);
@@ -93,7 +93,7 @@ public final class EngineAccess {
 			optimizer.getAccess().setRiskPriceFn(ge);
 			return optimizer;
 		};
-		Access shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
+		var shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
 		shown.setRiskPriceFn(ge);
 		return new EngineAccess(data,ctx,limits,maker.apply(limits,0),maker,shown,priced);
 	}
@@ -119,7 +119,7 @@ public final class EngineAccess {
 	 * potion in place of the attack and strength potions it matches.
 	 */
 	public Map<Combat, List<Potion>> potions(Predicate<Potion> boosts){
-		var out = BoostAccess.potionsUsed(data, ctx.getLevels(), monster, boosts);
+		var out=BoostAccess.potionsUsed(data,ctx.getLevels(),monster,boosts);
 		// Fight rows expect a list even for classes with no available potion.
 		for(Combat cls : Combat.values())
 			out.computeIfAbsent(cls, ignored -> new ArrayList<>());
@@ -179,7 +179,7 @@ public final class EngineAccess {
 			if(!spell.getLowerName().equals(CRUMBLE)) continue;
 			int size = pool.size();
 			if(limits.isPreventManualCast()){
-				Set<Integer> excluded = new HashSet<>(limits.getExcluded());
+				var excluded=new HashSet<>(limits.getExcluded());
 				for(Gear w : data.getItems(Slot.WEAPON))
 					if(!spell.castableWith(w.getCombatId())) excluded.add(w.getId());
 				optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(), Set.of(CRUMBLE)))
@@ -211,9 +211,7 @@ public final class EngineAccess {
 	/** Seconds, expected weapon damage, chance of landing a hit and independent thrall damage. */
 	public double[] spec(Outfit held, Specials drains){
 		SpecialAttack attack = special(held);
-		if(attack == null || !protectedEquipment(held)){
-			return new double[4];
-		}
+		if(attack == null || !protectedEquipment(held)) return new double[4];
 		Context context = specCtx.withDrains(drains);
 		Dps spec = Calc.calculate(held, context);
 		double seconds = spec.getExpectedSpeedTicks() * 0.6;
@@ -247,15 +245,11 @@ public final class EngineAccess {
 	 */
 	public List<Outfit> specOutfits(Outfit worn, Combat cls, BooleanSupplier cancelled){
 		Map<Gear, Optimizer.Option> best = specOptions.computeIfAbsent(cls, c -> new LinkedHashMap<>());
-		List<Outfit> out = new ArrayList<>();
+		var out=new ArrayList<Outfit>();
 		for(Gear weapon : optimizer.specWeapons(cls)){
-			if(cancelled.getAsBoolean()){
-				return Collections.emptyList();
-			}
+			if(cancelled.getAsBoolean()) return Collections.emptyList();
 			Outfit base = optimizer.specLoadout(worn, weapon);
-			if(base == null){
-				continue;
-			}
+			if(base == null) continue;
 			Optimizer.Option way = best.get(weapon);
 			double top = -1;
 			for(Optimizer.Option o : way != null ? Collections.<Optimizer.Option>emptyList() : optimizer.options(weapon, cls, true)){
@@ -269,17 +263,11 @@ public final class EngineAccess {
 					way = o;
 				}
 			}
-			if(way == null){
-				continue;
-			}
-			if(top > 0){
-				best.put(weapon, way);
-			}
+			if(way == null) continue;
+			if(top > 0) best.put(weapon, way);
 			Outfit held = base.copy();
 			way.apply(held);
-			if(protectedEquipment(held)){
-				out.add(held);
-			}
+			if(protectedEquipment(held)) out.add(held);
 		}
 		return out;
 	}
@@ -312,23 +300,15 @@ public final class EngineAccess {
 
 	/** The worn setup holding a setup's planned spec weapon (with its off-hand and ammunition), or null without one. */
 	public static Outfit specOutfit(Outfit worn, SpecialPlan special){
-		if(special == null){
-			return null;
-		}
+		if(special == null) return null;
 		Outfit held = worn.copy();
 		if(special.getWeapon() != worn.getWeapon()){
 			held.set(Slot.WEAPON, special.getWeapon());
 			held.setLoadedAmmo(special.getLoadedAmmo());
-			if(special.getWeapon().isTwoHanded()){
-				held.set(Slot.SHIELD, null);
-			}
+			if(special.getWeapon().isTwoHanded()) held.set(Slot.SHIELD, null);
 		}
-		if(special.getOffhand() != null){
-			held.set(Slot.SHIELD, special.getOffhand());
-		}
-		if(special.getAmmo() != null){
-			held.set(Slot.AMMO, special.getAmmo());
-		}
+		if(special.getOffhand() != null) held.set(Slot.SHIELD, special.getOffhand());
+		if(special.getAmmo() != null) held.set(Slot.AMMO, special.getAmmo());
 		held.setStyle(special.getStyle());
 		held.setSpell(special.getSpell());
 		return held;
