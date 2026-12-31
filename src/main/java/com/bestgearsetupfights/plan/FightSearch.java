@@ -403,6 +403,7 @@ public class FightSearch {
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
 		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
 		return account.getFilters().toBuilder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books)
+			.specEnergy(job.fight != null && job.fight.isRaid() ? SpecEnergy.FULL_BAR : account.getFilters().getSpecEnergy())
 			.antifire(BoostAccess.antifire(account.getMode(), account.getOwned().getIds(), account.getExcluded()))
 			.protectMagic(!account.getExcludedPrayers().contains("protect from magic"))
 			.tradeableOnly(account.isTradeableOnly())

@@ -216,8 +216,9 @@ ammunition. Raids are planned as before.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
-- By default each raid room uses the special attack energy regenerated in that room. The host's Full bar setting
-  changes the starting assumption for each room. The first plan of a raid searches each of its targets.
+- Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
+  more during combat. The host's **Spec energy** setting applies only to non-raid fights.
+- The first plan of a raid searches each of its targets.
 
 ## Data and licence
 

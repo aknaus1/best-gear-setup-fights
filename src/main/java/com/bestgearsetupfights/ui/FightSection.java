@@ -1614,8 +1614,7 @@ private void details(JPanel into,Result planned){
 		}
 		// Below a full bar, the specials are paid only from what one kill regenerates.
 		if(!planned.getSpecs().isEmpty() && planned.getEnergy() < 100){
-			lines.add("Special attacks planned from "+Math.round(planned.getEnergy())+"% energy, what one "
-				+ (planned.getFight().isRaid() ? "room" : "kill")+" regenerates.");
+			lines.add("Special attacks planned from "+Math.round(planned.getEnergy())+"% energy, what one kill regenerates.");
 		}
 	}
 	if(fight.getNote()!=null){
