@@ -184,7 +184,7 @@ static SearchResults results(FightPlanner.Searched searched,Map<Style.Type,List<
 	}
 	return new SearchResults(monster,engine.getTargetHitpoints(),byType,List.of(),engine.getPrayers(),potions,!account.isLevelsKnown(),engine.locks(),account.getModifiers().isMarkOfDarkness(),
 		false,List.of(),engine.thrall(),null,monster.getDefenceLevel(),levels.getMagic(),engine.getMagic(),levels,
-		account.getExcludedPrayers(),Antifire.NONE,List.of(),
+		account.getExcludedPrayers(),engine.antifire(),List.of(),
 		type -> searched.tab(type).getEngine().recalculator(type),null);
 }
 
