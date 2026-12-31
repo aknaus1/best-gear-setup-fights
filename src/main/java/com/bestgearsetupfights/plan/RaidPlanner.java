@@ -156,11 +156,11 @@ private Result plan(){
 	best=dressed(honour(best));
 	if(groups.get(0).n > 1 && groups.get(0).model.freeze(1)){
 		freeze(best);
-		// Discard the accuracy ranking before allocating specials or calculating combat time.
-		groups.get(0).model.specsOff=false;
-		forget();
-		best.totals[0]=total(0,best.used[0]);
 	}
+	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
+	groups.forEach(g -> g.model.specsOff=false);
+	forget();
+	for(int g=0;g<groups.size();g++) best.totals[g]=total(g,best.used[g]);
 	return cancelled.getAsBoolean() ? null : result(best);
 }
 
@@ -549,7 +549,6 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		plans.add(plan);
 		uses.add(List.of());
 		Prepared group=groups.get(g);
-		group.model.specsOff=false;
 		Map<Gear,Outfit> mine=new LinkedHashMap<>();
 		Map<Gear,Double> saved=new HashMap<>();
 		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(plan.getWorn())){

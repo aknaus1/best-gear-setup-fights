@@ -26,7 +26,7 @@ public final class EngineAccess {
 	@Getter
 	private final Monster monster;
 	/** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
-	private final Function<Limits, Optimizer> maker;
+	private final BiFunction<Limits, Integer, Optimizer> maker;
 	private final Map<Style.Type, Optimizer> recalculators = new EnumMap<>(Style.Type.class);
 	private final boolean slayerEquipment;
 	private final boolean recovery;
@@ -43,7 +43,7 @@ public final class EngineAccess {
 		this(data, ctx, limits, optimizer, null, optimizer.getAccess(), null);
 	}
 
-	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, Function<Limits, Optimizer> maker,
+	private EngineAccess(Game data, Context ctx, Limits limits, Optimizer optimizer, BiFunction<Limits, Integer, Optimizer> maker,
 		Access shown, AtomicReference<Map<Integer, Long>> prices){
 		this.data = data;
 		this.limits = limits;
@@ -73,19 +73,38 @@ public final class EngineAccess {
 		AtomicReference<Map<Integer, Long>> priced = new AtomicReference<>(prices);
 		ToLongFunction<Gear> ge = item -> priced.get().getOrDefault(item.getId(), ItemCosts.UNKNOWN);
 		ToLongFunction<Gear> price = item -> Account.price(item, limits.getShopStock(), priced.get());
-		Function<Limits, Optimizer> maker = l -> {
-			Optimizer optimizer = new Optimizer(data, ctx, l, had, held, price);
+		BiFunction<Limits, Integer, Optimizer> maker = (l, ticks) -> {
+			Optimizer optimizer = new Optimizer(data, ctx, l, had, held, price){
+				@Override
+				List<Option> options(Gear weapon, Combat cls, boolean anyType){
+					List<Option> options = super.options(weapon, cls, anyType);
+					if(ticks > 0) options.removeIf(option -> {
+						Outfit o = new Outfit();
+						o.set(Slot.WEAPON, weapon);
+						option.apply(o);
+						int speed = o.getSpell() == null ? Weapons.attackSpeed(weapon, o.getStyle()) : Effects.castSpeed(o);
+						return Math.max(3, speed) != ticks;
+					});
+					return options;
+				}
+			};
 			optimizer.getAccess().setRiskPriceFn(ge);
 			return optimizer;
 		};
 		Access shown = new Access(data, limits, ctx.getLevels(), ctx.getMonster(), had, held, price);
 		shown.setRiskPriceFn(ge);
-		return new EngineAccess(data, ctx, limits, maker.apply(limits), maker, shown, priced);
+		return new EngineAccess(data, ctx, limits, maker.apply(limits, 0), maker, shown, priced);
 	}
 
 	/** An optimizer of this target for other limits. */
 	public Optimizer optimizer(Limits other){
-		return maker.apply(other);
+		return maker.apply(other, 0);
+	}
+
+	/** Search a wave's legal attack modes before the per-weapon and DPS cuts. */
+	public List<Setup> wave(Style.Type type, int ticks, BooleanSupplier cancelled){
+		Limits only = limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
+		return maker.apply(only, ticks).optimize(classOf(type), cancelled, f -> {});
 	}
 
 	/** Costs from now on read these prices, which no search unpriced by them reads. */
@@ -151,7 +170,7 @@ public final class EngineAccess {
 	/** Search thread: the optimizer a result tab's what-if swaps are worked out with; the search's own without a maker. */
 	public Optimizer recalculator(Style.Type type){
 		return maker == null ? optimizer : recalculators.computeIfAbsent(type,
-			t -> maker.apply(limits.toBuilder().styles(EnumSet.of(t)).build()));
+			t -> optimizer(limits.toBuilder().styles(EnumSet.of(t)).build()));
 	}
 
 	/** How each locked slot fared in this target's search. */

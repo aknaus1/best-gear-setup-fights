@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Prefer attacks of three ticks or faster for each Nylocas wave style, then four ticks if needed. Keep slower weapons available when gear or switch limits require them.
 - Keep worn ammunition and the quiver stack available when a raid room leaves its ammo slot empty.
 - Retry Crumble Undead when an unavailable Ranged weapon for Vorkath's spawn falls back to Auto.
 

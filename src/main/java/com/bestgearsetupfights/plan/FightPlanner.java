@@ -460,6 +460,13 @@ public final class FightPlanner {
 			EngineAccess engine = searched.get(i).engine;
 			// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
 			if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
+			// Rank wave gear by speed first, then damage. Keep slower attacks available when switches are tight.
+			if(specsOff && FightSearch.wave(targets.get(i).getMonster()) && engine.protectedSetup(outfit)){
+				Dps hit = engine.stats(outfit);
+				// Each slower tier adds one second per HP to the search cost only.
+				double rate = hit.getPrimaryDps();
+				return rate / (1 + rate * FightSearch.waveTier(hit));
+			}
 			return freeze(i) ? Maiden.rate(outfit, engine, specsOff) : engine.dps(outfit, drains);
 		}
 

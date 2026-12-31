@@ -299,6 +299,53 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void waveSpeedIsChosenPerStyleBeforeDamageAndDoesNotChangeReportedTime() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE;
+		for (int g = 0; g < TOB.getGroups().size(); g++)
+			if (g != 2) choices = choices.withIncluded(g, false);
+		Map<Integer, Long> gear = new HashMap<>();
+		// The swift blade competes with several higher DPS melee weapons. Rapid makes the shortbow three ticks.
+		for (int id : new int[]{4151, 12006, 22324, 4587, 22978, 24219, 12954, 861, 892, 9185, 9144, 23983,
+			11907, 31113, 27275, 21018, 21021, 21024})
+			gear.put(id, 1L);
+		Account account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account)
+			.switchSlots(12).maxSwitches(6).choices(choices).party(4);
+		FightPlanner.Result raid = plan(job);
+		check(raid, 12, Map.of(2, 6));
+		List<FightPlanner.Row> rows = raid.getGroups().get(0).getRows();
+		for (int i = 0; i < 3; i++)
+		{
+			FightPlanner.Row row = rows.get(i);
+			assertEquals(row.getLabel(), 3, row.getStats().getAttackSpeedTicks());
+			double work = TOB.getGroups().get(2).getTargets().get(i).work(4, row.getSearched().getEngine().getTargetHitpoints());
+			assertEquals(work / row.getStats().getPrimaryDps(), row.getSeconds(), 1e-6);
+		}
+		assertEquals(4, rows.get(3).getStats().getAttackSpeedTicks());
+		assertEquals(4151, plan(job.choices(choices.withWeapon(3, Style.Type.SLASH, 4151))).getGroups().get(0)
+			.getRows().get(0).getOutfit().getWeapon().getId());
+
+		gear.put(868, 1L); // Rapid rune knives
+		gear.remove(861);
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices)).getGroups().get(0).getRows();
+		assertEquals(2, rows.get(1).getStats().getAttackSpeedTicks());
+
+		gear.keySet().removeAll(Set.of(24219, 868, 31113));
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices)).getGroups().get(0).getRows();
+		for (int i = 0; i < 3; i++)
+			assertEquals(rows.get(i).getLabel(), 4, rows.get(i).getStats().getAttackSpeedTicks());
+		gear.remove(23983);
+		account = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		rows = plan(job.account(account).choices(choices.withWave(3, false))).getGroups().get(0).getRows();
+		assertEquals("Ranged waves", rows.get(0).getLabel());
+		assertEquals(5, rows.get(0).getStats().getAttackSpeedTicks());
+	}
+
+	@Test
 	public void skippingIndividualWavesKeepsVasiliasAndHisOverrides() throws Exception
 	{
 		for (int mask : new int[]{1, 2, 4, 7})

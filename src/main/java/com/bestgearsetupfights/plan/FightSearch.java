@@ -372,6 +372,8 @@ public class FightSearch {
 	private static final Comparator<Result> BY_STYLE = COVERAGE
 		.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked() != null && row.getPicked() == row.getTab()).count())
 		.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())))
+		.thenComparingInt(plan -> rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
+			.mapToInt(r -> waveTier(r.getStats())).sum())
 		.thenComparingDouble(Result::getTotalSeconds);
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
@@ -490,7 +492,29 @@ public class FightSearch {
 				all.subList(Math.min(most, all.size()), all.size()).clear();
 			}
 		}
+		// Keep the normal choices for pins and tight kits. Add fast weapons after the class DPS cut.
+		if(wave(monster.getLowerName())){
+			typed.forEach((type, list) -> {
+				for(int ticks : new int[]{3, 4}){
+					if(cancelled.getAsBoolean()) return;
+					for(Setup fast : engine.wave(type, ticks, cancelled)){
+						for(List<Setup> pool : List.of(list, setups.get(EngineAccess.classOf(type))))
+							if(pool.stream().noneMatch(s -> s.getLoadout().equals(fast.getLoadout())))
+								pool.add(fast);
+					}
+				}
+			});
+		}
 		return new Searched(engine, setups, typed, raidPotions);
+	}
+
+	/** Three ticks or faster, four ticks, then any remaining weapon. */
+	static int waveTier(Dps hit){
+		return Math.min(2, Math.max(0, hit.getAttackSpeedTicks() - 3));
+	}
+
+	static boolean wave(String name){
+		return name.startsWith("nylocas ") && name.endsWith(" (small)");
 	}
 
 	/** Items supplied by the fight. Resolve once per published catalog, without keeping old catalogs alive. */
