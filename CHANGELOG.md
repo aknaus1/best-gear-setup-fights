@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Keep worn ammunition and the quiver stack available when a raid room leaves its ammo slot empty.
+- Retry Crumble Undead when an unavailable Ranged weapon for Vorkath's spawn falls back to Auto.
+
 - Wear ammunition on entry and load a compatible second stack into Dizana's quiver, even when only a special attack needs it. A third stack counts as a switch.
 - Count only carried gear against the switch slot limit.
 - Prefer Crumble Undead for Vorkath’s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.

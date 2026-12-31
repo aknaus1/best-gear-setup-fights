@@ -122,7 +122,20 @@ public class FightPlanTest
 			new double[]{10, 10}, List.of(), 100);
 		assertEquals(List.of(bow), reverse.switches(0));
 		assertEquals(Set.of(other, ruby), new HashSet<>(reverse.switches(1)));
-		assertEquals(arrows, RaidPlanner.freeAmmo(a, new Outfit(), null));
+		Outfit empty = outfit(gear(Slot.WEAPON, 1, 1, 1), cape);
+		Outfit base = RaidPlanner.roomBase(a, empty);
+		assertEquals(arrows, base.get(Slot.AMMO));
+		assertNull(empty.get(Slot.AMMO));
+		assertSame(b, RaidPlanner.roomBase(a, b));
+		FightPlan.Plan pipe = new FightPlan.Plan(base, List.of(), RaidPlanner.freeAmmo(a, base, stored),
+			List.of(a, b, c), new double[]{10, 10, 10}, List.of(), 100);
+		assertEquals(List.of(bow), pipe.switches(0));
+		assertEquals(List.of(crossbow), pipe.switches(1));
+		assertEquals(Set.of(other, ruby), new HashSet<>(pipe.switches(2)));
+		assertEquals(List.of(crossbow), pipe.switches(b));
+		FightPlan.Plan noQuiver = pipe.withFreeAmmo(null);
+		assertEquals(List.of(bow), noQuiver.switches(0));
+		assertEquals(Set.of(crossbow, bolts), new HashSet<>(noQuiver.switches(1)));
 		assertNull(FightPlan.pouch(a, outfit(crossbow, bolts)));
 		crossbow.setAmmunition(List.of(bolts.getId(), arrows.getId()));
 		assertNull(FightPlan.pouch(a, b));
