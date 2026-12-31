@@ -1595,7 +1595,7 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback){
 		int place=planned.getRows().indexOf(row);
 		var specs=planned.getSpecs().stream().filter(use -> use.getRow()==place).collect(Collectors.toList());
 		if(specs.size()>1)
-			into.add(note(specs.stream().map(s -> s.getUses()+" × "+s.getSpecial()).collect(Collectors.joining(" → "))));
+			into.add(note(specs.stream().map(s -> s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
 		// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 		into.add(left(new FightResult(FightResult.results(row.getSearched(),
 			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0)),account,null),
