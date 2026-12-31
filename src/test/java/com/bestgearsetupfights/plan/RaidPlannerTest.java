@@ -112,6 +112,7 @@ public class RaidPlannerTest
 		for (FightPlanner.Result group : raid.getGroups())
 		{
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
+			assertEquals(group.getGroup().getLabel(), 100, group.getEnergy(), 0);
 			loaded(group.getWorn());
 			Optional.ofNullable(group.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(brought(group.getWorn())));
@@ -205,6 +206,18 @@ public class RaidPlannerTest
 			.switchSlots(FightPlanner.DEFAULT_RAID_SLOTS).party(4));
 		check(raid, FightPlanner.DEFAULT_RAID_SLOTS, Collections.emptyMap());
 		assertEquals(TOB.getGroups().size(), raid.getGroups().size());
+	}
+
+	@Test
+	public void onlyRaidsOverrideTheTripEnergySetting()
+	{
+		var filters = Limits.builder().specEnergy(SpecEnergy.REGENERATION).build();
+		var job = FightSearch.Job.builder().account(account(Map.of()).toBuilder().filters(filters).build());
+		for (String raid : List.of("theatre of blood", "chambers of xeric", "tombs of amascut"))
+		{
+			assertEquals(raid, SpecEnergy.FULL_BAR, FightSearch.limits(job.fight(Fights.get(raid)).build()).getSpecEnergy());
+		}
+		assertEquals(SpecEnergy.REGENERATION, FightSearch.limits(job.fight(Fights.get("vorkath")).build()).getSpecEnergy());
 	}
 
 	/** Dawnbringer is a P1 special only. Normal attacks come from the raid kit. */
@@ -460,7 +473,7 @@ public class RaidPlannerTest
 			gear.put(id, 1L);
 		var job = FightSearch.Job.builder().fight(TOB).party(1).switchSlots(7).maxSwitches(8);
 		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear));
-		var limits = Limits.builder().specEnergy(SpecEnergy.FULL_BAR);
+		var limits = Limits.builder().specEnergy(SpecEnergy.REGENERATION);
 		var regular = plan(job.account(account.filters(limits.killSpecials(false).build()).build()));
 		var specs = plan(job.account(account.filters(limits.killSpecials(true).build()).build()));
 		check(specs, 7, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));

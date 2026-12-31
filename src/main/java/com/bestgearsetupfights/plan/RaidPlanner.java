@@ -47,9 +47,9 @@ private RaidPlanner(List<Prepared> groups,Request request,int reserve,BooleanSup
 
 /** Each group's times scored afresh, as after its picks change: the phase times keep the damage they found. */
 private void forget(){
-	boolean full=groups.get(0).request.getLimits().getSpecEnergy()==SpecEnergy.FULL_BAR;
 	specs.clear();
-	groups.forEach(g -> specs.add(new Specs(g.work,g.bar,g.cap,g.model,full,g.maxSwitches)));
+	// Each room starts full. Its phases share that bar and regenerate energy as combat progresses.
+	groups.forEach(g -> specs.add(new Specs(g.work,g.bar,g.cap,g.model,true,g.maxSwitches)));
 }
 
 /** The going-in setup, each group's base and each target's setup. */
