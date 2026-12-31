@@ -218,6 +218,10 @@ ammunition. Raids are planned as before.
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
 - Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
   more during combat. The host's **Spec energy** setting applies only to non-raid fights.
+- On shared targets, the planner assumes each player attempts the same opening drains. Each attempt rolls
+  independently against the starting defence. Successful drains stack according to the weapon and the target's
+  defence floor. The phase page lists your attacks in order when the plan combines two special weapons.
+  Damage specials can spend energy recovered during combat if the attack fits before the phase ends.
 - The first plan of a raid searches each of its targets.
 
 ## Data and licence

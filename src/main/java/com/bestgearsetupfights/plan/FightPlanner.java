@@ -4,7 +4,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.*;
-import java.util.stream.Collectors;
+import static java.util.stream.Collectors.toList;
 import java.util.stream.Stream;
 import lombok.*;
 
@@ -46,8 +46,8 @@ public final class FightPlanner {
 		/** Its setups attacking with this tab. */
 		List<Setup> of(Style.Type type){
 			var found=typed.get(type);
-			return found != null ? found : setups.getOrDefault(EngineAccess.classOf(type), Collections.<Setup>emptyList()).stream()
-				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).collect(Collectors.toList());
+			return found != null ? found : setups.getOrDefault(EngineAccess.classOf(type), List.of()).stream()
+				.filter(s -> EngineAccess.tabType(s.getLoadout()) == type).collect(toList());
 		}
 	}
 
@@ -136,7 +136,7 @@ public final class FightPlanner {
 				}
 			}
 			special.removeAll(regular);
-			return carried.stream().map(Gear::getId).filter(special::contains).collect(Collectors.toList());
+			return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());
 		}
 
 		/** Seconds over the targets something damages. */
@@ -273,7 +273,7 @@ public final class FightPlanner {
 				.count() <= Math.max(0, limits.getMaxExpensiveItems()) && lost(items, costs::riskValue, limits) <= limits.getMaxTotalRisk());
 			// What the fight hands out costs and risks nothing.
 			allowed = limits.getMode() != SearchMode.BUDGET && !limits.isWildernessRiskLimited() ? FightPlan.ANY
-				: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(Collectors.toList()));
+				: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(toList()));
 			model = new EngineModel(targets, searched, this, limits, specials(searched), cancelled);
 		}
 
@@ -309,7 +309,7 @@ public final class FightPlanner {
 						return null;
 					}
 					List<Integer> unfit = honoured.keySet().stream().sorted()
-						.filter(i -> plan == null || Double.isInfinite(plan.getSeconds()[i])).collect(Collectors.toList());
+						.filter(i -> plan == null || Double.isInfinite(plan.getSeconds()[i])).collect(toList());
 					if(unfit.isEmpty()) return plan;
 					// Retry the preferred spell when a failed weapon pick returns to Auto.
 					model.crumble = preferCrumble;
@@ -353,9 +353,9 @@ public final class FightPlanner {
 				return new Result(request.fight, group, null, List.of(), request.switchSlots, rows,
 					List.of(), 0, notes, List.of());
 			}
-			List<SpecUse> specs = plan.getSpecs().stream().map(spec -> new SpecUse(spec.getHeld(),
+			var specs=plan.getSpecs().stream().map(spec -> new SpecUse(spec.getHeld(),
 				model.special(spec.getHeld()).getName(), spec.getPhase(), spec.getUses(), spec.isDrain()))
-				.collect(Collectors.toList());
+				.collect(toList());
 			return new Result(request.fight, group, plan.getWorn(), plan.getCarried(), request.switchSlots,
 				rows, specs, plan.getEnergy(), notes, List.of());
 		}
@@ -414,7 +414,7 @@ public final class FightPlanner {
 		/** The special attacks the targets' searches planned. */
 		private final List<SpecialPlan> planned;
 		private final BooleanSupplier cancelled;
-		private final Map<Outfit, Optional<SpecialAttack>> specials = new HashMap<>();
+		private final Map<Outfit,Optional<SpecialAttack>> specials=new HashMap<>();
 		/** Set while a raid plans its groups' gear; it picks spec weapons for the whole raid afterwards. */
 		boolean specsOff;
 		boolean raw;
@@ -428,40 +428,40 @@ public final class FightPlanner {
 			return group.request.choices.isFreeze() && Maiden.TARGET.equals(targets.get(i).getMonster());
 		}
 
-		Dps stats(Outfit o, int i){
-			EngineAccess e = searched.get(i).engine;
-			return freeze(i) ? Maiden.stats(o, e) : e.stats(o);
+		Dps stats(Outfit o,int i){
+			EngineAccess e=searched.get(i).engine;
+			return freeze(i) ? Maiden.stats(o,e) : e.stats(o);
 		}
 
-		private boolean allows(Outfit outfit, int i){
+		private boolean allows(Outfit outfit,int i){
 			var cls=EngineAccess.classOf(outfit);
-			return cls != null && targets.get(i).allows(cls);
+			return cls!=null && targets.get(i).allows(cls);
 		}
 
 		@Override
-		public double dps(Outfit outfit, int i, Specials drains){
-			if(crumble && i == 1 && !searched.get(i).engine.crumble(outfit)) return 0;
-			Style.Type tab = EngineAccess.tabType(outfit);
-			Style.Type pick = group.honoured.get(i);
-			Integer weapon = pick == null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
-			if(!allows(outfit, i) || pick != null && pick != tab
-				|| weapon != null && weapon != (outfit.getWeapon() == null ? 0 : outfit.getWeapon().getId())) return 0;
-			EngineAccess engine = searched.get(i).engine;
+		public double dps(Outfit outfit,int i,Specials drains){
+			if(crumble && i==1 && !searched.get(i).engine.crumble(outfit)) return 0;
+			Style.Type tab=EngineAccess.tabType(outfit);
+			Style.Type pick=group.honoured.get(i);
+			Integer weapon=pick==null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
+			if(!allows(outfit,i) || pick!=null && pick!=tab
+				|| weapon!=null && weapon!=(outfit.getWeapon()==null ? 0 : outfit.getWeapon().getId())) return 0;
+			EngineAccess engine=searched.get(i).engine;
 			// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
 			if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
 			// Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
 			if(specsOff && !raw && FightSearch.wave(targets.get(i).getMonster()) && engine.protectedSetup(outfit)){
-				Dps hit = engine.stats(outfit);
-				double hp = group.cap[i], rate = hit.getPrimaryDps();
-				return rate / (1 + rate * FightSearch.waveCost(hit, hp) / hp);
+				Dps hit=engine.stats(outfit);
+				double hp=group.cap[i],rate=hit.getPrimaryDps();
+				return rate / (1 + rate * FightSearch.waveCost(hit,hp) / hp);
 			}
-			return freeze(i) ? Maiden.rate(outfit, engine, specsOff) : engine.dps(outfit, drains);
+			return freeze(i) ? Maiden.rate(outfit,engine,specsOff) : engine.dps(outfit,drains);
 		}
 
 		@Override
-		public double[] spec(Outfit held, int i, Specials drains){
-			if(crumble && i == 1 || freeze(i)) return new double[3];
-			return allows(held, i) ? searched.get(i).engine.spec(held, drains) : new double[3];
+		public double[] spec(Outfit held,int i,Specials drains){
+			if(crumble && i==1 || freeze(i)) return new double[3];
+			return allows(held,i) ? searched.get(i).engine.spec(held,drains) : new double[3];
 		}
 
 		/**
@@ -471,26 +471,26 @@ public final class FightPlanner {
 		@Override
 		public List<Outfit> specs(Outfit worn){
 			if(!limits.isKillSpecials() || specsOff) return List.of();
-			List<Outfit> held = planned.stream().map(special -> EngineAccess.specOutfit(worn, special))
-				.filter(Objects::nonNull).collect(Collectors.toList());
-			for(int i = 0; i < targets.size() && !cancelled.getAsBoolean(); i++){
+			var held=planned.stream().map(special -> EngineAccess.specOutfit(worn,special))
+				.filter(Objects::nonNull).collect(toList());
+			for(int i=0; i < targets.size() && !cancelled.getAsBoolean(); i++){
 				for(Combat cls : Combat.values()){
-					if(targets.get(i).allows(cls)) held.addAll(searched.get(i).engine.specOutfits(worn, cls, cancelled));
+					if(targets.get(i).allows(cls)) held.addAll(searched.get(i).engine.specOutfits(worn,cls,cancelled));
 				}
 			}
 			var locked=limits.getLocks().keySet();
 			// The worst case has every draining special miss, so none is planned.
 			return held.stream().distinct()
 				.filter(h -> limits.getStyles().contains(EngineAccess.tabType(h)))
-				.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot), worn.get(slot))))
-				.filter(h -> special(h) != null && (limits.getDrainSpecs() != DrainSpecs.ALL_MISS
-					|| special(h).getDrain() == SpecialAttack.Drain.NONE))
-				.collect(Collectors.toList());
+				.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot),worn.get(slot))))
+				.filter(h -> special(h)!=null && (limits.getDrainSpecs()!=DrainSpecs.ALL_MISS
+					|| special(h).getDrain()==SpecialAttack.Drain.NONE))
+				.collect(toList());
 		}
 
 		/** The spec weapon's special, from the first target it can be used on; null if none. */
 		SpecialAttack special(Outfit held){
-			return specials.computeIfAbsent(held, h -> searched.stream().map(target -> target.engine.special(h))
+			return specials.computeIfAbsent(held,h -> searched.stream().map(target -> target.engine.special(h))
 				.filter(Objects::nonNull).findFirst()).orElse(null);
 		}
 
@@ -500,9 +500,14 @@ public final class FightPlanner {
 		}
 
 		@Override
-		public Specials landed(Outfit held, Specials drains, double damage){
-			return limits.getDrainSpecs() == DrainSpecs.DAMAGE_ONLY ? drains
-				: drains.landed(special(held).getDrain(), (int) Math.round(damage));
+		public int players(int phase){
+			return targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;
+		}
+
+		@Override
+		public Specials landed(Outfit held,Specials drains,double damage){
+			return limits.getDrainSpecs()==DrainSpecs.DAMAGE_ONLY ? drains
+				: drains.landed(special(held).getDrain(),(int) Math.round(damage));
 		}
 
 		@Override
