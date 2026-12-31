@@ -112,7 +112,7 @@ public class FightSearch {
 		this.gson = gson;
 		this.engine = engine;
 		executor = Executors.newSingleThreadExecutor(r -> {
-			Thread t = new Thread(r, "best-gear-setup-fights");
+			var t=new Thread(r,"best-gear-setup-fights");
 			t.setDaemon(true);
 			// The game's threads win on machines with few cores: planning takes longer instead of the client stuttering.
 			t.setPriority(Thread.MIN_PRIORITY);
@@ -167,7 +167,7 @@ public class FightSearch {
 		Route alternative;
 
 		List<Searched> targets(Map<List<Object>, Searched> found){
-			List<Searched> targets = new ArrayList<>(keys.size());
+			var targets=new ArrayList<Searched>(keys.size());
 			for(int i = 0; i < keys.size(); i++){
 				Searched target = found.get(keys.get(i));
 				if(target != null && alternative != null){
@@ -223,7 +223,7 @@ public class FightSearch {
 				&& (normal.getMode() == SearchMode.UNLIMITED || account.getOwned().getIds().contains(ItemID.BOOK_OF_THE_DEAD))
 				&& Thrall.forLevel(account.getLevels().getMagic()) != null;
 			// A plan stays on one book. Keep the unrestricted routes first for ties and search order.
-			List<Route> routes = new ArrayList<>();
+			var routes=new ArrayList<Route>();
 			boolean unrestricted = !summon || normal.getSpellbooks().size() > 1;
 			if(unrestricted){
 				Account plain = account.isThrall() ? account.toBuilder().thrall(false).build() : account;
@@ -241,8 +241,8 @@ public class FightSearch {
 		}
 
 		private Route prepare(FightChoices choices, Account account, Limits limits, Route alternative) throws java.io.IOException {
-			List<List<Object>> keys = new ArrayList<>();
-			List<Integer> order = choices.order(job.fight);
+			var keys=new ArrayList<List<Object>>();
+			var order=choices.order(job.fight);
 			for(int g = 0; g < job.fight.getGroups().size(); g++){
 				boolean handed = choices.raidPotions(job.fight, g);
 				boolean in = job.fight.isRaid() ? !choices.getExcluded().contains(g) : g == 0;
@@ -288,22 +288,16 @@ public class FightSearch {
 		void evaluate(int steps, Listener listener, BooleanSupplier cancelled){
 			int completed = 0;
 			for(var entry : pending.entrySet()){
-				if(cancelled.getAsBoolean()){
-					return;
-				}
+				if(cancelled.getAsBoolean()) return;
 				Evaluation task = entry.getValue();
 				double step = completed;
 				listener.searching(++completed, pending.size());
 				Monster monster = scaled(task.base, task.target, task.settings);
 				Searched searched = engine.search(job.data, monster, task.styles, task.account, task.limits,
 					onTask, job.unlockedPrayers, task.potions, cancelled, f -> {
-						if(!cancelled.getAsBoolean()){
-							listener.progress((step + f) / steps);
-						}
+						if(!cancelled.getAsBoolean()) listener.progress((step + f) / steps);
 					});
-				if(cancelled.getAsBoolean()){
-					return;
-				}
+				if(cancelled.getAsBoolean()) return;
 				if(job.choices.isFreeze() && Maiden.TARGET.equals(task.target.getMonster())){
 					List<Setup> ice = task.limits.getStyles().contains(Style.Type.MAGIC)
 						? Maiden.search(searched.getEngine(), task.limits, cancelled) : List.of();
@@ -321,13 +315,13 @@ public class FightSearch {
 		BooleanSupplier cancelled = () -> gen != generation.get();
 		try {
 			FightChoices baseChoices = job.choices.in(job.fight);
-			Batch batch = new Batch(job);
-			List<Route> routes = batch.routes(baseChoices);
+			var batch=new Batch(job);
+			var routes=batch.routes(baseChoices);
 			int searches = batch.pending.size();
 			int steps = searches + routes.size();
 			batch.evaluate(steps, listener, cancelled);
 
-			Map<FightChoices, Result> plans = new LinkedHashMap<>();
+			var plans=new LinkedHashMap<FightChoices,Result>();
 			// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
 			Comparator<Result> byStyle = BY_STYLE.thenComparingDouble(plan -> plan.getTotalSeconds()
 				+ 84.0 / Math.max(1, job.party) * rows(plan).filter(r -> r.getStats() != null && wave(r.getMonster()))
@@ -379,7 +373,7 @@ public class FightSearch {
 
 	/** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 	private static Set<Combat> classes(Fights.Fight fight, Fights.Target target){
-		Set<Combat> classes = EnumSet.noneOf(Combat.class);
+		var classes=EnumSet.noneOf(Combat.class);
 		for(Fights.Group group : fight.getGroups()){
 			for(Fights.Target t : group.getTargets()){
 				if(t.getMonster().equals(target.getMonster()) && t.getPhase() == target.getPhase()){
@@ -397,7 +391,7 @@ public class FightSearch {
 	/** The job's settings for both the engine and the search key, with Wilderness limits only for a Wilderness fight. */
 	public static Limits limits(Job job){
 		Account account = job.account;
-		Set<String> books = new HashSet<>(SPELLBOOKS);
+		var books=new HashSet<>(SPELLBOOKS);
 		books.removeAll(account.getExcludedSpellbooks());
 		books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient", job.arceuusSpells ? "" : "arceuus"));
 		boolean risked = job.fight != null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
@@ -423,9 +417,7 @@ public class FightSearch {
 
 	private Monster base(Fights.Target target) throws java.io.IOException {
 		Monster base = Monsters.get(gson).monster(target.getMonster());
-		if(base == null){
-			throw new IllegalStateException("No bundled data for " + target.getMonster());
-		}
+		if(base == null) throw new IllegalStateException("No bundled data for " + target.getMonster());
 		return base;
 	}
 
@@ -458,32 +450,30 @@ public class FightSearch {
 		boolean onTask, boolean unlockedPrayers, boolean raidPotions, BooleanSupplier cancelled, DoubleConsumer progress){
 		Levels levels = account.getLevels();
 		Monster monster = MonsterStates.atHealth(scaled, 0);
-		Set<Integer> owned = account.getOwned().getIds();
-		Map<Integer, Long> quantities = account.getOwned().getQuantities();
-		Predicate<Potion> boosts = boosts(account, limits, raidPotions);
+		var owned=account.getOwned().getIds();
+		var quantities=account.getOwned().getQuantities();
+		var boosts=boosts(account,limits,raidPotions);
 		int[] boosted = BoostAccess.boostedLevels(data, levels, monster, boosts);
 		Context ctx = new Context(monster, levels, onTask, boosted[0], boosted[1], boosted[2], boosted[3],
 			prayers(data, account, unlockedPrayers), account.isThrall() && limits.getSpellbooks().contains("arceuus"))
 			.withModifiers(account.getModifiers()).withHealthStates(hp -> MonsterStates.atHealth(scaled, hp));
 		// What the fight hands out is had in every mode. The kept engine starts afresh: a search's optimizer holds every
 		// special attack it scored, too much to keep for a raid's targets.
-		Set<Integer> given = givenItems(data);
+		var given=givenItems(data);
 		IntPredicate had = id -> owned.contains(id) || given.contains(id);
 		EngineAccess engine = EngineAccess.of(data, ctx, limits, had, id -> quantities.getOrDefault(id, 0L), account.getPrices());
 		TargetSearch tabs = new TargetSearch(limits, engine::optimizer);
-		List<Style.Type> types = new ArrayList<>();
+		var types=new ArrayList<Style.Type>();
 		// TargetSearch narrows its optimizer to one tab, so skip disabled tabs before asking for one.
 		for(Style.Type type : limits.getStyles()){
-			if(styles.isEmpty() || styles.contains(EngineAccess.classOf(type))){
-				types.add(type);
-			}
+			if(styles.isEmpty() || styles.contains(EngineAccess.classOf(type))) types.add(type);
 		}
-		Map<Style.Type, List<Setup>> typed = new EnumMap<>(Style.Type.class);
-		Map<Combat, List<Setup>> setups = new EnumMap<>(Combat.class);
+		var typed=new EnumMap<Style.Type,List<Setup>>(Style.Type.class);
+		var setups=new EnumMap<Combat,List<Setup>>(Combat.class);
 		for(int i = 0; i < types.size() && !cancelled.getAsBoolean(); i++){
 			double step = i;
 			Style.Type type = types.get(i);
-			Combat cls = EngineAccess.classOf(type);
+			var cls=EngineAccess.classOf(type);
 			List<Setup> found = tabs.search(type, cancelled, f -> progress.accept((step + f) / types.size()));
 			List<Setup> all = setups.computeIfAbsent(cls, c -> new ArrayList<>());
 			if(!found.isEmpty()){
@@ -523,7 +513,7 @@ public class FightSearch {
 	/** Items supplied by the fight. Resolve once per published catalog, without keeping old catalogs alive. */
 	static synchronized Set<Integer> givenItems(Game data){
 		return GIVEN.computeIfAbsent(data, game -> {
-			Set<Integer> ids = new HashSet<>();
+			var ids=new HashSet<Integer>();
 			// An id can repeat across slots or states. Only the first match counts.
 			for(Gear item : game.allItems())
 				if(FightPlan.given(item) && FightPlan.given(game.findItem(item.getId())))
@@ -534,7 +524,7 @@ public class FightSearch {
 
 	/** The stat boosts a plan of this account may assume, as its searches do. */
 	public static Predicate<Potion> boosts(Account account, Limits limits, boolean raidPotions){
-		Set<Integer> owned = account.getOwned().getIds();
+		var owned=account.getOwned().getIds();
 		return p -> !limits.getExcluded().contains(p.getId()) && (raidPotions || !p.isRaidSupply())
 			&& (!account.getMode().isHeldOnly() || p.isRaidSupply() || owned.contains(p.getId()));
 	}
