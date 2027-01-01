@@ -193,12 +193,18 @@ static SearchResults results(FightPlanner.Searched searched,Map<Style.Type,List<
 	 * plan's own setup first in its tab, with the special attacks planned on it.
 	 */
 static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlanner.SpecUse spec){
+	return setups(row,target,spec,null);
+}
+
+static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlanner.SpecUse spec,String book){
 	EngineAccess engine=row.getSearched().getEngine();
 	Outfit worn=row.getOutfit();
 	Map<Style.Type,List<Setup>> byType=new LinkedHashMap<>();
 	Setup found=null;
 	for(Style.Type type : Style.Type.values()){
 		List<Setup> list=new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type,List.of()));
+		if(book!=null) list.removeIf(s -> s.getLoadout().getSpell()!=null
+			&& !book.equals(s.getLoadout().getSpell().getSpellbook()));
 		if(type==row.getTab()){
 			for(Setup s : list){
 				found=found==null && same(s.getLoadout(),worn) ? s : found;
@@ -270,6 +276,11 @@ static Map<String,Thrall.Type> summons(Result plan){
 		}
 	}
 	return names;
+}
+
+static String book(Result plan){
+	if(!summons(plan).isEmpty()) return "arceuus";
+	return spells(plan).keySet().stream().map(Spell::getSpellbook).findFirst().orElse(null);
 }
 
 /** Combat spells actually cast, in order of first use, with the targets for each. */

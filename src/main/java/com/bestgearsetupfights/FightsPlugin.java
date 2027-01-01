@@ -188,7 +188,7 @@ protected void shutDown(){
 	watching=null;
 	carried=null;
 	inside=null;
-	section.raid(null,null,null);
+	section.raid(null,null,null,null);
 	search.stop();
 	search=null;
 	nav(false);
@@ -811,17 +811,30 @@ public void onGameTick(GameTick event){
 
 private void updateRaid(String raid){
 	var held=raid==null ? null : ownedItems.capture(SearchMode.INVENTORY_ONLY);
+	String book=raid==null ? null : spellbook(client.getVarbitValue(VarbitID.SPELLBOOK));
 	var view=section;
-	if(view!=null && (held!=carried || !Objects.equals(raid,inside) || view!=watching)){
+	if(view!=null && (held!=carried || !Objects.equals(raid,inside) || !Objects.equals(book,activeBook) || view!=watching)){
 		watching=view;
 		carried=held;
 		inside=raid;
+		activeBook=book;
 		SwingUtilities.invokeLater(() -> {
-			if(section==view) view.raid(raid,held,search);
+			if(section==view) view.raid(raid,held,search,book);
 		});
 	}
 }
 
+static String spellbook(int id){
+	switch(id){
+		case 0: return "standard";
+		case 1: return "ancient";
+		case 2: return "lunar";
+		case 3: return "arceuus";
+		default: return "unknown";
+	}
+}
+
+private String activeBook;
 private String inside;
 private OwnedItems.Snapshot carried;
 private FightSection watching;

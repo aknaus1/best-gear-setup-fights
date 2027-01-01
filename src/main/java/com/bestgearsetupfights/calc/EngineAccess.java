@@ -18,7 +18,6 @@ import net.runelite.api.gameval.ItemID;
 public final class EngineAccess {
 	@Getter
 	private final Game data;
-	@Getter
 	private final Limits limits;
 	private final Optimizer optimizer;
 	/** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */

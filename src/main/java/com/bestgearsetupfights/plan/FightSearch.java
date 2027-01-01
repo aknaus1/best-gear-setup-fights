@@ -289,7 +289,7 @@ private static Searched freeze(Job job,Fights.Target target,Searched searched,Li
 }
 
 /** One displayed target, using its already scaled stats. Never put a transient drain or kit in the raid cache. */
-public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,BooleanSupplier cancelled){
+public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,String book,BooleanSupplier cancelled){
 	var choices=job.choices;
 	int count=0;
 	Fights.Target phase=null;
@@ -303,7 +303,9 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	if(choices.getNoMelee().contains(index)) phase=phase.withoutMelee();
 	var prior=original.getSearched();
 	var monster=drains.apply(prior.getEngine().getMonster());
-	var limits=limits(job).toBuilder().spellbooks(prior.getEngine().getLimits().getSpellbooks()).killSpecials(false).build();
+	var allowed=limits(job);
+	var limits=allowed.toBuilder().spellbooks(allowed.getSpellbooks().contains(book) ? Set.of(book) : Set.of())
+		.killSpecials(false).build();
 	var searched=searchTarget(job.data,monster,phase.getStyles(),job.account,limits,false,job.unlockedPrayers,
 		prior.isRaidPotions(),cancelled,f -> {});
 	if(cancelled.getAsBoolean()) return null;
@@ -324,7 +326,7 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	var plan=search.best(worn,28,FightPlan.ANY);
 	if(cancelled.getAsBoolean()) return null;
 	if(plan.getUsed().get(0).getStyle()==null && !room.honoured.isEmpty()){
-		return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,cancelled);
+		return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,book,cancelled);
 	}
 	if(plan.getUsed().get(0).getStyle()==null) plan=null;
 	else {

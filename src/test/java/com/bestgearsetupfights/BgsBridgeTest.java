@@ -227,6 +227,16 @@ public class BgsBridgeTest
 	}
 
 	@Test
+	public void clientSpellbookIdsHaveNoFallbackToOtherBooks()
+	{
+		assertEquals("standard", FightsPlugin.spellbook(0));
+		assertEquals("ancient", FightsPlugin.spellbook(1));
+		assertEquals("lunar", FightsPlugin.spellbook(2));
+		assertEquals("arceuus", FightsPlugin.spellbook(3));
+		assertEquals("unknown", FightsPlugin.spellbook(-1));
+	}
+
+	@Test
 	public void onlyAnActiveRaidUsesTheCarriedKit()
 	{
 		var client = plugin.client;

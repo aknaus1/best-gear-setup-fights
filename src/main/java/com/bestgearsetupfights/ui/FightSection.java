@@ -138,6 +138,7 @@ private transient FightSearch.Job job;
 private transient FightSearch worker;
 private transient OwnedItems.Snapshot kit;
 private String raid;
+private String activeBook,plannedBook;
 private Object npc;
 private int observed=-1;
 private Specials drains=Specials.NONE;
@@ -253,6 +254,7 @@ private void reset(){
 	observed=-1;
 	npc=null;
 	current=null;
+	plannedBook=null;
 	result=null;
 	packed=null;
 	restores=List.of();
@@ -410,6 +412,7 @@ public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices r
 		return;
 	}
 	result=planned;
+	plannedBook=fight.isRaid() ? FightResult.book(planned) : null;
 	recommendation=resolved;
 	job=plannedWith;
 	view=null;
@@ -738,7 +741,8 @@ private void turn(){
 }
 
 /** A settled inventory and worn kit from the matching raid, never the host's bank snapshot. */
-public void raid(String key,OwnedItems.Snapshot held,FightSearch search){
+public void raid(String key,OwnedItems.Snapshot held,FightSearch search,String book){
+	activeBook=book;
 	raid=key;
 	kit=held;
 	worker=search;
@@ -769,8 +773,9 @@ private void recalculate(){
 	var locks=new HashMap<>(account.getLocks());
 	locks.values().removeIf(l -> l.getKind()==Lock.Kind.ITEM && !held.getIds().contains(l.getItemId()));
 	var local=account.toBuilder().mode(SearchMode.INVENTORY_ONLY).owned(held).held(held).tradeableOnly(false)
-		.locks(locks).ammoCount(0).shops(null).thrall(original.getSearched().getEngine().thrall()!=null
-			&& held.getIds().contains(ItemID.BOOK_OF_THE_DEAD)).build();
+		.locks(locks).ammoCount(0).shops(null).thrall(account.isThrall() && held.getIds().contains(ItemID.BOOK_OF_THE_DEAD)
+			&& !account.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)).build();
+	var book=activeBook;
 	var request=job.toBuilder().account(local).choices(choices).build();
 	var entry=result.getWorn();
 	var landed=observed==page.index ? drains : Specials.NONE;
@@ -780,7 +785,7 @@ private void recalculate(){
 		if(pending!=ticket) return;
 		Row updated;
 		try {
-			updated=FightSearch.current(request,original,page.group,page.index,entry,landed,() -> pending!=ticket);
+			updated=FightSearch.current(request,original,page.group,page.index,entry,landed,book,() -> pending!=ticket);
 		} catch(RuntimeException e){
 			if(pending==ticket) log.warn("Unable to recalculate raid gear",e);
 			return;
@@ -792,6 +797,8 @@ private void recalculate(){
 			JPanel column=new JPanel();
 			clearColumn(column);
 			column.add(note("In raid · Equipment and inventory"+(landed.isAny() ? " · Tracked drains" : "")));
+			column.add(note(Game.titleCase(book)+" spellbook"+(plannedBook!=null && !plannedBook.equals(book)
+				? " · Planned "+Game.titleCase(plannedBook) : "")));
 			pageLines.clear();
 			target(column,page,choices,choices.getBoss()==null ? config.maxSwitches() : choices.getBoss(),local);
 			for(var spec : planned(page).getSpecs()){
@@ -986,6 +993,7 @@ private void goingIn(JPanel into,FightChoices choices){
 	Map<Spell,Set<String>> spells=FightResult.spells(result);
 	Map<String,Thrall.Type> summons=FightResult.summons(result);
 	if(!spells.isEmpty() || !summons.isEmpty()){
+		if(plannedBook!=null) into.add(note(Game.titleCase(plannedBook)+" spellbook"));
 		JPanel strip=iconRow(into,"Spells");
 		summons.forEach((name,type) -> strip.add(spellCell("plannedThrall",name,
 			type==Thrall.Type.GHOSTLY ? SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
@@ -1705,7 +1713,8 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 			display.setRaid(true);
 		}
 		into.add(left(new FightResult(FightResult.results(row.getSearched(),
-			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0)),local==null ? account : local,null),
+			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0),
+				local==null ? plannedBook : activeBook),local==null ? account : local,null),
 			display,items,sprites,skillIcons,row.getTab(),
 			(type,id) -> choose(c -> id==null ? c.withStyle(index,type) : c.withWeapon(index,type,id),false),
 			local==null ? FightResult.gear(result) : FightPlan.items(row.getOutfit()),
