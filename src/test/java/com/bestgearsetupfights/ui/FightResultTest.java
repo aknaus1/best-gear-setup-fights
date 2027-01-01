@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.*;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.SearchResults;
+import com.bestgearsetupfights.calc.Antifire;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Gear;
 import com.bestgearsetupfights.data.ItemCosts;
@@ -15,6 +16,8 @@ import com.bestgearsetupfights.plan.FightPlanner.SpecUse;
 import com.bestgearsetupfights.plan.Fights;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import org.junit.Test;
@@ -69,7 +72,9 @@ public class FightResultTest
 		when(plugin.price(unknown)).thenReturn(ItemCosts.UNKNOWN);
 		SwingUtilities.invokeAndWait(() ->
 		{
-			FightResult view = new FightResult(mock(SearchResults.class), plugin, null, null, null, null,
+			SearchResults empty = new SearchResults(null, 0, Map.of(), Map.of(), Map.of(), List.of(),
+				false, null, 0, 0, null, Set.of(), Antifire.NONE, null);
+			FightResult view = new FightResult(empty, plugin, null, null, null, null,
 				(type, id) -> { }, List.of(arrows, unknown), "Plan: 10s", null);
 			JLabel label = (JLabel) view.costBox(shown, null).getComponent(0);
 			String text = label.getText();
