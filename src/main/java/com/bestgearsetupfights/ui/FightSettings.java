@@ -44,42 +44,32 @@ public FightSettings(FightsConfig config,FightSection.Actions actions,boolean ow
 		challengeMode.setForeground(java.awt.Color.WHITE);
 		challengeMode.setFont(net.runelite.client.ui.FontManager.getRunescapeSmallFont());
 		challengeMode.setToolTipText("Plan the Chambers of Xeric with Challenge Mode scaling");
-		challengeMode.addActionListener(e -> actions.save("challengeMode",String.valueOf(challengeMode.isSelected())));
-		add(Sidebar.clear(challengeMode));
-	}
+		challengeMode.addActionListener(e->actions.save("challengeMode",String.valueOf(challengeMode.isSelected())));
+		add(Sidebar.clear(challengeMode));}
 }
 
 private void add(String key,String label,int min,int max,IntSupplier value,int normal,String tip){
-	JSpinner spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v -> {
-		if(!syncing){actions.save(key,String.valueOf(v));}
-	});
+	JSpinner spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v->{
+		if(!syncing) actions.save(key,String.valueOf(v));});
 	saved.put(spinner,value);
 	defaults.put(spinner,normal);
 	JPanel row=Sidebar.inline(label,spinner,tip);
 	row.setName(key+"Row");
-	add(row);
-}
+	add(row);}
 
 /** How many settings are not at their defaults. */
 public int changed(){
-	int changed=challengeMode!=null && challengeMode.isSelected() ? 1 : 0;
-	for(Map.Entry<JSpinner,Integer> e : defaults.entrySet()){
-		changed+=e.getValue().equals(e.getKey().getValue()) ? 0 : 1;
-	}
-	return changed;
-}
+	int changed=challengeMode!=null&&challengeMode.isSelected()?1:0;
+	for(Map.Entry<JSpinner,Integer>e:defaults.entrySet()){changed+=e.getValue().equals(e.getKey().getValue())?0:1;}
+	return changed;}
 
 /** Settings saved elsewhere (RuneLite's config panel): show them without saving them again. */
 public void reload(){
 	syncing=true;
 	try {
-		saved.forEach((spinner,value) -> {
-			SpinnerNumberModel model=(SpinnerNumberModel) spinner.getModel();
-			spinner.setValue(Math.max((Integer) model.getMinimum(),Math.min((Integer) model.getMaximum(),value.getAsInt())));
-		});
-		if(challengeMode!=null){challengeMode.setSelected(config.challengeMode());}
-	} finally {
-		syncing=false;
-	}
+		saved.forEach((spinner,value)->{
+			var model=(SpinnerNumberModel) spinner.getModel();
+			spinner.setValue(Math.max((Integer) model.getMinimum(),Math.min((Integer) model.getMaximum(),value.getAsInt())));});
+		if(challengeMode!=null) challengeMode.setSelected(config.challengeMode());} finally {syncing=false;}
 }
 }
