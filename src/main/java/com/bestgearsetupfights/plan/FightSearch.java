@@ -87,7 +87,7 @@ private final Gson gson;
 private final Engine engine;
 private final ExecutorService executor;
 private final AtomicInteger generation=new AtomicInteger();
-private final Map<List<Object>,Searched> cache=new LinkedHashMap<List<Object>,Searched>(16,0.75f,true) {
+private final Map<List<Object>,Searched> cache=new LinkedHashMap<>(16,0.75f,true) {
 	@Override
 	protected boolean removeEldestEntry(Map.Entry<List<Object>,Searched> eldest){return size() > CACHE_SIZE;}
 };
@@ -493,19 +493,16 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat> styles,Account
 	IntPredicate had=id -> owned.contains(id) || given.contains(id);
 	EngineAccess engine=EngineAccess.of(data,ctx,limits,had,id -> quantities.getOrDefault(id,0L),account.getPrices());
 	TargetSearch tabs=new TargetSearch(limits,engine::optimizer);
-	var types=new ArrayList<Style.Type>();
-	// TargetSearch narrows its optimizer to one tab, so skip disabled tabs before asking for one.
-	for(Style.Type type : limits.getStyles()){
-		if(styles.isEmpty() || styles.contains(EngineAccess.classOf(type))) types.add(type);
-	}
+	var types=new ArrayList<>(limits.getStyles());
+	if(!styles.isEmpty()) types.removeIf(t -> !styles.contains(EngineAccess.classOf(t)));
 	var typed=new EnumMap<Style.Type,List<Setup>>(Style.Type.class);
 	var setups=new EnumMap<Combat,List<Setup>>(Combat.class);
 	for(int i=0;i<types.size() && !cancelled.getAsBoolean();i++){
 		double step=i;
 		Style.Type type=types.get(i);
 		var cls=EngineAccess.classOf(type);
-		List<Setup> found=tabs.search(type,cancelled,f -> progress.accept((step+f)/types.size()));
-		List<Setup> all=setups.computeIfAbsent(cls,c -> new ArrayList<>());
+		var found=tabs.search(type,cancelled,f -> progress.accept((step+f)/types.size()));
+		var all=setups.computeIfAbsent(cls,c -> new ArrayList<>());
 		if(!found.isEmpty()){
 			typed.put(type,found);
 			// A class keeps as many setups as one tab's search finds: its best over its tabs.
@@ -516,12 +513,14 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat> styles,Account
 		}
 	}
 	// Keep the normal choices for pins and tight kits. Add fast weapons after the class DPS cut.
-	if(wave(monster.getLowerName())){
+	boolean baboon=EngineAccess.baboon(monster.getLowerName());
+	if(wave(monster.getLowerName()) || baboon){
 		typed.forEach((type,list) -> {
-			for(int ticks : new int[]{3,4}){
+			if(baboon && !engine.maxes(type)) return;
+			for(int ticks=baboon && type==Style.Type.RANGED ? 2 : 3;ticks<=4;ticks++){
 				if(cancelled.getAsBoolean()) return;
 				for(Setup fast : engine.wave(type,ticks,cancelled)){
-					for(List<Setup> pool : List.of(list,setups.get(EngineAccess.classOf(type))))
+					for(var pool : List.of(list,setups.get(EngineAccess.classOf(type))))
 						if(pool.stream().noneMatch(s -> s.getLoadout().equals(fast.getLoadout())))
 							pool.add(fast);
 				}

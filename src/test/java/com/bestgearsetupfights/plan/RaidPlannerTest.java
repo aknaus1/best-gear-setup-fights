@@ -28,6 +28,59 @@ public class RaidPlannerTest
 	private static Game data;
 	private static FightSearch search;
 	private static final Fights.Fight TOB = Fights.get("theatre of blood");
+	private static final Fights.Fight TOA = Fights.get("tombs of amascut");
+
+	@Test
+	public void toaGuideKitHonoursPinnedBowAndBudgetGear() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{12926, 11230, 861, 892, 1215, 11907, 1712, 7462, 22109, 4151, 12954})
+			gear.put(id, 1L);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear))
+			.filters(Limits.builder().killSpecials(false).build()).build();
+		var manual = FightChoices.NONE.withManual(true);
+		var job = FightSearch.Job.builder().fight(TOA).account(account).raidLevel(150)
+			.switchSlots(6).choices(manual.withWeapon(2, Style.Type.RANGED, 861));
+		var raid = plan(job);
+		check(raid, 6, Map.of());
+		var mage = raid.getGroups().get(0).getRows().get(2);
+		assertEquals(861, mage.getOutfit().getWeapon().getId());
+		assertEquals(7.2, mage.getSeconds(), 1e-6);
+		var tight = plan(job.choices(manual).switchSlots(2).account(account.toBuilder().excluded(Set.of(12926)).build()));
+		check(tight, 2, Map.of());
+		assertFalse(tight.getCarried().contains(data.findItem(12926)));
+		assertNotEquals(data.findItem(12926), tight.getWorn().getWeapon());
+	}
+
+	@Test
+	public void toaGuideKitUsesWholeAttacksAndCoreArmour() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462})
+			gear.put(id, 1L);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		var job = FightSearch.Job.builder().fight(TOA).account(account).raidLevel(300)
+			.switchSlots(16).choices(FightChoices.NONE.withManual(true));
+		var raid = plan(job);
+		check(raid, 16, Map.of());
+		var baboons = raid.getGroups().get(0).getRows();
+		assertEquals(15, baboons.get(0).getSeconds(), 1e-6); // Five one-hit brawlers, five ticks each.
+		assertEquals(12, baboons.get(1).getSeconds(), 1e-6);
+		assertEquals(4.8, baboons.get(2).getSeconds(), 1e-6); // Four one-hit mages, two ticks each.
+		assertEquals(12, baboons.get(3).getSeconds(), 1e-6); // Five shamans, two hits each.
+		assertEquals(12926, baboons.get(2).getOutfit().getWeapon().getId());
+		assertTrue(baboons.stream().allMatch(row -> row.getSwitchedIn().size() <= 2));
+
+		var wardens = raid.getGroups().get(5);
+		var core = wardens.getRows().get(3);
+		var spec = wardens.getSpecs().stream().filter(s -> s.getRow() == 3).findFirst().orElseThrow();
+		assertEquals(1215, spec.getHeld().getWeapon().getId());
+		assertNotEquals(wardens.getWorn().get(Slot.NECK), core.getOutfit().get(Slot.NECK));
+		assertEquals(19553, spec.getHeld().get(Slot.NECK).getId());
+		assertEquals(core.getOutfit().get(Slot.HANDS), spec.getHeld().get(Slot.HANDS));
+		assertTrue(FightPlan.changed(wardens.getWorn(), spec.getHeld()).size() <= core.getMaxSwitches());
+	}
 
 	@BeforeClass
 	public static void load() throws Exception

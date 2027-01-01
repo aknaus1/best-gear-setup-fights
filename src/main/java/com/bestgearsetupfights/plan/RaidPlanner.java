@@ -298,40 +298,27 @@ private State start(Outfit worn,List<Plan> plans){
 }
 
 /**
-	 * Carried items dropped, the fewest seconds lost per slot freed first, until they fit the slots and the mode. When
-	 * no single drop frees a slot (a dropped item gives way to another carried one), the least costly drop is taken and
-	 * the next one may free it. Each drop carries one item fewer, so this ends; with none left, everything is worn.
+	 * Drop the fewest seconds per slot freed until the kit fits. When only the budget or risk limit is
+	 * exceeded a cheaper swap need not free a slot. Fall back to the worn kit if no drop fits.
 	 */
 private State fit(State state){
 	State full=state;
 	var dropped=new ArrayList<Gear>();
-	for(int drops=pool(state).size(); drops>=0 && !cancelled.getAsBoolean()
+	for(int drops=slots(state); drops>=0 && !cancelled.getAsBoolean()
 		&& (slots(state) > limit || !allowed(state)); drops--){
-		boolean over=slots(state) > limit;
+		int size=slots(state);
 		State next=null;
-		State any=null;
 		Gear drop=null;
-		Gear anyDrop=null;
 		double score=Double.POSITIVE_INFINITY;
-		double least=Double.POSITIVE_INFINITY;
 		for(Gear item : pool(state)){
 			State without=without(state,item);
-			int freed=slots(state)-slots(without);
-			double lost=without.total()-state.total();
-			if((freed > 0 || !over) && lost/Math.max(1,freed) < score){
-				score=lost/Math.max(1,freed);
+			int freed=size-slots(without);
+			double lost=(without.total()-state.total())/Math.max(1,freed);
+			if((freed>0 || size<=limit) && lost<score){
+				score=lost;
 				next=without;
 				drop=item;
 			}
-			if(lost < least && pool(without).size() < pool(state).size()){
-				least=lost;
-				any=without;
-				anyDrop=item;
-			}
-		}
-		if(next==null){
-			next=any;
-			drop=anyDrop;
 		}
 		if(next==null) break;
 		dropped.add(drop);
@@ -383,8 +370,7 @@ private State without(State state,Gear item){
 			bases.add(base);
 		} else {
 			var seen=new HashSet<List<Gear>>();
-			Set<Slot> slots=paired(at) ? HELD
-				: at==Slot.WEAPON && base.get(Slot.SHIELD)==null ? EnumSet.of(at,Slot.SHIELD) : EnumSet.of(at);
+			var slots=paired(at) ? HELD : EnumSet.of(at);
 			for(Outfit from : outfits){
 				var there=new ArrayList<Gear>();
 				slots.forEach(slot -> there.add(from.get(slot)));
@@ -426,12 +412,11 @@ private static boolean paired(Slot slot){return slot==Slot.WEAPON || slot==Slot.
 	 */
 private State improve(State state){
 	// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
-	var have=new HashSet<>(items(state.worn));
-	state.outfits().forEach(o -> have.addAll(items(o)));
+	var have=kit(state);
 	// Only the target it is handed out for may use what the fight hands out.
 	have.removeIf(FightPlan::given);
 	String book=book(state);
-	var sources=new ArrayList<>(state.outfits());
+	var sources=state.outfits();
 	Gear stored=pocket(state.worn,sources);
 	groups.forEach(g -> sources.addAll(g.candidates.keySet()));
 	for(int g=0;g<groups.size() && !cancelled.getAsBoolean();g++){
@@ -483,13 +468,16 @@ private State improve(State state){
 	return state;
 }
 
-/** Allow one extra attack over the entire wave, never one extra attack per dropped item. */
+/** Trim free baboon switches. Small Nylocas allow one extra attack over the entire wave. */
 private void trim(State state,int g,Outfit base){
 	var group=groups.get(g);
 	var used=state.used[g];
 	for(int t=0;t<used.length;t++){
-		if(!FightSearch.wave(group.targets.get(t).getMonster()) || time(g,used[t])[t]>=NEVER) continue;
-		double bound=time(g,used[t])[t]+0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		var name=group.targets.get(t).getMonster();
+		double bound=time(g,used[t])[t];
+		if(bound>=NEVER) continue;
+		if(FightSearch.wave(name)) bound+=0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		else if(!EngineAccess.baboon(name)) continue;
 		while(!cancelled.getAsBoolean()){
 			Outfit best=null;
 			double least=bound;
@@ -511,7 +499,7 @@ private void trim(State state,int g,Outfit base){
 
 /** The spellbook the raid's setups cast from, or null. */
 private static String book(State state){
-	var setups=new ArrayList<>(state.outfits());
+	var setups=state.outfits();
 	setups.add(state.worn);
 	return setups.stream().map(Outfit::getSpell).filter(Objects::nonNull).map(Spell::getSpellbook).findFirst()
 		.orElse(null);
@@ -573,22 +561,35 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 		Prepared group=groups.get(g);
 		var mine=new LinkedHashMap<Gear,Outfit>();
 		var saved=new HashMap<Gear,Double>();
-		for(Outfit h : cancelled.getAsBoolean() ? Collections.<Outfit>emptyList() : group.model.specs(plan.getWorn())){
-			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(h.getWeapon())
+		if(cancelled.getAsBoolean()) return uses;
+		var options=new ArrayList<>(group.model.specs(plan.getWorn()));
+		int ordinary=options.size();
+		// Wardens often start in magic gear. Also try melee specials in the packed core outfit.
+		for(int i=0;i<group.n;i++){
+			if(group.targets.get(i).getMonster().endsWith("warden (core-ejected)")){
+				for(var h : group.model.specs(plan.getUsed().get(i)))
+					if(h.getStyle().isMelee() && !options.contains(h)) options.add(h);
+			}
+		}
+		for(int i=0;i<options.size();i++){
+			var h=options.get(i);
+			var weapon=h.getWeapon();
+			if(i<ordinary && mine.containsKey(weapon)) continue;
+			if(stored!=null && stored.equals(h.get(Slot.AMMO)) && Weapons.firesAmmoSlot(weapon)
 				&& pouch(state.worn,h)==null) continue;
 			Gear ammo=stored==null ? pouch(state.worn,h) : null;
 			Plan trial=ammo!=null && !available.contains(ammo) ? plan.withFreeAmmo(ammo) : plan;
-			// Check fit before deduplicating. The same weapon without an optional offhand may fit.
-			if(mine.containsKey(h.getWeapon())) continue;
 			var add=changed(state.worn,h);
 			add.removeAll(available);
 			add.remove(ammo);
 			add.removeIf(FightPlan::given);
 			if(add.size()>free || !allowed(state,items(h).toArray(new Gear[0]))) continue;
 			var one=specs.get(g).allocate(trial,List.of(h));
-			if(!one.isEmpty()){
-				mine.put(h.getWeapon(),h);
-				saved.put(h.getWeapon(),state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum());
+			if(one.isEmpty()) continue;
+			double gain=state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum();
+			if(gain>saved.getOrDefault(weapon,0.0)){
+				mine.put(weapon,h);
+				saved.put(weapon,gain);
 			}
 		}
 		held.add(mine);
@@ -715,11 +716,16 @@ private static Set<Gear> pool(State state){
 
 private static int slots(State state){return pool(state).size();}
 
-/** Whether the going-in and carried items, loaded ammunition and these extra items may be taken together. */
-private boolean allowed(State state,Gear... extra){
-	var all=new LinkedHashSet<>(Arrays.asList(extra));
+/** Every item including loaded ammunition. */
+private static Set<Gear> kit(State state){
+	var all=new LinkedHashSet<>(items(state.worn));
 	state.outfits().forEach(o -> all.addAll(items(o)));
-	all.addAll(items(state.worn));
+	return all;
+}
+
+private boolean allowed(State state,Gear... extra){
+	var all=kit(state);
+	Collections.addAll(all,extra);
 	return groups.get(0).allowed.test(all);
 }
 

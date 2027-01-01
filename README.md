@@ -203,9 +203,12 @@ ammunition. Raids are planned as before.
   **Active encounter** can select a matching page in the current plan. Raid adds without a planned setup keep
   the current page open. Theatre of Blood variants use the corresponding normal-mode pages. The bank layout keeps the whole kit.
 - Combat times use expected damage. The planner tracks landed and missed specials separately, uses mean damage
-  on a hit and reserves energy for all planned attempts. It does not simulate each normal damage roll, overkill,
-  movement or switch timing. Phase
-  shares come from each boss's Wiki page and are listed in the fight's note.
+  on a hit and reserves energy for all planned attempts. It generally ignores overkill, movement and switch timing.
+  Phase shares come from each boss's Wiki page and are listed in the fight's note.
+- For [ToA baboons](https://oldschool.runescape.wiki/w/Tombs_of_Amascut/Strategies#Path_of_Apmeken), guaranteed
+  max hits count as whole attacks per enemy. A faster weapon can win even with lower DPS. The plan uses the smaller
+  brawlers, throwers and mages as representatives. For Warden specials, the planner also tries the core's melee gear
+  within the same switch limits.
 - Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
