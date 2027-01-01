@@ -178,6 +178,8 @@ public class BgsBridgeTest
 		form(7585, "Ice demon");
 		form(7586, "Ice demon");
 		form(7570, "Guardians");
+		form(7573, "Shamans");
+		form(7575, "Shamans");
 		form(7530, "Portal");
 		form(7538, "Portal");
 		form(7555, "Melee hand");
