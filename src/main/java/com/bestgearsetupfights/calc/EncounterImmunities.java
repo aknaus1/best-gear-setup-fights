@@ -45,11 +45,11 @@ static boolean attackAllowed(Monster monster,Outfit kit){var style=kit.getStyle(
  return true;}
 
 static boolean vampyrebane(Outfit kit,boolean tierThree){String weapon=lower(kit.getWeapon());
- if(kit.getStyle().getType()==Style.Type.RANGED&& weapon.startsWith("blisterwood stake"))return true;
+ if(kit.getStyle().type==Style.Type.RANGED&& weapon.startsWith("blisterwood stake"))return true;
  return(!tierThree|| kit.getStyle().isMelee())&&(VAMPYREBANE_MELEE.matches(weapon)||!tierThree&& weapon.startsWith("rod of ivandis"));}
 
 static boolean silver(Outfit kit){Gear item=kit.getWeapon();
  String weapon=lower(item);
- if(kit.getStyle().getType()==Style.Type.RANGED)
+ if(kit.getStyle().type==Style.Type.RANGED)
   return weapon.startsWith("blisterwood stake")|| Weapons.firesAmmoSlot(item)&& lower(kit.get(Slot.AMMO)).startsWith("silver bolts");
  return kit.getStyle().isMelee()&& SILVER_MELEE.matches(weapon);}}

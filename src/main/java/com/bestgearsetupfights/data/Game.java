@@ -31,8 +31,7 @@ private final Map<String,List<Potion>> potions=new HashMap<>();
  */
 public Game(List<Summary> monsters,Map<String,List<Gear>> equipmentBySlotKey,List<Gear> weapons,List<Spell> spells,Map<String,List<Prayer>> prayersByCategory,Map<String,List<Potion>> potionsBySkill){this(monsters,unmodifiableList(new ArrayList<>(spells)));
  equipmentBySlotKey.forEach((key,items)->{Slot slot=Slot.fromApiKey(key);
-  if(slot!=null&& slot!=Slot.WEAPON)items.forEach(item-> addItem(slot,item));
- });
+  if(slot!=null&& slot!=Slot.WEAPON)items.forEach(item-> addItem(slot,item));});
  weapons.forEach(weapon-> addItem(Slot.WEAPON,weapon));
  buildPrayers(prayersByCategory);
  if(potionsBySkill!=null){

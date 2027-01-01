@@ -65,6 +65,5 @@ static boolean immune(Monster target,String book){return "ancient".equalsIgnoreC
 public static List<Spell> autocastSpells(Game data,int magic,Monster monster,Limits settings){List<Spell> out=new ArrayList<>();
  for(Spell spell:data.getSpells()){String name=spell.getLowerName();
   String book=spell.getSpellbook()==null?"":spell.getSpellbook().toLowerCase(Locale.ROOT);
-  if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.getSpellbooks().contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.getSpellFilter().allows(spell))
-   out.add(spell);}
+  if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.spellbooks.contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.spellFilter.allows(spell))out.add(spell);}
  return out;}}

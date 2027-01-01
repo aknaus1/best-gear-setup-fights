@@ -14,8 +14,7 @@ import static com.bestgearsetupfights.ui.PanelParts.*;
 final int WRAP=168;
 
 
-final com.google.gson.JsonObject HELP=com.bestgearsetupfights.data.Names.load("/com/bestgearsetupfights/help.json");
-String tip(String key){return HELP.get(key).getAsString();}
+String tip(String key){return com.bestgearsetupfights.plan.Fights.tip(key);}
 
 /** A full-width gap this tall in a column. */
 JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}

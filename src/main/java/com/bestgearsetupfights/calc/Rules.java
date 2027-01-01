@@ -122,13 +122,13 @@ boolean eclipseClone(Monster m){
 
 boolean bonusMax(Monster m,Outfit l,Calc.Bonuses b){
  // Compare worn accuracy before Tumeken's shadow scales it.
- var type=l.getStyle().getType();
+ var type=l.getStyle().type;
  if(m.getId()==16680)return type==Style.Type.MAGIC&& b.magic>b.stab&& b.magic>b.slash&& b.magic>b.crush&& b.magic>b.ranged;
  if(!named(m,"acidic araxyte")&&!named(m,"mirrorback araxyte"))return false;
  if(lower(l.getWeapon()).equals("noxious halberd"))return true;
  return type==Style.Type.CRUSH&& b.crush>b.stab&& b.crush>b.slash&& b.crush>=b.magic&& b.crush>=b.ranged|| type==Style.Type.RANGED&& l.getWeapon().getSubcategory().equals("crossbow")&& b.ranged>b.stab&& b.ranged>b.slash&& b.ranged>b.crush&& b.ranged>b.magic;}
 
 boolean tormentedBonus(Monster m,Outfit l){if(!unshielded(m))return false;
- var type=l.getStyle().getType();
+ var type=l.getStyle().type;
  String category=l.getWeapon().getSubcategory();
  return type==Style.Type.CRUSH|| type==Style.Type.MAGIC&& l.getSpell()!=null|| type==Style.Type.RANGED&&(category.equals("chinchompa")|| category.equals("crossbow"));}}

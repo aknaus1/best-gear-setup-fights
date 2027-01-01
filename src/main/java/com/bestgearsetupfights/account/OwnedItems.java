@@ -26,7 +26,7 @@ import net.runelite.client.game.ItemVariationMapping;
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
-@Singleton @RequiredArgsConstructor(onConstructor_=@Inject) public class OwnedItems{
+@Singleton @RequiredArgsConstructor(onConstructor_=@Inject)public class OwnedItems{
 /** The items marked as owned by hand, kept as a container of their own. */
 private static final int MARKED=-1;
 /** Containers read, with the profile keys they are saved under. */
@@ -38,8 +38,8 @@ private final ItemManager itemManager;
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @Value public static class Snapshot{
 	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
-	Set<Integer> ids;
-	Map<Integer,Long> quantities;
+	public Set<Integer> ids;
+	public Map<Integer,Long> quantities;
 
 	public static Snapshot of(Map<Integer,Long> quantities){return new Snapshot(expand(quantities.keySet()),Collections.unmodifiableMap(new HashMap<>(quantities)));}}
 
@@ -113,8 +113,7 @@ public synchronized void load(){containers.clear();
 		String saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
 		if(saved!=null){
 			// Marks stay as marked, so taking one back takes it all back.
-			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}
-	});
+			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}});
 	bankKnown=containers.containsKey(InventoryID.BANK);
 	publish();
 	ready=true;}
@@ -160,8 +159,8 @@ public synchronized boolean settle(){if(!ready||!moved&&!unsettled)return false;
 	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
 	Snapshot ownedBefore=owned;
 	Snapshot carriedBefore=carried;
-	if(total.equals(pendingOwned)&&!total.equals(owned.getQuantities()))owned=Snapshot.of(total);
-	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities()))carried=Snapshot.of(held);
+	if(total.equals(pendingOwned)&&!total.equals(owned.quantities))owned=Snapshot.of(total);
+	if(held.equals(pendingCarried)&&!held.equals(carried.quantities))carried=Snapshot.of(held);
 	pendingOwned=total;
 	pendingCarried=held;
 	return ownedBefore!=owned||carriedBefore!=carried;}

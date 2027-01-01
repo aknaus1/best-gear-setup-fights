@@ -67,7 +67,7 @@ int castSpeed(Outfit l){String weapon=lower(l.getWeapon());
  if(weapon.startsWith("harmonised nightmare staff")&&!l.getStyle().isManualCast()&& "standard".equalsIgnoreCase(l.getSpell().getSpellbook()))return 4;
  return weapon.startsWith("twinflame staff")?6:l.getSpell().getAttackSpeed();}
 
-boolean seeking(Outfit l){return l.getStyle().getType()==Style.Type.RANGED&& Weapons.firesAmmoSlot(l.getWeapon())&& lower(l.get(AMMO)).startsWith("seeking broad");}
+boolean seeking(Outfit l){return l.getStyle().type==Style.Type.RANGED&& Weapons.firesAmmoSlot(l.getWeapon())&& lower(l.get(AMMO)).startsWith("seeking broad");}
 
 boolean rolledEffect(Outfit l,Context ctx){String weapon=lower(l.getWeapon());
  return vampyre(ctx)|| Rules.tormentedBonus(ctx.getMonster(),l)|| seeking(l)|| l.getStyle().isMelee()&&(dharok(l)|| guardian(ctx.getMonster())|| tzhaar(weapon)&& named(l,NECK,"berserker necklace"));}

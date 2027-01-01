@@ -42,8 +42,6 @@ private static final String FOOTER="<i>Click: swaps; right-click: options</i>";
 private final BestGearSetupPlugin plugin;
 private final SpriteCache sprites;
 private Slot open;
-private final JPanel corner=clearPanel(new GridBagLayout());
-
 /** The empty-slot icon of each slot, in {@link Slot} order. */
 private static final int[] PLACEHOLDERS={Wornicons.HEAD,Wornicons.CAPE,Wornicons.NECK,Wornicons.AMMUNITION,Wornicons.WEAPON,Wornicons.TORSO,Wornicons.SHIELD,Wornicons.LEGS,Wornicons.HANDS,Wornicons.FEET,Wornicons.RING};
 
@@ -57,12 +55,11 @@ EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin
  setOpaque(false);
  this.plugin=plugin;
  this.sprites=sprites;
- Outfit l=result.getLoadout();
- var filled=result.getFilledSlots();
- var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}
- };
+ Outfit l=result.loadout;
+ var filled=result.filledSlots;
+ var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}};
  for(int cell=0;cell<LAYOUT.length;cell++){Slot slot=LAYOUT[cell];
-  if(slot==null){add(cell==2?corner:clearPanel(null));
+  if(slot==null){add(clearPanel(null));
    continue;}
   Gear item=l.get(slot);
   boolean darts=slot==AMMO&& item==null&& l.getLoadedAmmo()!=null;
@@ -162,9 +159,9 @@ private final class SlotBox extends JComponent{
   var excluded=plugin.getExcluded();
   return data!=null&&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
 
- private String lockDescription(){switch(lock.getLock().getKind()){case EMPTY:return "Locked empty";
+ private String lockDescription(){switch(lock.getLock().kind){case EMPTY:return "Locked empty";
    case FILL:return "Locked: filled for defence or prayer";
-   default:return lock.getItem()==null?"Locked to item "+lock.getLock().getItemId():"Locked to "+Game.titleCase(lock.getItem().getName());}}
+   default:return lock.getItem()==null?"Locked to item "+lock.getLock().itemId:"Locked to "+Game.titleCase(lock.getItem().getName());}}
 
  @Override protected void paintComponent(Graphics g){var pen=Controls.smooth(g);
   int w=getWidth(), h=getHeight();

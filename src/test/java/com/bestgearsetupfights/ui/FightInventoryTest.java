@@ -15,7 +15,7 @@ import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.plan.Fights;
 import com.bestgearsetupfights.plan.Packing;
 import com.bestgearsetupfights.plan.Toa;
-import com.bestgearsetupfights.plan.ToaSupplies;
+import com.bestgearsetupfights.plan.RaidKit;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,8 +34,8 @@ public class FightInventoryTest
 		var raid = new FightPlanner.Result(Fights.get("tombs of amascut"), null, new Outfit(),
 			List.of(), 27, List.of(), List.of(), 0, List.of(), List.of()).withToa(Set.of(Toa.DEATH));
 		var job = FightSearch.Job.builder().build();
-		assertEquals(27, ToaSupplies.slots(job, raid));
-		assertEquals(24, ToaSupplies.slots(job.toBuilder().looseRunes(true).build(), raid));
+		assertEquals(27, RaidKit.tombs(raid, job));
+		assertEquals(24, RaidKit.tombs(raid, job.toBuilder().looseRunes(true).build()));
 		assertEquals("arceuus", FightResult.book(raid));
 		assertEquals(Set.of(ItemID.DEATHRUNE, ItemID.BLOODRUNE, ItemID.SOULRUNE), raid.getUtilityRunes());
 		var prep = new ArrayList<List<Integer>>();
@@ -45,7 +45,7 @@ public class FightInventoryTest
 		assertEquals(raid.getUtilityRunes(), prep.stream().map(c -> c.get(1)).collect(Collectors.toSet()));
 		assertEquals(4, FightResult.inventory(null, null, raid, null, List.of(), List.of()).size());
 		raid.getUtilityRunes().addAll(List.of(ItemID.BOOK_OF_THE_DEAD, ItemID.BLOODRUNE, ItemID.FIRERUNE, ItemID.COSMICRUNE));
-		assertEquals(24, ToaSupplies.slots(job, raid));
+		assertEquals(24, RaidKit.tombs(raid, job));
 	}
 
 	private static FightPlanner.Result timedRoom(int group, int seconds, boolean salted)

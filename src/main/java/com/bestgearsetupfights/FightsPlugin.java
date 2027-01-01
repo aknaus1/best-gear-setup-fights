@@ -46,9 +46,7 @@ import net.runelite.client.ui.NavigationButton;
 private static final Skill[] SKILLS={Skill.ATTACK,Skill.STRENGTH,Skill.DEFENCE,Skill.RANGED,Skill.MAGIC,Skill.PRAYER,Skill.HITPOINTS,Skill.SLAYER,Skill.MINING};
 private static final String LEVELS_KEY="levels";
 /** Best Gear Setup's raid settings a hosted raid plan is made with. */
-private static final List<String>HOST_RAID_KEYS=Arrays.asList("raidPartySize","toaRaidLevel","toaPathLevel","coxChallengeMode","excludedPrayers","blockedSpells","forcedSpells","excludedSpellbooks","thrall","limitWildernessRisk","maxExpensiveItems","expensiveItemThreshold",
-	"maxTotalRisk","ammoCount","attackXp","strengthXp","defenceXp","membersItems","dmmItems","betaItems","bountyHunterItems","requireAtlatlAmmoRecovery","weaponHands","preventManualCast","killSpecials",
-	"specEnergy","drainSpecs","weaponPoison","charge","sunfireRunes","currentHitpoints","soulreaperStacks","prayerUnlocks","detectedKandarinHard","miningLevel");
+private static final com.google.gson.JsonObject HOST_RAID_KEYS=Names.load("/com/bestgearsetupfights/host-raid-keys.json");
 /** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
 private static final List<String>HOST_SUPPLY_KEYS=Arrays.asList("killsPerTrip","fillFood");
 
@@ -322,8 +320,7 @@ private int hostSetting(String key,int fallback){try{return Integer.parseInt(hos
 
 /** Best Gear Setup's mark while it shows the plan, else this plugin's own; the plan follows the change. */
 @Override public void owned(int itemId,boolean owned){if(hosted()){bridge.owned(itemId,owned);}else{clientThread.invokeLater(()->{ownedItems.setManual(itemId,owned);
-			SwingUtilities.invokeLater(()->{if(section!=null)section.replan();
-			});
+			SwingUtilities.invokeLater(()->{if(section!=null)section.replan();});
 		});}}
 
 @Override public boolean chooseLock(Slot slot){if(!hosted())return false;
@@ -364,7 +361,7 @@ private int hostSetting(String key,int fallback){try{return Integer.parseInt(hos
 			SwingUtilities.invokeLater(()->shown(view,fight,()->view.showError(e.getMessage())));
 			return;}
 		FightSearch.Job job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots()).maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
-			.looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks()).arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.isShared()||config.unlockedPrayers())
+			.looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks()).arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.shared||config.unlockedPrayers())
 			.wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
 		searching.start(job,generation->new FightSearch.Listener(){@Override
 			public void progress(double fraction){onView(generation,()->shown(view,fight,()->view.showProgress(fraction)));}
@@ -377,8 +374,7 @@ private int hostSetting(String key,int fallback){try{return Integer.parseInt(hos
 					publishLayout();
 				});}
 
-			@Override public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}
-		});
+			@Override public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}});
 	});}
 
 /**
@@ -424,8 +420,7 @@ Account account(Game game){var levels=levels();
 		account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly()).locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(),count))).held(OwnedItems.Snapshot.of(shared.getOwned()));
 		hostRules(account,unlocks,spells);}else{if(client.getGameState()==GameState.LOGGED_IN&&client.getRealSkillLevel(Skill.HITPOINTS)>=10){Set<String>known=new TreeSet<>();
 			if(client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)>=8)known.addAll(List.of("chivalry","piety"));
-			Names.exact("unlock flags").forEach((name,id)->{if(client.getVarbitValue(id)==1)known.add(name);
-			});
+			Names.exact("unlock flags").forEach((name,id)->{if(client.getVarbitValue(id)==1)known.add(name);});
 			unlocks=String.join(",",known);
 			configManager.setRSProfileConfiguration(FightsConfig.GROUP,"prayerUnlocks",unlocks);}else if(unlocks==null){unlocks=configManager.getRSProfileConfiguration(FightsConfig.GROUP,"prayerUnlocks");}
 		account.modifiers(CombatModifiers.builder().miningLevel(mining).build());
@@ -557,6 +552,6 @@ String raid(){if(client.getGameState()!=GameState.LOGGED_IN)return null;
 				// The fight's and phases' default Max switches is shown with their choices.
 				if("maxSwitches".equals(key))section.render();
 				section.replan();}}else if(hosted()){if("theme".equals(key)||"customTheme".equals(key)){theme();
-				section.render();}else if(HOST_RAID_KEYS.contains(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){section.replan();}else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
+				section.render();}else if(HOST_RAID_KEYS.has(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){section.replan();}else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
 				publishLayout();}}
 	});}}

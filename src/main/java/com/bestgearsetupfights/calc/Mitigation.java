@@ -86,7 +86,7 @@ boolean tormented(Monster monster){return between(monster,13599,13606)|| named(m
 /** An "(unshielded)" variant, or the Boss phase option on the spawn variants the Wiki lists. */
 boolean unshielded(Monster monster){return tormented(monster)&&(monster.getLowerName().contains("(unshielded)")|| Rules.phase(monster,Phase.TD_UNSHIELDED));}
 
-boolean demonbane(Outfit kit){var type=kit.getStyle().getType();
+boolean demonbane(Outfit kit){var type=kit.getStyle().type;
  if(type==Style.Type.MAGIC)return spell(kit).contains("demonbane");
  String weapon=lower(kit.getWeapon());
  if(type==Style.Type.RANGED)return weapon.startsWith("scorching bow");
@@ -116,12 +116,11 @@ Rule rule(Monster monster,Outfit kit,Combat cls){Rule base=baseRule(monster,kit,
  return base.derived.computeIfAbsent(flat*2+(pillar?1:0),key->{String detail=base.detail;
   if(pillar)detail=join(detail,"Pillar: damage x1.3 per hit");
   if(flat!=0)detail=join(detail,"Flat armour: "+flat+" per hit");
-  return new Rule(base.numerator,base.divisor,base.positiveMinimum,base.limit,base.offset,base.reroll,detail,flat,base.outputMinimum,pillar).tabulated();
- });}
+  return new Rule(base.numerator,base.divisor,base.positiveMinimum,base.limit,base.offset,base.reroll,detail,flat,base.outputMinimum,pillar).tabulated();});}
 
 private Rule baseRule(Monster monster,Outfit kit,Combat cls){String weapon=lower(kit.getWeapon());
  if(hueyTail(monster)){var bonuses=Calc.Bonuses.of(kit);
-  boolean crush=kit.getStyle().getType()==Style.Type.CRUSH&& bonuses.crush>bonuses.stab&& bonuses.crush>bonuses.slash;
+  boolean crush=kit.getStyle().type==Style.Type.CRUSH&& bonuses.crush>bonuses.stab&& bonuses.crush>bonuses.slash;
   return crush?HUEY_CRUSH:SpellRules.element(kit.getSpell()).equals("earth")?HUEY_EARTH:HUEY_OTHER;}
  if(cls==MAGIC&&(in(TOTEMS,monster)|| named(monster,"nightmare totem")|| named(monster,"phosani's nightmare totem")))return TOTEM;
  if(zulrah(monster))return ZULRAH;
@@ -132,7 +131,7 @@ private Rule baseRule(Monster monster,Outfit kit,Combat cls){String weapon=lower
  if(iceDemon(monster)&&!(cls==MAGIC&& spell(kit).startsWith("fire "))&&!demonbane(kit))return THIRD;
  if(tormented(monster)&&!unshielded(monster)&&!demonbane(kit)&&!abyssal(kit))return TD_SHIELD;
  if(Rules.phase(monster,Phase.ABYSSAL_SIRE_TRANSITION))return SIRE_TRANSITION;
- if(corp(monster)){boolean stab=kit.getStyle().getType()==Style.Type.STAB;
+ if(corp(monster)){boolean stab=kit.getStyle().type==Style.Type.STAB;
   boolean suitable=cls==MAGIC|| stab&&(weapon.startsWith("osmumten's fang")|| kit.getWeapon().getSubcategory().equals("polearm")|| weapon.contains("spear")&&!weapon.startsWith("blue moon spear"));
   return suitable?NONE:HALF;}
  if(named(monster,"slagilith")&&!kit.getWeapon().getSubcategory().equals("pickaxe"))return THIRD;

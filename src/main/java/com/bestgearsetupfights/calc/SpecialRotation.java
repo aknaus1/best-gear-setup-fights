@@ -41,7 +41,7 @@ public interface Fight{
  * @param energy   energy each spec costs, in percent
  * @param regen    energy regenerated per second, in percent
  */
-public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mode,double regen){double ordinaryDps=ordinary.getPrimaryDps(), rate=spec.getPrimaryDps();
+public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mode,double regen){double ordinaryDps=ordinary.primaryDps, rate=spec.primaryDps;
  double interval=spec.interval();
  if(energy<=0|| hp<=0|| interval<=0|| rate<=ordinaryDps)return null;
  // Share of fight time spent speccing on regenerated energy alone.
@@ -58,7 +58,7 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
   seconds=initial+(hp-opening*damage)/sustained;
   specs=opening+share*(seconds-initial)/interval;}
  double spent=specs*interval;
- double dps=(spent*spec.getDps()+(seconds-spent)*ordinary.getDps())/seconds;
+ double dps=(spent*spec.dps+(seconds-spent)*ordinary.dps)/seconds;
  return new Blend(ordinary.withDamageRates(dps,hp/seconds),specs);}
 
 /**
@@ -68,14 +68,14 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
  * @param allMiss the worst case: every opening spec misses, costing its attack and draining nothing
  */
 public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,int hp,SpecEnergy mode,double regen,boolean allMiss){var start=fight.ordinary(Specials.NONE);
- if(energy<=0|| hp<=0|| start.getPrimaryDps()<=0)return null;
+ if(energy<=0|| hp<=0|| start.primaryDps<=0)return null;
  int capacity=FULL_ENERGY/energy;
  double[] r;
  if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);}else{
   // The regenerated energy banked over one kill opens the next; a fraction is a spec on some kills. A
   // bar holds only so many specs, so energy regenerated beyond it is spent during the kill instead.
   double interval=fight.spec(Specials.NONE).interval();
-  r=new double[]{hp/start.getPrimaryDps(),0};
+  r=new double[]{hp/start.primaryDps,0};
   // Eight iterations of the regenerated-opening fixed point (specs per kill depend on the kill time).
   for(int i=0;i<8;i++){double regenerated=regen*r[0], opening=min(capacity,regenerated/energy);
    double excess=max(0,regenerated-capacity*energy);
@@ -89,7 +89,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
     r[1]+=fraction*(more[1]-r[1]);}}}
  double seconds=r[0];
  if(!(seconds>0)|| Double.isInfinite(seconds))return null;
- double primary=hp/seconds, total=primary*start.getDps()/start.getPrimaryDps();
+ double primary=hp/seconds, total=primary*start.dps/start.primaryDps;
  return new Blend(start.withDamageRates(total,primary),r[1]);}
 
 /** Expected kill time and specs used from a point in the opening. */
@@ -105,7 +105,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
  double[] path(int left,Specials drains,double hp){if(left<=0)return remainder(drains,hp);
   var spec=fight.spec(drains);
   double seconds=spec.interval();
-  double perSpec=spec.getPrimaryDps()*seconds, accuracy=max(0,min(1,spec.getAccuracy()));
+  double perSpec=spec.primaryDps*seconds, accuracy=max(0,min(1,spec.accuracy));
   if(seconds<=0|| perSpec<=0|| accuracy<=0)return remainder(drains,hp);
   // Each path owns its result. Add the opening attack directly to the remaining time and count.
   if(allMiss)return prepend(seconds,path(left-1,drains,hp));
@@ -128,7 +128,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
  private double[] remainder(Specials drains,double hp){double ordinary=fight.ordinary(drains).getPrimaryDps();
   if(regen>0){var spec=fight.spec(drains);
    double seconds=spec.interval();
-   if(seconds>0&& spec.getPrimaryDps()>ordinary){double share=min(1,regen*seconds/energy);
-    double time=hp/(share*spec.getPrimaryDps()+(1-share)*ordinary);
+   if(seconds>0&& spec.primaryDps>ordinary){double share=min(1,regen*seconds/energy);
+    double time=hp/(share*spec.primaryDps+(1-share)*ordinary);
     return new double[]{time,share*time/seconds};}}
   return new double[]{ordinary>0?hp/ordinary:Double.POSITIVE_INFINITY,0};}}}

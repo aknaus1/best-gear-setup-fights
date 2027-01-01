@@ -10,6 +10,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Plan Kephri duties, team openers, one or two sun keris heals, reduced supplies and puzzle equipment.
 - Calculate Tombs switch savings only for the winning layout. Compact the standalone engine projection and planner to stay within the source limit.
 
+- Compare all eight Archive routes, permitted spellbooks and the value of carried switches on Going in.
+- Offer a learner kit, adjustable movement delays and add grouping, plus room-specific teammate drains including dragon warhammers.
+- Estimate Guardian downs and inert damage, Ezekiel wind charges and dodge energy, Xarth corpse clears, Blade damage transfer and Ocellus censers.
+- Share layout controls, compact source formatting and omit unused host settings and view code from the standalone engine copy.
 - Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
 - Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
 - Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.

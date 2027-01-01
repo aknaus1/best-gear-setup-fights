@@ -29,5 +29,5 @@ public List<Supplies.Supply> restores(FightPlanner.Result plan,Account account,T
 	// Budget Tumeken's Light separately from combat before the last ghost.
 	if(this==TOA&& plan.has(Toa.HEAL))drain+=plan.has(Toa.EXTRA)?100:50;
 	List<Supplies.Supply> out=new ArrayList<>();
-	Supplies.addRestores(out,drain,account.getLevels().getPrayer(),account.getHeld().getIds()::contains);
+	Supplies.addRestores(out,drain,account.levels.prayer,account.getHeld().ids::contains);
 	return out;}}

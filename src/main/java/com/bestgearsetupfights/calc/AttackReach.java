@@ -70,7 +70,7 @@ public int range(Gear weapon,Style style){if(weapon.getSubcategory().equals("sal
  if(style.isMelee())return weapon.getSubcategory().equals("polearm")?2:1;
  if(style.isAutocast())return 10;
  int base=baseRange(weapon);
- return base==0?0:Math.min(10,base+(style.getStance().equals("longrange")?2:0));}
+ return base==0?0:Math.min(10,base+(style.stance.equals("longrange")?2:0));}
 
 int baseRange(Gear weapon){String name=weapon.getLowerCombatName().replace("corrupted ",""), subcategory=weapon.getSubcategory();
  if(subcategory.equals("thrown")&& weapon.getId()==28919&& name.startsWith("tonalztics of ralos")){

@@ -62,7 +62,7 @@ String runeName(int id){int index=RUNES.indexOf(id);
  return index<0?"rune":RUNE_NAMES.get(index);}
 
 /** Item ids to bring for the setup's spells: the attack spell's runes first, then its support spells'. */
-public List<Integer> required(Setup setup){return setup==null?emptyList():required(setup.getLoadout(),setup.getSupportSpells(),setup.getThrall());}
+public List<Integer> required(Setup setup){return setup==null?emptyList():required(setup.loadout,setup.supportSpells,setup.thrall);}
 
 List<Integer> required(Outfit kit,Set<SupportSpell> support,Thrall tier){if(kit==null)return emptyList();
  var items=new LinkedHashSet<Integer>();

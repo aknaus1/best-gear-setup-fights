@@ -13,6 +13,8 @@ import lombok.Value;
  * phases or targets); a boss fight has one group, a raid (raids.json) one per boss or room.
  */
 @lombok.experimental.UtilityClass public class Fights{
+public final JsonObject HELP=Names.load("/com/bestgearsetupfights/help.json");
+public String tip(String key){return HELP.get(key).getAsString();}
 
 @Value public static class Fight{
 	/** The catalog key: the lower-case boss name. */
@@ -42,7 +44,8 @@ import lombok.Value;
 	/** Whether the fight's work depends on the party size. */
 	public boolean isPartySized(){return raid!=null||groups.stream().flatMap(group->group.targets.stream()).anyMatch(target->target.split||target.hp!=null&&target.hp[1]>0||target.counts!=null);}
 
-	public boolean isRaid(){return raid!=null;}}
+	public boolean isRaid(){return raid!=null;}
+	public boolean is(String key){return key.equals(raid);}}
 
 @Value public static class Group{
 	public String label;
@@ -79,7 +82,8 @@ import lombok.Value;
 	public Set<Integer> forms;
 
 	/** Times the target is fought per kill, for this party size. */
-	public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
+	public double count(int party){if(forms.contains(16687))return count*(party<=1?1:Math.max(2,(party+1)/2));
+		return counts==null?count:team(counts,Math.max(1,party));}
 
 	/** Your damage to deal to it per kill, for this party size. */
 	public double work(int party,double hitpoints){int players=Math.max(1,party);

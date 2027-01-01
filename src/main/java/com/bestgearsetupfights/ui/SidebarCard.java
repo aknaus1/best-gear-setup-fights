@@ -13,8 +13,7 @@ static final int GAP=4;
 
 private final String title;
 private final JButton toggle=new JButton(){@Override protected void paintComponent(Graphics g){super.paintComponent(g);
-  if(unseen())Controls.dot(g,this);}
-};
+  if(unseen())Controls.dot(g,this);}};
 private final JPanel content=new JPanel();
 int count;
 /** What the section covers, shown under the expand / collapse hint. */

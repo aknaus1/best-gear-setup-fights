@@ -6,21 +6,21 @@ import lombok.*;
 
 public static final Dps ZERO=new Dps(0,0,0,0,0,null);
 
-double dps;
-int maxHit;
+public double dps;
+public int maxHit;
 /** Probability of a successful hit, 0..1. */
-double accuracy;
-int attackSpeedTicks;
+public double accuracy;
+public int attackSpeedTicks;
 /** Expected damage per attack, including misses. */
-double averageHit;
+public double averageHit;
 /** How the max hit is made up when it is not a single hit, e.g. "26 + 26" or "7-44"; otherwise null. */
-String maxHitDetail;
+public String maxHitDetail;
 /** DPS on the selected enemy, including any returning venator bounce. */
-double primaryDps;
+public double primaryDps;
 /** Distinct enemies hit by this attack. */
-int targetsHit;
+public int targetsHit;
 /** Mean attack interval when a set effect shortens some attacks. */
-double expectedSpeedTicks;
+public double expectedSpeedTicks;
 
 public Dps(double dps,int maxHit,double accuracy,int speed,double averageHit,String detail){this(dps,maxHit,accuracy,speed,averageHit,detail,dps,1,speed);}
 

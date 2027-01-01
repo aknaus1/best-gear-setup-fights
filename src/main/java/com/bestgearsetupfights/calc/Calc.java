@@ -41,7 +41,7 @@ public Dps calculate(Outfit kit,Context ctx){var start=snapshot(kit,ctx);
   return start;}
  int health=ctx.getTargetHitpoints();
  var breaks=hpBreakpoints(kit,ctx);
- if(breaks==null|| start.getPrimaryDps()<=0|| health<=1)return StatusEffects.apply(kit,ctx,start);
+ if(breaks==null|| start.primaryDps<=0|| health<=1)return StatusEffects.apply(kit,ctx,start);
  double seconds=0;
  int upper=health;
  for(int b=0;b<=breaks.length;b++){int lower=b<breaks.length?max(0,min(upper,breaks[b])):0;
@@ -50,10 +50,10 @@ public Dps calculate(Outfit kit,Context ctx){var start=snapshot(kit,ctx);
    // Remaining HP is at least 1 while the target is alive.
    int hp=max(1,(int)ceil(lower+(upper-lower)*NODES[i]));
    Dps at=hp==health?start:snapshot(kit,ctx.atTargetHp(hp));
-   if(at.getPrimaryDps()<=0)return StatusEffects.apply(kit,ctx,start);
-   seconds+=WEIGHTS[i]*(upper-lower)/at.getPrimaryDps();}
+   if(at.primaryDps<=0)return StatusEffects.apply(kit,ctx,start);
+   seconds+=WEIGHTS[i]*(upper-lower)/at.primaryDps;}
   upper=lower;}
- return StatusEffects.apply(kit,ctx,start.withWholeFight(health/seconds/start.getPrimaryDps(),health));}
+ return StatusEffects.apply(kit,ctx,start.withWholeFight(health/seconds/start.primaryDps,health));}
 
 /**
  * HP values below which the attack changes, ordered downwards, or null when it does not depend on
@@ -81,11 +81,11 @@ Dps snapshot(Outfit kit,Context ctx){Monster m=ctx.getMonster();
  Bonuses b=Bonuses.of(kit);
  Combat cls=classOf(style);
  Dps r=cls==RANGED?ranged(kit,weapon,style,b,ctx,spec):cls==MAGIC?magic(kit,weapon,style,b,ctx,spec):melee(kit,weapon,style,b,ctx,spec);
- int peak=r.getMaxHit(), ticks=r.getAttackSpeedTicks();
+ int peak=r.maxHit, ticks=r.attackSpeedTicks;
  if(oneHit(m)&& peak>0){int hp=ctx.getTargetHitpoints();
   int speed=ratWeapon(weapon)?1:ticks;
   r=result(hp,hp,1,speed,"Target dies in one successful attack");}else if(named(m,"respiratory system")&& demonbane(kit)){int hp=m.getHitpoints();
-  r=result(hp*r.getAccuracy(),hp,r.getAccuracy(),ticks,"Demonbane one-hit kill");}else if(titanElemental(m)&& cls==MAGIC){
+  r=result(hp*r.accuracy,hp,r.accuracy,ticks,"Demonbane one-hit kill");}else if(titanElemental(m)&& cls==MAGIC){
   // Royal Titans elementals: accuracy from the Magic attack bonus alone; successful hits are maximum.
   double accuracy=min(1.0,max(0,b.magic)/100.0+0.3);
   if(hasVoid(kit,"void mage helm"))accuracy=min(1.0,accuracy*1.45);
@@ -93,17 +93,17 @@ Dps snapshot(Outfit kit,Context ctx){Monster m=ctx.getMonster();
  if(spec!=null&& spec.getKind()==SpecialAttack.Kind.ZORYA&&!oneHit(m)){
   // Finish each burst before spending more energy. Each follow-up rolls independently
   // with the opener's bonuses and mitigation. A miss on the opener costs only its own interval.
-  double shots=3*r.getAccuracy();
-  int cap=r.getMaxHit(), speed=r.getAttackSpeedTicks();
-  r=result(r.getAverageHit()*(1+shots),4*cap,r.getAccuracy(),speed,join("up to 4 x "+cap,r.getMaxHitDetail())).withExpectedSpeed(speed+2*shots);}
- if(tormentedBonus(m,kit))r=r.withExpectedSpeed(max(1,r.getExpectedSpeedTicks()-1));
- if(r.getDps()>0&& SupportSpell.thrall(kit,ctx))r=r.withExtraDps(ctx.getThrall().getDps());
+  double shots=3*r.accuracy;
+  int cap=r.maxHit, speed=r.attackSpeedTicks;
+  r=result(r.averageHit*(1+shots),4*cap,r.accuracy,speed,join("up to 4 x "+cap,r.maxHitDetail)).withExpectedSpeed(speed+2*shots);}
+ if(tormentedBonus(m,kit))r=r.withExpectedSpeed(max(1,r.expectedSpeedTicks-1));
+ if(r.dps>0&& SupportSpell.thrall(kit,ctx))r=r.withExtraDps(ctx.getThrall().getDps());
  return r;}
 
 // ---------------------------------------------------------------- melee
 
 private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,SpecialAttack spec){Monster m=ctx.getMonster();
- String stance=style.getStance();
+ String stance=style.stance;
  int aim=stance.equals("accurate")?3:stance.equals("controlled")?1:0;
  int force=stance.equals("aggressive")?3:stance.equals("controlled")?1:0;
 
@@ -115,7 +115,7 @@ private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
  if(hasVoid(l,"void melee helm")){precision=precision*11/10;
   power=power*11/10;}
 
- Style.Type type=style.getType();
+ Style.Type type=style.type;
  int attBonus=type==Style.Type.STAB?b.stab:type==Style.Type.SLASH?b.slash:b.crush;
  int defBonus=type==Style.Type.STAB?m.getDefStab():type==Style.Type.SLASH?m.getDefSlash():m.getDefCrush();
  int defLevel=m.getDefenceLevel();
@@ -239,7 +239,7 @@ private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
   double procChance=0.33*accuracy+0.33*0.67*accuracy*accuracy;
   r=r.withExpectedSpeed(speed-procChance);}
  int area=ctx.getAoeTargets();
- if(area>1&& r.getDps()>0){if(name.equals("hallowfell")){
+ if(area>1&& r.dps>0){if(name.equals("hallowfell")){
    // Two distinct secondary enemies, each at half max; no repeated hits on large enemies.
    int targets=min(3,area);
    double cleave=accuracy*average(rule,l,ctx,0,peak/2);
@@ -252,7 +252,7 @@ private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
 // ---------------------------------------------------------------- ranged
 
 private Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,SpecialAttack spec){Monster m=ctx.getMonster();
- String stance=style.getStance();
+ String stance=style.stance;
  int stanceBonus=stance.equals("accurate")?3:0;
 
  // The eclipse atlatl and Hunter's spear hit with the (visible, potion-boosted) Strength level and melee strength bonus;
@@ -355,7 +355,7 @@ private Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Specia
    detail=join(bolts.getDetail(),detail);}}
  var r=result(mean,(int)peak,accuracy,speed,detail);
  int area=ctx.getAoeTargets();
- if(area>1&& r.getDps()>0){if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
+ if(area>1&& r.dps>0){if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
    r=r.withAreaDamage(mean*(targets-1),0,targets);}else if(name.startsWith("venator bow")&&!name.contains("uncharged")){double bounce=accuracy*average(rule,l,ctx,0,raw*2/3);
    int targets=min(3,area);
    r=r.withAreaDamage(2*bounce,targets==2?bounce:0,targets,targets==2?rule.maximum(raw*2/3):0);}}
@@ -375,7 +375,7 @@ private Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
   base=SpellRules.maxHit(l,ctx);
   speed=castSpeed(l);}else{base=spec!=null?SpecialDamage.builtInMax(weapon,magic):poweredStaffMaxHit(weapon,magic);
   if(base<=0)return Dps.ZERO;
-  stanceBonus=style.getStance().equals("accurate")?2:0;}
+  stanceBonus=style.stance.equals("accurate")?2:0;}
  String name=lower(weapon);
  boolean ayak=spec!=null&& spec.getName().equals("Eye of Ayak");
  if(ayak){
@@ -410,7 +410,7 @@ private Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
  damagePercent+=aim;
  // Salve and avarice are additive percentages for Magic; the imbued helmet still multiplies afterwards.
  int tier=targetBonus(l,m,ctx,true);
- int additive=tier==AVARICE?mods.isForinthrySurge()?35:20:tier==SALVE?15:tier==ENHANCED?20:0;
+ int additive=tier==AVARICE?20:tier==SALVE?15:tier==ENHANCED?20:0;
  aim+=additive;
  damagePercent+=additive;
  if(vampyre(ctx)&& named(l,RING,"efaritay's aid")&& EncounterImmunities.silver(l))aim+=15;
@@ -466,7 +466,7 @@ private Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
   shown+=rule.maximum(peak*4/10);}
  var r=result(average,shown,accuracy,speed,rule.detail);
  int targets=min(9,ctx.getAoeTargets());
- if(style.isAutocast()&& ancient&& targets>1&& r.getDps()>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){r=r.withAreaDamage(average*(targets-1),0,targets);}
+ if(style.isAutocast()&& ancient&& targets>1&& r.dps>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){r=r.withAreaDamage(average*(targets-1),0,targets);}
  return r;}
 
 // ---------------------------------------------------------------- helpers
@@ -538,7 +538,7 @@ private int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){if(named(
  return ctx.isOnTask()&& isSlayerHelm(head)&&(!imbued|| lower(head).contains("(i)"))?TASK:NONE;}
 
 /** Scales a roll by a target bonus; the Slayer helmet's factor is the class's (7/6 melee, 23/20 imbued). */
-private long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){switch(tier){case AVARICE:return roll*(ctx.getModifiers().isForinthrySurge()?27:24)/20;
+private long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){switch(tier){case AVARICE:return roll*24/20;
   case SALVE:return roll*7/6;
   case ENHANCED:return roll*6/5;
   case TASK:return roll*helmNum/helmDen;

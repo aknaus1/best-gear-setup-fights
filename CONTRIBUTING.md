@@ -47,8 +47,20 @@ in place of the host's `SetupActions` interface. The plan always supplies its ow
 phase time. The host's held comparison, custom button labels and item lookup callback aren't part of the fight
 view. What-if equipment swaps and shop prices remain available.
 
+The monster summary keeps names and variant IDs.
+The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.
+`planner_settings` keeps enum names in order without labels for host-only selectors. Fights always uses the host's
+default fill mode and defence focus. The projection retains target defence and prayer tie-breaks and explicit
+Fill locks. Searches start with normal attacks and compare special attacks separately. Fights has no
+Forinthry Surge, Kourend Elite diary or optional Karuulm location setting. If any of these or the fill
+settings are added, restore those options in the sync first. The bundled `host-raid-keys.json` lists
+the host settings that invalidate a hosted plan, alongside the style settings handled by prefix.
+
 Sync stops if an expected declaration or view edit is missing, ambiguous or no longer fits the host's
 formatting. Review the host change before updating an omission and run the Java tests after syncing.
+For the Lombok `@Value` types in `VALUE_READS`, the generator exposes selected fields as public final
+and keeps their getters. It shortens direct reads only for the listed receiver and field combinations.
+Review these pairs when updating the engine. Computed getters such as `Thrall.getDps()` must remain calls.
 For the static helpers listed in `UTILITIES`, Lombok's `@UtilityClass` supplies the final class,
 private constructor and static member modifiers. Sync rejects instance members, initializer blocks and named
 static imports of those classes. Use a qualified call or a wildcard static import for those helpers so

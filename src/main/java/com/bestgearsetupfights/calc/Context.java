@@ -45,7 +45,7 @@ public boolean isThrall(){return thrall;}
 
 /** The thrall added to setups that can cast one, or null when thralls are off or Magic is below 38. */
 public Thrall getThrall(){if(!thrall)return null;
- return levels==null?Thrall.GREATER:Thrall.forLevel(levels.getMagic());}
+ return levels==null?Thrall.GREATER:Thrall.forLevel(levels.magic);}
 
 /** Whether thralls can be resurrected for this fight and some thrall type can damage the target. */
 boolean thrallTarget(){if(thrallTarget==null)thrallTarget=Thrall.eligibleType(monster)!=null;

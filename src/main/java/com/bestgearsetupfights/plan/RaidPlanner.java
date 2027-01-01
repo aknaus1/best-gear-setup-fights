@@ -44,9 +44,9 @@ private Gear zgs;
 private RaidPlanner(List<Prepared>groups,Request request,int reserve,BooleanSupplier stop){this.groups=groups;
 	firstRoom=groups.get(0);
 	this.stop=stop;
-	locked=request.limits.getLocks().keySet();
+	locked=request.limits.locks.keySet();
 	capacity=request.switchSlots;
-	sun=ToaSupplies.sun(groups);
+	sun=RaidKit.sun(groups);
 	limit=Math.max(sun==null?0:1,capacity-reserve);
 	var c=request.choices;
 	if(c.toa.contains(Toa.HEAL)&&(sun==null||!c.includes(request.fight,"Akkha")))groups.forEach(g->g.model.options=c.option(sun==null?Toa.HEAL:Toa.EXTRA,false).toa);
@@ -84,7 +84,7 @@ private static final class State{
 static Result plan(Request request,BooleanSupplier stop){
 	// A full kit can crowd out a spec that saves more than the weakest regular switches.
 	// Replan each smaller kit independently so a failed trial cannot release a pick in another.
-	int trials=request.limits.isKillSpecials()?Math.min(2,request.switchSlots):0;
+	int trials=request.limits.killSpecials?Math.min(2,request.switchSlots):0;
 	Result best=null;
 	var order=FightSearch.byStyle(request.party,request.choices);
 	for(int reserve=0;reserve<=trials;reserve++){var next=plan(request,reserve,stop);
@@ -135,14 +135,14 @@ private Result plan(){
 	for(var plans:options){for(Outfit initial:goingIn(plans)){var state=improve(fit(start(initial,plans)));
 			if(stopped())return null;
 			if(best==null||state.total()<best.total()-1e-9||state.total()<best.total()+1e-9&&slots(state)<slots(best)){best=state;}}}
-	if("tfa".equals(firstRoom.request.fight.raid))best=refine(best);
+	if(firstRoom.request.fight.is("tfa"))best=refine(best);
 	best=dressed(honour(best));
 	if(firstRoom.n>1&&firstRoom.model.freeze(1))freeze(best);
 	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
 	groups.forEach(g->g.model.specsOff=false);
 	var normal=score(best);
 	if(normal==null||!normal.has(Toa.RINGS)||locked.contains(Slot.RING))return normal;
-	var ring=firstRoom.engine.getData().findItem(net.runelite.api.gameval.ItemID.LIGHTBEARER);
+	var ring=firstRoom.engine.data.findItem(net.runelite.api.gameval.ItemID.LIGHTBEARER);
 	if(ring==null||!firstRoom.engine.usable(ring))return normal;
 	var winner=normal;
 	for(int i=-1;i<groups.size();i++){var trial=new State(best,i<0?ring(best.initial,ring):best.initial);
@@ -178,7 +178,7 @@ private void freeze(State state){var maiden=firstRoom;
 			for(int i=0;i<slots.size();i++)if((mask&1<<i)!=0)take.add(slots.get(i));
 			var o=switchTo(base,kit,take,locked);
 			if(o==null)continue;
-			if(o.getWeapon()!=kit.getWeapon()&&!maiden.request.limits.isPreventManualCast()){o.setStyle(Style.MANUAL_CAST);
+			if(o.getWeapon()!=kit.getWeapon()&&!maiden.request.limits.preventManualCast){o.setStyle(Style.MANUAL_CAST);
 				o.setSpell(kit.getSpell());}
 			double seconds=time(0,o)[1];
 			if(seconds>=fastest)continue;
@@ -381,9 +381,9 @@ private void trim(State state,int g,Outfit base){var group=groups.get(g);
 	for(int t=0;t<used.length;t++){var name=group.targets.get(t).monster;
 		double bound=time(g,used[t])[t];
 		if(bound>=NEVER)continue;
-		if(FightSearch.wave(name))bound+=0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		if(FightSearch.wave(name))bound+=0.6*group.model.stats(used[t],t).expectedSpeedTicks;
 		else if(name.startsWith("nylocas vasilias "))bound+=0.6;
-		else if(!EngineAccess.baboon(name)&&!group.request.targets.get(group.catalog.get(t)).getEngine().utility())continue;
+		else if(!EngineAccess.baboon(name)&&!group.request.targets.get(group.catalog.get(t)).engine.utility())continue;
 		while(!stopped()){Outfit best=null;
 			double least=bound;
 			var changes=differing(base,used[t]);
@@ -419,8 +419,7 @@ private State honour(State state){var book=book(state);
 		// Only setups of another spellbook attack with the pick: the raid's one spellbook rules it out.
 		var spells=groups.stream().flatMap(o->o.candidates.stream()).filter(o->EngineAccess.tabType(o)==pick).map(Outfit::getSpell).collect(toList());
 		String other=book==null||spells.isEmpty()||spells.stream().anyMatch(s->s==null||book.equals(s.getSpellbook()))?null:spells.get(0).getSpellbook();
-		group.notes.add(group.targets.get(t).label+": "+(other!=null?group.pickName(t,pick)+" needs the "+other+" spellbook, but the raid casts from the "+book+" one":"no "+group.pickName(t,pick)+" setup fits the raid's carried items")+", so it is planned on Auto.");
-	});
+		group.notes.add(group.targets.get(t).label+": "+(other!=null?group.pickName(t,pick)+" needs the "+other+" spellbook, but the raid casts from the "+book+" one":"no "+group.pickName(t,pick)+" setup fits the raid's carried items")+", so it is planned on Auto.");});
 	forget();
 	for(int g=0;g<groups.size();g++)state.totals[g]=total(g,state.used[g]);
 	return state;}
@@ -435,7 +434,7 @@ private List<Integer>route(){var route=new ArrayList<Integer>();
 
 private int reserve(int g){return zgs!=null&&groups.get(g).group.label.equals("Muttadiles")?50:0;}
 
-private double carry(int g,Specs.Rotation room){return "cox".equals(firstRoom.request.fight.raid)||groups.get(g).group.label.equals("Baboons")&&g+1<groups.size()&&groups.get(g+1).group.label.equals("Ba-Ba")?Math.max(0,room.getLeft()):100;}
+private double carry(int g,Specs.Rotation room){return firstRoom.request.fight.is("cox")||groups.get(g).group.label.equals("Baboons")&&g+1<groups.size()&&groups.get(g+1).group.label.equals("Ba-Ba")?Math.max(0,room.left):100;}
 
 /** Up to two player-supplied spec weapons for the whole raid, each in the slots its items need, while one saves a second. */
 private List<List<Spec>>specs(State state,Set<Gear>extra){var route=route();
@@ -499,12 +498,12 @@ private List<List<Spec>>specs(State state,Set<Gear>extra){var route=route();
 				if(energy<100&&g>0&&groups.get(g).group.label.equals("Ba-Ba")&&!plan.get(g-1).isEmpty()){var boss=room.allocate(trial.withEnergy(100),mine);
 					var full=room.rotate(trial.used,boss,100);
 					double cost=state.totals[g-1]-Arrays.stream(specs.get(g-1).seconds(plans.get(g-1).used,plan.get(g-1))).sum();
-					if(cost+Arrays.stream(full.getSeconds()).sum()<Arrays.stream(rotation.getSeconds()).sum()){sum+=cost;
+					if(cost+Arrays.stream(full.seconds).sum()<Arrays.stream(rotation.seconds).sum()){sum+=cost;
 						plan.set(g-1,List.of());
 						spec=boss;
 						rotation=full;}}
 				plan.set(g,spec);
-				sum+=Arrays.stream(rotation.getSeconds()).sum();
+				sum+=Arrays.stream(rotation.seconds).sum();
 				energy=carry(g,rotation);}
 			if(sum<best){best=sum;
 				add=weapon;
@@ -521,38 +520,39 @@ private List<List<Spec>>specs(State state,Set<Gear>extra){var route=route();
 private Result result(State state){var extra=new LinkedHashSet<Gear>();
 	var notes=new LinkedHashSet<String>();
 	var r=firstRoom.request;
-	if(r.getChoices().mutt(r.getFight())==2){var sword=firstRoom.engine.getData().findItem(11808);
+	if(r.choices.mutt(r.fight)==2){var sword=firstRoom.engine.data.findItem(11808);
 		var items=kit(state);
 		if(items.contains(sword)||sword!=null&&firstRoom.engine.usable(sword)&&!locked.contains(Slot.WEAPON)&&!locked.contains(Slot.SHIELD)&&items.add(sword)&&firstRoom.allowed.test(items))zgs=sword;
-		else notes.add("Zamorak godsword unavailable. Use the bronze axe in Muttadiles.");}
+		else notes.add(Fights.tip("axe"));}
 	double energy=100;
-	List<List<Spec>>uses=firstRoom.request.limits.isKillSpecials()?specs(state,extra):Collections.nCopies(groups.size(),List.of());
+	List<List<Spec>>uses=firstRoom.request.limits.killSpecials?specs(state,extra):Collections.nCopies(groups.size(),List.of());
 	if(stopped())return null;
 	var tips=new ArrayList<String>();
 	var results=Arrays.asList(new Result[groups.size()]);
 	for(int g:route()){var group=groups.get(g);
 		var plain=plain(state,g);
-		if(energy<reserve(g))notes.add("Muttadiles: below 50% energy on entry for the Zamorak godsword.");
+		if(energy<reserve(g))notes.add(Fights.tip("energy"));
 		var room=specs.get(g).rotate(plain.used,uses.get(g),energy-reserve(g));
-		double[] seconds=room.getSeconds();
+		double[] seconds=room.seconds;
 		Arrays.setAll(seconds,t->seconds[t]<NEVER?seconds[t]:Double.POSITIVE_INFINITY);
 		var plan=new Plan(plain.initial,List.of(),plain.freeAmmo,plain.used,seconds,uses.get(g),energy);
 		specs.get(g).describe(plan,tips);
+		if(group.model.archive!=null)group.model.archive.describe(seconds,r.party,tips);
 		energy=carry(g,room);
-		if(given(plain.initial.getWeapon())&&Double.isFinite(seconds[0]))group.notes.add("Pick up the iron pickaxe in this room.");
+		if(given(plain.initial.getWeapon())&&Double.isFinite(seconds[0]))group.notes.add(Fights.tip("pick"));
 		results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan));
 		group.notes.forEach(note->notes.add(group.group.label+": "+note));}
 	if(groups.stream().anyMatch(g->"Verzik".equals(g.group.label))){var kit=state.outfits();
 		kit.add(state.initial);
 		uses.forEach(room->room.forEach(s->kit.add(s.held)));
-		if(kit.stream().noneMatch(firstRoom.engine::poisons))notes.add("Bring poison or venom if assigned to Verzik's purple Nylocas.");}
+		if(kit.stream().noneMatch(firstRoom.engine::poisons))notes.add(Fights.tip("purple"));}
 	var carried=new ArrayList<>(pool(state));
 	carried.addAll(extra);
 	var result=new Result(firstRoom.request.fight,null,state.initial,carried,capacity,List.of(),List.of(),0,new ArrayList<>(notes),results,null,firstRoom.model.options);
 	if(zgs!=null&&!carried.contains(zgs)&&!zgs.equals(state.initial.getWeapon()))result.supplies.add(new Supply("Zamorak godsword",List.of(11808),1));
-	if(sun!=null)tips.add(result.has(Toa.EXTRA)?"Sun keris at Akkha and Wardens, 100 Prayer.":"Sun keris at Wardens, 50 Prayer.");
+	if(sun!=null)tips.add(result.has(Toa.EXTRA)?Fights.tip("twoHeals"):Fights.tip("heal"));
 	result.tips.addAll(tips);
-	if(Set.of("cox","tob").contains(result.fight.raid))savings(result,state,uses);
+	if(r.choices.cox("Savings")>0||Set.of("cox","tob").contains(result.fight.raid))savings(result,state,uses);
 	if(result.has(Toa.VALUES))result.getAfter().add(()->savings(result,state,uses));
 	return result;}
 
@@ -562,7 +562,7 @@ private void savings(Result result,State state,List<List<Spec>>uses){for(var ite
 		var less=without(state,item);
 		double delta=0;
 		double energy=100;
-		boolean chambers="cox".equals(result.fight.raid);
+		boolean chambers=result.fight.is("cox");
 		for(int g:route()){var room=specs.get(g);
 			if(groups.get(g).model.core()>=0)room.prepare(plain(less,g),less.outfits());
 			var plan=plain(less,g);
@@ -578,11 +578,10 @@ private void savings(Result result,State state,List<List<Spec>>uses){for(var ite
 				kept=room.allocate(plan.withEnergy(energy),held);}
 			var rotation=room.rotate(plan.used,kept,energy);
 			energy=carry(g,rotation);
-			var times=rotation.getSeconds();
+			var times=rotation.seconds;
 			var rows=result.groups.get(g).rows;
-			for(int i=0;i<times.length;i++)if(Double.isFinite(rows.get(i).getSeconds()))delta+=times[i]-rows.get(i).getSeconds();}
-		result.savings.put(item.getId(),item==sun?"Reserved for healing":delta>=NEVER/2?"No replacement in this kit":String.format(Locale.ROOT,chambers?"%.1fs saved":"Saves about %.1f s",Math.max(0,delta)));
-	}}
+			for(int i=0;i<times.length;i++)if(Double.isFinite(rows.get(i).seconds))delta+=times[i]-rows.get(i).seconds;}
+		result.savings.put(item.getId(),item==sun?"Reserved for healing":delta>=NEVER/2?"No replacement in this kit":String.format(Locale.ROOT,chambers?"%.1fs saved":"Saves about %.1f s",Math.max(0,delta)));}}
 
 private static boolean needsSlot(Outfit initial,Gear stored,Outfit o){return stored!=null&&stored.equals(o.get(Slot.AMMO))&&Weapons.firesAmmoSlot(o.getWeapon())&&pouch(initial,o)==null;}
 
@@ -604,7 +603,9 @@ private Plan plain(State state,int g){var used=Arrays.asList(state.used[g]);
 /** Each target's seconds in a setup worn throughout, from FightPlan's phase times. */
 private double[] time(int g,Outfit outfit){return specs.get(g).alone(outfit);}
 
-private double total(int g,Outfit[] used){double total=0;
+private double total(int g,Outfit[] used){var a=groups.get(g).model.archive;
+	if(a!=null&&(a.shield>0||a.credit>0||a.swords>0))return Arrays.stream(specs.get(g).seconds(Arrays.asList(used),List.of())).sum();
+	double total=0;
 	for(int t=0;t<used.length;t++)total+=time(g,used[t])[t];
 	return total;}
 

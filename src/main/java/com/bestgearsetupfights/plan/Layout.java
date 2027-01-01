@@ -13,11 +13,11 @@ import lombok.Value;
 @Value public class Layout{
 public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.of());
 
-boolean ordered;
-boolean removable;
+public boolean ordered;
+public boolean removable;
 public Set<Integer>fixed;
 List<List<Integer>>together;
-List<List<Integer>>picks;
+public List<List<Integer>>picks;
 
 /** Whether the layout leaves anything to choose. */
 public boolean isEditable(){return ordered||removable||!picks.isEmpty();}

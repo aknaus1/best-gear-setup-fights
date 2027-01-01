@@ -557,6 +557,54 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void compareArchiveBooksRoutesAndCarriedItems() throws Exception
+	{
+		var raid = Fights.get("the fractured archive");
+		var kit = owning(4151, 12954, 9185, 9144, 27610, 11212, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
+		var choices = FightChoices.NONE.cox("Learner", 1).cox("Books", 1).cox("Routes", 1).cox("Savings", 1);
+		var result = plan(job(raid, kit).party(4).switchSlots(16).choices(choices).build());
+		assertEquals(24, lastLayout);
+		assertEquals(6, result.getSlotLimit());
+		assertTrue(result.getSlots() > 0 && result.getSlots() <= 6);
+		assertEquals(result.getSlots(), result.getSavings().size());
+		assertTrue(RaidKit.rows(result).stream().allMatch(row -> row.getMaxSwitches() <= 2));
+		var tips = result.getTips();
+		assertEquals(tips.toString(), 8, tips.stream().filter(s -> s.contains(" / ")).count());
+		assertTrue(tips.contains("Spellbooks for this route"));
+		assertTrue(tips.toString(), tips.stream().anyMatch(s -> s.startsWith("Arceuus") && s.contains("thralls")));
+		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Standard")));
+		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Ancient")));
+		var manual = selected.withManual(true);
+		var none = kit.toBuilder().excludedSpellbooks(Set.copyOf(FightSearch.SPELLBOOKS)).build();
+		result = plan(job(raid, none).choices(manual).build());
+		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Spellbooks for this route")));
+		var blocked = kit.toBuilder().excludedSpellbooks(Set.of("standard")).build();
+		result = plan(job(raid, blocked).choices(manual.cox("Swords", 1)).build());
+		assertEquals(2, lastLayout);
+		assertTrue(result.getTips().stream().anyMatch(s -> s.startsWith("Ancient")));
+		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Standard")));
+		result = plan(job(raid, kit).choices(manual).ancientMagicks(false).arceuusSpells(false).build());
+		assertEquals(1, lastLayout);
+		assertTrue(result.getTips().stream().noneMatch(s -> s.contains(" / ") || s.startsWith("Ancient") || s.startsWith("Arceuus")));
+	}
+
+	@Test
+	public void changingOnlyAddDensityInvalidatesJustThatTarget() throws Exception
+	{
+		var raid = Fights.get("the fractured archive");
+		var gear = owning(4151, 12954, 9185, 9144, 27610, 11212);
+		var choices = FightChoices.NONE.withManual(true);
+		var job = job(raid, gear).party(4).choices(choices);
+		var packed = plan(job.build()).getGroups().get(2).getRows().get(1);
+		assertEquals(2, packed.getStats().getTargetsHit());
+		int count = searches.get();
+		var loose = plan(job.choices(choices.cox("Binders", 1)).build()).getGroups().get(2).getRows().get(1);
+		assertEquals(1, loose.getStats().getTargetsHit());
+		assertEquals(count + 1, searches.get());
+		assertTrue(loose.getSeconds() > packed.getSeconds());
+	}
+
+	@Test
 	public void archiveAddWavesUseGroupedDamageOnlyOnTheSelectedAdds() throws Exception
 	{
 		Fights.Fight raid = Fights.get("the fractured archive");

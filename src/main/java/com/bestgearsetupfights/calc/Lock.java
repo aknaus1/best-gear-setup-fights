@@ -13,9 +13,9 @@ import lombok.Value;
 public enum Kind{
  ITEM, EMPTY, FILL}
 
-Kind kind;
+public Kind kind;
 /** Item id for {@link Kind#ITEM}, otherwise 0. */
-int itemId;
+public int itemId;
 
 public static Lock item(int id){return new Lock(Kind.ITEM,id);}
 

@@ -40,14 +40,14 @@ void prepare(FightPlan.Plan plan,List<Outfit> kit,int limit){shields=0;
 	for(var item:kit){if(item.getWeapon()==null|| item.getStyle()==null||!item.getStyle().isMelee())continue;
 		var o=FightPlan.switchTo(used,item,Set.of(Slot.WEAPON),model.locked());
 		if(o==null|| plan.switches(o).size()>limit|| model.dps(o,index,Specials.NONE)<=0)continue;
-		int hit=model.stats(o,index).getMaxHit();
+		int hit=model.stats(o,index).maxHit;
 		if(hit>finish){finish=hit;
 			name=item.getWeapon().getName();}}}
 
 /** Estimate the final partial interval to preserve the ranking of equal swing counts. */
 double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Double> bursts){retract=Double.POSITIVE_INFINITY;
 	var normal=hits.computeIfAbsent(used,o-> model.stats(o,index));
-	if(hp<=0|| normal.getAttackSpeedTicks()<=0|| normal.getAverageHit()<=0)return 1e9;
+	if(hp<=0|| normal.attackSpeedTicks<=0|| normal.averageHit<=0)return 1e9;
 	double left=hp,seconds=0;
 	int downs=0,next=0,uses=0;
 	boolean finished=false;
@@ -58,9 +58,9 @@ double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Doubl
 		int ticks=window(left,hp),attacks=0;
 		if(downs==1)retract=seconds;
 		if(downs++>=shields)seconds+=shield;
-		while(ticks>0&& left>0){int speed=normal.getAttackSpeedTicks()+(model.toa().contains(Toa.SLOW)?1:0);
-			double damage=normal.getAverageHit();
-			while(next<specs.size()&& specs.get(next).getPhase()!=index)next++;
+		while(ticks>0&& left>0){int speed=normal.attackSpeedTicks+(model.toa().contains(Toa.SLOW)?1:0);
+			double damage=normal.averageHit;
+			while(next<specs.size()&& specs.get(next).phase!=index)next++;
 			if(next<specs.size()){var spec=specs.get(next);
 				var hit=specials.computeIfAbsent(spec.held,o-> model.spec(o,index,Specials.NONE));
 				if(hit[1]<=0|| hit[0]<=0)return 1e9;

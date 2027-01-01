@@ -22,11 +22,6 @@ CLASSIC, FORGED, EDGE, RUNITE, DRAGON, ANCIENT, MIDNIGHT, CRYSTAL, WOODCUT, INFE
 /** The Custom theme editor's data: each non-colour key's allowed values, labels and colour groups. */
 static final JsonObject EDITOR=Names.load("/com/bestgearsetupfights/theme-editor.json");
 static final JsonObject CHOICES=EDITOR.getAsJsonObject("choices");
-/** The buttons whose words Custom can change, with the most characters each has room for. */
-private static final JsonObject ROOM=EDITOR.getAsJsonObject("labels");
-/** Their keys; Classic's values are the usual words. */
-static final List<String> LABELS=new ArrayList<>(ROOM.keySet());
-
 /** Volatile, as is each theme's state: the bank overlay reads colours on the client thread. */
 private static volatile Theme current=CLASSIC;
 
@@ -52,8 +47,7 @@ public static void setCustom(String json){var parsed=parse(json);
  */
 static String flat(String key){Theme theme=current;
  return theme.styles.computeIfAbsent(key,k->{String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
-  return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));
- });}
+  return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));});}
 
 private String styleColor(String key){switch(key){case "darkGray":return Controls.hex(DARK_GRAY_COLOR);
   case "darkHover":return Controls.hex(DARK_GRAY_HOVER_COLOR);
@@ -77,21 +71,13 @@ String get(String key){return value(key).getAsString();}
 
 /** What's wrong with one known key's value, or null. */
 static String problem(String key,JsonElement value){if(key.equals("_comment"))return null;
+ if(EDITOR.getAsJsonObject("labels").has(key))return "Host label";
  String text=value!=null&& value.isJsonPrimitive()?value.getAsString():"";
- if(LABELS.contains(key)){
-  // No "<", so a label can't turn a button into HTML
-  int room=ROOM.get(key).getAsInt();
-  return text.matches("[^<\\p{Cntrl}]{1,"+room+"}")&&!text.trim().isEmpty()?null:"The "+CLASSIC.get(key)+" label must be 1 to "+room+" characters, without <";}
  String kind=CLASSIC.data().has(key)?CLASSIC.data().get(key).getAsString():"";
  if(kind.startsWith("#"))return text.matches("#[0-9A-Fa-f]{6}")?null:key+" must be a colour like #DC8A00";
  var allowed=CHOICES.getAsJsonArray(key);
  if(allowed==null|| allowed.contains(new JsonPrimitive(text)))return null;
- return key+" must be one of "+String.join(", ",strings(allowed));}
-
-/** The array's strings, in order. */
-static List<String> strings(JsonArray array){List<String> strings=new ArrayList<>();
- array.forEach(value-> strings.add(value.getAsString()));
- return strings;}
+ return key+" is invalid";}
 
 static JsonObject parse(String json){
  // Longer than any real theme, short enough that a pasted mistake can't fill the config.

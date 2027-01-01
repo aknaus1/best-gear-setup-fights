@@ -38,8 +38,7 @@ private static final class Rules{
   for(int hilt:Gear.HILTS.values())equipmentFamilies.add(ItemVariationMapping.map(hilt));
   // Reviewed charge states sharing their base's identity; ornament blowpipes keep their own.
   Names.relatedIds("ownership charge groups").forEach((base,ids)->{states.put(base,base);
-   ids.forEach(id-> states.put(id,base));
-  });}}
+   ids.forEach(id-> states.put(id,base));});}}
 
 
 /** Give the rules the client's Gson; the plugin calls this before anything can query them. */

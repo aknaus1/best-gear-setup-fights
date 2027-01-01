@@ -99,4 +99,4 @@ private void preferCombined(Game data,int[] base,Predicate<Potion> boosts,Potion
  System.arraycopy(pair,0,picks,0,pair.length);}
 
 /** Base levels of the boosted skills, in the order of {@link #BOOST_SKILLS}. */
-private int[] boostBases(Levels levels){return new int[]{levels.getAttack(),levels.getStrength(),levels.getRanged(),levels.getMagic()};}}
+private int[] boostBases(Levels levels){return new int[]{levels.attack,levels.strength,levels.ranged,levels.magic};}}

@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
  */
 @lombok.experimental.UtilityClass public class SlayerEquipment{
 
-private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters"), WYRMS=Names.list("wyrms");
+private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters");
 /** One rule per row of name-lists.json's "slayer equipment", each from the monster's OSRS Wiki page. */
 private final List<Rule> RULES=rules();
 
@@ -31,14 +31,11 @@ private List<Rule> rules(){List<Rule> rules=new ArrayList<>();
 /** The rules this target imposes under these settings. */
 private List<Rule> rules(Monster monster,Limits settings){String name=monster.getLowerName();
  List<Rule> out=new ArrayList<>();
- for(Rule rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&(settings.isKourendEliteDiary()||!inKaruulm(monster,settings))))out.add(rule);}
+ for(Rule rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&!inKaruulm(monster)))out.add(rule);}
  return out;}
 
 /** Whether the target lives only inside the Karuulm Slayer Dungeon, where heat-protection boots apply. */
 public boolean inKaruulm(Monster monster){return KARUULM_ONLY.matches(monster.getLowerName());}
-
-/** Whether heat-protection boots apply at this search's target location, before the diary exemption. */
-public boolean inKaruulm(Monster monster,Limits settings){return inKaruulm(monster)|| settings.isKaruulmDungeon()&& WYRMS.matches(monster.getLowerName());}
 
 /** Whether the target requires protective equipment in any slot. */
 public boolean applies(Monster monster,Limits settings){return!rules(monster,settings).isEmpty();}

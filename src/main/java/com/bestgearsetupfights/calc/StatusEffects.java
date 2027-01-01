@@ -46,7 +46,7 @@ boolean poisonable(Outfit l){Gear weapon=l.getWeapon();
  if(weapon==null)return false;
  String w=lower(weapon);
  if(l.getStyle().isMelee())return POISONABLE_MELEE.matches(w);
- if(l.getStyle().getType()!=Style.Type.RANGED)return false;
+ if(l.getStyle().type!=Style.Type.RANGED)return false;
  if(Weapons.firesAmmoSlot(weapon))return POISONABLE_AMMO.matches(lower(l.get(Slot.AMMO)));
  return weapon.getSubcategory().equals("thrown")&& POISONABLE_AMMO.matches(w);}
 
@@ -125,10 +125,10 @@ double burnFactor(Outfit l,Context ctx,int severity){Monster m=ctx.getMonster();
 
 /** Add expected damage over time to a sustained-attack result. */
 Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
- if(ctx.getModifiers().isSpecialAttack()|| r.getPrimaryDps()<=0|| Rules.oneHit(m))return r;
- Sources s=sources(l,ctx,r.getAccuracy());
+ if(ctx.getModifiers().isSpecialAttack()|| r.primaryDps<=0|| Rules.oneHit(m))return r;
+ Sources s=sources(l,ctx,r.accuracy);
  if(!s.any())return r;
- double speed=max(1,r.getExpectedSpeedTicks()), direct=r.getPrimaryDps()*SECONDS_PER_TICK;
+ double speed=max(1,r.expectedSpeedTicks), direct=r.primaryDps*SECONDS_PER_TICK;
  Fight fight=new Fight(s,speed);
  boolean infinite=gemstoneCrab(m);
  int hp=ctx.getTargetHitpoints();
@@ -141,7 +141,7 @@ Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
  if(extra<=1e-9)return r;
  double extraDps=extra/SECONDS_PER_TICK;
  String note=String.format(Locale.ROOT,"%s +%.2f DPS %s",String.join(" + ",s.notes),extraDps,when);
- return r.withExtraDps(extraDps).withDetail(join(r.getMaxHitDetail(),note));}
+ return r.withExtraDps(extraDps).withDetail(join(r.maxHitDetail,note));}
 
 /** Expected cumulative damage over time for one fight. */
 static final class Fight{

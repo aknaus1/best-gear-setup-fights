@@ -9,7 +9,7 @@ import lombok.*;
  */
 @Value @Builder @AllArgsConstructor public class Levels{
 
-int attack, strength, defence, ranged, magic, prayer, hitpoints, slayer;
+public int attack, strength, defence, ranged, magic, prayer, hitpoints, slayer;
 
 public static Levels maxed(){return new Levels(99,99,99,99,99,99,99,99);}
 

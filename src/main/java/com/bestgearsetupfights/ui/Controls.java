@@ -156,8 +156,7 @@ void field(JComponent field){boolean fresh=field.getClientProperty(KIND)==null;
    @Override public void mouseExited(MouseEvent e){hover(null);}
 
    private void hover(Boolean on){field.putClientProperty(HOVERED,on);
-    skinInput(field,"field");}
-  });}
+    skinInput(field,"field");}});}
  if(field instanceof JTextField)field.putClientProperty("JTextField.padding",new Insets(2,6,2,6));}
 
 /** Share a field's hover listener with all its parts. */
@@ -209,8 +208,7 @@ void search(IconTextField search,int width,String placeholder,Runnable onChange)
 
   @Override public void removeUpdate(DocumentEvent e){onChange.run();}
 
-  @Override public void changedUpdate(DocumentEvent e){onChange.run();}
- });
+  @Override public void changedUpdate(DocumentEvent e){onChange.run();}});
  themed(search,"search");
  search.setHoverBackgroundColor(DARK_GRAY_HOVER_COLOR);
  var input=textFieldIn(search);
@@ -218,8 +216,7 @@ void search(IconTextField search,int width,String placeholder,Runnable onChange)
  placeholder(input,placeholder);
  input.addFocusListener(new FocusAdapter(){@Override public void focusGained(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(color("focus")));}
 
-  @Override public void focusLost(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(color("wellOutline")));}
- });}
+  @Override public void focusLost(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(color("wellOutline")));}});}
 
 private JTextField textFieldIn(Container container){for(Component child:container.getComponents()){if(child instanceof JTextField)return(JTextField)child;
   if(child instanceof Container){var found=textFieldIn((Container)child);
@@ -276,8 +273,7 @@ int corner(){return Integer.parseInt(style("corner"));}
 boolean textured(){return style("texture").equals("on");}
 
 /** A box drawn by {@link #paintFrame} in the theme's box fill with a coloured rim, padded 6px inside it. */
-JPanel framed(LayoutManager layout,int top,int bottom,Color rim){var box=new JPanel(layout){@Override protected void paintComponent(Graphics g){paintFrame(g,getWidth(),getHeight(),color("boxFill"),rim);}
- };
+JPanel framed(LayoutManager layout,int top,int bottom,Color rim){var box=new JPanel(layout){@Override protected void paintComponent(Graphics g){paintFrame(g,getWidth(),getHeight(),color("boxFill"),rim);}};
  box.setOpaque(false);
  box.setBorder(new EmptyBorder(top+1,7,bottom+1,7));
  return box;}

@@ -43,7 +43,7 @@ private final Comparator<Piece>GEAR_ORDER=Comparator.comparingInt((Piece p)->
 public List<Gear>cells(FightPlanner.Result plan){var rows=new ArrayList<FightPlanner.Row>();
 	var specs=new ArrayList<FightPlanner.SpecUse>();
 	for(var room:plan.parts()){rows.addAll(room.rows);
-		specs.addAll(room.getSpecs());}
+		specs.addAll(room.specs);}
 	List<Piece>pieces=new ArrayList<>();
 	for(Gear item:plan.carried){int[] uses=new int[Combat.values().length];
 		if(plan.getRole()!=null&&wears(plan.getRole().getOutfit(),item))uses[Combat.MAGIC.ordinal()]++;

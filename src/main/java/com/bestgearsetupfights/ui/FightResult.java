@@ -81,8 +81,8 @@ private final class Sprite extends JComponent{
 	 * that need none; none for a raid.
 	 */
 static Map<Overheads.Overhead,List<String>> overheads(Result plan,Account account){Map<Overheads.Overhead,List<String>> found=new LinkedHashMap<>();
-	if(plan.groups.isEmpty()){for(Row row:rows(plan)){var advice=Overheads.recommend(row.engine().getMonster(),row.style);
-			var left=advice==null?null:advice.without(account.getExcludedPrayers());
+	if(plan.groups.isEmpty()){for(Row row:rows(plan)){var advice=Overheads.recommend(row.engine().monster,row.style);
+			var left=advice==null?null:advice.without(account.excludedPrayers);
 			// A phase that needs none is listed under null; one whose advised overheads are all excluded, nowhere.
 			if(left!=null&&(left.getPrayer()!=null|| left.getSwitches().isEmpty()&& left.getExcluded().isEmpty()))
 				found.computeIfAbsent(left.getPrayer(),p-> new ArrayList<>()).add(row.label);}}
@@ -113,13 +113,13 @@ private static void add(Map<Integer,Gear> all,Gear item){if(item!=null)all.putIf
 	 * One target's search as Best Gear Setup's results, with these setups per tab; with {@code prepots}, every class
 	 * assumes that class's potions but those the raid hands out, as the gear going in does.
 	 */
-static SearchResults results(FightPlanner.Searched searched,Map<Style.Type,List<Setup>> byType,Account account,List<Potion> prepots){var engine=searched.getEngine();
-	var monster=engine.getMonster();
+static SearchResults results(FightPlanner.Searched searched,Map<Style.Type,List<Setup>> byType,Account account,List<Potion> prepots){var engine=searched.engine;
+	var monster=engine.monster;
 	var levels=engine.getLevels();
 	var potions=engine.potions(FightSearch.boosts(account,FightSearch.limits(account),searched.isRaidPotions()));
 	if(prepots!=null){potions=new EnumMap<>(Combat.class);
 		for(Combat cls:Combat.values())potions.put(cls,prepots);}
-	return new SearchResults(monster,engine.getTargetHitpoints(),byType,engine.getPrayers(),potions,engine.locks(),account.getModifiers().isMarkOfDarkness(),engine.thrall(),levels.getMagic(),engine.getMagic(),levels,account.getExcludedPrayers(),engine.antifire(),type-> searched.tab(type).getEngine().recalculator(type));}
+	return new SearchResults(monster,engine.getTargetHitpoints(),byType,engine.getPrayers(),potions,engine.locks(),account.modifiers.isMarkOfDarkness(),engine.thrall(),levels.magic,engine.getMagic(),levels,account.excludedPrayers,engine.antifire(),type-> searched.tab(type).engine.recalculator(type));}
 
 /**
 	 * A planned target's setups per result tab: those its search found for the tabs it may be attacked with, and the
@@ -131,8 +131,8 @@ static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlan
 	var initial=row.outfit;
 	Map<Style.Type,List<Setup>> byType=new LinkedHashMap<>();
 	for(Style.Type type:Style.Type.values()){var list=new ArrayList<>(row.searched.tab(type).getTyped().getOrDefault(type,List.of()));
-		if(book!=null)list.removeIf(s->s.getLoadout().getSpell()!=null&&!book.equals(s.getLoadout().getSpell().getSpellbook()));
-		if(type==row.tab){var found=list.stream().filter(s-> same(s.getLoadout(),initial)).findFirst().orElse(null);
+		if(book!=null)list.removeIf(s->s.loadout.getSpell()!=null&&!book.equals(s.loadout.getSpell().getSpellbook()));
+		if(type==row.tab){var found=list.stream().filter(s-> same(s.loadout,initial)).findFirst().orElse(null);
 			list.remove(found);
 			list.add(0,planned(engine,row,found,spec));}
 		if(!list.isEmpty()&&(type==row.tab|| target.allows(type)))byType.put(type,list);}
@@ -146,7 +146,7 @@ private static boolean same(Outfit found,Outfit initial){Gear weapon=initial.get
 /** Summons used anywhere in the plan, including on melee and ranged targets. */
 static Map<String,Thrall.Type> summons(Result plan){Map<String,Thrall.Type> names=new LinkedHashMap<>();
 	for(Row row:rows(plan)){var engine=row.engine();
-		if(engine.support(row.outfit).contains(SupportSpell.THRALL)){var type=Thrall.eligibleType(engine.getMonster());
+		if(engine.support(row.outfit).contains(SupportSpell.THRALL)){var type=Thrall.eligibleType(engine.monster);
 			names.put(engine.thrall().displayName(type),type);}}
 	return names;}
 
@@ -195,9 +195,9 @@ static String spirit(Result plan,List<List<Integer>>cells,List<Supply>restores){
 	boolean early=paths>0||!low&&(adren||last>0);
 	int stock=percent==100?4:2;
 	boolean late=early?last>0&&doses>stock:adren||last>0;
-	String first=!early?"Life":low&&!adren?"Chaos if it has enough salts and supplies, otherwise Power":"Power";
-	return "After two paths take "+first+". Before Wardens take "+(!late?"Life":early?"Power if short on salts, otherwise Life":"Power")+"."+(percent<100?" Reduced supplies ("+percent+"%).":"")
-		+(doses>0?" Allow at least "+doses+" salt dose"+(doses==1?"":"s")+" for combat.":"")+(paths>stock*480?" Check first bundle covers both paths.":"")+(adren?" Save adrenaline for the core.":"")+(options.contains(Toa.DEATH)?" Arceuus Death Charge needs one death, blood and soul rune per cast.":"");}
+	String first=!early?"Life":low&&!adren?Fights.tip("chaos"):"Power";
+	return "After two paths take "+first+". Before Wardens take "+(!late?"Life":early?Fights.tip("power"):"Power")+"."+(percent<100?" Reduced supplies ("+percent+"%).":"")
+		+(doses>0?" Allow at least "+doses+" salt dose"+(doses==1?"":"s")+" for combat.":"")+(paths>stock*480?Fights.tip("firstDrop"):"")+(adren?Fights.tip("adrenaline"):"")+(options.contains(Toa.DEATH)?Fights.tip("death"):"");}
 
 /**
 	 * The inventory the bank lays out beside the fight's gear, by cell: empty, or what it holds ({@link #GEAR} and the

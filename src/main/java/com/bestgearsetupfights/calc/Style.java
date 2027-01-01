@@ -25,9 +25,9 @@ private static final Map<String,Style> PARSED=new ConcurrentHashMap<>();
 public static final Style MANUAL_CAST=parse("manual cast,magic,magic");
 
 String name;
-Type type;
+public Type type;
 /** accurate, aggressive, controlled, defensive, rapid, longrange or magic (autocast). */
-String stance;
+public String stance;
 
 public static Style parse(String raw){return raw==null?null:PARSED.computeIfAbsent(raw,Style::parseUncached);}
 

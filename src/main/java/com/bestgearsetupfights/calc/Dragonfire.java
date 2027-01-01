@@ -51,9 +51,9 @@ boolean protects(Monster monster,Outfit kit,Limits settings,Levels levels){retur
 
 /** As above, wearing this shield (null for none, or behind a two-handed weapon). */
 boolean protects(Monster monster,Gear item,Limits settings,Levels levels){if(wyvern(monster))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
- boolean shield=fireShield(item), magic=settings.isProtectMagic()&& levels.getPrayer()>=37;
- boolean potion=settings.getAntifire()!=Antifire.NONE;
- boolean superPotion=settings.getAntifire()==Antifire.SUPER;
+ boolean shield=fireShield(item), magic=settings.protectMagic&& levels.prayer>=37;
+ boolean potion=settings.antifire!=Antifire.NONE;
+ boolean superPotion=settings.antifire==Antifire.SUPER;
  String n=name(monster);
  if(n.startsWith("vorkath")|| n.startsWith("king black dragon"))return potion&& shield|| superPotion&& magic;
  if(n.startsWith("galvek")|| n.startsWith("elvarg"))return potion&& shield;

@@ -43,16 +43,16 @@ boolean usable(Gear item){return levels.canEquip(item)&& available(item);}
 boolean equipmentAllowed(Gear item){return disallowedReason(item)==null;}
 
 /** Equipment rules shared by searches, explicit locks and what-if swaps. */
-private String disallowedReason(Gear item){if(settings.getExcluded().contains(item.getId()))return "you excluded it";
+private String disallowedReason(Gear item){if(settings.excluded.contains(item.getId()))return "you excluded it";
  if(item.isKitted()&&!owns(item)){
   // Unrestricted Best in slot assumes the Avernic, but never the achievement tier.
   var hilt=item.hilt();
-  if(hilt==null||!owned.test(hilt)|| settings.getMode()!=SearchMode.UNLIMITED|| settings.isTradeableOnly()|| settings.getShopStock()!=null)return "you do not own this decoration";}
+  if(hilt==null||!owned.test(hilt)|| settings.mode!=SearchMode.UNLIMITED|| settings.tradeableOnly|| settings.shopStock!=null)return "you do not own this decoration";}
  if(!Rules.equipmentAllowed(monster,item))return "it can't be used against "+monster.getDisplayName();
- if(!settings.isMembersItems()&& item.isMembers())return "members equipment is turned off";
- if(!settings.isDmmItems()&& item.isDmmEquipment())return "DMM equipment is turned off";
- if(!settings.isBetaItems()&& item.isBetaEquipment())return "beta equipment is turned off";
- return!settings.isBountyHunterItems()&& item.isBountyHunterEquipment()?"BH equipment is turned off":null;}
+ if(!settings.membersItems&& item.isMembers())return "members equipment is turned off";
+ if(!settings.dmmItems&& item.isDmmEquipment())return "DMM equipment is turned off";
+ if(!settings.betaItems&& item.isBetaEquipment())return "beta equipment is turned off";
+ return!settings.bountyHunterItems&& item.isBountyHunterEquipment()?"BH equipment is turned off":null;}
 
 /**
  * Whether the player owns the item or an equivalent of it, as this search counts ownership: the exact item or a
@@ -76,10 +76,10 @@ boolean available(Gear item){return equipmentAllowed(item)&& obtainable(item);}
 private boolean obtainable(Gear item){
  // Best in slot has no limit: untradeables and every diary tier are assumed obtainable. With No GE, it has
  // whatever a shop stocks, in any currency.
- if(settings.getMode()==SearchMode.UNLIMITED)
-  return settings.getShopStock()!=null?settings.getShopStock().stocks(item):!settings.isTradeableOnly()|| owns(item)|| purchasable(item);
+ if(settings.mode==SearchMode.UNLIMITED)
+  return settings.shopStock!=null?settings.shopStock.stocks(item):!settings.tradeableOnly|| owns(item)|| purchasable(item);
  if(owns(item)&& ammoShortfall(item)==0)return true;
- if(settings.getMode().isHeldOnly()){
+ if(settings.mode.isHeldOnly()){
   // The player chose to wear a locked item, so an owned-only search uses it even when it isn't held.
   // It still costs what buying it would (itemCost), so the result shows the price to pay.
   return item.getSlot()!=null&& lockedItem(item.getSlot())==item;}
@@ -88,11 +88,11 @@ private boolean obtainable(Gear item){
  // used up per attack (ammo-slot ammunition, blowpipe darts, thrown weapons) are ammunition here: armour and
  // reusable weapons with ranged bonuses are still bought once and need a price.
  long price=price(item);
- return isKnown(price)?price<=settings.getBudget():settings.getAmmoCount()<=0&& consumedPerAttack(item);}
+ return isKnown(price)?price<=settings.budget:settings.ammoCount<=0&& consumedPerAttack(item);}
 
 /** The item the slot is locked to, or null. */
-Gear lockedItem(Slot slot){Lock lock=settings.getLocks().get(slot);
- return lock==null|| lock.getKind()!=Lock.Kind.ITEM?null:data.getItem(slot,lock.getItemId());}
+Gear lockedItem(Slot slot){Lock lock=settings.locks.get(slot);
+ return lock==null|| lock.kind!=Lock.Kind.ITEM?null:data.getItem(slot,lock.itemId);}
 
 /**
  * Tradeable, or bought through tradable components (a charged staff, a demonic weapon's synapse, an
@@ -100,7 +100,7 @@ Gear lockedItem(Slot slot){Lock lock=settings.getLocks().get(slot);
  * only what a shop stocks, tradeable or not (Void Knight equipment for points); earned gear still needs owning.
  */
 private boolean purchasable(Gear item){if(DiaryRewards.isReward(item.getId()))return false;
- var shops=settings.getShopStock();
+ var shops=settings.shopStock;
  if(OwnershipRules.requiresOwnership(item.getId())|| item.isEarnedCosmetic()){
   // Earned gear is bought only as a reviewed upgrade of an earned item the player owns (an Avernic defender's
   // hilt for a dragon defender), whose price counts just the parts to buy. Shops don't sell those parts.
@@ -108,7 +108,7 @@ private boolean purchasable(Gear item){if(DiaryRewards.isReward(item.getId()))re
  return shops!=null?shops.stocks(item):item.isTradeable()|| hasTradableComponents(item.getId());}
 
 /** Earned gear whose reviewed upgrade the player could buy onto an owned base, priced or not. */
-private boolean upgradable(Gear item){return settings.getShopStock()==null&& OwnershipRules.upgradeBases(item.getId()).stream().anyMatch(this::ownsItem);}
+private boolean upgradable(Gear item){return settings.shopStock==null&& OwnershipRules.upgradeBases(item.getId()).stream().anyMatch(this::ownsItem);}
 
 private boolean ownsItem(int id){Gear base=data.findItem(id);
  return base!=null?owns(base):owned.test(id);}
@@ -120,20 +120,20 @@ public String unusableReason(Gear item){String disallowed=disallowedReason(item)
  String missing=levels.missingRequirements(item);
  if(missing!=null)return "it needs "+missing;
  if(obtainable(item))return null;
- if(settings.getShopStock()!=null&&!settings.getShopStock().stocks(item))return "no shop stocks it (No GE)";
+ if(settings.shopStock!=null&&!settings.shopStock.stocks(item))return "no shop stocks it (No GE)";
  // Only a missing price stops an upgrade of an owned earned base.
  String unpriced="it has no current Grand Exchange price";
- if(settings.getMode()==SearchMode.UNLIMITED)
+ if(settings.mode==SearchMode.UNLIMITED)
   return upgradable(item)&&!isKnown(price(item))?unpriced:"you don't own it and it can't be bought (Tradeable only)";
  if(DiaryRewards.isReward(item.getId()))
-  return settings.getMode()==SearchMode.INVENTORY_ONLY?"this diary tier isn't in your inventory or equipment":"you don't own this diary tier";
- if(settings.getMode().isHeldOnly()){boolean carried=settings.getMode()==SearchMode.INVENTORY_ONLY;
-  return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.getAmmoCount()+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only":carried?"it isn't in your inventory or equipment and the search uses carried items only"
+  return settings.mode==SearchMode.INVENTORY_ONLY?"this diary tier isn't in your inventory or equipment":"you don't own this diary tier";
+ if(settings.mode.isHeldOnly()){boolean carried=settings.mode==SearchMode.INVENTORY_ONLY;
+  return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.ammoCount+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only":carried?"it isn't in your inventory or equipment and the search uses carried items only"
    :"you don't own it and the search uses owned items only";}
  if(!purchasable(item))
-  return upgradable(item)?unpriced:settings.getShopStock()!=null?"it must be earned and you don't own it":"it's untradeable and you don't own it";
+  return upgradable(item)?unpriced:settings.shopStock!=null?"it must be earned and you don't own it":"it's untradeable and you don't own it";
  long price=price(item);
- return!isKnown(price)?unpriced:"it costs "+Budget.format(price)+", over your "+Budget.format(settings.getBudget())+" budget";}
+ return!isKnown(price)?unpriced:"it costs "+Budget.format(price)+", over your "+Budget.format(settings.budget)+" budget";}
 
 
 /**
@@ -171,7 +171,7 @@ long ammoCost(Gear item){long shortfall=ammoShortfall(item);
  return shortfall==0?0:max(0,price(item))*shortfall;}
 
 /** Units of the configured ammo quantity not covered by what the player holds; 0 if not counted. */
-private long ammoShortfall(Gear item){long count=settings.getAmmoCount();
+private long ammoShortfall(Gear item){long count=settings.ammoCount;
  if(count<=0||!consumedPerAttack(item))return 0;
  return max(0,count-heldQuantity(item));}
 
@@ -191,14 +191,14 @@ public long cost(Outfit l){long total=0;
  total+=ammoCost(l.getLoadedAmmo());
  return total;}
 
-boolean withinBudget(long cost){return settings.getMode()!=SearchMode.BUDGET|| cost<=settings.getBudget();}
+boolean withinBudget(long cost){return settings.mode!=SearchMode.BUDGET|| cost<=settings.budget;}
 
 /** Count equipped items by acquisition value plus PvP repair fee, independently of ownership and budget. */
 public int expensiveItemCount(Outfit loadout){int count=0;
  for(Slot slot:SLOTS)if(expensive(loadout.get(slot)))count++;
  return count;}
 
-boolean expensive(Gear item){return item!=null&& riskValue(item)>=max(0,settings.getExpensiveItemThreshold());}
+boolean expensive(Gear item){return item!=null&& riskValue(item)>=max(0,settings.expensiveItemThreshold);}
 
 /** What dying with the item loses: its acquisition value plus PvP repair fee, the most for an unknown value. */
 long riskValue(Gear item){return riskValues.computeIfAbsent(item.getId(),id-> riskValue(item,riskPriceFn==null?price(item):riskPriceFn.applyAsLong(item)));}
@@ -207,8 +207,8 @@ long riskValue(Gear item){return riskValues.computeIfAbsent(item.getId(),id-> ri
 private static long riskValue(Gear item,long value){return isKnown(value)?value+pvpRepairCost(item):Long.MAX_VALUE;}
 
 /** How an item weighs against the Wilderness limits: its risk value under a total cap, else whether it's expensive. */
-long risk(Gear item){if(!settings.isWildernessRiskLimited())return 0;
- return settings.getMaxTotalRisk()>0?riskValue(item):expensive(item)?1:0;}
+long risk(Gear item){if(!settings.wildernessRiskLimited)return 0;
+ return settings.maxTotalRisk>0?riskValue(item):expensive(item)?1:0;}
 
 /** The risk values of the different items worn across the loadouts, highest first. */
 long[] riskValues(Outfit... loadouts){return items(loadouts).values().stream().mapToLong(item->-riskValue(item)).sorted().map(v->-v).toArray();}
@@ -230,7 +230,7 @@ private static long lost(long[] values,int kept){long lost=0;
  * ammunition held only for the spec, are risked like the worn gear. Only the items kept on death may be expensive,
  * and the rest may lose at most the total cap.
  */
-boolean withinWildernessRisk(Outfit... loadouts){if(!settings.isWildernessRiskLimited())return true;
+boolean withinWildernessRisk(Outfit... loadouts){if(!settings.wildernessRiskLimited)return true;
  var values=riskValues(loadouts);
- int kept=max(0,settings.getMaxExpensiveItems());
- return values.length<=kept|| values[kept]<max(0,settings.getExpensiveItemThreshold())&&(settings.getMaxTotalRisk()<=0|| lost(values,kept)<=settings.getMaxTotalRisk());}}
+ int kept=max(0,settings.maxExpensiveItems);
+ return values.length<=kept|| values[kept]<max(0,settings.expensiveItemThreshold)&&(settings.maxTotalRisk<=0|| lost(values,kept)<=settings.maxTotalRisk);}}

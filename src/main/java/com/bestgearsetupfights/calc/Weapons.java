@@ -42,7 +42,7 @@ public boolean consumedPerAttack(Gear item){if(item==null)return false;
  * Ticks between attacks with a weapon's own attack (not a spell): rapid is a tick faster, and the Obligator's
  * single-target Smash is 3 ticks against its 5-tick Thrust (Wiki "Obligator").
  */
-public int attackSpeed(Gear weapon,Style style){return weapon.getAttackSpeed()-(style.getStance().equals("rapid")?1:0)-(style.getName().equals("smash")&& lower(weapon).startsWith("obligator")?2:0);}
+public int attackSpeed(Gear weapon,Style style){return weapon.getAttackSpeed()-(style.stance.equals("rapid")?1:0)-(style.getName().equals("smash")&& lower(weapon).startsWith("obligator")?2:0);}
 
 /**
  * Damage rolls of an Obligator Thrust, keeping the highest: two, plus one for each of the target's stab and slash
@@ -108,7 +108,7 @@ public boolean scalesWithStrength(Gear weapon){return isAtlatl(weapon)|| weapon!
  * The result tab a style belongs to: the atlatl gets its own tab even though its
  * styles are ranged styles.
  */
-public Style.Type tabType(Gear weapon,Style style){return style.getType()==Style.Type.RANGED&& isAtlatl(weapon)?Style.Type.ATLATL:style.getType();}
+public Style.Type tabType(Gear weapon,Style style){return style.type==Style.Type.RANGED&& isAtlatl(weapon)?Style.Type.ATLATL:style.type;}
 
 public boolean isShadow(Gear weapon){return weapon!=null&& lower(weapon).startsWith("tumeken's shadow");}
 
@@ -117,7 +117,7 @@ public boolean supports(Gear weapon,Combat combatClass){for(String raw:weapon.ge
   if(s!=null&& classOf(s)==combatClass)return true;}
  return false;}
 
-public Combat classOf(Style style){return classOf(style.getType());}
+public Combat classOf(Style style){return classOf(style.type);}
 
 /** The combat class searched by a result tab, including the atlatl's ranged accuracy. */
 public Combat classOf(Style.Type type){switch(type){case RANGED:case ATLATL:return Combat.RANGED;

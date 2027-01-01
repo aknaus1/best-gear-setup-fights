@@ -58,20 +58,17 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		JPanel line=clearPanel(new BorderLayout());
 		line.setBorder(BorderFactory.createMatteBorder(1,0,0,0,ColorScheme.LIGHT_GRAY_COLOR));
 		line.add(c);
-		return line;
-	});
+		return line;});
 	picker.addActionListener(e->{if(!syncing){Fights.Fight picked=fights.get(Math.max(0,picker.getSelectedIndex()));
 			actions.save("fight",picked.getKey());
 			section.setFight(picked,-1);
-			label(picked);}
-	});
+			label(picked);}});
 	content.add(captioned("Fight",picker,"The boss fight or raid to plan"));
 
 	mode=combo("mode",List.of(SearchMode.values()),config.mode());
 	mode.addActionListener(e->{if(!syncing){actions.save("mode",((SearchMode)mode.getSelectedItem()).name());
 			follow();
-			section.replan();}
-	});
+			section.replan();}});
 	content.add(captioned("Mode",mode,Sidebar.tip("mode")));
 
 	budget.setName("budget");
@@ -80,12 +77,10 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	Controls.field(budget);
 	Runnable commit=()->{String text=budget.getText().trim();
 		if(!syncing&&!text.equals(config.budget())){actions.save("budget",text);
-			section.replan();}
-	};
+			section.replan();}};
 	budget.addActionListener(e-> commit.run());
 	budget.addFocusListener(new FocusAdapter(){@Override
-		public void focusLost(FocusEvent e){commit.run();}
-	});
+		public void focusLost(FocusEvent e){commit.run();}});
 	budgetRow=captioned("Budget",budget,"GP for purchases, e.g. 750k or 1.2b");
 	content.add(budgetRow);
 	content.add(spacer(4));
@@ -127,8 +122,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
 			g.fillRect(0,0,getWidth(),getHeight());
 			g.setColor(Theme.color("accent"));
-			g.fillRect(0,0,2,getHeight());}
-	};
+			g.fillRect(0,0,2,getHeight());}};
 	where.setOpaque(false);
 	where.setBorder(new EmptyBorder(3,8,3,4));
 	where.add(text(Sidebar.tip("plugin"),Color.WHITE));

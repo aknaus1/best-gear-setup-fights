@@ -102,7 +102,7 @@ long scaleAccuracy(long roll){return roll*accuracyNumerator/accuracyDenominator;
 public static SpecialAttack of(Outfit l,Context ctx){Gear weapon=l.getWeapon();
  if(weapon==null|| l.getStyle()==null)return null;
  String n=Mitigation.lower(weapon);
- var type=l.getStyle().getType();
+ var type=l.getStyle().type;
  boolean melee=l.getStyle().isMelee(), ranged=type==Style.Type.RANGED;
  if(ranged&& n.startsWith("scorching bow")&&!ctx.getMonster().hasAttribute("demon")){
   // Scorching shackles fail against non-demons.

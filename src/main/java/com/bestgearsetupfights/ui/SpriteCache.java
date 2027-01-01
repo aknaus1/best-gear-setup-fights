@@ -23,6 +23,5 @@ BufferedImage get(int spriteId,Runnable onReady){var img=images.get(spriteId);
  waiting.computeIfAbsent(spriteId,id-> new ArrayList<>()).add(onReady);
  if(!loading){spriteManager.getSpriteAsync(spriteId,0,loaded-> SwingUtilities.invokeLater(()->{if(loaded!=null)images.put(spriteId,loaded);
    var callbacks=waiting.remove(spriteId);
-   if(callbacks!=null&& loaded!=null)callbacks.forEach(Runnable::run);
-  }));}
+   if(callbacks!=null&& loaded!=null)callbacks.forEach(Runnable::run);}));}
  return null;}}

@@ -58,7 +58,7 @@ public OwnedItems getOwnedItems(){var held=host.ownedItems();
 public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){if(raid)return List.of();
-	var owned=account.getHeld().getIds();
+	var owned=account.getHeld().ids;
 	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.getAntifire(),getExcluded()::contains);}
 
 /** Whether the bank fills remaining inventory slots with food. */
@@ -69,7 +69,7 @@ public boolean isSunfireRunes(){return "true".equals(host.setting("sunfireRunes"
 public int getKillsPerTrip(){return number("killsPerTrip",1);}
 
 /** Arrows or darts a setup is costed with, as Best Gear Setup's Ammo count. */
-public int getAmmoCount(){return account.getAmmoCount();}
+public int getAmmoCount(){return account.ammoCount;}
 
 private int number(String key,int fallback){try{String value=host.setting(key);
 		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}}
@@ -135,20 +135,20 @@ public boolean isManual(int id){return getOwnedItems().isManual(id);}
 public void setManualOwned(int itemId,boolean owned){host.owned(itemId,owned);}
 
 /** Other currency required for an item sold only outside coin shops. */
-public String shopCurrency(Gear item){return account.getShops()==null?null:account.getShops().otherPrice(item);}
+public String shopCurrency(Gear item){return account.shops==null?null:account.shops.otherPrice(item);}
 
-public boolean shopPriced(Gear item){return account.getShops()!=null&& account.getShops().stocks(item);}
+public boolean shopPriced(Gear item){return account.shops!=null&& account.shops.stocks(item);}
 
-public boolean owns(Gear item){var owned=account.getHeld().getIds();
+public boolean owns(Gear item){var owned=account.getHeld().ids;
 	return owned.contains(item.getId())||item.getOwnershipVariants().stream().anyMatch(owned::contains);}
 
 public boolean wears(Gear item){return getOwnedItems().isWorn(item.getId(),item.getOwnershipVariants());}
 
 public Set<String> itemLocations(Gear item){return getOwnedItems().locations(item.getId(),item.getOwnershipVariants());}
 
-public long heldQuantity(Gear item){var quantities=account.getHeld().getQuantities();
+public long heldQuantity(Gear item){var quantities=account.getHeld().quantities;
 	long held=quantities.getOrDefault(item.getId(),0L);
 	for(int variant:item.getOwnershipVariants()){if(variant!=item.getId())held=OwnedItems.add(held,quantities.getOrDefault(variant,0L));}
 	return held;}
 
-public long price(Gear item){return Account.price(item,account.getShops(),account.getPrices());}}
+public long price(Gear item){return Account.price(item,account.shops,account.prices);}}
