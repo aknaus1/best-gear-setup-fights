@@ -778,7 +778,7 @@ private void recalculate(){
 	var book=activeBook;
 	var request=job.toBuilder().account(local).choices(choices).build();
 	var entry=result.getWorn();
-	var landed=observed==page.index ? drains : Specials.NONE;
+	var landed=observed==page.index && !page.phase.finalQuadrant() ? drains : Specials.NONE;
 	Object ticket=new Object();
 	pending=ticket;
 	worker.submit(() -> {

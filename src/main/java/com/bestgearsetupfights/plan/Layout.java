@@ -167,7 +167,7 @@ static Layout parse(String raid,JsonObject json,List<Fights.Group> groups){
 	return layout;
 }
 
-private static boolean flag(JsonObject json,String name){
+static boolean flag(JsonObject json,String name){
 	return json.has(name) && json.get(name).getAsBoolean();
 }
 

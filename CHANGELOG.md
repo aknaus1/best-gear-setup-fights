@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Plan separate airborne and grounded setups for Ocellus's final quadrant, with the Defence reset and each stance's deflected style excluded. The final pages omit tracked drains from the previous phase.
+- Compare area damage on Moia's binders and Dreadnoth's jellies, including the waves during the fight.
+- Include the third Archive boss in prayer supplies before the quartermaster.
 - Compare regular gear with room for special weapons in every raid, considering both opening drains and damage specials for each boss.
 - Count both hits of charged Tonalztics of Ralos when forecasting Defence drains, including teammates' throws.
 - Reuse the same target and outfit damage estimates across layouts and inventory choices in a single search.

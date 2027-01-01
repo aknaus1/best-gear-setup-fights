@@ -544,10 +544,13 @@ public class RaidPlannerTest
 		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 19553,
 			21295, 13239, 28307, 7462, 22109, 21003, 13652, 23995, 26219, 20997, 11212, 11832, 11834, 12954, 11920})
 			gear.put(id, 1L);
-		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear));
 		for (var fight : Fights.raids())
 		{
 			String name = fight.getName();
+			var kit = new HashMap<>(gear);
+			// Include an abyssal bludgeon so the Archive fills all five slots before adding specials.
+			if ("tfa".equals(fight.getRaid())) kit.put(13263, 1L);
+			var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(kit));
 			var job = FightSearch.Job.builder().fight(fight).choices(FightChoices.NONE.withManual(true)).party(4).switchSlots(5);
 			var regular = plan(job.account(account.filters(Limits.builder().killSpecials(false).build()).build()));
 			var specs = plan(job.account(account.filters(Limits.builder().killSpecials(true).build()).build()));

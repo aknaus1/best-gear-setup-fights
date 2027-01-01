@@ -67,7 +67,7 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 - **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
   (the page's **Switch slots** box). The gear worn is the first room's, as far as the slots allow.
   Prayer restores cover planned combat up to the last ghost before Wardens in ToA, the last chest before
-  Xarpus in ToB, or the resupply before room three in The Fractured Archive. The estimate assumes full
+  Xarpus in ToB, or the quartermaster after room three in The Fractured Archive. The estimate assumes full
   prayer on entry and no earlier refills. It excludes time between targets. Going in warns when the planned
   restores need more inventory slots than the gear and spell items leave free.
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
@@ -108,6 +108,14 @@ A raid with rooms to choose opens on a **Layout** page before the others, each r
   precedence over reservations. The first path uses **ToA path level** and each later path gains a level,
   up to 6. The Wardens stay last.
 - **The Fractured Archive**: Auto compares all eight combinations of one boss from each pair.
+  The planner compares area damage for pairs of Moia's binders and groups of three Dreadnoth
+  jellies. It estimates three jellies per player for each of six slams, plus the seven half-health
+  jellies at the end. Spreading the adds out reduces the value of multi-target weapons and spells.
+  For Ocellus, the planner splits the final quarter of the last health bar evenly between
+  airborne and grounded setups. Each excludes the style he deflects.
+  The two setups share the new Defence level of 166, which can be drained to 150. The split is an
+  estimate. Both stances use the same NPC as phase three, so select their pages manually.
+  In-raid estimates for these two pages use the reset Defence without tracked drains.
 
 Both default to **Auto**, including for layouts saved before Auto was available. Plan the raid to see the fastest estimated combat
 time for your gear and settings. A plan with fewer targets you cannot damage takes priority. Travel and puzzle

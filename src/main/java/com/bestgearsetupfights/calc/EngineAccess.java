@@ -163,7 +163,7 @@ public final class EngineAccess {
 		// Treat reliable casts equally during selection so a tiny accuracy gain never costs a switch.
 		if(crumble(outfit)) return Calc.Bonuses.of(outfit).magic >= -63
 			? getTargetHitpoints() / (0.6 * Effects.castSpeed(outfit)) : stats(outfit).getDps();
-		return protectedSetup(outfit) ? Calc.calculate(outfit, ctx.withDrains(drains)).getPrimaryDps() : 0;
+		return protectedSetup(outfit) ? Calc.calculate(outfit, ctx.withDrains(drains)).getDps() : 0;
 	}
 
 	private static final String CRUMBLE = "crumble undead";
@@ -238,7 +238,7 @@ public final class EngineAccess {
 			default:
 				break;
 		}
-		double weapon = Math.max(0, spec.getPrimaryDps() - thrall) * seconds;
+		double weapon = Math.max(0, spec.getDps() - thrall) * seconds;
 		return new double[]{seconds, weapon, accuracy, thrall * seconds, both};
 	}
 
@@ -262,7 +262,7 @@ public final class EngineAccess {
 				o.apply(held);
 				if(!limits.getStyles().contains(tabType(held))) continue;
 				SpecialAttack special = special(held);
-				double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getPrimaryDps() : -1;
+				double dps = special != null && special.getEnergy() > 0 ? Calc.calculate(held, specCtx).getDps() : -1;
 				if(dps > top){
 					top = dps;
 					way = o;
