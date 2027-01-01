@@ -135,7 +135,7 @@ boolean changed=!seen.equals(containers.put(id,seen));
 // changed, and on the first read since a load, whose save an older catalogue may have cut.
 if(changed|| saved.add(id)){
  // Owned or not: a search reads no stacks.
- items.replaceAll((id,n)->1L);
+ items.replaceAll((item,n)->1L);
  save(key,items);}
 moved |=changed;}
 
