@@ -381,6 +381,8 @@ clientThread.invokeLater(()->{if(searching!=search)return;
     publishLayout();
     });}
 
+  public void upgrades(FightPlanner.Result result,List<String>tips){onView(generation,()->view.showUpgrades(result,tips));}
+
   public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}});
  });}
 

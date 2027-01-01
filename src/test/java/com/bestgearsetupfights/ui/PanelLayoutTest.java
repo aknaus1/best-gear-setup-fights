@@ -59,6 +59,49 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void upgradesUpdateOnlyTheMatchingPlanWithoutReplacingControls() throws Exception
+	{
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 11907, 1L, 9185, 1L, 9144, 1L))).build();
+		var options = FightChoices.NONE.withManual(true);
+		var search = Panels.search();
+		try
+		{
+			var raid = Panels.plan(search, data, "tombs of amascut", gear, options);
+			var budget = gear.toBuilder().mode(SearchMode.BUDGET).bankKnown(true).build();
+			var job = Panels.job(budget).toBuilder().choices(options.option(Toa.UPGRADES, true)).build();
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(new HashMap<>(), data);
+				view.setHosted(true);
+				view.setFight(raid.getFight(), -1);
+				view.showResult(raid, job);
+				view.show(-1, 0);
+				assertTrue(said(view, "Ranking upgrades"));
+				view.showError("Invalid budget");
+				assertFalse(said(view, "Ranking upgrades"));
+				view.render();
+				assertFalse(said(view, "Ranking upgrades"));
+				view.showResult(raid, job);
+				var picker = named(view, "pageTitle");
+				view.showUpgrades(queen, List.of("Stale purchase"));
+				assertFalse(said(view, "Stale purchase"));
+				view.showUpgrades(raid, List.of("Purchase comparison"));
+				assertSame(picker, named(view, "pageTitle"));
+				assertFalse(said(view, "Ranking upgrades"));
+				assertTrue(said(view, "Purchase comparison"));
+				view.render();
+				assertTrue(said(view, "Purchase comparison"));
+				for (int i = 0; i < 3; i++) Panels.layOut(view, HOSTED_WIDTH);
+				assertEquals(List.of(), Panels.overflow(view, HOSTED_WIDTH));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void adrenalineCostGetsItsOwnLineInTheHostedCorePanel() throws Exception
 	{
 		var held = new HashMap<Integer, Long>();
@@ -228,7 +271,7 @@ public class PanelLayoutTest
 			view.setFight(cox, -1);
 			((JButton) named(view, "remove0")).doClick();
 			view.render();
-			((JButton) named(view, "Scout A")).doClick();
+			assertNull(named(view, "Scout A"));
 			((JSpinner) named(view, "Extra players")).setValue(4);
 			((AbstractButton) named(view, "challengeMode")).doClick();
 			view.render();
@@ -236,43 +279,26 @@ public class PanelLayoutTest
 			assertNull(named(view, "remove0"));
 			assertTrue(view.choices().getExcluded().isEmpty());
 			assertTrue(view.choices().getOrder().isEmpty());
-			((JComboBox<?>) named(view, "Preset")).setSelectedIndex(1);
-			assertEquals(2, view.choices().getBoss().intValue());
+			((JComboBox<?>) named(view, "Approach")).setSelectedIndex(1);
+			assertEquals(2, view.choices().maximum(4));
 			assertEquals(2, view.choices().cox("Supplies"));
 			((AbstractButton) named(view, "challengeMode")).doClick();
 			view.render();
 			assertTrue(view.choices().getExcluded().contains(0));
 			assertEquals(7, view.choices().scale(3));
-			assertFalse(view.choices().scout(cox, "Scout A", false).includes(cox, "Tekton"));
+			assertEquals(1, view.choices().cox("Approach"));
+			assertEquals(1, view.choices().cox("Anvil"));
+			assertEquals(1, view.choices().maximum(1));
+			((JComboBox<?>) named(view, "Approach")).setSelectedIndex(2);
+			assertEquals(0, view.choices().cox("Anvil"));
+			assertEquals(1, view.choices().cox("Supplies"));
+			assertEquals(0, view.choices().cox("Vanguards"));
+			assertEquals(4, view.choices().maximum(4));
 		});
 	}
 
 	@Test
-	public void chambersLayoutPersistsModesAndHidesSkippedUtility() throws Exception
-	{
-		SwingUtilities.invokeAndWait(() ->
-		{
-			var cox = Fights.get("chambers of xeric");
-			var saved = new HashMap<String, String>();
-			var view = Panels.section(saved, data);
-			view.setFight(cox, -1);
-			((JComboBox<?>) named(view, "Custom team")).setSelectedIndex(1);
-			view.render();
-			((JSpinner) named(view, "Hammers")).setValue(2);
-			((JComboBox<?>) named(view, "No prep")).setSelectedIndex(1);
-			((JComboBox<?>) named(view, "Muttadiles")).setSelectedIndex(1);
-			assertEquals(2, view.choices().cox("Hammers"));
-			assertEquals(1, view.choices().cox("No prep"));
-			assertEquals(1, view.choices().mutt(cox));
-			((JButton) named(view, "remove9")).doClick();
-			view.render();
-			assertNull(named(view, "Muttadiles"));
-			assertEquals(0, view.choices().mutt(cox));
-		});
-	}
-
-	@Test
-	public void overloadCheckboxFollowsTheScoutAndAllowsSkippingPrep() throws Exception
+	public void overloadsFollowScoutAndPreparation() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
@@ -288,34 +314,91 @@ public class PanelLayoutTest
 			view.show(7, 0);
 			assertNull(named(view, "raidPotions7"));
 			view.show(2, 0);
-			assertTrue(((JCheckBox) named(view, "raidPotions2")).isSelected());
-			view.show(10, 0);
-			var prep = (JCheckBox) named(view, "raidPotions10");
-			assertTrue(prep.isSelected());
-			prep.doClick();
-			assertFalse(view.choices().raidPotions(cox, 10));
+			assertNull(named(view, "raidPotions2"));
+			assertTrue(view.choices().raidPotions(cox, 2));
+			assertFalse(view.choices().raidPotions(cox, 7));
+			view.show(-3, 0);
+			((JComboBox<?>) named(view, "No prep")).setSelectedIndex(1);
+			assertEquals(1, view.choices().cox("No prep"));
+			assertTrue(view.choices().raidPotions(cox, 10));
 		});
 	}
 
 	@Test
-	public void requireSaltsCanMoveAnOpeningPathInAuto() throws Exception
+	public void raidPlansHaveFiveChoicesPlusTombsInvocations() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var controls = Map.of(
+				"chambers of xeric", Set.of("challengeMode", "Approach", "Extra players", "No prep", "Team role"),
+				"theatre of blood", Set.of("Mode", "Supplies", "Dawn", "Purple", "tobRole"),
+				"the fractured archive", Set.of("autoLayout", "Learner", "dagonCaster", "xarthFreezer", "crystals"),
+				"tombs of amascut", Set.of("autoLayout", "toaSAFE", "toaADRENALINE", "toaBUTTERFLY", "keris"));
+			for (boolean hosted : new boolean[]{true, false})
+			{
+				var settings = new HashMap<String, String>();
+				var view = Panels.section(settings, data);
+				view.setHosted(hosted);
+				for (var entry : controls.entrySet())
+				{
+					view.setFight(Fights.get(entry.getKey()), -1);
+					var found = new HashSet<String>();
+					collectPlanOptions((Container) named(view, "pageContent"), found);
+					assertEquals(entry.getKey(), entry.getValue(), found);
+					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
+				}
+				view.setFight(Fights.get("tombs of amascut"), -1);
+				var toggle = (JButton) named(view, "invocations");
+				assertEquals("Invocations (0)", toggle.getText());
+				toggle.doClick(0);
+				assertNull(settings.get("choices"));
+				for (Toa option : Toa.INVOCATIONS)
+					assertNotNull(named(view, "toa" + option));
+				((JCheckBox) named(view, "toaSOME")).doClick(0);
+				((JCheckBox) named(view, "toaNONE")).doClick(0);
+				((JCheckBox) named(view, "toaWALK")).doClick(0);
+				((JComboBox<?>) named(view, "keris")).setSelectedIndex(2);
+				view.render();
+				assertEquals("Invocations (2)", ((JButton) named(view, "invocations")).getText());
+				assertFalse(((JCheckBox) named(view, "toaSOME")).isSelected());
+				assertTrue(view.choices().toa.containsAll(Set.of(Toa.NONE, Toa.WALK, Toa.HEAL, Toa.EXTRA)));
+				assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
+				((JComboBox<?>) named(view, "keris")).setSelectedIndex(0);
+				assertFalse(view.choices().toa.contains(Toa.EXTRA));
+				assertFalse(view.choices().toa.contains(Toa.HEAL));
+				((JButton) named(view, "invocations")).doClick(0);
+				var found = new HashSet<String>();
+				collectPlanOptions((Container) named(view, "pageContent"), found);
+				assertEquals(controls.get("tombs of amascut"), found);
+			}
+		});
+	}
+
+	private static void collectPlanOptions(Container root, Set<String> found)
+	{
+		for (Component c : root.getComponents())
+		{
+			if (!c.isVisible() || "layoutRows".equals(c.getName())) continue;
+			if (c instanceof JCheckBox || c instanceof JSpinner || c instanceof JComboBox)
+				assertTrue(found.add(c.getName()));
+			else if (c instanceof Container) collectPlanOptions((Container) c, found);
+		}
+	}
+
+	@Test
+	public void saltsFollowPathOrder() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
 			view.setHosted(true);
-			view.setFight(Fights.get("tombs of amascut"), -1);
+			var toa = Fights.get("tombs of amascut");
+			view.setFight(toa, -1);
 			view.show(0, 0);
-			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
-			assertNull(named(view, "raidPotions0"));
-			JCheckBox box = (JCheckBox) named(view, "requireSalts0");
-			assertFalse(box.isSelected());
-			box.doClick();
-			assertEquals(Set.of(0), view.choices().getRequiredSalts());
-			box.doClick();
-			assertTrue(view.choices().getRequiredSalts().isEmpty());
-			view.show(5, 0);
-			assertNull(named(view, "requireSalts5"));
+			assertNull(named(view, "requireSalts0"));
+			assertFalse(view.choices().raidPotions(toa, 0));
+			assertFalse(view.choices().raidPotions(toa, 2));
+			assertTrue(view.choices().raidPotions(toa, 3));
 		});
 	}
 
@@ -596,7 +679,7 @@ public class PanelLayoutTest
 	public void liveMaidenRequiresAncientsAndDistinguishesThePlannedBook() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
-		var choices = FightChoices.NONE.withFreeze(true);
+		var choices = FightChoices.NONE.preset("North freeze").raidPlan(raid);
 		for (int i = 1; i < raid.getGroups().size(); i++) choices = choices.withIncluded(i, false);
 		var kit = OwnedItems.Snapshot.of(Map.of(4151, 1L, 4675, 1L, 4091, 1L, 1387, 1L));
 		var account = Account.builder().owned(kit).build();
@@ -993,7 +1076,7 @@ public class PanelLayoutTest
 					checkRows(view, at);
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
 					assertEquals(at, page == first && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
-					assertEquals(at, page == first, named(view, "fightMax") != null);
+					assertEquals(at, page == first && !fight.isRaid(), named(view, "fightMax") != null);
 					assertEquals(at, page > first && fight.isRaid(), find(view, "include") != null);
 					if (layout.isRemovable())
 					{
@@ -1049,7 +1132,7 @@ public class PanelLayoutTest
 				assertEquals(95, bar.getValue());
 				assertEquals(raid, y, rowsTop(view));
 				((AbstractButton) named(view, "pageNext")).doClick(0);
-				assertNotNull(named(view, "fightMax"));
+				assertEquals("Going in", text(view, "pageTitle"));
 				assertFalse(named(view, "fightStatus").isVisible());
 				Panels.layOut(view, HOSTED_WIDTH);
 				assertTrue(named(view, "fightProgress").isVisible());
@@ -1164,13 +1247,13 @@ public class PanelLayoutTest
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
-			assertEquals(FightChoices.NONE, view[0].choices());
+			assertEquals(FightChoices.NONE.raidPlan(cox), view[0].choices());
 			assertFalse(named(view[0], "layoutReset").isEnabled());
 		});
 	}
 
 	/**
-	 * The plan's first page has the switch slots its kind of fight is planned with, and the Chambers of Xeric's Layout
+	 * Bosses have switch controls on the first page. Raids use shared settings. The Chambers of Xeric Layout
 	 * page its Challenge Mode: Best Gear Setup's where it shows the plan.
 	 */
 	@Test
@@ -1195,8 +1278,8 @@ public class PanelLayoutTest
 			assertEquals("true", saved.get("challengeMode"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertNull(named(view, "switchSlots"));
-			((JSpinner) named(view, "raidSwitchSlots")).setValue(22);
-			assertEquals("22", saved.get("raidSwitchSlots"));
+			assertNull(named(view, "raidSwitchSlots"));
+			assertNull(named(view, "fightMax"));
 
 			FightSection hosted = new FightSection(Panels.config(saved), Panels.items(data),
 				org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class), new FightSection.Actions()
@@ -1307,7 +1390,7 @@ public class PanelLayoutTest
 			assertTrue(text(view, "layoutName4").startsWith("Zebak (level 0)"));
 			assertTrue(view.choices().automatic(toa));
 			((JCheckBox) named(view, "autoLayout")).doClick();
-			assertEquals(winner.withManual(true), view.choices());
+			assertEquals(winner.withManual(true).raidPlan(toa), view.choices());
 		});
 	}
 
@@ -1392,6 +1475,7 @@ public class PanelLayoutTest
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
+			((JButton) named(view[0], "invocations")).doClick(0);
 			((JCheckBox) named(view[0], "toaWALK")).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
@@ -1445,24 +1529,20 @@ public class PanelLayoutTest
 			assertEquals(3, view[0].choices().getExcluded().size());
 			assertEquals("Layout", text(view[0], "pageTitle"));
 			// A picked boss has no tick of its own; a boss always fought does.
-			for (String option : List.of("dagonCaster", "xarthFreezer", "crystals", "teamSpecs"))
+			for (String option : List.of("dagonCaster", "xarthFreezer", "crystals"))
 				((JCheckBox) named(view[0], option)).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertTrue(view[0].choices().isDagonCaster());
-			for (String option : List.of("Savings", "Routes", "Books", "Swords", "Corpses", "Ancient", "Learner", "Movement", "Censer", "Inerts", "Binders", "Jellies", "Dodges"))
-			{
-				var control = (JComboBox<?>) named(view[0], option);
-				assertTrue(control.isFocusable());
-				control.setSelectedIndex(1);
-				assertEquals(1, view[0].choices().cox(option));
-			}
+			var kit = (JComboBox<?>) named(view[0], "Learner");
+			assertTrue(kit.isFocusable());
+			kit.setSelectedIndex(1);
+			assertEquals(1, view[0].choices().cox("Learner"));
 			assertTrue(view[0].choices().isXarthFreezer());
 			assertTrue(view[0].choices().isCrystals());
-			assertFalse(view[0].choices().teamAuto());
-			((javax.swing.JSpinner) named(view[0], "teamRalos")).setValue(2);
-			assertEquals(2, view[0].choices().getTeamRalos());
+			assertTrue(view[0].choices().teamAuto());
+			assertEquals(1, view[0].choices().cox("Corpses"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
 			view[0].setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));
@@ -1470,8 +1550,7 @@ public class PanelLayoutTest
 			view[0].show(dreadnoth, 0);
 			assertTrue(text(view[0], "pageTitle").startsWith("Dreadnoth"));
 			assertFalse(named(view[0], "include" + dreadnoth).isVisible());
-			((JCheckBox) named(view[0], "Dreadnoth team")).doClick();
-			assertEquals(1, view[0].choices().cox("Dreadnoth team"));
+			assertNull(named(view[0], "Dreadnoth team"));
 			view[0].show(0, 0);
 			assertTrue(named(view[0], "include0").isVisible());
 		});
@@ -1576,16 +1655,9 @@ public class PanelLayoutTest
 			view.render();
 			assertEquals(2, view.choices().cox("Mode"));
 			view.show(0, 1);
-			((javax.swing.JComboBox<?>) named(view, "Crabs")).setSelectedItem("Solo freeze");
-			view.render();
-			assertTrue(view.choices().isFreeze());
-			((AbstractButton) named(view, "freeze")).doClick();
-			view.render();
-			assertFalse(view.choices().isFreeze());
-			assertEquals(0, view.choices().cox("Crabs"));
-			view.show(5, 1);
-			((javax.swing.JComboBox<?>) named(view, "Reds")).setSelectedIndex(1);
-			view.render();
+			assertNull(named(view, "Crabs"));
+			assertNull(named(view, "freeze"));
+			assertEquals(1, view.choices().cox("Reds"));
 			assertTrue(view.follow(List.of("nylocas matomenos (hard mode verzik)"), 10862));
 			assertTrue(text(view, "pageTitle").contains("Red crabs"));
 			assertTrue(view.follow(List.of("nylocas prinkipas (magic)"), 10805));
@@ -1594,12 +1666,50 @@ public class PanelLayoutTest
 			((javax.swing.JComboBox<?>) named(view, "Mode")).setSelectedItem("Entry");
 			view.render();
 			view.show(5, 1);
-			assertNull(named(view, "Reds"));
+			assertEquals(0, view.choices().cox("Reds"));
 		});
 	}
 
 	@Test
-	public void theatreTeamControlsSaveByRoomAndLeaveManualChoicesEditable() throws Exception
+	public void maidenAutoSurvivesRangeRoleAndRetiredChinnerSettings() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L, 9144, 1L))).build();
+		var saved = new HashMap<String, String>();
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, raid.getKey(), gear);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setFight(raid, -1);
+				view.showResult(plan, Panels.job(gear));
+				view.show(-1, 0);
+				((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Range DPS");
+				view.render();
+				view.show(0, 1);
+				click(named(view, "auto1"));
+				assertEquals("Range DPS", view.choices().getRole());
+				assertFalse(view.choices().getStyles().containsKey(1));
+
+				var old = FightChoices.NONE.select("Crabs", 1);
+				saved.put("choices", FightChoices.format(Map.of(raid.getKey(), old)));
+				view.render();
+				var tabs = (Container) named(view, "styleTabs");
+				click(tabs.getComponent(tabs.getComponentCount() - 1));
+				assertNotNull(view.choices().getStyles().get(1));
+				assertEquals(0, FightChoices.parse(saved.get("choices")).get(raid.getKey()).cox("Crabs"));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void theatreRoleDeterminesMaidenAndTeamDrainsAreAutomatic() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();
 		SwingUtilities.invokeAndWait(() ->
@@ -1616,20 +1726,13 @@ public class PanelLayoutTest
 			// The UI queues a redraw after each edit. Flush the new state before the next click.
 			view.render();
 			view.show(0, 1);
-			assertTrue(((AbstractButton) named(view, "freeze")).isSelected());
-			((AbstractButton) named(view, "freeze")).doClick();
-			assertFalse(view.choices().isFreeze());
-			view.render();
+			assertNull(named(view, "freeze"));
 			view.show(-1, 0);
-			((javax.swing.JComboBox<?>) named(view, "tobRole")).setSelectedItem("South freeze");
+			((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Balanced");
 			assertFalse(view.choices().isFreeze());
 			view.show(3, 0);
-			((AbstractButton) named(view, "teamSpecs")).doClick();
-			view.render();
-			((javax.swing.JSpinner) named(view, "team0")).setValue(2);
-			assertEquals(List.of(2, 0, 0, 0), view.choices().getTeam().get(3));
-			view.show(0, 0);
-			assertFalse(((AbstractButton) named(view, "teamSpecs")).isSelected());
+			assertNull(named(view, "teamSpecs"));
+			assertTrue(view.choices().getTeam().isEmpty());
 		});
 	}
 

@@ -29,6 +29,9 @@ public class FightSearchTest
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
 	private boolean failOwned;
+	private Runnable duringOwned;
+	private final BlockingQueue<List<String>> purchases = new LinkedBlockingQueue<>();
+	private int searchesAtDelivery;
 	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
@@ -42,6 +45,11 @@ public class FightSearchTest
 	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
 		prayers, raidPotions, cluster, cancelled, progress) ->
 	{
+		if (duringOwned != null && account.getMode() == SearchMode.OWNED_ONLY)
+		{
+			duringOwned.run();
+			duringOwned = null;
+		}
 		if (failOwned && account.getMode() == SearchMode.OWNED_ONLY)
 			throw new IllegalStateException("Trial search unavailable");
 		plain.put(scaled.getName(), !raidPotions);
@@ -178,8 +186,16 @@ public class FightSearchTest
 			@Override
 			public void done(FightPlanner.Result result, FightChoices resolved)
 			{
+				searchesAtDelivery = searches.get();
 				selected = resolved;
 				done.complete(result);
+			}
+
+			@Override
+			public void upgrades(FightPlanner.Result result, List<String> tips)
+			{
+				assertSame(result, done.getNow(null));
+				purchases.add(tips);
 			}
 
 			@Override
@@ -204,15 +220,24 @@ public class FightSearchTest
 			.filters(Limits.builder().killSpecials(false).build()).bankKnown(true).build();
 		var budget = owned.toBuilder().mode(SearchMode.BUDGET).budget(50_000_000L).prices(Map.of(26219, 50_000_000L)).build();
 		var ranked = job(raid, budget).choices(choices.option(Toa.UPGRADES, true)).build();
+		// Simulate a gear swap queued while the owned baseline is being computed.
+		var swap = new CompletableFuture<Integer>();
+		duringOwned = () -> search.submit(() -> swap.complete(searches.get()));
 		var main = plan(ranked);
 		assertNotNull(main.getWorn());
-		assertFalse(main.getTips().contains("Upgrade comparison unavailable."));
+		var tips = purchases.poll(60, TimeUnit.SECONDS);
+		assertNotNull(tips);
+		assertFalse(tips.contains("Upgrade comparison unavailable."));
+		assertTrue("plan delivered before purchase searches", searchesAtDelivery < searches.get());
+		assertTrue(Collections.disjoint(main.getTips(), tips));
+		assertTrue("queued work runs before purchase searches", swap.get(5, TimeUnit.SECONDS) < searches.get());
 		int count = searches.get();
 		plan(job(raid, budget).choices(choices).build());
 		assertEquals("main kit stays cached", count, searches.get());
 		failOwned = true;
 		var fallback = plan(ranked);
-		assertTrue(fallback.getTips().contains("Upgrade comparison unavailable."));
+		assertEquals(List.of("Upgrade comparison unavailable."), purchases.poll(60, TimeUnit.SECONDS));
+		assertFalse(fallback.getTips().contains("Upgrade comparison unavailable."));
 		assertEquals(main.getTotalSeconds(), fallback.getTotalSeconds(), 1e-6);
 		failOwned = false;
 		plan(job(raid, owned).choices(choices).build());

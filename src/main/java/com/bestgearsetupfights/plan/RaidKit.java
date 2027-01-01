@@ -119,7 +119,7 @@ else{boolean prep=c.cox("No prep")==0;
 		else{supplies.add(new Supply("Phoenix necklace",List.of(11090),1));
 			if(held!=null&&!held.contains(11090))plan.notes.add(tip("phoenix"));
 			rows.stream().filter(r->!given(r.outfit.getWeapon())).max(Comparator.comparingInt(r->defence(r.outfit))).ifPresent(r->tips.add(tip("skipGear",r.label,defence(r.outfit),defence(plan.initial))));}}
-	if(c.cox("Flames")==1&&c.includes(fight,"Great Olm")){var water=plan.utilityRunes.isEmpty()?rows.stream().map(r->r.outfit.getSpell()).filter(Objects::nonNull).filter(s->s.getLowerName().matches("(ice|water) .*")).map(Spell::toString).findFirst().orElse(null):"Ice Barrage";
+	if((job.party==1||c.cox("Flames")==1)&&c.includes(fight,"Great Olm")){var water=plan.utilityRunes.isEmpty()?rows.stream().map(r->r.outfit.getSpell()).filter(Objects::nonNull).filter(s->s.getLowerName().matches("(ice|water) .*")).map(Spell::toString).findFirst().orElse(null):"Ice Barrage";
 		if(water==null&&limits.excluded.contains(5340))plan.notes.add(tip("can"));
 		else{if(water==null){supplies.add(new Supply("Watering can(8)",List.of(5340),1));
 				if(held!=null&&!held.contains(5340))plan.notes.add(tip("fill"));}

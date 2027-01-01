@@ -221,7 +221,8 @@ public class RaidPlannerTest
 	private static FightPlanner.Result plan(FightSearch.Job.JobBuilder job) throws Exception
 	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
-		search.start(job.data(data).build(), gen -> new FightSearch.Listener()
+		var request = job.data(data).build();
+		search.start(request, gen -> new FightSearch.Listener()
 		{
 			@Override
 			public void progress(double fraction)
@@ -231,6 +232,13 @@ public class RaidPlannerTest
 			@Override
 			public void done(FightPlanner.Result result, FightChoices resolved)
 			{
+				if (!request.ranks(result)) done.complete(result);
+			}
+
+			@Override
+			public void upgrades(FightPlanner.Result result, List<String> tips)
+			{
+				result.getTips().addAll(tips);
 				done.complete(result);
 			}
 
