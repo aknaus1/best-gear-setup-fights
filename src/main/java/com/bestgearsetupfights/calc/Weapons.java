@@ -26,8 +26,7 @@ public static int salamanderMaxHit(Gear weapon,int magic){String name=lower(weap
 public static boolean loadsAmmo(Gear weapon){return weapon!=null && lower(weapon).contains("blowpipe")&&!weapon.getAmmunition().isEmpty();}
 
 /** Consumable ammunition includes zero-bonus atlatl darts and salamander tar. */
-public static boolean isAmmunition(Gear item){
-	return item!=null &&(item.getRangedStr()>0 || item.getRangedBonus()>0 || lower(item).equals("atlatl dart")|| lower(item).endsWith(" tar"));}
+public static boolean isAmmunition(Gear item){return item!=null &&(item.getRangedStr()>0 || item.getRangedBonus()>0 || lower(item).equals("atlatl dart")|| lower(item).endsWith(" tar"));}
 
 /**
  * Used up as it is fired, so priced and owned by the configured ammo quantity: ammo-slot ammunition (including
@@ -38,15 +37,13 @@ public static boolean consumedPerAttack(Gear item){if(item==null)return false;
 	if(item.getSlot()==Slot.AMMO)return isAmmunition(item);
 	if(item.getSlot()!=Slot.WEAPON)return false;
 	String name=lower(item);
-	return item.getSubcategory().equals("chinchompa")|| item.getSubcategory().equals("thrown")
-		&&!name.contains("blowpipe")&&!name.startsWith("tonalztics of ralos")&&!name.equals("hunter's spear");}
+	return item.getSubcategory().equals("chinchompa")|| item.getSubcategory().equals("thrown")&&!name.contains("blowpipe")&&!name.startsWith("tonalztics of ralos")&&!name.equals("hunter's spear");}
 
 /**
  * Ticks between attacks with a weapon's own attack (not a spell): rapid is a tick faster, and the Obligator's
  * single-target Smash is 3 ticks against its 5-tick Thrust (Wiki "Obligator").
  */
-public static int attackSpeed(Gear weapon,Style style){
-	return weapon.getAttackSpeed()-(style.getStance().equals("rapid")?1:0)-(style.getName().equals("smash")&& lower(weapon).startsWith("obligator")?2:0);}
+public static int attackSpeed(Gear weapon,Style style){return weapon.getAttackSpeed()-(style.getStance().equals("rapid")?1:0)-(style.getName().equals("smash")&& lower(weapon).startsWith("obligator")?2:0);}
 
 /**
  * Damage rolls of an Obligator Thrust, keeping the highest: two, plus one for each of the target's stab and slash
@@ -85,8 +82,7 @@ public static int poweredStaffMaxHit(Gear weapon,int magic){String name=lower(we
  * salamander tar and weapons without consumable ammunition (crystal bows, Tonalztics of Ralos, the Hunter's
  * spear) are not recovered.
  */
-public static boolean firesRecoverableAmmo(Gear weapon,Combat combatClass){
-	if(weapon==null || combatClass!=Combat.RANGED || weapon.getSubcategory().equals("salamander"))return false;
+public static boolean firesRecoverableAmmo(Gear weapon,Combat combatClass){if(weapon==null || combatClass!=Combat.RANGED || weapon.getSubcategory().equals("salamander"))return false;
 	if(firesAmmoSlot(weapon)|| loadsAmmo(weapon)){
 		// Only weapons whose every compatible ammunition is unrecoverable are exempt.
 		for(int ammo:weapon.getAmmunition())
@@ -118,16 +114,13 @@ public static Style.Type tabType(Gear weapon,Style style){return style.getType()
 public static boolean isShadow(Gear weapon){return weapon!=null && lower(weapon).startsWith("tumeken's shadow");}
 
 /** Which class a weapon style belongs to, from the style list. */
-public static boolean supports(Gear weapon,Combat combatClass){
-	for(String raw:weapon.getStyles()){Style s=Style.parse(raw);
+public static boolean supports(Gear weapon,Combat combatClass){for(String raw:weapon.getStyles()){Style s=Style.parse(raw);
 		if(s!=null && classOf(s)==combatClass)return true;}
 	return false;}
 
 public static Combat classOf(Style style){return classOf(style.getType());}
 
 /** The combat class searched by a result tab, including the atlatl's ranged accuracy. */
-public static Combat classOf(Style.Type type){
-	switch(type){
-		case RANGED:case ATLATL:return Combat.RANGED;
+public static Combat classOf(Style.Type type){switch(type){case RANGED:case ATLATL:return Combat.RANGED;
 		case MAGIC:return Combat.MAGIC;
 		default:return Combat.MELEE;}}}

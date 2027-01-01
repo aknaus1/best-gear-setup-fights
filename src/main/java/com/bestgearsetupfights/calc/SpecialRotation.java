@@ -55,8 +55,8 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
 	if(opening*damage>=hp){
 		// The opening specs kill the target alone.
 		seconds=hp/rate;
-		specs=hp/damage;}else{
-		double initial=opening*interval;
+		specs=hp/damage;
+	}else{double initial=opening*interval;
 		seconds=initial+(hp-opening*damage)/sustained;
 		specs=opening+share*(seconds-initial)/interval;}
 	double spent=specs*interval;
@@ -69,19 +69,18 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
  *
  * @param allMiss the worst case: every opening spec misses, costing its attack and draining nothing
  */
-public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,int hp,SpecEnergy mode,double regen,boolean allMiss){
-	var start=fight.ordinary(Specials.NONE);
+public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,int hp,SpecEnergy mode,double regen,boolean allMiss){var start=fight.ordinary(Specials.NONE);
 	if(energy<=0 || hp<=0 || start.getPrimaryDps()<=0)return null;
 	int capacity=FULL_ENERGY/energy;
 	double[] r;
-	if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);}else{
+	if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);
+	}else{
 		// The regenerated energy banked over one kill opens the next; a fraction is a spec on some kills. A
 		// bar holds only so many specs, so energy regenerated beyond it is spent during the kill instead.
 		double interval=fight.spec(Specials.NONE).interval();
 		r=new double[]{hp/start.getPrimaryDps(),0};
 		// Eight iterations of the regenerated-opening fixed point (specs per kill depend on the kill time).
-		for(int i=0;i<8;i++){
-			double regenerated=regen*r[0], opening=min(capacity,regenerated/energy);
+		for(int i=0;i<8;i++){double regenerated=regen*r[0], opening=min(capacity,regenerated/energy);
 			double excess=max(0,regenerated-capacity*energy);
 			double excessRate=excess/max(interval,r[0]-capacity*interval);
 			var kill=new DrainKill(fight,drain,energy,excessRate,allMiss);

@@ -28,14 +28,11 @@ private static LockStatus check(Game data,Optimizer optimizer,Slot slot,Lock loc
 	Gear locked=lock.getKind()==Lock.Kind.ITEM?data.getItem(slot,lock.getItemId()):null;
 	String unprotected=optimizer.getAccess().protectionLockReason(slot,locked);
 	if(unprotected!=null)return new LockStatus(slot,lock,locked,unprotected,"No setup can be found while this lock is set.");
-	switch(lock.getKind()){
-		case EMPTY:return new LockStatus(slot,lock,null,null,slot==Slot.AMMO?"Weapons firing ammunition are excluded.":null);
-		case FILL:return new LockStatus(slot,lock,null,null,slot==Slot.SHIELD?"Best defence or prayer item; no two-handed weapons."
-					:"Always filled with the best defence or prayer item.");
+	switch(lock.getKind()){case EMPTY:return new LockStatus(slot,lock,null,null,slot==Slot.AMMO?"Weapons firing ammunition are excluded.":null);
+		case FILL:return new LockStatus(slot,lock,null,null,slot==Slot.SHIELD?"Best defence or prayer item; no two-handed weapons.":"Always filled with the best defence or prayer item.");
 		default:break;}
 	Gear item=locked;
-	String blocked=slot==Slot.WEAPON?"No setup can be found while this lock is set.":slot==Slot.AMMO?"Ammo slot empty: weapons firing ammunition are excluded."
-		:"The "+slotName+" slot is left empty.";
+	String blocked=slot==Slot.WEAPON?"No setup can be found while this lock is set.":slot==Slot.AMMO?"Ammo slot empty: weapons firing ammunition are excluded.":"The "+slotName+" slot is left empty.";
 	if(item==null)return new LockStatus(slot,lock,null,"it's not in the bundled data",blocked);
 	String problem=slot==Slot.WEAPON?optimizer.weaponLockReason(item):optimizer.getAccess().unusableReason(item);
 	if(problem!=null)return new LockStatus(slot,lock,item,problem,blocked);

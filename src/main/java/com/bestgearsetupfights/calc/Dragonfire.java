@@ -5,8 +5,7 @@ import com.bestgearsetupfights.data.*;
 /** Equipment requirements for dragonfire, independent of ordinary defence bonuses. */
 public final class Dragonfire{
 
-private static final Names.NameList METAL_DRAGON=Names.list("metal dragons"),
-	CHROMATIC_DRAGON=Names.list("chromatic dragons"), PROTECTIVE_SHIELDS=Names.list("protective shields");
+private static final Names.NameList METAL_DRAGON=Names.list("metal dragons"),CHROMATIC_DRAGON=Names.list("chromatic dragons"), PROTECTIVE_SHIELDS=Names.list("protective shields");
 
 private Dragonfire(){}
 
@@ -33,15 +32,14 @@ public static boolean keepsDistance(Monster monster){return METAL_DRAGON.matches
  * Whether the breath does no damage at all (Wiki: Dragonfire's damage tables): a super antifire, or an antifire
  * with a fire shield or, against all but metal dragons, with Protect from Magic. An antifire alone lets 35 through.
  */
-public static boolean blocksBreath(Monster monster,Outfit kit,Antifire antifire,boolean protectMagic){
-	return takesPotion(monster)&&(antifire==Antifire.SUPER|| antifire==Antifire.REGULAR &&(fireShield(shield(kit))|| protectMagic &&!metal(monster)));}
+public static boolean blocksBreath(Monster monster,Outfit kit,Antifire antifire,boolean protectMagic){return takesPotion(monster)&&(antifire==Antifire.SUPER
+		|| antifire==Antifire.REGULAR &&(fireShield(shield(kit))|| protectMagic &&!metal(monster)));}
 
 /** The shield a one-handed weapon leaves on, or null. */
 private static Gear shield(Outfit kit){return kit.getWeapon()==null || kit.getWeapon().isTwoHanded()?null:kit.get(Slot.SHIELD);}
 
 /** Whether the shield is a dragonfire shield (not elemental or mind). */
-private static boolean fireShield(Gear item){
-	return isProtectiveShield(item)&&!item.getLowerCombatName().equals("elemental shield")&&!item.getLowerCombatName().equals("mind shield");}
+private static boolean fireShield(Gear item){return isProtectiveShield(item)&&!item.getLowerCombatName().equals("elemental shield")&&!item.getLowerCombatName().equals("mind shield");}
 
 /**
  * Whether a worn fire shield cuts the breath without an antifire (to 5 from chromatic and metal dragons, more from
@@ -55,8 +53,7 @@ static boolean cutsBreath(Monster monster,Gear item){return takesPotion(monster)
 static boolean protects(Monster monster,Outfit kit,Limits settings,Levels levels){return protects(monster,shield(kit),settings,levels);}
 
 /** As above, wearing this shield (null for none, or behind a two-handed weapon). */
-static boolean protects(Monster monster,Gear item,Limits settings,Levels levels){
-	if(wyvern(monster))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
+static boolean protects(Monster monster,Gear item,Limits settings,Levels levels){if(wyvern(monster))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
 	boolean shield=fireShield(item), magic=settings.isProtectMagic()&& levels.getPrayer()>=37;
 	boolean potion=settings.getAntifire()!=Antifire.NONE;
 	boolean superPotion=settings.getAntifire()==Antifire.SUPER;

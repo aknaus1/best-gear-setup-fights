@@ -4,8 +4,7 @@ import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -35,12 +34,12 @@ static final String HOST="bestgearsetup";
 static final String TITLE="Fight plan";
 
 private final EventBus eventBus;
-private final Supplier<JComponent> content;
-private final Supplier<JComponent> settings;
+private final Supplier<JComponent>content;
+private final Supplier<JComponent>settings;
 /** The names Best Gear Setup's search lists as items of this plugin's own: the raids. */
-private final List<String> targets;
+private final List<String>targets;
 /** The bundled monster whose picture stands for each of them in that search. */
-private final Map<String,String> icons;
+private final Map<String,String>icons;
 /** Swing thread: Best Gear Setup now shows the content. */
 private final Runnable onHosted;
 /** Swing thread: the content is back, detached. */
@@ -50,12 +49,12 @@ private final Runnable onUnhosted;
  * followed (by this or by being hosted). The same one again can follow Best Gear Setup rebuilding its Version picker,
  * which drops the entry.
  */
-private final Consumer<Boolean> onAccount;
+private final Consumer<Boolean>onAccount;
 /** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
 private final Runnable onSelected;
-private final Predicate<Map<String,Object>> follow;
+private final Predicate<Map<String,Object>>follow;
 /** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
-private final UnaryOperator<Map<Integer,Long>> relevant;
+private final UnaryOperator<Map<Integer,Long>>relevant;
 
 @Getter
 private volatile boolean hosted;
@@ -80,11 +79,11 @@ private long kept;
 public static class Shared{
 	/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
 	@With
-	Map<Integer,Long> owned;
+	Map<Integer,Long>owned;
 	SearchMode mode;
 	long budget;
 	String locks;
-	Set<Integer> excluded;
+	Set<Integer>excluded;
 	/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
 	String target;
 	/** Whether its Slayer task setting puts that monster on task. */
@@ -92,21 +91,18 @@ public static class Shared{
 	ShopStock shops;
 	boolean shopSettingKnown;
 	/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
-	boolean tradeableOnly;
-}
+	boolean tradeableOnly;}
 
 public Shared getAccount(){return hosted?account:null;}
 
 /** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
-public void offer(){
-	offered=true;
+public void offer(){offered=true;
 	post("extension","title",TITLE,"component",content.get(),"settings",settings.get(),"targets",targets,"icons",icons);
 	eventBus.post(new PluginMessage(HOST,"account",Map.of("version",1,"reply",ID)));}
 
 /** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
-public void entry(String label){
-	if(label==null){send("offer");}else{send("offer","entry",label);}
-}
+public void entry(String label){if(label==null){send("offer");
+	}else{send("offer","entry",label);}}
 
 /**
  * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
@@ -115,10 +111,8 @@ public void entry(String label){
  * special-only gear. Only phaseGear is outlined as ordinary gear in inventory.
  * Preparation uses the same cell format for pouch runes and items used before entry (pre-pots and loaded darts).
  */
-public void layout(Map<String,Integer> worn,List<List<Integer>> inventory,List<Integer> specItems,List<List<Integer>> preparation,List<Integer> phaseGear){
-	if(hosted && selected){
-		post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",inventory,"specItems",specItems,"preparation",preparation,"phaseGear",phaseGear);}
-}
+public void layout(Map<String,Integer>worn,List<List<Integer>>inventory,List<Integer>specItems,List<List<Integer>>preparation,List<Integer>phaseGear){if(hosted&&selected){
+		post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",inventory,"specItems",specItems,"preparation",preparation,"phaseGear",phaseGear);}}
 
 /** While hosted: ask Best Gear Setup to store a rule setting of its own that the shown result changed. */
 public void set(String key,String value){send("set","key",key,"value",value);}
@@ -133,28 +127,21 @@ public void chooseLock(String slot){send("chooseLock","slot",slot);}
  * While hosted (else false): ask Best Gear Setup for the picture of the bundled monster of this name, handed over
  * on the Swing thread now or once it is drawn, and never for a monster the game has no model of.
  */
-public boolean picture(String monster,Consumer<Image> to){
-	send("icon","monster",monster,"to",to);
+public boolean picture(String monster,Consumer<Image>to){send("icon","monster",monster,"to",to);
 	return hosted;}
 
-private void send(String name,Object... more){
-	if(hosted)post(name,more);}
+private void send(String name,Object... more){if(hosted)post(name,more);}
 
-private void post(String name,Object... more){
-	Map<String,Object> data=new HashMap<>(Map.of("version",1,"id",ID));
-	for(int i=0;i<more.length;i+=2){data.put((String)more[i],more[i+1]);}
+private void post(String name,Object... more){Map<String,Object>data=new HashMap<>(Map.of("version",1,"id",ID));
+	for(int i=0;i<more.length;i+=2)data.put((String)more[i],more[i+1]);
 	eventBus.post(new PluginMessage(HOST,name,Map.copyOf(data)));}
 
 /** On shutdown: Best Gear Setup drops the content if it shows it. */
-public void withdraw(){
-	post("extension","title",TITLE);
-	offered=false;
-	hosted=false;
-	selected=false;
+public void withdraw(){post("extension","title",TITLE);
 	drop();}
 
 /** Forgets the snapshot, and any of the offer handed back that is still being read. */
-private synchronized void drop(){
+private synchronized void drop(){offered=hosted=selected=false;
 	account=null;
 	kept=arrivals.get();}
 
@@ -163,99 +150,73 @@ private synchronized void drop(){
  * or its offer was handed back. It is followed after that event, so what this sends back reaches the host after
  * its own messages.
  */
-synchronized void keep(long arrival,Shared shared){
-	if(shared!=null && offered && arrival > kept){
-		kept=arrival;
+synchronized void keep(long arrival,Shared shared){if(shared!=null&&offered&&arrival>kept){kept=arrival;
 		account=shared;
-		SwingUtilities.invokeLater(this::follow);}
-}
+		SwingUtilities.invokeLater(this::follow);}}
 
 /** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
 public void restyle(){send("restyle");}
 
 @Subscribe
-public void onPluginMessage(PluginMessage message){
-	String name=message.getName();
+public void onPluginMessage(PluginMessage message){var name=message.getName();
 	var data=message.getData();
 	if(data==null)return;
 	if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
 	if(!ID.equals(message.getNamespace()))return;
 	if(!Integer.valueOf(1).equals(data.get("version")))return;
-	if("hosted".equals(name)){
-		swing(()->{
+	if("hosted".equals(name)){swing(()->{
 			// A late answer to an offer already withdrawn or handed back is ignored.
-			if(offered){
-				bankSections=Boolean.TRUE.equals(data.get("bankSections"));
+			if(offered){bankSections=Boolean.TRUE.equals(data.get("bankSections"));
 				hosted=true;
 				// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
 				followed=account;
 				onHosted.run();}
-		});}else if("unhosted".equals(name)){
-		swing(()->{
-			boolean was=hosted;
-			offered=false;
-			hosted=false;
-			selected=false;
+		});
+	}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
 			drop();
-			if(was)onUnhosted.run();});}else if("selected".equals(name)){
-		boolean now=Boolean.TRUE.equals(data.get("selected"));
-		swing(()->{
-			if(hosted && selected!=now){
-				selected=now;
+			if(was)onUnhosted.run();
+		});
+	}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
+		swing(()->{if(hosted&&selected!=now){selected=now;
 				onSelected.run();}
 		});}
 	// The host falls back to a monster search as soon as this Swing-thread message returns.
-	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected
-		&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean
-		&&follow.test(data)){((AtomicBoolean)data.get("handled")).set(true);}else if("account".equals(name)){
+	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){
+		((AtomicBoolean)data.get("handled")).set(true);
+	}else if("account".equals(name)){
 		// Counted before it is read, so one read more slowly can't replace a later one.
-		keep(arrivals.incrementAndGet(),parse(data));}
-}
+		keep(arrivals.incrementAndGet(),parse(data));}}
 
 /**
  * Swing thread: follow the latest snapshot while hosted. Compared as a search sees them, so a stack that changes
  * nothing it reads (food, coins) plans nothing again, nor does a snapshot already followed, however late it is.
  */
-private void follow(){
-	Shared now=account;
-	if(!hosted || now==null){return;}
-	Shared last=followed;
+private void follow(){var now=account;
+	if(!hosted||now==null)return;
+	var last=followed;
 	followed=now;
 	onAccount.accept(last==null||!seen(now).equals(seen(last)));}
 
 private Shared seen(Shared shared){return shared.withOwned(relevant.apply(shared.getOwned()));}
 
-private static void swing(Runnable r){
-	if(SwingUtilities.isEventDispatchThread()){r.run();}else{SwingUtilities.invokeLater(r);}
-}
+private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread()){r.run();
+	}else{SwingUtilities.invokeLater(r);}}
 
 /** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
-static Shared parse(Map<String,Object> data){
-	Object owned=data.get("owned");
-	Object mode=data.get("mode");
-	Object budget=data.get("budget");
-	Object locks=data.get("locks");
-	Object excluded=data.get("excluded");
-	Object target=data.get("target");
+static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=data.get("mode"),budget=data.get("budget"),locks=data.get("locks"),excluded=data.get("excluded"),target=data.get("target");
 	if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection)){return null;}
-	Map<Integer,Long> items=new HashMap<>();
-	for(Map.Entry<?,?>e:((Map<?,?>)owned).entrySet()){
-		if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
+	Map<Integer,Long>items=new HashMap<>();
+	for(Map.Entry<?,?>e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
 		items.put((Integer)e.getKey(),(Long)e.getValue());}
-	Set<Integer> ids=new HashSet<>();
-	for(Object id:(Collection<?>)excluded){
-		if(!(id instanceof Integer))return null;
+	Set<Integer>ids=new HashSet<>();
+	for(Object id:(Collection<?>)excluded){if(!(id instanceof Integer))return null;
 		ids.add((Integer)id);}
-	Object stock=data.get("shops");
+	var stock=data.get("shops");
 	ShopStock shops=null;
-	if(data.containsKey("shops")){
-		if(!(stock instanceof Map))return null;
-		@SuppressWarnings("unchecked")Map<String,Object> message=(Map<String,Object>)stock;
-		if(!message.isEmpty()){
-			shops=ShopStock.fromFieldGuide(message);
-			if(shops==null)return null;}}
-	try{
-		return new Shared(Collections.unmodifiableMap(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),
-			(String)locks,Collections.unmodifiableSet(ids),target instanceof String?(String)target:"",
-			Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));}catch(IllegalArgumentException e){return null;}
-}}
+	if(data.containsKey("shops")){if(!(stock instanceof Map)){return null;}
+		@SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
+		if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
+			if(shops==null){return null;}}}
+	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",
+			Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));
+	}catch(IllegalArgumentException e){return null;}}}

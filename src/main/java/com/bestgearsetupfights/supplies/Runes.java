@@ -21,11 +21,10 @@ private static final Map<String,Map<Integer,Integer>> SPELLS=load("spell runes",
 private static final Map<String,Integer> SPRITES=Names.exact("spell sprites");
 /** Rune pouches, best first; the bank can't see the runes inside them. */
 public static final List<Integer> POUCHES=List.of(DIVINE_RUNE_POUCH,DIVINE_RUNE_POUCH_TROUVER,BH_RUNE_POUCH,BH_RUNE_POUCH_TROUVER);
-private static final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),
-	EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
+private static final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),
+	FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
 // "air battlestaff", "mystic dust staff", "staff of fire"; sceptres and other staves supply nothing.
-private static final Pattern ELEMENTAL=Pattern.compile("(?:mystic )?(\\w+) (?:battle)?staff\\b.*"),BASIC=Pattern.compile("staff of (\\w+)"),
-	TOME=Pattern.compile("tome of (\\w+)");
+private static final Pattern ELEMENTAL=Pattern.compile("(?:mystic )?(\\w+) (?:battle)?staff\\b.*"),BASIC=Pattern.compile("staff of (\\w+)"),TOME=Pattern.compile("tome of (\\w+)");
 
 private Runes(){}
 
@@ -33,8 +32,7 @@ private Runes(){}
 private static Map<String,Map<Integer,Integer>> load(String key,boolean quantities){var rows=new HashMap<String,Map<Integer,Integer>>();
 	for(var entry:Names.rows(key)){var row=entry.getAsJsonArray();
 		var cost=new LinkedHashMap<Integer,Integer>();
-		for(int i=1;i<row.size();i+=quantities?2:1){
-			int id=RUNES.get(RUNE_NAMES.indexOf(row.get(i).getAsString()));
+		for(int i=1;i<row.size();i+=quantities?2:1){int id=RUNES.get(RUNE_NAMES.indexOf(row.get(i).getAsString()));
 			cost.put(id,quantities?row.get(i+1).getAsInt():1);}
 		rows.put(row.get(0).getAsString(),unmodifiableMap(cost));}
 	return rows;}
@@ -46,21 +44,17 @@ public static int sprite(String spell){return spell==null?-1:SPRITES.getOrDefaul
 static Map<Integer,Integer> perCast(String spell){return spell==null?emptyMap():SPELLS.getOrDefault(spell.toLowerCase(Locale.ROOT),emptyMap());}
 
 /** Rune quantities for one support spell cast; a missing thrall tier means greater. */
-static Map<Integer,Integer> supportPerCast(SupportSpell spell,Thrall tier){
-	String name=spell==SupportSpell.THRALL?(tier==null?Thrall.GREATER:tier).name()+" thrall":String.valueOf(spell);
+static Map<Integer,Integer> supportPerCast(SupportSpell spell,Thrall tier){String name=spell==SupportSpell.THRALL?(tier==null?Thrall.GREATER:tier).name()+" thrall":String.valueOf(spell);
 	return SUPPORT.getOrDefault(name.toLowerCase(Locale.ROOT).replace('_',' '),emptyMap());}
 
 /** Duration in seconds of one support spell cast, without Master Combat Achievements rewards. */
-static double supportDurationSeconds(SupportSpell spell,Outfit kit,int baseMagic,int boostedMagic){
-	switch(spell){
-		case MARK_OF_DARKNESS:return 0.6*3*baseMagic*(weaponName(kit).startsWith("purging staff")?5:1);
+static double supportDurationSeconds(SupportSpell spell,Outfit kit,int baseMagic,int boostedMagic){switch(spell){case MARK_OF_DARKNESS:return 0.6*3*baseMagic*(weaponName(kit).startsWith("purging staff")?5:1);
 		case CHARGE:return 420.0;
 		case THRALL:return 0.6*boostedMagic;
 		default:throw new IllegalArgumentException("Unknown support spell: "+spell);}}
 
 /** Expected fraction of attack casts whose runes are saved by the weapon. */
-static double runeSaveChance(Outfit kit){
-	switch(weaponName(kit)){case "kodai wand":return 0.15;
+static double runeSaveChance(Outfit kit){switch(weaponName(kit)){case "kodai wand":return 0.15;
 		case "staff of the dead":case "toxic staff of the dead":case "staff of light":case "staff of balance":return 1.0/7;
 		default:return 0.0;}}
 
@@ -85,10 +79,10 @@ public static List<Integer> substitutes(int rune){return SUBSTITUTES.getOrDefaul
 /** Elemental runes the equipped staff or tome provides without limit. */
 static Set<Integer> supplied(Outfit kit){var runes=new HashSet<Integer>();
 	String weapon=weaponName(kit);
-	if(weapon.startsWith("kodai wand")){runes.add(WATERRUNE);}else if(weapon.startsWith("twinflame staff")){
-		runes.add(WATERRUNE);
-		runes.add(FIRERUNE);}else{
-		addElements(runes,BASIC.matcher(weapon));
+	if(weapon.startsWith("kodai wand")){runes.add(WATERRUNE);
+	}else if(weapon.startsWith("twinflame staff")){runes.add(WATERRUNE);
+		runes.add(FIRERUNE);
+	}else{addElements(runes,BASIC.matcher(weapon));
 		addElements(runes,ELEMENTAL.matcher(weapon));}
 	// Only a charged tome matches; "tome of fire (empty)" supplies nothing.
 	addElements(runes,TOME.matcher(name(kit.get(Slot.SHIELD))));

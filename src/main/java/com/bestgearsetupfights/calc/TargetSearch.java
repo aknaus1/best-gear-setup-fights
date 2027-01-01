@@ -30,8 +30,7 @@ public static Map<Combat,OffensivePrayer> prayers(Game data,Levels levels,Predic
 /** The strongest prayer the levels and unlocks allow, or null if none applies. */
 public static OffensivePrayer best(List<OffensivePrayer> prayers,Levels levels,Predicate<String> available){OffensivePrayer best=null;
 	double bestScore=1;
-	for(var p:prayers){
-		if(p.getPrayerLevel()>levels.getPrayer()|| p.getDefenceLevel()>levels.getDefence()||!available.test(p.getName()))continue;
+	for(var p:prayers){if(p.getPrayerLevel()>levels.getPrayer()|| p.getDefenceLevel()>levels.getDefence()||!available.test(p.getName()))continue;
 		double score=(1+p.getAccuracyPercent()/100)*(1+p.getDamagePercent()/100);
 		if(score>bestScore){bestScore=score;
 			best=p;}}

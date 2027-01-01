@@ -13,14 +13,14 @@ import java.util.*;
 public final class Names{
 
 /** Parsed on first use without Gson: classes read their lists at class load, before the client's Gson exists. */
-private static final class Lists{static final JsonObject DATA=load("/com/bestgearsetupfights/name-lists.json");}
+private static final class Lists{
+	static final JsonObject DATA=load("/com/bestgearsetupfights/name-lists.json");}
 
 private Names(){}
 
 /** Adds each part that is an item id to {@code ids}, skipping malformed ones. */
-public static <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids){
-	for(String part:parts){
-		try{ids.add(Integer.parseInt(part.trim()));}catch(NumberFormatException ignored){
+public static <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids){for(String part:parts){try{ids.add(Integer.parseInt(part.trim()));
+		}catch(NumberFormatException ignored){
 			// skip malformed ids
 		}}
 	return ids;}
@@ -28,8 +28,8 @@ public static <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids
 /** Bundled JSON resource, parsed once. Missing or malformed data fails loudly at class load. */
 public static JsonObject load(String resource){var in=Names.class.getResourceAsStream(resource);
 	if(in==null)throw new IllegalStateException("Bundled data is missing: "+resource);
-	try(Reader reader=new InputStreamReader(in,StandardCharsets.UTF_8)){return new JsonParser().parse(reader).getAsJsonObject();}catch(Exception e){
-		throw new IllegalStateException("Cannot read bundled data "+resource,e);}}
+	try(Reader reader=new InputStreamReader(in,StandardCharsets.UTF_8)){return new JsonParser().parse(reader).getAsJsonObject();
+	}catch(Exception e){throw new IllegalStateException("Cannot read bundled data "+resource,e);}}
 
 /** The named list; an unknown name fails at once, so a typo can't silently match nothing. */
 public static NameList list(String key){return NameList.of(rows(key));}
@@ -73,8 +73,7 @@ public static final class NameList{
 		for(var pattern:patterns.getAsJsonArray())list.add(pattern.getAsString());
 		return list;}
 
-	private void add(String pattern){
-		if(pattern.endsWith(" (*)")){exact.add(pattern.substring(0,pattern.length()-4));
+	private void add(String pattern){if(pattern.endsWith(" (*)")){exact.add(pattern.substring(0,pattern.length()-4));
 			pattern=pattern.substring(0,pattern.length()-1);}
 		if(pattern.indexOf('*')<0)exact.add(pattern);
 		else globs.add(pattern.split("\\*",-1));}
@@ -87,8 +86,7 @@ public static final class NameList{
 	private static boolean glob(String[] parts,String name){int last=parts.length-1;
 		if(!name.startsWith(parts[0])|| name.length()<parts[0].length()+parts[last].length()||!name.endsWith(parts[last]))return false;
 		int at=parts[0].length(), end=name.length()-parts[last].length();
-		for(int i=1;i<last;i++){
-			int found=name.indexOf(parts[i],at);
+		for(int i=1;i<last;i++){int found=name.indexOf(parts[i],at);
 			if(found<0 || found+parts[i].length()>end)return false;
 			at=found+parts[i].length();}
 		return true;}}
@@ -98,13 +96,11 @@ public static final class NameTable{
 	private final List<NameList> patterns=new ArrayList<>();
 	private final List<Integer> values=new ArrayList<>();
 
-	private NameTable(JsonObject table){
-		for(var entry:table.entrySet()){if(entry.getKey().startsWith("_"))continue;
+	private NameTable(JsonObject table){for(var entry:table.entrySet()){if(entry.getKey().startsWith("_"))continue;
 			var pattern=new NameList();
 			pattern.add(entry.getKey());
 			patterns.add(pattern);
 			values.add(entry.getValue().getAsInt());}}
 
-	public int get(String name,int fallback){
-		for(int i=0;i<patterns.size();i++)if(patterns.get(i).matches(name))return values.get(i);
+	public int get(String name,int fallback){for(int i=0;i<patterns.size();i++)if(patterns.get(i).matches(name))return values.get(i);
 		return fallback;}}}

@@ -47,14 +47,11 @@ static void hand(Component c){c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND
 
 /** Shows the hand cursor over {@code c} and runs {@code action} when it is clicked. */
 static void onClick(Component c,Runnable action){hand(c);
-	c.addMouseListener(new MouseAdapter(){
-		@Override public void mouseClicked(MouseEvent e){action.run();}
+	c.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){action.run();}
 	});}
 
 /** Gives {@code c} the background {@code over} supplies while the mouse is over it, and {@code out}'s once it leaves. */
-static void hover(Component c,Supplier<Color> over,Supplier<Color> out){
-	c.addMouseListener(new MouseAdapter(){
-		@Override public void mouseEntered(MouseEvent e){c.setBackground(over.get());}
+static void hover(Component c,Supplier<Color> over,Supplier<Color> out){c.addMouseListener(new MouseAdapter(){@Override public void mouseEntered(MouseEvent e){c.setBackground(over.get());}
 
 		@Override public void mouseExited(MouseEvent e){c.setBackground(out.get());}
 	});}

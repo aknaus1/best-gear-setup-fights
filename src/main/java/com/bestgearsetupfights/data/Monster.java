@@ -52,7 +52,8 @@ private transient Phase phase=Phase.STANDARD;
 private transient int toaRaidLevel;
 
 @Data
-public static class Attribute{private String name;}
+public static class Attribute{
+	private String name;}
 
 @Data
 public static class MonsterAttack{
@@ -61,9 +62,8 @@ public static class MonsterAttack{
 	private boolean typeless;}
 
 /** Shallow copy, used to apply stat drains without touching the cached monster. */
-public Monster copy(){
-	try{return(Monster)clone();}catch(CloneNotSupportedException e){
-		throw new IllegalStateException(e);}}
+public Monster copy(){try{return(Monster)clone();
+	}catch(CloneNotSupportedException e){throw new IllegalStateException(e);}}
 
 public String getName(){return name==null?"":name;}
 
@@ -82,8 +82,7 @@ public String getDisplayName(){return Game.titleCase(getName());}
 
 public boolean hasAttribute(String attribute){Map<String,Boolean> answers=attributeAnswers;
 	if(answers==null){answers=new ConcurrentHashMap<>();
-		for(Attribute a:attributes==null?Collections.<Attribute>emptyList():attributes){
-			if(a!=null && a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
+		for(Attribute a:attributes==null?Collections.<Attribute>emptyList():attributes){if(a!=null && a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
 		attributeAnswers=answers;}
 	Boolean known=answers.get(attribute);
 	if(known==null){

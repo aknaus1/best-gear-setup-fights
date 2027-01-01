@@ -2,8 +2,10 @@
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
+import sync_engine
 from sync_engine import compact, without_host_methods
 
 
@@ -16,10 +18,24 @@ class SyncEngineTest(unittest.TestCase):
     def test_split_expression_and_short_method(self):
         self.assertEqual("int sum(){return a+b;}\n", compact("int sum(){\n\treturn a\n\t\t+ b;\n}\n"))
 
-    def test_closing_braces_keep_independent_statements_separate(self):
-        source = "void act(){\n\tif(active){\n\t\tfirst();\n\t\tsecond();\n\t}\n\tthird();\n}\n"
-        self.assertEqual("void act(){\n\tif(active){first();\n\t\tsecond();}\n\tthird();}\n", compact(source))
-        self.assertIn("// keep\n}", compact("void act(){\n\tgo(); // keep\n}\n"))
+    def test_braces_fold_around_but_never_join_statements(self):
+        body = "class Plan {\nvoid run(){\n\tif(ready){\n\t\tone();\n\t\ttwo();\n\t}\n\tdone();\n}\n}\n"
+        self.assertEqual("class Plan{\nvoid run(){if(ready){one();\n\t\ttwo();}\n\tdone();}}\n", compact(body))
+        self.assertEqual("void run(){\n\t// keep me\n\tdone();}\n",
+                         compact("void run(){\n\t// keep me\n\tdone();\n}\n"))
+
+    def test_plan_adapter_is_only_used_by_the_shared_views(self):
+        source = "final SetupActions plugin;\n"
+        for name in ("SetupView", "EquipmentGrid", "ItemMenus"):
+            with self.subTest(name=name):
+                if name == "SetupView":
+                    # A changed host view must fail before writing a partial mirror.
+                    with self.assertRaisesRegex(SystemExit, "review the host display expression"):
+                        sync_engine.plan_view("ui/SetupView.java", source)
+                else:
+                    self.assertEqual("final BestGearSetupPlugin plugin;\n",
+                                     sync_engine.plan_view(f"ui/{name}.java", source))
+        self.assertEqual(source, sync_engine.plan_view("ui/Other.java", source))
 
     def test_operator_fusion_aborts_sync(self):
         with self.assertRaisesRegex(SystemExit, "change Java tokens"):
@@ -36,3 +52,18 @@ class SyncEngineTest(unittest.TestCase):
         for text in ("", "void current(){}\nvoid current(int value){}\n"):
             with self.subTest(text=text), self.assertRaisesRegex(SystemExit, "current"):
                 without_host_methods("ui/Theme.java", text)
+
+
+@patch.dict(sync_engine.HOST_DISPLAY, {"View.java": ("void picker(", "\tif(show){")})
+class OmissionTest(unittest.TestCase):
+    def test_omits_only_named_blocks_and_their_comments(self):
+        before = ("class View {\n/**\n * Host only.\n */\nvoid picker(){\n\tif(true){\n\t}\n}\n\n"
+                  "void details(){\n\t// Other host detail.\n\tif(show){\n\t\tpicker();\n\t}\n\tkeep();\n}\n}\n")
+        self.assertEqual("class View {\nvoid details(){\n\tkeep();\n}\n}\n",
+                         sync_engine.without_host_display("View.java", before))
+        self.assertEqual(before, sync_engine.without_host_display("Other.java", before))
+
+    def test_missing_overloaded_and_unexpected_indentation_stop_sync(self):
+        for code in ("", "void picker(){}\nvoid picker(int id){}\n", "void picker(){\nkeep();\n}\n"):
+            with self.subTest(code=code), self.assertRaisesRegex(SystemExit, "picker"):
+                sync_engine.without_host_display("View.java", code + "\tif(show){\n\t}\n")

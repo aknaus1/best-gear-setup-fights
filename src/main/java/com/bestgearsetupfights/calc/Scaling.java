@@ -48,8 +48,7 @@ public static Raid raid(Monster m){if(m.hasAttribute("xerician"))return Raid.COX
 
 /** Returns a scaled copy; the cached API monster is never changed. */
 public static Monster apply(Monster base,Settings s){Monster m=base.copy();
-	switch(raid(base)){
-		case COX:cox(m,s);
+	switch(raid(base)){case COX:cox(m,s);
 			break;
 		case TOB:
 			// Theatre of Blood (Wiki "Theatre of Blood"): bosses have 75% of their hitpoints with three or fewer
@@ -160,7 +159,8 @@ private static void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDef
 			hpScale=addPercent(hpScale,COX_CM_PERCENT);}
 		offence=max(1,offence*levelScale/99);
 		defence=max(1,defence*levelScale/99);
-		hp=max(5,hp*hpScale/126);}else{
+		hp=max(5,hp*hpScale/126);
+	}else{
 		// Everything else scales with the party's highest levels and its size. The highest Hitpoints level
 		// maps onto 55-99 for levels; the highest combat level (60-126) scales HP. Party-scaled offence and
 		// defence are percentages by the number of extra party members.
@@ -197,8 +197,7 @@ private static void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDef
 
 /** Targets whose Magic level counts as a defensive level. */
 private static boolean coxMagicIsDefensive(Monster m){String name=m.getLowerName();
-	return tekton(m)|| olmHand(m)|| in(COX_MAGIC_DEFENCE,m)|| name.startsWith("abyssal portal")
-		|| name.startsWith("deathly ranger")|| named(m,"vespula")|| name.startsWith("vespine soldier");}
+	return tekton(m)|| olmHand(m)|| in(COX_MAGIC_DEFENCE,m)|| name.startsWith("abyssal portal")|| name.startsWith("deathly ranger")|| named(m,"vespula")|| name.startsWith("vespine soldier");}
 
 private static boolean coxScaledAlone(Monster m){String name=m.getLowerName();
 	int id=m.getId();

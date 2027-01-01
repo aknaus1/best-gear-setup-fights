@@ -27,9 +27,8 @@ public Context(Monster monster,Levels levels,boolean onTask,int attack,int stren
 	this(monster,levels,onTask,attack,strength,ranged,magic,prayers,thrall,1,0,CombatModifiers.NONE,null);}
 
 @Builder(toBuilder=true, access=AccessLevel.PRIVATE)
-private Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,
-	int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall,int aoeTargets,int targetDistance,CombatModifiers modifiers,IntFunction<Monster> healthStates){
-	this.monster=monster;
+private Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall,int aoeTargets,int targetDistance,
+	CombatModifiers modifiers,IntFunction<Monster> healthStates){this.monster=monster;
 	this.levels=levels;
 	this.onTask=onTask;
 	this.attack=attack;

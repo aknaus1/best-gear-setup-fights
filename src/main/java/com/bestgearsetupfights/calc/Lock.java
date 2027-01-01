@@ -35,7 +35,8 @@ public static Map<Slot,Lock> parse(String text){Map<Slot,Lock> out=new EnumMap<>
 		if(kv.length!=2)continue;
 		try{Slot slot=Slot.valueOf(kv[0].trim());
 			String v=kv[1].trim();
-			out.put(slot,v.equalsIgnoreCase("empty")?empty():v.equalsIgnoreCase("fill")?fill():item(Integer.parseInt(v)));}catch(IllegalArgumentException ignored){
+			out.put(slot,v.equalsIgnoreCase("empty")?empty():v.equalsIgnoreCase("fill")?fill():item(Integer.parseInt(v)));
+		}catch(IllegalArgumentException ignored){
 			// skip malformed entries (NumberFormatException is an IllegalArgumentException)
 		}}
 	return out;}}

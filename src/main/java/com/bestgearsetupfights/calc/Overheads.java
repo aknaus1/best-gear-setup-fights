@@ -44,8 +44,7 @@ public static class Advice{
 	public boolean isSwitching(){return switches.size()>1;}
 
 	/** Short form for the result view, such as "Protect from Magic" or "Switch: Magic / Missiles". */
-	public String summary(){
-		if(isSwitching())return "Switch: "+switches.stream().map(Overhead::getShortName).collect(Collectors.joining(" / "));
+	public String summary(){if(isSwitching())return "Switch: "+switches.stream().map(Overhead::getShortName).collect(Collectors.joining(" / "));
 		return prayer!=null?prayer.toString():excluded.isEmpty()?"None needed":"No overhead";}
 
 	/** This advice without the overheads named in {@code names} (lower-case prayer names). */
@@ -66,7 +65,6 @@ public static Advice recommend(Monster monster,Combat cls){String n=monster.getL
 		return new Advice(prayers.isEmpty()?null:prayers.get(0),Collections.unmodifiableList(prayers),chosen.get("note").getAsString(),Collections.emptyList());}
 	return null;}
 
-private static boolean names(JsonObject rule,String name){
-	for(var element:rule.getAsJsonArray("names")){String base=element.getAsString();
+private static boolean names(JsonObject rule,String name){for(var element:rule.getAsJsonArray("names")){String base=element.getAsString();
 		if(base.startsWith("prefix:")?name.startsWith(base.substring(7)):Mitigation.versionOf(name,base))return true;}
 	return false;}}

@@ -86,19 +86,17 @@ static boolean needsOverhead(Setup setup,SearchResults results){var advice=resul
 	return advice.getPrayer()!=null && advice.getPrayer().getLevel()<=levels.getPrayer();}
 
 /** Whether a trip to {@code monster} withdraws this boost: never raid supplies, NMZ potions only in Nightmare Zone. */
-public static boolean takes(Potion potion,Monster monster){
-	return!potion.isRaidSupply()&&(!potion.getAttributes().contains("nmz")|| monster.getLowerName().contains("(nightmare zone"));}
+public static boolean takes(Potion potion,Monster monster){return!potion.isRaidSupply()&&(!potion.getAttributes().contains("nmz")|| monster.getLowerName().contains("(nightmare zone"));}
 
 /**
  * The supplies {@code kills} kills need: each boost's bottles, the {@code antifire} a dragon's breath needs
  * ({@link Antifire#NONE} when fire protection isn't required), prayer restores, a bottle of cure against a target
- * that poisons, a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), then with
+ * that poisons, then with
  * {@code food} food in the free slots. Empty for raid targets, whose supplies come from the raid.
  *
  * @param excluded whether an item id is on the Excluded items list, which drops that cure for the next
  */
-public static List<Supply> plan(Setup setup,SearchResults results,List<Potion> potions,int kills,boolean food,IntPredicate owns,Antifire antifire,IntPredicate excluded){
-	var out=new ArrayList<Supply>();
+public static List<Supply> plan(Setup setup,SearchResults results,List<Potion> potions,int kills,boolean food,IntPredicate owns,Antifire antifire,IntPredicate excluded){var out=new ArrayList<Supply>();
 	Monster target=setup==null?null:results.getMonster();
 	if(target==null || Scaling.raid(target)!=Scaling.Raid.NONE)return out;
 	Levels levels=results.getLevels()==null?Levels.maxed():results.getLevels();
@@ -114,9 +112,6 @@ public static List<Supply> plan(Setup setup,SearchResults results,List<Potion> p
 	addRestores(out,prayerPerKill(setup,results)*kills,levels.getPrayer(),owns);
 	Supply cure=cure(setup,target,excluded);
 	if(cure!=null)out.add(cure);
-	var godItems=new ArrayList<Gear>();
-	for(var need:results.getGodItems()){Supply godItem=need.supply(setup,godItems);
-		if(godItem!=null)out.add(godItem);}
 	if(food)
 		addFood(out,foodSlots(target,results.overhead(setup.getCombatClass()),setup,antifire,levels,INVENTORY_SLOTS-usedSlots(setup,out)),owns,maxHit(target)>=COMBO_MAX_HIT);
 	return out;}
@@ -127,20 +122,18 @@ public static List<Supply> plan(Setup setup,SearchResults results,List<Potion> p
  * gives way to the next, which any later bottle still stands in for. Raids hand out their own supplies, and a
  * serpentine helm makes the wearer immune to both.
  */
-public static Supply cure(Setup setup,Monster monster,IntPredicate excluded){
-	if(setup==null || monster==null || Scaling.raid(monster)!=Scaling.Raid.NONE|| StatusEffects.serpentineHelm(setup.getLoadout()))return null;
+public static Supply cure(Setup setup,Monster monster,IntPredicate excluded){if(setup==null || monster==null || Scaling.raid(monster)!=Scaling.Raid.NONE|| StatusEffects.serpentineHelm(setup.getLoadout()))return null;
 	// Anti-venom+, then extended anti-venom+.
 	var antivenom=doses(ANTIVENOM_4,EXTENDED_ANTIVENOM_4);
 	var bottles=new LinkedHashMap<String,List<Integer>>();
 	if("venom".equals(monster.getPoisons())){bottles.put("Anti-venom+",antivenom);
-		bottles.put("Anti-venom",doses(ANTIVENOM4));}else if("poison".equals(monster.getPoisons())){
-		bottles.put("Superantipoison",doses(_4DOSE2ANTIPOISON));
+		bottles.put("Anti-venom",doses(ANTIVENOM4));
+	}else if("poison".equals(monster.getPoisons())){bottles.put("Superantipoison",doses(_4DOSE2ANTIPOISON));
 		bottles.put("Antidote++",doses(ANTIDOTE__4));
 		bottles.put("Anti-venom+",antivenom);}
 	String name=null;
 	var ids=new ArrayList<Integer>();
-	for(var bottle:bottles.entrySet()){
-		if(!excluded.test(bottle.getValue().get(0))){if(name==null)name=bottle.getKey();
+	for(var bottle:bottles.entrySet()){if(!excluded.test(bottle.getValue().get(0))){if(name==null)name=bottle.getKey();
 			ids.addAll(bottle.getValue());}}
 	return name==null?null:new Supply(name,ids,1);}
 
@@ -157,8 +150,7 @@ static int maxHit(Monster monster){var attacks=monster.getAttackStyles();
  * full fire protection ({@link Dragonfire#blocksBreath}), and a metal dragon's melee by standing at range.
  * A boss, a typeless or unknown attack, a switching fight or missing data fills them all.
  */
-static int foodSlots(Monster monster,Overheads.Advice advice,Setup setup,Antifire antifire,Levels levels,int free){
-	if(advice!=null && advice.getNote().startsWith("It doesn't attack"))return 0;
+static int foodSlots(Monster monster,Overheads.Advice advice,Setup setup,Antifire antifire,Levels levels,int free){if(advice!=null && advice.getNote().startsWith("It doesn't attack"))return 0;
 	var attacks=monster.getAttackStyles();
 	if(monster.isBoss()|| attacks==null || attacks.isEmpty())return free;
 	Overhead prayer=advice==null || advice.isSwitching()|| advice.getPrayer()==null|| advice.getPrayer().getLevel()>levels.getPrayer()?null:advice.getPrayer();
@@ -170,8 +162,7 @@ static int foodSlots(Monster monster,Overheads.Advice advice,Setup setup,Antifir
 		String style=attack.getKey();
 		if(style.equals("dragonfire")){if(!Dragonfire.blocksBreath(monster,setup.getLoadout(),antifire,prayer==Overhead.MAGIC))return free;
 			continue;}
-		Overhead blocker=MELEE_STYLES.contains(style)?Overhead.MELEE:style.equals("magic")?Overhead.MAGIC
-			:style.equals("ranged")|| style.equals("magical ranged")?Overhead.MISSILES:null;
+		Overhead blocker=MELEE_STYLES.contains(style)?Overhead.MELEE:style.equals("magic")?Overhead.MAGIC:style.equals("ranged")|| style.equals("magical ranged")?Overhead.MISSILES:null;
 		if(blocker==null || blocker!=prayer &&!(blocker==Overhead.MELEE && distant))return free;}
 	return hits?min(free,EMERGENCY_FOOD):0;}
 
@@ -188,8 +179,7 @@ static int boostBottles(Potion potion,int level,double seconds){String name=poti
 	int perItem=BOOST_DOSES.getOrDefault(name,4);
 	return(doses+perItem-1)/perItem;}
 
-private static int level(Levels levels,String skill){
-	switch(skill==null?"":skill.toLowerCase(Locale.ROOT)){case "attack":return levels.getAttack();
+private static int level(Levels levels,String skill){switch(skill==null?"":skill.toLowerCase(Locale.ROOT)){case "attack":return levels.getAttack();
 		case "strength":return levels.getStrength();
 		case "defence":return levels.getDefence();
 		case "ranged":return levels.getRanged();
@@ -225,8 +215,7 @@ public static int usedSlots(Setup setup,List<Supply> supplies){int used=supplies
 /** Special attack items in bank order. Loaded darts occupy no inventory slot. */
 public static List<Gear> switches(Setup setup){var spec=setup.getSpecial();
 	if(spec==null)return List.of();
-	return Stream.of(spec.getWeapon()==setup.getLoadout().getWeapon()?null:spec.getWeapon(),
-		spec.getOffhand(),spec.getAmmo()).filter(Objects::nonNull).collect(Collectors.toList());}
+	return Stream.of(spec.getWeapon()==setup.getLoadout().getWeapon()?null:spec.getWeapon(),spec.getOffhand(),spec.getAmmo()).filter(Objects::nonNull).collect(Collectors.toList());}
 
 /**
  * Food for {@code free} slots: the best one-bite food the player owns (sharks if none), with up to
@@ -258,8 +247,7 @@ public static void addFood(List<Supply> out,int free,IntPredicate owns,boolean c
 	if(brews>0)out.add(new Supply("Saradomin brew",brewIds,brews));}
 
 /** Whether {@code id} is one of the trip's one-bite foods. */
-public static boolean isFood(int id){
-	for(var row:FOODS)if(row.getAsJsonArray().get(1).getAsInt()==id)return true;
+public static boolean isFood(int id){for(var row:FOODS)if(row.getAsJsonArray().get(1).getAsInt()==id)return true;
 	return false;}
 
 /** The supplies by count and name, e.g. "2 Super combat potion, 3 Super restore". */

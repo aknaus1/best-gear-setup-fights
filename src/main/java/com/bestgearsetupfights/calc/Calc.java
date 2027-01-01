@@ -45,8 +45,7 @@ public static Dps calculate(Outfit kit,Context ctx){var start=snapshot(kit,ctx);
 	if(breaks==null || start.getPrimaryDps()<=0 || health<=1)return StatusEffects.apply(kit,ctx,start);
 	double seconds=0;
 	int upper=health;
-	for(int b=0;b<=breaks.length;b++){
-		int lower=b<breaks.length?max(0,min(upper,breaks[b])):0;
+	for(int b=0;b<=breaks.length;b++){int lower=b<breaks.length?max(0,min(upper,breaks[b])):0;
 		if(upper<=lower)continue;
 		for(int i=0;i<NODES.length;i++){
 			// Remaining HP is at least 1 while the target is alive.
@@ -86,14 +85,15 @@ static Dps snapshot(Outfit kit,Context ctx){Monster m=ctx.getMonster();
 	int peak=r.getMaxHit(), ticks=r.getAttackSpeedTicks();
 	if(oneHit(m)&& peak>0){int hp=ctx.getTargetHitpoints();
 		int speed=ratWeapon(weapon)?1:ticks;
-		r=result(hp,hp,1,speed,"Target dies in one successful attack");}else if(named(m,"respiratory system")&& demonbane(kit)){
-		int hp=m.getHitpoints();
-		r=result(hp*r.getAccuracy(),hp,r.getAccuracy(),ticks,"Demonbane one-hit kill");}else if(titanElemental(m)&& cls==MAGIC){
+		r=result(hp,hp,1,speed,"Target dies in one successful attack");
+	}else if(named(m,"respiratory system")&& demonbane(kit)){int hp=m.getHitpoints();
+		r=result(hp*r.getAccuracy(),hp,r.getAccuracy(),ticks,"Demonbane one-hit kill");
+	}else if(titanElemental(m)&& cls==MAGIC){
 		// Royal Titans elementals: accuracy from the Magic attack bonus alone; successful hits are maximum.
 		double accuracy=min(1.0,max(0,b.magic)/100.0+0.3);
 		if(hasVoid(kit,"void mage helm"))accuracy=min(1.0,accuracy*1.45);
-		r=result(peak*accuracy,peak,accuracy,ticks,"Bonus-based accuracy; guaranteed maximum damage");}else if(alwaysMax(m,cls)|| flareMax(m,kit)|| bonusMax(m,kit,b)){
-		r=result(peak,peak,1,ticks,"Guaranteed maximum damage");}
+		r=result(peak*accuracy,peak,accuracy,ticks,"Bonus-based accuracy; guaranteed maximum damage");
+	}else if(alwaysMax(m,cls)|| flareMax(m,kit)|| bonusMax(m,kit,b)){r=result(peak,peak,1,ticks,"Guaranteed maximum damage");}
 	if(spec!=null && spec.getKind()==SpecialAttack.Kind.ZORYA &&!oneHit(m)){
 		// Finish each burst before spending more energy. Each follow-up rolls independently
 		// with the opener's bonuses and mitigation. A miss on the opener costs only its own interval.
@@ -147,8 +147,7 @@ private static Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 	if(keris){if(name.contains("breaching"))attack=attack*133/100;
 		peak=peak*(name.contains("amascut")?115:133)/100;}
 	if(name.equals("keris partisan of the sun")&& toa(m)&& ctx.getModifiers().targetHp(m)<m.getHitpoints()/4)attack=attack*5/4;
-	if(vampyre(ctx)){
-		if(name.startsWith("blisterwood flail")|| name.startsWith("blisterwood sickle"))attack=attack*105/100;
+	if(vampyre(ctx)){if(name.startsWith("blisterwood flail")|| name.startsWith("blisterwood sickle"))attack=attack*105/100;
 		else if(name.startsWith("hallowed flail")|| name.equals("sunspear"))attack=attack*125/100;
 		if(named(l,RING,"efaritay's aid")&& EncounterImmunities.silver(l))attack=attack*23/20;}
 	if(name.startsWith("dragon hunter wand")&& m.hasAttribute("dragon")){attack=attack*7/4;
@@ -168,8 +167,7 @@ private static Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 	if(spec!=null){attack=spec.scaleAccuracy(attack);
 		floor=spec.minimum(peak);
 		peak=spec.scaleMax(peak);
-		switch(spec.getKind()){
-			case VOIDWAKER:floor=peak/2;
+		switch(spec.getKind()){case VOIDWAKER:floor=peak/2;
 				peak+=floor;
 				break;
 			case BLOOD_MOON:floor=peak/4;
@@ -204,26 +202,26 @@ private static Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 		mean=0;
 		shown=0;
 		var sb=new StringBuilder();
-		for(int i=0;i<scythe;i++){
-			mean+=single(rule,l,ctx,accuracy,i==0?minimum:0,peak>>i);
+		for(int i=0;i<scythe;i++){mean+=single(rule,l,ctx,accuracy,i==0?minimum:0,peak>>i);
 			int hitMax=maximum(rule,l,ctx,peak>>i);
 			shown+=hitMax;
 			sb.append(i==0?"":" + ").append(hitMax);}
-		detail=scythe>1?sb.toString():null;}else if((rolls=obligatorRolls(weapon,style,m))>1){
-		int bonus=obligatorSizeBonus(m);
+		detail=scythe>1?sb.toString():null;
+	}else if((rolls=obligatorRolls(weapon,style,m))>1){int bonus=obligatorSizeBonus(m);
 		boolean effect=rolledEffect(l,ctx);
 		LongUnaryOperator hit=h-> effect?damage(l,ctx,h*(100+bonus)/100):h*(100+bonus)/100;
 		mean=accuracy*HitDamage.bestOf(rule,peak,rolls,hit)+(1-accuracy)*rule.missDamage();
 		shown=maximum(rule,l,ctx,peak*(100+bonus)/100);
-		detail="Best of "+rolls+" damage rolls"+(bonus>0?", +"+bonus+"% on a big target":"");}else if(fang){
+		detail="Best of "+rolls+" damage rolls"+(bonus>0?", +"+bonus+"% on a big target":"");
+	}else if(fang){
 		// Rolls between 15% and 85% of the max hit: same mean, lower max.
 		long margin=peak*15/100;
 		shown=(int)(peak-margin);
 		detail=margin+"-"+shown;
 		long low=margin+(minimum>0?shown/2:0);
 		mean=accuracy*average(rule,l,ctx,low,shown);
-		shown=maximum(rule,l,ctx,shown);}else{
-		mean=single(rule,l,ctx,accuracy,minimum,peak);
+		shown=maximum(rule,l,ctx,shown);
+	}else{mean=single(rule,l,ctx,accuracy,minimum,peak);
 		shown=maximum(rule,l,ctx,peak);}
 	if(twoHit(weapon)|| name.equals("dual macuahuitl")){long first=peak/2, second=peak-first;
 		double secondAccuracy=name.equals("dual macuahuitl")?accuracy*accuracy:accuracy;
@@ -231,12 +229,10 @@ private static Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 		int left=maximum(rule,l,ctx,first), right=maximum(rule,l,ctx,second);
 		shown=left+right;
 		detail=left+" + "+right;}
-	if(keris){
-		mean=(50*mean+accuracy*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*3)))/51;
+	if(keris){mean=(50*mean+accuracy*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*3)))/51;
 		shown=maximum(rule,l,ctx,peak*3);
 		detail="1/51 triple-damage roll";}
-	if(name.equals("gadderhammer")&& m.hasAttribute("shade")){
-		mean=accuracy*(0.95*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*5/4))+0.05*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*2)));
+	if(name.equals("gadderhammer")&& m.hasAttribute("shade")){mean=accuracy*(0.95*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*5/4))+0.05*HitDamage.average(rule,0,peak,h-> damage(l,ctx,h*2)));
 		shown=maximum(rule,l,ctx,peak*2);}
 	if(verac(l)){mean=0.75*mean+0.25*average(rule,l,ctx,1,peak+1);
 		shown=maximum(rule,l,ctx,peak+1);
@@ -250,13 +246,12 @@ private static Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 		double procChance=0.33*accuracy+0.33*0.67*accuracy*accuracy;
 		r=r.withExpectedSpeed(speed-procChance);}
 	int area=ctx.getAoeTargets();
-	if(area>1 && r.getDps()>0){
-		if(name.equals("hallowfell")){
+	if(area>1 && r.getDps()>0){if(name.equals("hallowfell")){
 			// Two distinct secondary enemies, each at half max; no repeated hits on large enemies.
 			int targets=min(3,area);
 			double cleave=accuracy*average(rule,l,ctx,0,peak/2);
-			r=r.withAreaDamage(cleave*(targets-1),0,targets);}else if(scythe>0){
-			int additional=min(area-1,3-scythe);
+			r=r.withAreaDamage(cleave*(targets-1),0,targets);
+		}else if(scythe>0){int additional=min(area-1,3-scythe);
 			double extra=0;
 			for(int i=scythe;i<scythe+additional;i++)extra+=accuracy*average(rule,l,ctx,0,peak>>i);
 			if(additional>0)r=r.withAreaDamage(extra,0,1+additional);}}
@@ -291,8 +286,7 @@ private static Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx
 	if(atlatl)tier=targetBonus(l,m,ctx,false);
 	boolean taskDamage=tier==TASK &&!atlatl;
 	if(!taskDamage)peak=applyBonus(peak,tier,ctx,7,6);
-	if(name.startsWith("twisted bow")){
-		if(taskDamage){peak=peak*23/20;
+	if(name.startsWith("twisted bow")){if(taskDamage){peak=peak*23/20;
 			taskDamage=false;}
 		int magic=min(m.hasAttribute("xerician")?350:250,max(m.getMagicLevel(),m.getMagicAttackBonus()));
 		int t=3*magic/10;
@@ -317,16 +311,13 @@ private static Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx
 	if(ratWeapon(weapon)&& m.hasAttribute("rat"))peak+=10;
 	if(name.startsWith("tonalztics of ralos"))peak=peak*3/4;
 	long floor=0;
-	if(spec!=null){
-		switch(spec.getKind()){
-			case ARROW_FORMULA:
+	if(spec!=null){switch(spec.getKind()){case ARROW_FORMULA:
 				// The bows' specials ignore every other damage bonus.
 				peak=arrowFormula(l,ctx);
 				break;
 			case WEBWEAVER:peak-=peak*6/10;
 				break;
-			case DARK_BOW:{
-				boolean dragonArrows=lower(l.get(AMMO)).startsWith("dragon arrow");
+			case DARK_BOW:{boolean dragonArrows=lower(l.get(AMMO)).startsWith("dragon arrow");
 				floor=dragonArrows?8:5;
 				peak=peak*(dragonArrows?15:13)/10;
 				break;}
@@ -335,8 +326,8 @@ private static Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx
 				break;}}
 
 	String sub=weapon.getSubcategory();
-	int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3
-		:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard():sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
+	int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard()
+		:sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
 	if(sub.equals("chinchompa")){int distance=AttackReach.distance(m,ctx.getTargetDistance());
 		int band=distance<=3?0:distance<=6?1:2;
 		int preferred=stance.equals("accurate")?0:stance.equals("rapid")?1:2;
@@ -373,10 +364,9 @@ private static Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx
 			detail=join(bolts.getDetail(),detail);}}
 	var r=result(mean,(int)peak,accuracy,speed,detail);
 	int area=ctx.getAoeTargets();
-	if(area>1 && r.getDps()>0){
-		if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
-			r=r.withAreaDamage(mean*(targets-1),0,targets);}else if(name.startsWith("venator bow")&&!name.contains("uncharged")){
-			double bounce=accuracy*average(rule,l,ctx,0,raw*2/3);
+	if(area>1 && r.getDps()>0){if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
+			r=r.withAreaDamage(mean*(targets-1),0,targets);
+		}else if(name.startsWith("venator bow")&&!name.contains("uncharged")){double bounce=accuracy*average(rule,l,ctx,0,raw*2/3);
 			int targets=min(3,area);
 			r=r.withAreaDamage(2*bounce,targets==2?bounce:0,targets,targets==2?rule.maximum(raw*2/3):0);}}
 	return r;}
@@ -391,11 +381,11 @@ private static Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 		l.setStyle(Style.parse("accurate,magic,accurate"));
 		style=l.getStyle();}
 	int magic=ctx.getMagic(), base, speed=weapon.getAttackSpeed(), stanceBonus=0;
-	if(weapon.getSubcategory().equals("salamander")){base=salamanderMaxHit(weapon,magic);}else if(style.isAutocast()){
-		if(l.getSpell()==null || SpellRules.immune(m,l.getSpell().getSpellbook()))return Dps.ZERO;
+	if(weapon.getSubcategory().equals("salamander")){base=salamanderMaxHit(weapon,magic);
+	}else if(style.isAutocast()){if(l.getSpell()==null || SpellRules.immune(m,l.getSpell().getSpellbook()))return Dps.ZERO;
 		base=SpellRules.maxHit(l,ctx);
-		speed=castSpeed(l);}else{
-		base=spec!=null?SpecialDamage.builtInMax(weapon,magic):poweredStaffMaxHit(weapon,magic);
+		speed=castSpeed(l);
+	}else{base=spec!=null?SpecialDamage.builtInMax(weapon,magic):poweredStaffMaxHit(weapon,magic);
 		if(base<=0)return Dps.ZERO;
 		stanceBonus=style.getStance().equals("accurate")?2:0;}
 	String name=lower(weapon);
@@ -456,8 +446,7 @@ private static Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 		peak+=(long)base*weakness/100;}
 	long minimum=mods.isSunfireRunes()&& element.equals("fire")?peak/10:0;
 	String shield=lower(l.get(SHIELD));
-	if(standard &&!shield.contains("empty")&&!shield.contains("uncharged")&&(element.equals("fire")|| element.equals("water")|| element.equals("earth"))
-		&& shield.startsWith("tome of "+element)){peak=peak*11/10;
+	if(standard &&!shield.contains("empty")&&!shield.contains("uncharged")&&(element.equals("fire")|| element.equals("water")|| element.equals("earth"))&& shield.startsWith("tome of "+element)){peak=peak*11/10;
 		minimum=minimum*11/10;}
 	if(name.equals("dawnbringer"))peak=max(2,peak/2);
 	int defenceLevel=defenceBasedMagic(m)?m.getDefenceLevel():m.getMagicLevel();
@@ -485,13 +474,11 @@ private static Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 	if(SupportSpell.markOfDarkness(l,ctx)){int bonus=demonBonus(m,name.startsWith("purging staff")?50:25);
 		average=accuracy*HitDamage.average(rule,minimum,peak,h-> boosted(h,bonus));
 		shown=rule.maximum(boosted(peak,bonus));}
-	if(name.startsWith("twinflame staff")&& standard&&(spell.endsWith(" bolt")|| spell.endsWith(" blast")|| spell.endsWith(" wave"))){
-		average+=accuracy*HitDamage.averageTransformed(rule,minimum,peak,h-> max(1,h)*4/10);
+	if(name.startsWith("twinflame staff")&& standard&&(spell.endsWith(" bolt")|| spell.endsWith(" blast")|| spell.endsWith(" wave"))){average+=accuracy*HitDamage.averageTransformed(rule,minimum,peak,h-> max(1,h)*4/10);
 		shown+=rule.maximum(peak*4/10);}
 	var r=result(average,shown,accuracy,speed,rule.detail);
 	int targets=min(9,ctx.getAoeTargets());
-	if(style.isAutocast()&& ancient && targets>1 && r.getDps()>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){r=r.withAreaDamage(average*(targets-1),0,targets);
-	}
+	if(style.isAutocast()&& ancient && targets>1 && r.getDps()>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){r=r.withAreaDamage(average*(targets-1),0,targets);}
 	return r;}
 
 // ---------------------------------------------------------------- helpers
@@ -514,8 +501,7 @@ private static double iceSceptreAccuracy(Monster m,Outfit l,long attack,long def
 	double bonusCasts=1/bonus, share=bonusCasts/(bonusCasts+unbonused);
 	return share*bonus+(1-share)*accuracy;}
 
-private static int specDefenceBonus(Monster m,String defence){
-	switch(defence){case "stab":return m.getDefStab();
+private static int specDefenceBonus(Monster m,String defence){switch(defence){case "stab":return m.getDefStab();
 		case "slash":return m.getDefSlash();
 		case "crush":return m.getDefCrush();
 		case "ranged":return m.getDefRanged();
@@ -556,8 +542,7 @@ private static final int NONE=0, AVARICE=1, SALVE=2, ENHANCED=3, TASK=4;
  * Slayer helmet on task. They never stack and salve takes priority over the helmet. Ranged and Magic only benefit
  * from imbued salves and helmets.
  */
-private static int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){
-	if(named(l,NECK,"amulet of avarice")&& m.getLowerName().startsWith("revenant"))return AVARICE;
+private static int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){if(named(l,NECK,"amulet of avarice")&& m.getLowerName().startsWith("revenant"))return AVARICE;
 	String salve=lower(l.get(NECK));
 	salve=salve.startsWith("salve amulet")?salve.substring(12).replace(" ",""):null;
 	if(m.hasAttribute("undead")&& salve!=null &&(!imbued || salve.equals("(i)")|| salve.equals("(ei)")))return salve.equals("(e)")|| salve.equals("(ei)")?ENHANCED:SALVE;
@@ -565,8 +550,7 @@ private static int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){
 	return ctx.isOnTask()&& isSlayerHelm(head)&&(!imbued || lower(head).contains("(i)"))?TASK:NONE;}
 
 /** Scales a roll by a target bonus; the Slayer helmet's factor is the class's (7/6 melee, 23/20 imbued). */
-private static long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){
-	switch(tier){case AVARICE:return roll*(ctx.getModifiers().isForinthrySurge()?27:24)/20;
+private static long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){switch(tier){case AVARICE:return roll*(ctx.getModifiers().isForinthrySurge()?27:24)/20;
 		case SALVE:return roll*7/6;
 		case ENHANCED:return roll*6/5;
 		case TASK:return roll*helmNum/helmDen;
@@ -619,5 +603,4 @@ static final class Bonuses{
 private static int crystalPieces(Outfit l){return pieces(l,"crystal helm",1,"crystal body",3,"crystal legs",2);}
 
 /** Weight of the worn pieces of a head, body and legs set. */
-private static int pieces(Outfit l,String head,int h,String body,int b,String legs,int g){
-	return(named(l,HEAD,head)?h:0)+(named(l,BODY,body)?b:0)+(named(l,LEGS,legs)?g:0);}}
+private static int pieces(Outfit l,String head,int h,String body,int b,String legs,int g){return(named(l,HEAD,head)?h:0)+(named(l,BODY,body)?b:0)+(named(l,LEGS,legs)?g:0);}}

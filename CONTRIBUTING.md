@@ -27,7 +27,8 @@ com.bestgearsetupfights
 ## The engine mirror
 
 The shared setup renderer and settings card live in `ui/SetupView` and `ui/SidebarCard`. The shared controls
-use `PanelParts` and call the local `SetupActions` adapter. Fights supplies its own monster catalog and
+use `PanelParts` and call the local `BestGearSetupPlugin` adapter directly. The sync omits the host-only
+comparison, single-setup bank and Field Guide actions. Fights supplies its own monster catalog and
 sidebar-specific controls. Each plan prepares a batch of target evaluations, preserving the order of
 each route while scaling only cache misses. `TargetSearch` runs the same per-style search as the host. Check the manifest for the full set of generated files.
 
@@ -40,8 +41,11 @@ python tools/sync_engine.py <path-to-a-best-gear-setup-checkout>
 which rewrites the package names, records the source commit in `ENGINE_VERSION` and every copied file's hash in
 `tools/engine-manifest.txt`. `EngineMirrorTest` fails if a mirrored file differs from that manifest, so fix engine
 bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
-left out to save size. The sync also omits unused host methods listed in `HOST_ONLY`. If a signature changes,
-review the list and its tests before syncing. The generator compacts Java spacing and checks that the sequence
+left out to save size, so take a class off the list if new code needs it. `HOST_ONLY` omits unused methods.
+`HOST_DISPLAY` omits host-only fields and the God Wars and death-risk display blocks. Fights supplies neither
+of those display inputs. Its Wilderness risk limits still apply. Sync stops if an expected declaration is missing,
+ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
+the Java tests after syncing. The generator compacts Java spacing and checks that the sequence
 of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 

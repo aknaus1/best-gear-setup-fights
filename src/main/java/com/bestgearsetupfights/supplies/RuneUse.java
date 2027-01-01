@@ -31,8 +31,7 @@ public static RuneUse of(Setup setup,int hp,int baseMagic,int boostedMagic){if(s
 		Runes.perCast(kit.getSpell().getName()).forEach((rune,count)->
 			attack.put(rune,casts*count*usedFraction));}
 	var support=new HashMap<Integer,Double>();
-	if(setup.getSupportSpells()!=null){
-		for(var spell:setup.getSupportSpells()){double duration=Runes.supportDurationSeconds(spell,kit,baseMagic,boostedMagic);
+	if(setup.getSupportSpells()!=null){for(var spell:setup.getSupportSpells()){double duration=Runes.supportDurationSeconds(spell,kit,baseMagic,boostedMagic);
 			if(duration<=0)continue;
 			Runes.supportPerCast(spell,setup.getThrall()).forEach((rune,count)->
 				support.merge(rune,count*seconds/duration,Double::sum));}}

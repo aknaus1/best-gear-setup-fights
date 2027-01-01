@@ -15,8 +15,7 @@ private static final int[] FLYING_IDS=ids("flying"), AVIANSIES=ids("aviansies");
 private AttackReach(){}
 
 /** Effective fighting distance. Zuk Auto covers the shield's corner positions. */
-public static int distance(Monster monster,int requested){
-	if(isZuk(monster)){
+public static int distance(Monster monster,int requested){if(isZuk(monster)){
 		// Five-tile attacks cannot reach Zuk. Auto uses nine tiles for shield corner coverage.
 		return requested<=0?9:Math.max(6,requested);}
 	if(isAbyssalPortal(monster)){
@@ -48,8 +47,7 @@ public static boolean isKraken(Monster monster){return monster.getId()==492 || m
 /** Encounters where even a halberd cannot attack with melee. */
 public static boolean isMeleeBlocked(Monster monster){return isZuk(monster)|| isKraken(monster)|| monster.getId()==5535 || named(monster,"enormous tentacle");}
 
-private static boolean flying(Monster monster){
-	return monster.hasAttribute("flying")|| in(FLYING_IDS,monster)|| FLYING.matches(monster.getLowerName().replace('\u2019','\''));}
+private static boolean flying(Monster monster){return monster.hasAttribute("flying")|| in(FLYING_IDS,monster)|| FLYING.matches(monster.getLowerName().replace('\u2019','\''));}
 
 private static boolean named(Monster monster,String target){return versionOf(monster.getLowerName().replace('\u2019','\''),target);}
 

@@ -17,8 +17,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 	double average=single(rule,l,ctx,acc,min,max);
 	int shown=maximum(rule,l,ctx,max);
 	double accuracy=acc, interval=speed;
-	switch(s.getKind()){
-		case MULTI:average*=s.getHits();
+	switch(s.getKind()){case MULTI:average*=s.getHits();
 			shown*=s.getHits();
 			break;
 		case ABYSSAL_DAGGER:
@@ -26,8 +25,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 			average=acc*2*average(rule,l,ctx,min,max)+(1-acc)*rule.missDamage();
 			shown*=2;
 			break;
-		case DRAGON_CLAWS:case BURNING_CLAWS:{
-			boolean dragon=s.getKind()==SpecialAttack.Kind.DRAGON_CLAWS;
+		case DRAGON_CLAWS:case BURNING_CLAWS:{boolean dragon=s.getKind()==SpecialAttack.Kind.DRAGON_CLAWS;
 			var claws=claws(rule,acc,max,dragon);
 			average=claws[0];
 			shown=(int)claws[1];
@@ -35,8 +33,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 			if(!dragon)average+=burningClawDot(acc)*StatusEffects.burnFactor(l,ctx,Immunities.BURN_NORMAL);
 			break;}
 		case CRIMSON_KISTEN:average=0;
-			for(int hits=1;hits<=4;hits++){
-				int ways=hits==4?1:hits==2?6:4;
+			for(int hits=1;hits<=4;hits++){int ways=hits==4?1:hits==2?6:4;
 				double chance=ways*pow(acc,hits)*pow(1-acc,4-hits);
 				average+=chance*average(rule,l,ctx,max*(50+20*hits)/100,max*(90+20*hits)/100);}
 			shown=maximum(rule,l,ctx,max*170/100);
@@ -46,8 +43,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 				average+=single(rule,l,ctx,second,min,max);
 				shown*=2;}
 			break;
-		case SARADOMIN_SWORD:{
-			if(EncounterImmunities.classAllowed(m,Combat.MAGIC)){
+		case SARADOMIN_SWORD:{if(EncounterImmunities.classAllowed(m,Combat.MAGIC)){
 				// A guaranteed 1-16 magic hit follows a successful melee hit.
 				double magic=0;
 				for(int hit=1;hit<=16;hit++)magic+=rule.mean(hit);
@@ -59,8 +55,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 			break;
 		case SUNSPEAR:average=acc*rule.mean(max(1,damage(l,ctx,max)));
 			break;
-		case VOIDWAKER:{
-			Rule magic=rule(m,l,Combat.MAGIC);
+		case VOIDWAKER:{Rule magic=rule(m,l,Combat.MAGIC);
 			average=average(magic,l,ctx,min,max);
 			shown=maximum(magic,l,ctx,max);
 			accuracy=1;
@@ -81,8 +76,7 @@ static Dps ranged(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long
 	int shown;
 	double accuracy=acc;
 	String extra=null;
-	switch(s.getKind()){
-		case DARK_BOW:{
+	switch(s.getKind()){case DARK_BOW:{
 			// Each arrow deals at least the minimum even on a miss, and at most 48.
 			double hit=acc*HitDamage.averageTransformed(rule,min,max,h-> max(min,min(48,damage(l,ctx,h))))+(1-acc)*rule.meanInaccurate(min);
 			average=2*hit;
@@ -97,8 +91,7 @@ static Dps ranged(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long
 			average=first+acc*single(rule,l,ctx,afterHit,min,max)+(1-acc)*first;
 			shown=2*maximum(rule,l,ctx,max);
 			break;}
-		default:{
-			double hit=single(rule,l,ctx,acc,min,max);
+		default:{double hit=single(rule,l,ctx,acc,min,max);
 			int hitMax=maximum(rule,l,ctx,max);
 			if(Calc.firesBolts(l.getWeapon())){var bolts=Bolts.calculate(l,ctx,rule,acc,min,max);
 				if(bolts!=null){hit=bolts.getAverage();
@@ -113,8 +106,7 @@ static Dps ranged(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long
 		average+=5*StatusEffects.burnFactor(l,ctx,Immunities.BURN_NORMAL);}
 	return finish(s,average,shown,accuracy,speed,speed,rule,extra);}
 
-private static Dps finish(SpecialAttack s,double average,int shown,double accuracy,int speed,double interval,Rule rule,String extra){
-	String detail=join(join(s.describe(),extra),rule.detail);
+private static Dps finish(SpecialAttack s,double average,int shown,double accuracy,int speed,double interval,Rule rule,String extra){String detail=join(join(s.describe(),extra),rule.detail);
 	var r=Calc.result(average,shown,accuracy,speed,detail);
 	double next=interval+s.getExtraTicks();
 	return next==speed?r:r.withExpectedSpeed(next);}
@@ -129,22 +121,20 @@ static double[] claws(Rule rule,double acc,long max,boolean dragon){double total
 	long best=0;
 	// Chance that every accuracy roll so far has missed.
 	double miss=1;
-	for(int left=dragon?4:3;left>0;left--){
-		double chance=miss*acc;
+	for(int left=dragon?4:3;left>0;left--){double chance=miss*acc;
 		miss*=1-acc;
 		long low=max*left/4, high=low+max-(dragon?1:0);
 		if(high<low)continue;
 		double weight=chance/(high-low+1);
-		for(long t=low;t<=high;t++){
-			double mean=0;
+		for(long t=low;t<=high;t++){double mean=0;
 			long top=0;
 			if(dragon){
 				// Slice and Dice halves each remaining roll in turn. The last splat gains 1.
 				long hit=t;
-				for(int i=left;i>0;i--){
-					hit=i==1?hit+1:hit/2;
+				for(int i=left;i>0;i--){hit=i==1?hit+1:hit/2;
 					mean+=rule.mean(hit);
-					top+=rule.maximum(hit);}}else{
+					top+=rule.maximum(hit);}
+			}else{
 				// Burning barrage always has two equal splats, then a third:
 				// 25/25/50, 50/50/0 moving 2 to the third, or 0/0/100 moving 2 from it.
 				long pair=left==3?t/4:left==2?max(0,t/2-1):1;
@@ -165,8 +155,7 @@ static double[] claws(Rule rule,double acc,long max,boolean dragon){double total
  * when the first two burns overlap (both burn: the chance squared), as the Wiki DPS calculator's authors observed.
  */
 static double burningClawDot(double acc){double total=0, miss=1;
-	for(int roll=1;roll<=3;roll++){
-		double chance=0.15*roll;
+	for(int roll=1;roll<=3;roll++){double chance=0.15*roll;
 		total+=miss*acc*(30*chance-chance*chance);
 		miss*=1-acc;}
 	return total;}

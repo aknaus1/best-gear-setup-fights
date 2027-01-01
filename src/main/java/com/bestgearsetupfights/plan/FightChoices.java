@@ -16,6 +16,7 @@ import lombok.*;
  * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
+ * The fifth field also holds Chambers settings (comma-separated key=value pairs). The sixth stores Tombs or Archive options.
  * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
  * Theatre groups can append /mauls/hammers/BGS damage/extra damage. The fifth field stores the role.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
@@ -28,9 +29,10 @@ import lombok.*;
 @Value
 @With(AccessLevel.PRIVATE)
 public class FightChoices{
+public static final Set<String> TEAM_ROOMS=Set.of("Maiden","Bloat","Sotetseg","Xarpus");
 public static final List<String> ROLES=List.of("Balanced","Melee DPS","Range DPS","North freeze","South freeze");
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,false,false,false,-1,-1,-1,Set.of(),ROLES.get(0),Map.of());
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,false,false,false,-1,-1,-1,Map.of(),Set.of(),ROLES.get(0),Map.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -69,10 +71,26 @@ boolean freeze;
 @With int teamRalos;
 @With int teamMaul;
 @With int teamBgs;
+Map<String,Integer> chambers;
 
 public boolean teamAuto(){return Math.max(teamRalos,Math.max(teamMaul,teamBgs))<0;}
 @With
 Set<Toa> toa;
+
+/** Chambers settings are per layout and survive hiding a room. */
+public int cox(String key){return chambers.getOrDefault(key,0);}
+
+public FightChoices cox(String key,int value){
+	var next=new TreeMap<>(chambers);
+	if(value==0)next.remove(key);
+	else next.put(key,value);
+	return withChambers(Collections.unmodifiableMap(next));}
+
+public int mutt(Fight fight){return includes(fight,"Muttadiles")?cox("Muttadiles"):0;}
+
+public boolean includes(Fight fight,String label){
+	for(int i=0;i<fight.getGroups().size();i++)if(fight.getGroups().get(i).getLabel().equals(label))return!excluded.contains(i);
+	return false;}
 
 @With String role;
 /** Expected teammate contributions by room: landed mauls, hammers, BGS damage, extra damage. */
@@ -102,8 +120,7 @@ public boolean omit(Fights.Target t){
 		case "Boulders":return!toa.contains(Toa.BOULDERS);
 		case "Swarms":return!toa.contains(Toa.SWARM);
 		case "Praying ranged":case "Praying magic":return toa.contains(Toa.BUTTERFLY)&&t.getMonster().equals("akkha");
-		default:return!crystals&&t.crystal();
-	}}
+		default:return!crystals&&t.crystal();}}
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
 
@@ -144,7 +161,7 @@ public boolean handsOut(Fight fight,int group){
 	var route=order(fight);
 	if("cox".equals(fight.getRaid())){
 		for(int room:route){
-			if(room==group)return layout.getFixed().contains(room);
+			if(room==group)return layout.getFixed().contains(room)&&cox("No prep")==0;
 			if(!excluded.contains(room)&&OVERLOADS.contains(fight.getGroups().get(room).getLabel()))return true;}}
 	int position=layout.place(route,group,layout.excluded(excluded));
 	return!"toa".equals(fight.getRaid())||position<0||position>=2;}
@@ -170,7 +187,7 @@ public FightChoices withRaidPotions(int group,boolean potions){return withPlain(
 
 public FightChoices withOrder(List<Integer> groups){
 	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,
-		dagonCaster,xarthFreezer,crystals,teamRalos,teamMaul,teamBgs,toa,role,team);}
+		dagonCaster,xarthFreezer,crystals,teamRalos,teamMaul,teamBgs,chambers,toa,role,team);}
 
 /**
  * The choices as the fight's layout allows them: one room in of each it has a choice of, and its rooms in an order
@@ -233,7 +250,7 @@ public static Map<String,FightChoices> parse(String text){
 				if(tob&&token.contains("/")){
 					var fields=token.split("/",-1);
 					token=fields[0];
-					if(fields.length==5){
+					if(fields.length==5&&TEAM_ROOMS.contains(raid.getGroups().get(index).getLabel())){
 						var hits=new ArrayList<Integer>();
 						for(int k=1;k<=4;k++){
 							Integer v=number(fields[k]);
@@ -246,8 +263,7 @@ public static Map<String,FightChoices> parse(String text){
 					token=token.substring(0,token.length()-1);
 					choices=freeze?choices.withFreeze(true):choices.requireSalts(raid,index,true);}
 				boolean plain=token.endsWith("n");
-				choices=choices.withIncluded(index,!out).withRaidPotions(index,!plain).withGroupMax(index,number(token.substring(out?1:0,token.length()-(plain?1:0))));}
-		}
+				choices=choices.withIncluded(index,!out).withRaidPotions(index,!plain).withGroupMax(index,number(token.substring(out?1:0,token.length()-(plain?1:0))));}}
 		String[] targets=raid==null?Arrays.copyOfRange(tokens,1,tokens.length):parts.length>2?parts[2].split(",",-1):new String[0];
 		for(int i=0;i<targets.length;i++){
 			// A named token follows its target; a boss fight's token without a name is its position.
@@ -266,15 +282,19 @@ public static Map<String,FightChoices> parse(String text){
 			List<Integer> order=new ArrayList<>();
 			for(String room:parts[3].split(",",-1)){order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));}
 			choices=choices.withOrder(order).in(raid);}
-		if(parts.length>4&&"manual".equals(parts[4]))choices=choices.withManual(true);
+		if(parts.length > 4 &&("manual".equals(parts[4])|| parts[4].startsWith("manual,")))choices=choices.withManual(true);
+		if(parts.length>4 && raid!=null && "cox".equals(raid.getRaid())){
+			for(String setting:parts[4].split(",")){
+				int at=setting.indexOf('=');
+				var value=number(setting.substring(at+1));
+				if(at>0 && value!=null && value>0 && value<=99)choices=choices.cox(setting.substring(0,at),value);}}
 		if(parts.length>4&&tob&&ROLES.contains(parts[4]))choices=choices.withRole(parts[4]);
 		if(parts.length>5&&raid!=null&&"tfa".equals(raid.getRaid())){
 			String flags=parts[5];
 			choices=choices.withDagonCaster(flags.contains("d")).withXarthFreezer(flags.contains("x")).withCrystals(flags.contains("v"));
 			if(flags.matches("[dxv]*[0-7]{3}")){
 				int n=flags.length();
-				choices=choices.withTeamRalos(flags.charAt(n-3)-'0').withTeamMaul(flags.charAt(n-2)-'0').withTeamBgs(flags.charAt(n-1)-'0');
-			}}
+				choices=choices.withTeamRalos(flags.charAt(n-3)-'0').withTeamMaul(flags.charAt(n-2)-'0').withTeamBgs(flags.charAt(n-1)-'0');}}
 		if(parts.length>5 && raid!=null && "toa".equals(raid.getRaid())){
 			var selected=Arrays.asList(parts[5].split(","));
 			for(var option:Toa.values())if(selected.contains(option.name()))choices=choices.option(option,true);}
@@ -311,12 +331,16 @@ public static String format(Map<String,FightChoices> all){
 		String flags=(choices.dagonCaster?"d":"")+(choices.xarthFreezer?"x":"")+(choices.crystals?"v":"");
 		if(!choices.teamAuto())flags+=(""+Math.max(0,choices.teamRalos)+Math.max(0,choices.teamMaul)+Math.max(0,choices.teamBgs));
 		if(!choices.toa.isEmpty())flags=String.join(",",choices.toa.stream().map(Enum::name).toArray(String[]::new));
-		String mode=choices.manual?"manual":choices.role.equals("Balanced")?"":choices.role;
-		if(!flags.isEmpty())mode+="|"+flags;
-		if(groups.length()+targets.length()+order.length()+mode.length()>0){
+		var settings=new StringJoiner(",");
+		if(choices.manual)settings.add("manual");
+		else if(!choices.role.equals("Balanced"))settings.add(choices.role);
+		choices.chambers.forEach((k,v)->settings.add(k+"="+v));
+		boolean extra=settings.length()>0||!flags.isEmpty();
+		if(groups.length()+targets.length()+order.length()>0||extra){
 			entry.append('|').append(groups).append('|').append(targets);
-			if(order.length()+mode.length()>0)entry.append('|').append(order);
-			if(!mode.isEmpty())entry.append('|').append(mode);}
+			if(order.length()>0||extra)entry.append('|').append(order);
+			if(extra)entry.append('|').append(settings);
+			if(!flags.isEmpty())entry.append('|').append(flags);}
 		out.add(entry);});
 	return out.toString();}
 
@@ -364,11 +388,9 @@ private String token(int target){
 		+(weapon==null?"":"@"+weapon)+(noMelee.contains(target)?"!":"")+(skipped.contains(target)?"-":"");}
 
 private static Integer number(String text){
-	try{return text==null||text.trim().isEmpty()?null:Integer.valueOf(text.trim());}catch(NumberFormatException e){return null;}
-}
+	try{return text==null||text.trim().isEmpty()?null:Integer.valueOf(text.trim());}catch(NumberFormatException e){return null;}}
 
 private static Style.Type style(String name){
 	for(var c:Style.Type.values()){
 		if(c.name().equalsIgnoreCase(name))return c;}
-	return null;}
-}
+	return null;}}

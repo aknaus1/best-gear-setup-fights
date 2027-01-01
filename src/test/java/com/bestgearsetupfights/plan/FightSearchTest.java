@@ -859,6 +859,18 @@ public class FightSearchTest
 		var team = plan(job.choices(drained).build()).getGroups().get(0);
 		assertTrue(team.getRows().get(0).getSeconds() < ranged.getRows().get(0).getSeconds());
 		assertEquals(stack.getSeconds(), team.getRows().get(1).getSeconds(), 1e-6);
+		var live = job.choices(drained).build();
+		var current = FightSearch.current(live, stack, 0, 1, null, Specials.NONE, "standard", () -> false);
+		assertEquals(5, current.getStats().getTargetsHit());
+		// In-raid gear and boosts can differ. The same three stacks should still be timed.
+		assertEquals(15 * current.getSearched().getEngine().getTargetHitpoints(),
+			current.getSeconds() * current.getStats().getDps(), 1e-6);
+		var boss = ranged.getRows().get(0);
+		var observed = Specials.NONE.withDragonWarhammer(1);
+		var withEstimate = FightSearch.current(live, boss, 0, 0, null, observed, "standard", () -> false);
+		var without = FightSearch.current(job.choices(choices).build(), boss, 0, 0, null, observed, "standard", () -> false);
+		assertTrue(Double.isFinite(withEstimate.getSeconds()));
+		assertEquals(without.getSeconds(), withEstimate.getSeconds(), 1e-6);
 		var north = choices.preset("North freeze");
 		var barrage = plan(job.choices(north).build()).getGroups().get(0).getRows().get(1);
 		assertEquals(5, barrage.getStats().getTargetsHit());

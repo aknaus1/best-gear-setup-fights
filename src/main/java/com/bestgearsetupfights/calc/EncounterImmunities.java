@@ -7,8 +7,7 @@ import static com.bestgearsetupfights.data.Combat.*;
 /** Combat-class and equipment requirements shared by search filtering and direct DPS scoring. */
 final class EncounterImmunities{
 
-private static final Names.NameList BROAD_AMMUNITION=Names.list("broad ammunition"),VAMPYREBANE_MELEE=Names.list("vampyrebane melee weapons"),
-	SILVER_MELEE=Names.list("silver melee weapons");
+private static final Names.NameList BROAD_AMMUNITION=Names.list("broad ammunition"),VAMPYREBANE_MELEE=Names.list("vampyrebane melee weapons"),SILVER_MELEE=Names.list("silver melee weapons");
 
 /** Slot.values() copies the array on every call, and every scored setup is checked. */
 private static final Slot[] SLOTS=Slot.values();
@@ -20,10 +19,8 @@ static boolean classAllowed(Monster monster,Combat cls){int id=monster.getId();
 	if(tekton(monster)|| crystal(monster)){
 		// Crystals can take reduced Magic damage even where a broader "melee only" tag says otherwise.
 		return cls!=RANGED;}
-	if(cls==MELEE &&(AttackReach.isMeleeBlocked(monster)|| AttackReach.isVespula(monster)|| AttackReach.isAbyssalPortal(monster)
-		|| id==12214 || id==12215 || id==12219 || named(monster,"the leviathan")))return false;
-	if(cls==MELEE && monster.hasAttribute("melee immune")|| cls==RANGED && monster.hasAttribute("ranged immune")
-		|| cls==MAGIC && monster.hasAttribute("magic immune"))return false;
+	if(cls==MELEE &&(AttackReach.isMeleeBlocked(monster)|| AttackReach.isVespula(monster)|| AttackReach.isAbyssalPortal(monster)|| id==12214 || id==12215 || id==12219 || named(monster,"the leviathan")))return false;
+	if(cls==MELEE && monster.hasAttribute("melee immune")|| cls==RANGED && monster.hasAttribute("ranged immune")|| cls==MAGIC && monster.hasAttribute("magic immune"))return false;
 	return(!monster.hasAttribute("melee only")|| cls==MELEE)&&(!monster.hasAttribute("ranged only")|| cls==RANGED)&&(!monster.hasAttribute("magic only")|| cls==MAGIC);}
 
 static boolean attackAllowed(Monster monster,Outfit kit){var style=kit.getStyle();
@@ -41,9 +38,7 @@ static boolean attackAllowed(Monster monster,Outfit kit){var style=kit.getStyle(
 	if(named(monster,"fire warrior of lesarkus")&&(cls!=RANGED ||!ammo.equals("ice arrows")))return false;
 	if(named(monster,"fareed")&&(cls==MAGIC&&!SpellRules.element(kit.getSpell()).equals("water")|| cls==RANGED &&!ammo.contains("arrow")))return false;
 	if(guardian(monster)&&!item.getSubcategory().equals("pickaxe"))return false;
-	if(leafy(monster)){
-		boolean leaf=cls==MELEE && weapon.startsWith("leaf-bladed ")|| cls==MAGIC && spell(kit).equals("magic dart")|| cls==RANGED && Weapons.firesAmmoSlot(item)
-			&& BROAD_AMMUNITION.matches(ammo);
+	if(leafy(monster)){boolean leaf=cls==MELEE && weapon.startsWith("leaf-bladed ")|| cls==MAGIC && spell(kit).equals("magic dart")|| cls==RANGED && Weapons.firesAmmoSlot(item)&& BROAD_AMMUNITION.matches(ammo);
 		if(!leaf)return false;}
 	if(monster.hasAttribute("vampyre (t3)")&&!vampyrebane(kit,true))return false;
 	if(monster.hasAttribute("vampyre (t2)")&&!vampyrebane(kit,false)&&!lower(kit.get(Slot.RING)).equals("efaritay's aid")&&!silver(kit))return false;

@@ -8,6 +8,14 @@ public class MonsterCatalog {
 	@Getter
 	private final List<Summary> monsters;
 
+	/** Keep the room pickup distinct from a banked pickaxe with the same item ID. */
+	public static Gear roomPick(Gear iron){
+		var pick=iron.copy();
+		pick.setCombatName(iron.getName());
+		pick.setName("Iron pickaxe (Guardians)");
+		return pick;
+	}
+
 	MonsterCatalog(List<Summary> source){
 		monsters = Collections.unmodifiableList(new ArrayList<>(source));
 	}

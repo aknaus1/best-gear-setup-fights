@@ -21,8 +21,8 @@ public static long parse(String text){if(text==null)return-1;
 		s=s.substring(0,s.length()-1);}
 	try{double value=Double.parseDouble(s);
 		if(value<0 ||!Double.isFinite(value))return-1;
-		return(long)Math.floor(value*multiplier);}catch(NumberFormatException e){
-		return-1;}}
+		return(long)Math.floor(value*multiplier);
+	}catch(NumberFormatException e){return-1;}}
 
 public static String format(long gp){if(gp>=BILLION)return trim((double)gp/BILLION)+"b";
 	if(gp>=MILLION)return trim((double)gp/MILLION)+"m";

@@ -34,8 +34,7 @@ private BoostAccess(){}
  * uses owned items, otherwise bought. With none owned an owned-items search still assumes the ordinary potion,
  * as a dragon fight without one has no setup at all.
  */
-public static Antifire antifire(SearchMode mode,Set<Integer> owned,Set<Integer> excluded){
-	for(var potion:new Antifire[]{Antifire.SUPER,Antifire.REGULAR})
+public static Antifire antifire(SearchMode mode,Set<Integer> owned,Set<Integer> excluded){for(var potion:new Antifire[]{Antifire.SUPER,Antifire.REGULAR})
 		if(!excluded.contains(potion.getItemId())&&(!mode.isHeldOnly()|| owned.contains(potion.getItemId())|| owned.contains(potion.getExtendedId())))return potion;
 	return excluded.contains(Antifire.REGULAR.getItemId())?Antifire.NONE:Antifire.REGULAR;}
 
@@ -73,14 +72,12 @@ public static int[] boostedLevels(Game data,Levels levels,Monster monster,Predic
 	return boosted;}
 
 /** Potions to show by combat class. Omit classes for which no potion was available. */
-public static Map<Combat,List<Potion>> potionsUsed(Game data,Levels levels,Monster target,Predicate<Potion> boosts){
-	Map<Combat,List<Potion>> out=new EnumMap<>(Combat.class);
+public static Map<Combat,List<Potion>> potionsUsed(Game data,Levels levels,Monster target,Predicate<Potion> boosts){Map<Combat,List<Potion>> out=new EnumMap<>(Combat.class);
 	var base=boostBases(levels);
 	var picks=new Potion[base.length];
 	for(int i=0;i<base.length;i++)picks[i]=PotionChoice.resolve(data,BOOST_SKILLS[i],base[i],boosts,target);
 	preferCombined(data,base,boosts,picks);
-	for(int i=0;i<base.length;i++){
-		Potion p=picks[i];
+	for(int i=0;i<base.length;i++){Potion p=picks[i];
 		if(p==null)continue;
 		var list=out.computeIfAbsent(BOOST_CLASSES[i],k-> new ArrayList<>());
 		// Only Attack and Strength share a class. For one combat potion keep the Strength boost the atlatl uses.
@@ -96,8 +93,7 @@ private static void preferCombined(Game data,int[] base,Predicate<Potion> boosts
 	Integer combo=combined(picks[0].getId(),picks[1].getId());
 	if(combo==null)return;
 	var pair=new Potion[2];
-	for(int i=0;i<pair.length;i++){
-		pair[i]=data.getPotions(BOOST_SKILLS[i]).stream().filter(p-> p.getId()==combo).findFirst().orElse(null);
+	for(int i=0;i<pair.length;i++){pair[i]=data.getPotions(BOOST_SKILLS[i]).stream().filter(p-> p.getId()==combo).findFirst().orElse(null);
 		if(pair[i]==null)return;}
 	if(!boosts.test(pair[0])||!boosts.test(pair[1]))return;
 	for(int i=0;i<pair.length;i++)if(pair[i].boost(base[i])<picks[i].boost(base[i]))return;

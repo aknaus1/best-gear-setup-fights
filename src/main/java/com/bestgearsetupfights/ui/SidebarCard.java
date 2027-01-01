@@ -12,8 +12,7 @@ class SidebarCard extends JPanel{
 static final int GAP=4;
 
 private final String title;
-private final JButton toggle=new JButton(){
-	@Override protected void paintComponent(Graphics g){super.paintComponent(g);
+private final JButton toggle=new JButton(){@Override protected void paintComponent(Graphics g){super.paintComponent(g);
 		if(unseen())Controls.dot(g,this);}
 };
 private final JPanel content=new JPanel();
@@ -67,8 +66,7 @@ private void updateToggle(){boolean open=content.isVisible();
 
 /** An orange strip down the left of the open card (the outline is part of the frame), and the gap below it. */
 private final class CardBorder extends AbstractBorder{
-	@Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){
-		if(content.isVisible()){
+	@Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){if(content.isVisible()){
 			// Inside the chamfer's cut corners when there are any
 			int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
 			g.setColor(Theme.color("cardEdge"));

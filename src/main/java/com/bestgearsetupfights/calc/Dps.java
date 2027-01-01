@@ -31,8 +31,7 @@ public Dps withAreaDamage(double extraAverage,double returningAverage,int target
 
 public Dps withAreaDamage(double extraAverage,double returningAverage,int targets,int returningMax){double seconds=interval();
 	String detail=returningMax>0?Mitigation.join(maxHit+" + "+returningMax+" returning bounce",maxHitDetail):maxHitDetail;
-	return new Dps(dps+extraAverage/seconds,maxHit+returningMax,accuracy,attackSpeedTicks,
-		averageHit+extraAverage,detail,primaryDps+returningAverage/seconds,targets,expectedSpeedTicks);}
+	return new Dps(dps+extraAverage/seconds,maxHit+returningMax,accuracy,attackSpeedTicks,averageHit+extraAverage,detail,primaryDps+returningAverage/seconds,targets,expectedSpeedTicks);}
 
 /** Expected seconds per attack, including speed-changing effects. */
 double interval(){return expectedSpeedTicks*0.6;}

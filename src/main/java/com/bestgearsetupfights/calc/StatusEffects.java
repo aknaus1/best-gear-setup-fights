@@ -66,8 +66,7 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 	if(poisoned && cls!=Combat.MAGIC){boolean melee=cls==Combat.MELEE;
 		miss*=1-accuracy/(melee?4:8);
 		severity=max(0,option.getSeverity()-(melee?0:14));}
-	switch(cls){
-		case MELEE:int own=w.startsWith("abyssal tentacle")?20:w.equals("swamp lizard")?30:0;
+	switch(cls){case MELEE:int own=w.startsWith("abyssal tentacle")?20:w.equals("swamp lizard")?30:0;
 			if(own>0){miss*=1-accuracy/4;
 				severity=max(severity,own);}
 			if(w.startsWith("toxic staff of the dead"))venom=toxic;
@@ -81,8 +80,7 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 				severity=max(severity,w.startsWith("zaryte crossbow")?27:25);}
 			if(w.startsWith("toxic blowpipe"))venom=toxic;
 			break;
-		default:{
-			String spell=spell(l);
+		default:{String spell=spell(l);
 			if(spell.startsWith("smoke ")){int base=spell.endsWith("rush")|| spell.endsWith("burst")?10:20;
 				// Every ancient sceptre raises Ancient Magicks effects by 10%.
 				miss*=1-accuracy/8;
@@ -100,19 +98,17 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 	if(severity==0 && venom==0 &&!atlatl)return NONE;
 	List<String> notes=new ArrayList<>();
 	var immunity=Immunities.of(m);
-	if(venom>0){
-		if(!immunity.isVenomImmune()){
+	if(venom>0){if(!immunity.isVenomImmune()){
 			// Venom replaces poison on the shared timer; earlier poison is ignored.
 			poison=0;
-			notes.add("venom");}else if(immunity.isVenomBecomesPoison()){
-			poison=1-(1-poison)*(1-venom);
+			notes.add("venom");
+		}else if(immunity.isVenomBecomesPoison()){poison=1-(1-poison)*(1-venom);
 			// Venom that lands as poison has this severity.
 			severity=max(severity,26);
 			venom=0;
-			notes.add("venom becomes poison");}else{
-			venom=0;}}
-	if(poison>0){
-		if(immunity.isPoisonImmune())poison=0;
+			notes.add("venom becomes poison");
+		}else{venom=0;}}
+	if(poison>0){if(immunity.isPoisonImmune())poison=0;
 		else if(!notes.contains("venom becomes poison"))notes.add("poison");}
 
 	double burnChance=0, burnFactor=0;
@@ -143,8 +139,8 @@ static Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
 	double extra;
 	String when;
 	if(infinite || hp<=0){extra=fight.steadyPerTick();
-		when="sustained";}else{
-		double ticks=fight.killTime(direct,hp);
+		when="sustained";
+	}else{double ticks=fight.killTime(direct,hp);
 		extra=hp/ticks-direct;
 		when=String.format(Locale.ROOT,"over a %.0fs kill",ticks*SECONDS_PER_TICK);}
 	if(extra<=1e-9)return r;
@@ -175,8 +171,7 @@ static final class Fight{
 		// tick boundary. Direct damage still changes between ticks, as can effects at fractional speeds.
 		boolean whole=speed==floor(speed);
 		double last=-1, extra=0;
-		for(int i=0;i<100 && high-low>1e-3;i++){
-			double mid=(low+high)/2;
+		for(int i=0;i<100 && high-low>1e-3;i++){double mid=(low+high)/2;
 			if(!whole || floor(mid)!=last){last=floor(mid);
 				extra=damage(mid);}
 			if(direct*mid+extra>=hp)high=mid;
@@ -187,8 +182,7 @@ static final class Fight{
 	double damage(double t){double total=0, venom=s.venomChance;
 		double poison=s.poisonSeverity>0?s.poisonChance:0;
 		double burn=s.burnChance*s.burnFactor*burnCap;
-		for(int i=0;venom>1e-9 || poison>1e-9 || burn>0;i++){
-			double elapsed=t-i*speed;
+		for(int i=0;venom>1e-9 || poison>1e-9 || burn>0;i++){double elapsed=t-i*speed;
 			if(elapsed<0)break;
 			if(venom>1e-9){total+=venom*phaseAverage(elapsed,POISON_INTERVAL,Fight::venomCumulative);
 				venom*=1-s.venomChance;}
@@ -211,8 +205,7 @@ static final class Fight{
 	private double burnCap(){double mean=s.burnChance/speed*BURN_INTERVAL*BURN_HITS;
 		if(mean<=0)return 1;
 		double p=exp(-mean), capped=0, below=0;
-		for(int n=0;n<BURN_STACKS;n++){
-			capped+=n*p;
+		for(int n=0;n<BURN_STACKS;n++){capped+=n*p;
 			below+=p;
 			p*=mean/(n+1);}
 		capped+=BURN_STACKS*(1-below);

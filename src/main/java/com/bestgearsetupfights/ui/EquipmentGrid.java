@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.ui;
 
-import com.bestgearsetupfights.SetupActions;
+import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.awt.*;
@@ -40,24 +40,21 @@ private static final Color FILLED=new Color(0x963D6FC4,true),LOCKED=new Color(0x
 private static final Composite FADED=AlphaComposite.SrcOver.derive(.35f);
 private static final Stroke TICK=Controls.roundStroke(1.75f), SHADOW=Controls.roundStroke(3.5f),FRAME=new BasicStroke(2f), SHACKLE=new BasicStroke(1.5f);
 private static final String FOOTER="<i>Click: swaps; right-click: options</i>";
-private final SetupActions plugin;
+private final BestGearSetupPlugin plugin;
 private final SpriteCache sprites;
 private Slot open;
 private final JPanel corner=clearPanel(new GridBagLayout());
 
 /** The empty-slot icon of each slot, in {@link Slot} order. */
-private static final int[] PLACEHOLDERS={Wornicons.HEAD,Wornicons.CAPE,Wornicons.NECK,Wornicons.AMMUNITION,
-	Wornicons.WEAPON,Wornicons.TORSO,Wornicons.SHIELD,Wornicons.LEGS,Wornicons.HANDS,Wornicons.FEET,Wornicons.RING};
+private static final int[] PLACEHOLDERS={Wornicons.HEAD,Wornicons.CAPE,Wornicons.NECK,Wornicons.AMMUNITION,Wornicons.WEAPON,Wornicons.TORSO,Wornicons.SHIELD,Wornicons.LEGS,Wornicons.HANDS,Wornicons.FEET,Wornicons.RING};
 
-private static final Slot[] LAYOUT={
-	null,HEAD,null,CAPE,NECK,AMMO,WEAPON,BODY,SHIELD,null,LEGS,null,HANDS,FEET,RING,};
+private static final Slot[] LAYOUT={null,HEAD,null,CAPE,NECK,AMMO,WEAPON,BODY,SHIELD,null,LEGS,null,HANDS,FEET,RING,};
 
 /**
  * @param locks  how each locked slot affected the search that found this setup
  * @param onPick told the slot the player left-clicks
  */
-EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,SetupActions plugin,ItemManager itemManager,SpriteCache sprites,int quantity,Consumer<Slot> onPick){
-	super(new GridLayout(5,3,6,4));
+EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin,ItemManager itemManager,SpriteCache sprites,int quantity,Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
 	setOpaque(false);
 	this.plugin=plugin;
 	this.sprites=sprites;
@@ -65,8 +62,7 @@ EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,SetupActions plugin,ItemMa
 	var filled=result.getFilledSlots();
 	var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}
 	};
-	for(int cell=0;cell<LAYOUT.length;cell++){
-		Slot slot=LAYOUT[cell];
+	for(int cell=0;cell<LAYOUT.length;cell++){Slot slot=LAYOUT[cell];
 		if(slot==null){add(cell==2?corner:clearPanel(null));
 			continue;}
 		Gear item=l.get(slot);
@@ -119,8 +115,8 @@ private final class SlotBox extends JComponent{
 		boolean owned=plugin.owns(item);
 		marker=owned?OWNED:!item.isTradeable()&&!plugin.shopPriced(item)?UNTRADEABLE:BUY;
 		// Reserve the second and third lines for the live location and worn state.
-		details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,
-			filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
+		details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,
+			excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
 		setToolTipText(tooltip(null));}
 
 	private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo && quantity>0;
@@ -169,8 +165,7 @@ private final class SlotBox extends JComponent{
 		var excluded=plugin.getExcluded();
 		return data!=null &&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
 
-	private String lockDescription(){
-		switch(lock.getLock().getKind()){case EMPTY:return "Locked empty";
+	private String lockDescription(){switch(lock.getLock().getKind()){case EMPTY:return "Locked empty";
 			case FILL:return "Locked: filled for defence or prayer";
 			default:return lock.getItem()==null?"Locked to item "+lock.getLock().getItemId():"Locked to "+Game.titleCase(lock.getItem().getName());}}
 
@@ -178,8 +173,8 @@ private final class SlotBox extends JComponent{
 		int w=getWidth(), h=getHeight();
 
 		var tile=sprites.get(SpriteID.Miscgraphics.EQUIPMENT_SLOT_TILE,refresh);
-		if(tile!=null){pen.drawImage(tile,0,0,w,h,null);}else{
-			pen.setColor(TILE);
+		if(tile!=null){pen.drawImage(tile,0,0,w,h,null);
+		}else{pen.setColor(TILE);
 			pen.fillRoundRect(0,0,w-1,h-1,8,8);
 			pen.setColor(TILE_EDGE);
 			pen.drawRoundRect(0,0,w-1,h-1,8,8);}
@@ -192,8 +187,8 @@ private final class SlotBox extends JComponent{
 			pen.setComposite(normal);
 			pen.setColor(BLOCKED);
 			pen.setStroke(FRAME);
-			pen.drawLine(8,h-8,w-8,8);}else{
-			Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
+			pen.drawLine(8,h-8,w-8,8);
+		}else{Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
 
 		if(marker!=null){pen.setColor(marker);
 			pen.fillPolygon(new int[]{w-9,w-2,w-2},new int[]{h-2,h-2,h-9},3);}

@@ -47,8 +47,7 @@ static int baseMax(Spell spell,int magic){String name=spell.getLowerName();
  */
 static boolean outclasses(Spell strong,Spell weak,int magic,boolean twinflame,boolean chaosGauntlets,boolean area){String a=strong.getLowerName(), b=weak.getLowerName();
 	int cutA=a.lastIndexOf(' '), cutB=b.lastIndexOf(' ');
-	if(cutA<0 || cutA!=cutB ||!a.regionMatches(0,b,0,cutA)|| strong.getSpellbook()==null
-		||!strong.getSpellbook().equalsIgnoreCase(weak.getSpellbook())|| strong.getAttackSpeed()>weak.getAttackSpeed())return false;
+	if(cutA<0 || cutA!=cutB ||!a.regionMatches(0,b,0,cutA)|| strong.getSpellbook()==null||!strong.getSpellbook().equalsIgnoreCase(weak.getSpellbook())|| strong.getAttackSpeed()>weak.getAttackSpeed())return false;
 	var tiers=element(strong).isEmpty()?ANCIENT_TIERS:STANDARD_TIERS;
 	int tierA=tiers.indexOf(a.substring(cutA+1)), tierB=tiers.indexOf(b.substring(cutB+1));
 	if(tierB<0 || tierA<=tierB)return false;
@@ -66,7 +65,6 @@ static boolean immune(Monster target,String book){return "ancient".equalsIgnoreC
 public static List<Spell> autocastSpells(Game data,int magic,Monster monster,Limits settings){List<Spell> out=new ArrayList<>();
 	for(Spell spell:data.getSpells()){String name=spell.getLowerName();
 		String book=spell.getSpellbook()==null?"":spell.getSpellbook().toLowerCase(Locale.ROOT);
-		if(spell.getMaxHit()>0 && spell.getLevel()<=magic && settings.getSpellbooks().contains(book)&&!immune(monster,book)
-			&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))
+		if(spell.getMaxHit()>0 && spell.getLevel()<=magic && settings.getSpellbooks().contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))
 			&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.getSpellFilter().allows(spell))out.add(spell);}
 	return out;}}

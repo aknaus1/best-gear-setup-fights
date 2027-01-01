@@ -17,8 +17,7 @@ public class Game extends MonsterCatalog{
 /** Unusable states, minigame-only items and starter gear, by name. */
 private static final Names.NameList EXCLUDED=Names.list("catalogue exclusions");
 
-private static final Set<String> GAME_PRAYERS=Arrays.stream(net.runelite.api.Prayer.values())
-	.map(p-> p.name().replace('_',' ')).collect(Collectors.toCollection(()-> new TreeSet<>(String.CASE_INSENSITIVE_ORDER)));
+private static final Set<String> GAME_PRAYERS=Arrays.stream(net.runelite.api.Prayer.values()).map(p-> p.name().replace('_',' ')).collect(Collectors.toCollection(()-> new TreeSet<>(String.CASE_INSENSITIVE_ORDER)));
 
 private final Map<Slot,List<Gear>> itemsBySlot=new EnumMap<>(Slot.class);
 private final Map<Slot,Map<Integer,Gear>> itemsBySlotAndId=new EnumMap<>(Slot.class);
@@ -30,18 +29,16 @@ private final Map<String,List<Potion>> potions=new HashMap<>();
  * Wear requirements are taken as given: the bundled Wiki snapshot already combines cache parameters,
  * Wiki text and the reviewed rule table.
  */
-public Game(List<Summary> monsters,Map<String,List<Gear>> equipmentBySlotKey,List<Gear> weapons,
-	List<Spell> spells,Map<String,List<Prayer>> prayersByCategory,Map<String,List<Potion>> potionsBySkill){this(monsters,unmodifiableList(new ArrayList<>(spells)));
-	equipmentBySlotKey.forEach((key,items)->{
-		Slot slot=Slot.fromApiKey(key);
+public Game(List<Summary> monsters,Map<String,List<Gear>> equipmentBySlotKey,List<Gear> weapons,List<Spell> spells,Map<String,List<Prayer>> prayersByCategory,Map<String,List<Potion>> potionsBySkill){
+	this(monsters,unmodifiableList(new ArrayList<>(spells)));
+	equipmentBySlotKey.forEach((key,items)->{Slot slot=Slot.fromApiKey(key);
 		if(slot!=null && slot!=Slot.WEAPON)items.forEach(item-> addItem(slot,item));
 	});
 	weapons.forEach(weapon-> addItem(Slot.WEAPON,weapon));
 	buildPrayers(prayersByCategory);
 	if(potionsBySkill!=null){
 		// The dragon battleaxe "boost" depends on levels drained elsewhere; not modelled.
-		potionsBySkill.forEach((skill,list)-> potions.put(skill.toLowerCase(Locale.ROOT),unmodifiableList(
-			list.stream().filter(p-> p!=null &&!p.getName().equalsIgnoreCase("dragon battleaxe")).collect(Collectors.toList()))));}}
+		potionsBySkill.forEach((skill,list)-> potions.put(skill.toLowerCase(Locale.ROOT),unmodifiableList(list.stream().filter(p-> p!=null &&!p.getName().equalsIgnoreCase("dragon battleaxe")).collect(Collectors.toList()))));}}
 
 private Game(List<Summary> monsters,List<Spell> spells){super(monsters);
 	this.spells=spells;
@@ -85,8 +82,7 @@ private void buildPrayers(Map<String,List<Prayer>> byCategory){
 	prayers.put(Combat.MAGIC,toOffensive(byCategory.get("magic")));}
 
 private static Map<String,Prayer> standardByName(List<Prayer> list){Map<String,Prayer> out=new LinkedHashMap<>();
-	if(list!=null){
-		for(Prayer p:list){if(p!=null && p.getName()!=null && "standard".equalsIgnoreCase(p.getPrayerbook())&& GAME_PRAYERS.contains(p.getName()))out.put(p.getName(),p);}}
+	if(list!=null){for(Prayer p:list){if(p!=null && p.getName()!=null && "standard".equalsIgnoreCase(p.getPrayerbook())&& GAME_PRAYERS.contains(p.getName()))out.put(p.getName(),p);}}
 	return out;}
 
 private static List<OffensivePrayer> toOffensive(List<Prayer> list){List<OffensivePrayer> out=new ArrayList<>();
@@ -104,14 +100,11 @@ public Iterable<Gear> allItems(){return Iterables.unmodifiableIterable(Iterables
  * They retain the snapshot's stats, but have their own name, price and ownership evidence.
  * The Gson argument remains for existing callers.
  */
-public void addVariantItems(Gson gson,IntFunction<String> names,IntPredicate tradeable){
-	for(Slot slot:Slot.values()){
+public void addVariantItems(Gson gson,IntFunction<String> names,IntPredicate tradeable){for(Slot slot:Slot.values()){
 		// Visit just the original entries, even as this slot gains more items.
 		var items=itemsBySlot.get(slot);
-		for(int i=0, size=items.size();i<size;i++){
-			Gear item=items.get(i);
-			for(int variant:item.getVariants()){
-				if(getItem(slot,variant)!=null || OwnershipRules.equivalent(item.getId(),variant))continue;
+		for(int i=0, size=items.size();i<size;i++){Gear item=items.get(i);
+			for(int variant:item.getVariants()){if(getItem(slot,variant)!=null || OwnershipRules.equivalent(item.getId(),variant))continue;
 				String name=names.apply(variant);
 				if(name==null || name.isEmpty()|| name.equalsIgnoreCase("null"))continue;
 				Gear copy=item.copy();
@@ -124,8 +117,7 @@ public void addVariantItems(Gson gson,IntFunction<String> names,IntPredicate tra
 				if(item.isBetaEquipment()&&!copy.isBetaEquipment())copy.setName(copy.getName()+" (beta)");
 				copy.setTradeable(tradeable.test(variant));
 				// RuneLite maps such a copy to its kit alone when the item it decorates is untradeable.
-				copy.setEarnedCosmetic(!copy.isTradeable()&&(item.isEarnedCosmetic()|| OwnershipRules.requiresOwnership(item.getId())
-					||!item.isTradeable()&&!ItemCosts.hasTradableComponents(item.getId())));
+				copy.setEarnedCosmetic(!copy.isTradeable()&&(item.isEarnedCosmetic()|| OwnershipRules.requiresOwnership(item.getId())||!item.isTradeable()&&!ItemCosts.hasTradableComponents(item.getId())));
 				copy.setVariants(singletonList(variant));
 				addItem(slot,copy);}}}}
 
@@ -135,8 +127,7 @@ public Gear getItem(Slot slot,int id){return itemsBySlotAndId.get(slot).get(id);
 public List<Potion> getPotions(String skill){return potions.getOrDefault(skill,emptyList());}
 
 /** Finds an item by id in slot order. */
-public Gear findItem(int id){
-	for(var byId:itemsBySlotAndId.values()){Gear item=byId.get(id);
+public Gear findItem(int id){for(var byId:itemsBySlotAndId.values()){Gear item=byId.get(id);
 		if(item!=null)return item;}
 	return null;}
 

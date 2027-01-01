@@ -33,7 +33,6 @@ public boolean isUnrestricted(){String n=getName().toLowerCase(java.util.Locale.
  * Handed out inside a raid (Chambers of Xeric overloads, Tombs of Amascut smelling salts): never banked, so
  * ownership doesn't apply, and only usable against that raid's monsters.
  */
-public boolean isRaidSupply(){
-	for(String attribute:getAttributes()){String a=attribute.toLowerCase(java.util.Locale.ROOT);
+public boolean isRaidSupply(){for(String attribute:getAttributes()){String a=attribute.toLowerCase(java.util.Locale.ROOT);
 		if(a.equals("xerician")|| a.equals("tombs of amascut"))return true;}
 	return false;}}

@@ -280,7 +280,7 @@ public class RaidPlannerTest
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
 		assertEquals(slots, raid.getSlotLimit());
 		assertEquals(raid.getCarried().size(), raid.getSlots());
-		assertEquals(raid.getFight() == TOB || raid.getToa().contains(Toa.VALUES)
+		assertEquals(Set.of("tob", "cox").contains(raid.getFight().getRaid()) || raid.getToa().contains(Toa.VALUES)
 			? raid.getCarried().stream().map(Gear::getId).collect(java.util.stream.Collectors.toSet()) : Set.of(), raid.getSavings().keySet());
 		assertTrue("nothing handed out is brought", have.stream().noneMatch(FightPlan::given));
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
@@ -295,8 +295,8 @@ public class RaidPlannerTest
 		for (FightPlanner.Result group : raid.getGroups())
 		{
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
-			if ("Ba-Ba".equals(group.getGroup().getLabel()))
-				assertTrue(group.getEnergy() >= 0 && group.getEnergy() <= 100);
+			if ("cox".equals(raid.getFight().getRaid()) || "Ba-Ba".equals(group.getGroup().getLabel()))
+				assertTrue(group.getGroup().getLabel(), group.getEnergy() >= 0 && group.getEnergy() <= 100);
 			else
 				assertEquals(group.getGroup().getLabel(), 100, group.getEnergy(), 0);
 			loaded(group.getWorn());
@@ -475,6 +475,168 @@ public class RaidPlannerTest
 		max.put(5, 0);
 		check(raid, 2, max);
 		raid.getGroups().get(5).getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
+	}
+
+	@Test
+	public void vasaSharesOneWindowAndTeammateHitsDoNotRequirePersonalSpecials() throws Exception
+	{
+		var raid = Fights.get("chambers of xeric");
+		var route = FightChoices.NONE.cox("Custom team", 1);
+		for (var room : raid.getGroups())
+			if (!Set.of("Tekton", "Great Olm", "Vasa").contains(room.getLabel()))
+				route = route.withIncluded(raid.getGroups().indexOf(room), false);
+		var job = FightSearch.Job.builder().fight(raid).party(3).switchSlots(7);
+		for (int weapon : new int[]{1205, 22978})
+		{
+			var gear = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(Map.of(
+				weapon, 1L, 12899, 1L, 9185, 1L, 9144, 1L, 12954, 1L)))
+				.filters(Limits.builder().killSpecials(false).build()).build();
+			var plain = plan(job.account(gear).choices(route)).getGroups();
+			var vasa = plain.get(1);
+			double seconds = vasa.getRows().get(1).getSeconds();
+			// Each crystal individually takes under 40s. Only the dagger exceeds 40s combined.
+			assertTrue(seconds > 0 && seconds < 80);
+			assertEquals(weapon == 1205, seconds > 40);
+			assertEquals(weapon == 1205, vasa.getNotes().stream().anyMatch(n -> n.contains("40s")));
+			var drained = plan(job.choices(route.cox("Hammers", 2))).getGroups();
+			for (int g : new int[]{0, 2})
+			{
+				assertTrue(drained.get(g).getSpecs().isEmpty());
+				assertTrue(drained.get(g).getRows().get(0).getSeconds() < plain.get(g).getRows().get(0).getSeconds());
+			}
+		}
+	}
+
+	@Test
+	public void guardiansUseActualMiningAndOnlyBorrowThePickaxeInTheirRoom() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var route = FightChoices.NONE;
+		for (var room : cox.getGroups())
+			if (!Set.of("Guardians", "Great Olm").contains(room.getLabel()))
+				route = route.withIncluded(cox.getGroups().indexOf(room), false);
+		var gear = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(Map.of(22978, 1L, 12899, 1L, 9185, 1L, 9144, 1L)))
+			.modifiers(CombatModifiers.builder().miningLevel(63).build()).build();
+		var job = FightSearch.Job.builder().fight(cox).choices(route).switchSlots(4);
+		var raid = plan(job.account(gear));
+		var first = raid.getGroups().get(0).getRows().get(0);
+		assertEquals(214, first.getSearched().getEngine().getTargetHitpoints());
+		assertEquals(1267, first.getOutfit().getWeapon().getId());
+		assertTrue(FightPlan.given(first.getOutfit().getWeapon()));
+		assertFalse(FightPlan.given(data.findItem(1267)));
+		assertTrue(raid.getNotes().stream().anyMatch(note -> note.contains("iron pickaxe")));
+		check(raid, 4, Map.of());
+		assertTrue(raid.getGroups().get(1).getRows().stream().noneMatch(row -> FightPlan.given(row.getOutfit().getWeapon())));
+		var max = plan(job.account(gear.toBuilder().modifiers(CombatModifiers.NONE).build()));
+		var other = max.getGroups().get(0).getRows().get(0);
+		assertEquals(250, other.getSearched().getEngine().getTargetHitpoints());
+		assertTrue(other.getStats().getMaxHit() > first.getStats().getMaxHit());
+		var blocked = plan(job.account(gear.toBuilder().excluded(Set.of(1267)).build()));
+		assertFalse(Double.isFinite(blocked.getGroups().get(0).getRows().get(0).getSeconds()));
+
+		var items = new HashMap<>(gear.getOwned().getQuantities());
+		items.put(11920, 1L);
+		job.account(gear.toBuilder().owned(OwnedItems.Snapshot.of(items)).build());
+		assertEquals(11920, plan(job).getGroups().get(0).getRows().get(0).getOutfit().getWeapon().getId());
+		var tight = plan(job.switchSlots(2));
+		check(tight, 2, Map.of());
+		assertTrue(FightPlan.given(tight.getGroups().get(0).getWorn().getWeapon()));
+	}
+
+	@Test
+	public void zgsUsesEnergyInScoutOrderWithoutAFullRefillAtTheNextRoom() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		int mutts = LayoutTest.room(cox, "Muttadiles");
+		int tekton = LayoutTest.room(cox, "Tekton");
+		var route = FightChoices.NONE.withOrder(List.of(mutts, tekton));
+		for (var room : cox.getGroups())
+			if (!Set.of("Muttadiles", "Tekton", "Great Olm").contains(room.getLabel()))
+				route = route.withIncluded(cox.getGroups().indexOf(room), false);
+		var items = new HashMap<Integer, Long>();
+		for (int id : new int[]{11808, 22978, 12954, 10551, 9185, 9144, 2503, 12899, 4091, 4093, 1712, 6737})
+			items.put(id, 1L);
+		var gear = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(items)).build();
+		var job = FightSearch.Job.builder().fight(cox).switchSlots(8).account(gear).party(3);
+		var raid = plan(job.choices(route.cox("Muttadiles", 2)));
+		var first = raid.getGroups().get(1);
+		assertEquals("Muttadiles", first.getGroup().getLabel());
+		assertEquals(100, first.getEnergy(), 0);
+		double next = 50 + first.getTotalSeconds() / 3;
+		assertTrue(next < 100);
+		assertEquals(next, raid.getGroups().get(0).getEnergy(), 1e-8);
+		assertEquals(100, plan(job.choices(route)).getGroups().get(0).getEnergy(), 0);
+		var excluded = gear.toBuilder().excluded(Set.of(11808)).build();
+		var fallback = plan(job.choices(route.cox("Muttadiles", 2)).account(excluded));
+		assertTrue(fallback.getNotes().stream().anyMatch(note -> note.contains("bronze axe")));
+		assertEquals(100, fallback.getGroups().get(0).getEnergy(), 0);
+	}
+
+	@Test
+	public void chambersRolesSuppliesAndIceFollowTheScout() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var choices = FightChoices.NONE.cox("No prep", 1).cox("Supplies", 2).cox("Muttadiles", 1)
+			.cox("Team role", 3).cox("Solo Olm", 1).cox("Custom team", 1).cox("Hammers", 2);
+		for (int i = 0; i < cox.getGroups().size() - 1; i++) choices = choices.withIncluded(i, false);
+		assertEquals(choices, FightChoices.parse(FightChoices.format(Map.of(cox.getKey(), choices))).get(cox.getKey()));
+		int olm = LayoutTest.room(cox, "Great Olm");
+		assertFalse(choices.raidPotions(cox, olm));
+		var items = new HashMap<Integer, Long>();
+		for (int id : new int[]{22978, 12954, 10551, 9185, 9144, 2503, 12899, 4091, 4093, 1712, 6737, 27275})
+			items.put(id, 1L);
+		var gear = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(items)).build();
+		var job = FightSearch.Job.builder().fight(cox).account(gear).party(3).switchSlots(27);
+		var runner = plan(job.choices(choices));
+		assertEquals(runner.getCarried().stream().map(Gear::getId).collect(java.util.stream.Collectors.toSet()), runner.getSavings().keySet());
+		assertFalse(runner.getSavings().isEmpty());
+		assertTrue(runner.getUtilityRunes().isEmpty());
+		var balanced = plan(job.choices(choices.cox("Team role", 0)));
+		var base = balanced.getGroups().get(0).getRows();
+		var weighted = runner.getGroups().get(0).getRows();
+		for (int hand = 0; hand < 2; hand++)
+		{
+			var original = base.get(hand);
+			var row = weighted.get(hand);
+			assertEquals(original.getSeconds() * original.getStats().getDps() * (hand == 0 ? .75 : 1.25),
+				row.getSeconds() * row.getStats().getDps(), .01);
+		}
+		assertEquals(3, runner.getSupplies().size());
+		assertEquals(2, balanced.getSupplies().size());
+		choices = choices.withIncluded(LayoutTest.room(cox, "Vespula"), true)
+			.withIncluded(LayoutTest.room(cox, "Muttadiles"), true);
+		assertTrue(choices.raidPotions(cox, olm));
+		var raid = plan(job.choices(choices));
+		assertEquals(3, raid.getUtilityRunes().size());
+		assertEquals(8, raid.getSupplies().get(0).getCount());
+		assertEquals(4, raid.getSupplies().get(1).getCount());
+		assertTrue(raid.getSlots() <= 28 - 8 - 4 - 2 - 1);
+		var fallback = plan(job.choices(choices.cox("Vespula", 1)).ancientMagicks(false));
+		assertEquals(3, fallback.getSupplies().get(1).getCount());
+		assertTrue(fallback.getUtilityRunes().isEmpty());
+		assertTrue(fallback.getNotes().stream().anyMatch(n -> n.contains("Ice Barrage unavailable")));
+	}
+
+	@Test
+	public void soloOlmCyclesChangeFiveTickDamageOnlyForSoloMethods() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var choices = FightChoices.NONE;
+		for (int i = 0; i < cox.getGroups().size() - 1; i++) choices = choices.withIncluded(i, false);
+		var held = OwnedItems.Snapshot.of(Map.of(22325, 1L, 27275, 1L, 9185, 1L, 9144, 1L));
+		var gear = account(Map.of()).toBuilder().owned(held).filters(Limits.builder().killSpecials(false).build()).build();
+		var job = FightSearch.Job.builder().fight(cox).account(gear).switchSlots(8);
+		var solo = plan(job.choices(choices)).getGroups().get(0).getRows();
+		var advanced = plan(job.choices(choices.cox("Solo Olm", 1))).getGroups().get(0).getRows();
+		var team = plan(job.party(3).choices(choices)).getGroups().get(0).getRows();
+		assertEquals(16.0/3, solo.get(0).getStats().getExpectedSpeedTicks(), .0001);
+		assertEquals(6, solo.get(1).getStats().getExpectedSpeedTicks(), 0);
+		assertEquals(5, advanced.get(1).getStats().getExpectedSpeedTicks(), 0);
+		assertEquals(5, team.get(0).getStats().getExpectedSpeedTicks(), 0);
+		assertEquals(5, team.get(1).getStats().getExpectedSpeedTicks(), 0);
 	}
 
 	/** A scout with no overload drop still allows prep at Olm. */

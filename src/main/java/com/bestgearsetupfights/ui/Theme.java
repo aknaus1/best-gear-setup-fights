@@ -17,8 +17,7 @@ import static net.runelite.client.ui.ColorScheme.*;
  */
 public enum Theme{
 
-CLASSIC, FORGED, EDGE, RUNITE, DRAGON, ANCIENT, MIDNIGHT, CRYSTAL, WOODCUT, INFERNO, ARCANE, SARADOMIN, ZAMORAK,
-GUTHIX, ARMADYL, BANDOS, BARROWS, RETRO, DESERT, VOID, FROST, VENOM, GILDED, CUSTOM;
+CLASSIC, FORGED, EDGE, RUNITE, DRAGON, ANCIENT, MIDNIGHT, CRYSTAL, WOODCUT, INFERNO, ARCANE, SARADOMIN, ZAMORAK,GUTHIX, ARMADYL, BANDOS, BARROWS, RETRO, DESERT, VOID, FROST, VENOM, GILDED, CUSTOM;
 
 /** The Custom theme editor's data: each non-colour key's allowed values, labels and colour groups. */
 static final JsonObject EDITOR=Names.load("/com/bestgearsetupfights/theme-editor.json");
@@ -52,13 +51,11 @@ public static void setCustom(String json){var parsed=parse(json);
  * The named colours come from the client or from the validated theme palette.
  */
 static String flat(String key){Theme theme=current;
-	return theme.styles.computeIfAbsent(key,k->{
-		String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
+	return theme.styles.computeIfAbsent(key,k->{String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
 		return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));
 	});}
 
-private String styleColor(String key){
-	switch(key){case "darkGray":return Controls.hex(DARK_GRAY_COLOR);
+private String styleColor(String key){switch(key){case "darkGray":return Controls.hex(DARK_GRAY_COLOR);
 		case "darkHover":return Controls.hex(DARK_GRAY_HOVER_COLOR);
 		case "lightGray":return Controls.hex(LIGHT_GRAY_COLOR);
 		case "outline":return Controls.hex(Controls.OUTLINE);
@@ -74,8 +71,7 @@ public static String text(String key){return current.get(key);}
 public static Color color(String key){Theme theme=current;
 	return theme.colors.computeIfAbsent(key,k-> Color.decode(theme.get(k)));}
 
-JsonObject data(){
-	if(data==null)
+JsonObject data(){if(data==null)
 		data=this==CUSTOM?new JsonObject():Names.load("/com/bestgearsetupfights/themes/"+name().toLowerCase(Locale.ROOT)+".json");
 	return data;}
 
@@ -104,8 +100,8 @@ static JsonObject parse(String json){
 	// Longer than any real theme, short enough that a pasted mistake can't fill the config.
 	if(json==null || json.length()>20_000)return null;
 	try{var parsed=new JsonParser().parse(json);
-		return parsed.isJsonObject()?parsed.getAsJsonObject():null;}catch(JsonParseException | IllegalStateException e){
-		return null;}}
+		return parsed.isJsonObject()?parsed.getAsJsonObject():null;
+	}catch(JsonParseException | IllegalStateException e){return null;}}
 
 JsonElement value(String key){var value=data().get(key);
 	if(value!=null)return value;

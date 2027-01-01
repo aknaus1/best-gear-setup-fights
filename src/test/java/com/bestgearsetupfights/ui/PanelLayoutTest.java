@@ -126,6 +126,78 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void chambersPacksReservedSuppliesAndPricesTheMysticsSwitch() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var route = FightChoices.NONE.cox("No prep", 1).cox("Supplies", 2).cox("Muttadiles", 1)
+			.cox("Team role", 3);
+		for (var room : cox.getGroups())
+			if (!Set.of("Vespula", "Vasa", "Mystics", "Muttadiles", "Great Olm").contains(room.getLabel()))
+				route = route.withIncluded(cox.getGroups().indexOf(room), false);
+		var held = new HashMap<Integer, Long>();
+		for (int id : new int[]{22978, 12954, 10551, 9185, 9144, 2503, 12899, 4091, 4093, 1712, 6737, 12018,
+			12625, 3024, 6685, 19553, 19547, 22981, 21003, 13235, 13237, 13239, 11832, 11834, 21021, 21024, 21018,
+			21295, 22249, 11665, 11664, 11663, 11674, 2444, 12695})
+			held.put(id, 100L);
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(held)).build();
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, cox.getKey(), gear, route);
+			assertTrue(plan.getSlots() <= 13);
+			assertTrue(plan.getSavings().get(12018).endsWith("s saved"));
+			assertNotEquals("0.0s saved", plan.getSavings().get(12018));
+			var saved = new HashMap<String,String>();
+			saved.put("choices", FightChoices.format(Map.of(cox.getKey(), route)));
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setFight(cox, -1);
+				view.showResult(plan, Panels.job(gear).toBuilder().choices(view.choices()).build());
+				var prep = new ArrayList<List<Integer>>();
+				var cells = view.inventory(prep);
+				((AbstractButton) named(view, "pageNext")).doClick(0);
+				assertTrue(cells.size() <= Packing.CELLS);
+				assertEquals(3, prep.stream().filter(cell -> cell.get(0) == FightResult.SPELL).count());
+				for (var supply : plan.getSupplies())
+					assertEquals(supply.getName(), supply.getCount(), cells.stream()
+						.filter(cell -> cell.size() > 1 && cell.get(1).equals(supply.getIds().get(0))).count());
+				var tips = new ArrayList<String>();
+				tips((Container) named(view, "carried"), tips);
+				assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.contains("Salve") && t.contains("s saved")));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void chambersLayoutPersistsModesAndHidesSkippedUtility() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var cox = Fights.get("chambers of xeric");
+			var saved = new HashMap<String, String>();
+			var view = Panels.section(saved, data);
+			view.setFight(cox, -1);
+			((JComboBox<?>) named(view, "Custom team")).setSelectedIndex(1);
+			view.render();
+			((JSpinner) named(view, "Hammers")).setValue(2);
+			((JComboBox<?>) named(view, "No prep")).setSelectedIndex(1);
+			((JComboBox<?>) named(view, "Muttadiles")).setSelectedIndex(1);
+			assertEquals(2, view.choices().cox("Hammers"));
+			assertEquals(1, view.choices().cox("No prep"));
+			assertEquals(1, view.choices().mutt(cox));
+			((JButton) named(view, "remove9")).doClick();
+			view.render();
+			assertNull(named(view, "Muttadiles"));
+			assertEquals(0, view.choices().mutt(cox));
+		});
+	}
+
+	@Test
 	public void overloadCheckboxFollowsTheScoutAndAllowsSkippingPrep() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
@@ -702,7 +774,7 @@ public class PanelLayoutTest
 	private static void checkPrayerTimeAndCapacity(FightPlanner.Result plan, Account account, FightSection section)
 	{
 		FightPlanner.Result room = plan.getGroups().get(0);
-		FightPlanner.Row row = FightResult.rows(room).get(0);
+		FightPlanner.Row row = RaidKit.rows(room).get(0);
 		// Use one real setup for different durations, keeping the monster and DPS fixed.
 		int previous = 0;
 		for (double seconds : new double[]{1, Double.POSITIVE_INFINITY, 10000, 20000})
@@ -1401,6 +1473,16 @@ public class PanelLayoutTest
 			role.setSelectedItem("South freeze");
 			assertTrue(view.choices().isFreeze());
 			assertFalse(view.choices().getStyles().containsKey(1));
+			// The UI queues a redraw after each edit. Flush the new state before the next click.
+			view.render();
+			view.show(0, 1);
+			assertTrue(((AbstractButton) named(view, "freeze")).isSelected());
+			((AbstractButton) named(view, "freeze")).doClick();
+			assertFalse(view.choices().isFreeze());
+			view.render();
+			view.show(-1, 0);
+			((javax.swing.JComboBox<?>) named(view, "tobRole")).setSelectedItem("South freeze");
+			assertFalse(view.choices().isFreeze());
 			view.show(3, 0);
 			((AbstractButton) named(view, "teamSpecs")).doClick();
 			view.render();
@@ -1576,7 +1658,7 @@ public class PanelLayoutTest
 		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Pre pot: ")));
 		assertEquals(1, Collections.frequency(tips, "Bring in: Superantipoison"));
 		// Each target's potions once, none the raid hands out.
-		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
+		List<Potion> drunk = RaidKit.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
 		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
 		List<List<Integer>> preparation = new ArrayList<>();

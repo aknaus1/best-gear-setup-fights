@@ -28,8 +28,7 @@ int ayakDamage;
 int bandosGodswordDamage;
 
 /** These drains plus one more landed special that dealt the given damage. */
-public Specials landed(SpecialAttack.Drain drain,int damage){
-	switch(drain){case DRAGON_WARHAMMER:return withDragonWarhammer(dragonWarhammer+1);
+public Specials landed(SpecialAttack.Drain drain,int damage){switch(drain){case DRAGON_WARHAMMER:return withDragonWarhammer(dragonWarhammer+1);
 		case ELDER_MAUL:return withElderMaul(elderMaul+1);
 		case ARCLIGHT:return withArclight(arclight+1);
 		case EMBERLIGHT:return withEmberlight(emberlight+1);
@@ -42,8 +41,7 @@ public Specials landed(SpecialAttack.Drain drain,int damage){
 /** Emberlight and arclight hits: each drains its share of the base level plus one. */
 private int lights(int level,boolean demon){return max(0,emberlight)*(level*(demon?15:5)/100+1)+max(0,arclight)*(level*(demon?10:5)/100+1);}
 
-public boolean isAny(){
-	return vulnerability || elderMaul>0 || dragonWarhammer>0 || emberlight>0 || arclight>0|| tonalztics>0 || seercullDamage>0 || ayakDamage>0 || bandosGodswordDamage>0;}
+public boolean isAny(){return vulnerability || elderMaul>0 || dragonWarhammer>0 || emberlight>0 || arclight>0|| tonalztics>0 || seercullDamage>0 || ayakDamage>0 || bandosGodswordDamage>0;}
 
 /**
  * A copy of the monster with these drains applied. Defence never drops below the monster's

@@ -39,8 +39,7 @@ public static double withRetryAfterMiss(double normal,double retry){double total
 	return pNormal*normal+pRetry*retry;}
 
 /** Chance that the best of {@code attackRolls} (1 or 2) attack rolls beats one defence roll. */
-private static double hitWithAttackRolls(long maxAttackRoll,long maxDefenceRoll,int attackRolls){
-	long attackLow=lowest(maxAttackRoll), attackCount=max(0,maxAttackRoll)-attackLow+1;
+private static double hitWithAttackRolls(long maxAttackRoll,long maxDefenceRoll,int attackRolls){long attackLow=lowest(maxAttackRoll), attackCount=max(0,maxAttackRoll)-attackLow+1;
 	long defenceLow=lowest(maxDefenceRoll), defenceCount=max(0,maxDefenceRoll)-defenceLow+1;
 	// For defence roll y, the number of attack rolls at most y is clamp(y - attackLow + 1, 0, attackCount).
 	long from=defenceLow-attackLow+1, to=from+defenceCount-1;

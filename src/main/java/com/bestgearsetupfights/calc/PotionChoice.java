@@ -21,8 +21,7 @@ public static int boostedLevel(Game data,String skill,int level,Predicate<Potion
  * usable against {@code target} (null for none). */
 public static Potion resolve(Game data,String skill,int level,Predicate<Potion> available,Monster target){Potion best=null;
 	int bestLevel=level;
-	for(Potion p:data.getPotions(skill)){
-		if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){best=p;
+	for(Potion p:data.getPotions(skill)){if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){best=p;
 			bestLevel=p.boost(level);}}
 	return best;}
 
@@ -32,10 +31,8 @@ private static boolean bestCandidate(Potion p,Monster target){return p.isUnrestr
  * Where a restricted potion can be used, if the target isn't there (e.g. smelling salts outside the Tombs of
  * Amascut), or null when it applies to this fight.
  */
-static String restriction(Potion potion,Monster target){
-	for(String attribute:potion.getAttributes()){
-		switch(attribute.toLowerCase(Locale.ROOT)){
-			case "tombs of amascut":if(!Rules.toa(target))return "only usable in the Tombs of Amascut";
+static String restriction(Potion potion,Monster target){for(String attribute:potion.getAttributes()){switch(attribute.toLowerCase(Locale.ROOT)){case "tombs of amascut":
+				if(!Rules.toa(target))return "only usable in the Tombs of Amascut";
 				break;
 			case "xerician":if(!target.hasAttribute("xerician"))return "only usable in the Chambers of Xeric";
 				break;

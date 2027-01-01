@@ -16,22 +16,18 @@ private static final JsonObject NOTES=Names.load("/com/bestgearsetupfights/encou
 private static final int[] TOTEMS=ids("nightmare totems"), VERZIK_P1=ids("verzik phase 1");
 static final Names.NameTable DEMONBANE_MELEE=Names.table("demonbane melee weapons");
 private static final Names.NameList ABYSSAL_WEAPONS=Names.list("abyssal weapons");
-private static final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),
-	KRAKEN=scaled(1,7,true,"kraken divide"),TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),
-	ZULRAH=new Rule(1,1,false,50,45,true,note("zulrah reroll"),0,false,false).tabulated(),SEREN=capped(2,22,false,"seren cap"),
-	VERZIK_MELEE=capped(10,0,false,"verzik melee cap"),VERZIK_OTHER=capped(3,0,false,"verzik other cap"),SILVER_CAP=capped(0,10,false,"silver cap"),
-	TOTEM=scaled(2,1,false,"totem"),SIRE_TRANSITION=scaled(1,2,false,"sire transition"),HUEY_OTHER=capped(4,0,false,"tail cap"),
-	HUEY_EARTH=capped(9,0,false,"tail earth cap"), HUEY_CRUSH=capped(9,0,true,"tail crush cap");
+private static final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),KRAKEN=scaled(1,7,true,"kraken divide"),
+	TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),ZULRAH=new Rule(1,1,false,50,45,true,note("zulrah reroll"),0,false,false).tabulated(),SEREN=capped(2,22,false,"seren cap"),
+	VERZIK_MELEE=capped(10,0,false,"verzik melee cap"),VERZIK_OTHER=capped(3,0,false,"verzik other cap"),SILVER_CAP=capped(0,10,false,"silver cap"),TOTEM=scaled(2,1,false,"totem"),
+	SIRE_TRANSITION=scaled(1,2,false,"sire transition"),HUEY_OTHER=capped(4,0,false,"tail cap"),HUEY_EARTH=capped(9,0,false,"tail earth cap"), HUEY_CRUSH=capped(9,0,true,"tail crush cap");
 
 private Mitigation(){}
 
 /** Every hit multiplied by a fraction and rounded down. */
-private static Rule scaled(int numerator,int divisor,boolean positiveMinimum,String detail){
-	return new Rule(numerator,divisor,positiveMinimum,-1,0,false,note(detail),0,false,false).tabulated();}
+private static Rule scaled(int numerator,int divisor,boolean positiveMinimum,String detail){return new Rule(numerator,divisor,positiveMinimum,-1,0,false,note(detail),0,false,false).tabulated();}
 
 /** Every hit limited by a random cap from offset to offset + limit. */
-private static Rule capped(int limit,int offset,boolean outputMinimum,String detail){
-	return new Rule(1,1,false,limit,offset,false,note(detail),0,outputMinimum,false).tabulated();}
+private static Rule capped(int limit,int offset,boolean outputMinimum,String detail){return new Rule(1,1,false,limit,offset,false,note(detail),0,outputMinimum,false).tabulated();}
 
 static Combat olmPreferredClass(Monster monster){if(AttackReach.isOlmHead(monster))return RANGED;
 	int id=monster.getId();
@@ -115,13 +111,11 @@ static Rule rule(Monster monster,Outfit kit){return rule(monster,kit,Weapons.cla
 static Rule rule(Monster monster,Outfit kit,Combat cls){Rule base=baseRule(monster,kit,cls);
 	int id=monster.getId();
 	Integer armour=monster.getFlatArmour();
-	int flat=id==16640?Rules.borkArmour(monster.getPhase(),cls):cls==MAGIC?0:armour!=null?armour:id==13011?-2:id==13013?-5
-		:id==13012?monster.getLowerName().contains("clone")?4:6:Rules.eclipseClone(monster)?4:0;
+	int flat=id==16640?Rules.borkArmour(monster.getPhase(),cls):cls==MAGIC?0:armour!=null?armour:id==13011?-2:id==13013?-5:id==13012?monster.getLowerName().contains("clone")?4:6:Rules.eclipseClone(monster)?4:0;
 	boolean pillar=Rules.phase(monster,Phase.HUEYCOATL_PILLAR);
 	if(flat==0 &&!pillar)return base;
 	// Distinct keys for each armour value with and without the pillar buff.
-	return base.derived.computeIfAbsent(flat*2+(pillar?1:0),key->{
-		String detail=base.detail;
+	return base.derived.computeIfAbsent(flat*2+(pillar?1:0),key->{String detail=base.detail;
 		if(pillar)detail=join(detail,"Pillar: damage x1.3 per hit");
 		if(flat!=0)detail=join(detail,"Flat armour: "+flat+" per hit");
 		return new Rule(base.numerator,base.divisor,base.positiveMinimum,base.limit,base.offset,base.reroll,detail,flat,base.outputMinimum,pillar).tabulated();
@@ -141,8 +135,7 @@ private static Rule baseRule(Monster monster,Outfit kit,Combat cls){String weapo
 	if(tormented(monster)&&!unshielded(monster)&&!demonbane(kit)&&!abyssal(kit))return TD_SHIELD;
 	if(Rules.phase(monster,Phase.ABYSSAL_SIRE_TRANSITION))return SIRE_TRANSITION;
 	if(corp(monster)){boolean stab=kit.getStyle().getType()==Style.Type.STAB;
-		boolean suitable=cls==MAGIC || stab &&(weapon.startsWith("osmumten's fang")|| kit.getWeapon().getSubcategory().equals("polearm")
-			|| weapon.contains("spear")&&!weapon.startsWith("blue moon spear"));
+		boolean suitable=cls==MAGIC || stab &&(weapon.startsWith("osmumten's fang")|| kit.getWeapon().getSubcategory().equals("polearm")|| weapon.contains("spear")&&!weapon.startsWith("blue moon spear"));
 		return suitable?NONE:HALF;}
 	if(named(monster,"slagilith")&&!kit.getWeapon().getSubcategory().equals("pickaxe"))return THIRD;
 	if(named(monster,"zogre")|| named(monster,"skogre")|| named(monster,"slash bash")){if(spell(kit).equals("crumble undead"))return HALF;
@@ -192,8 +185,7 @@ static final class Rule{
 	private double mean(long raw,boolean armour){long hit=scaled(raw);
 		if(limit<0 || reroll && hit<=limit)return finish(hit,armour);
 		double sum=0;
-		if(reroll){
-			for(long rerolled=offset;rerolled<=limit;rerolled++)sum+=finish(rerolled,armour);
+		if(reroll){for(long rerolled=offset;rerolled<=limit;rerolled++)sum+=finish(rerolled,armour);
 			return sum/(limit-offset+1.0);}
 		if(!outputMinimum && flatArmour==0 &&!pillar)return cappedMean(hit);
 		for(long cap=offset;cap<=offset+limit;cap++)sum+=finish(min(hit,cap),armour);

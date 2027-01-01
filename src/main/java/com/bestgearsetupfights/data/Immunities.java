@@ -19,10 +19,10 @@ private static final String RESOURCE="/com/bestgearsetupfights/status-immunities
 private static final class Index{
 	static final Map<String,int[]> ids=new HashMap<>(), names=new HashMap<>();
 
-	static{
-		try{var data=Names.load(RESOURCE);
+	static{try{var data=Names.load(RESOURCE);
 			read(data.getAsJsonObject("ids"),ids);
-			read(data.getAsJsonObject("names"),names);}catch(Exception ex){
+			read(data.getAsJsonObject("names"),names);
+		}catch(Exception ex){
 			// Fall back to the target's flags alone.
 			ids.clear();
 			names.clear();}}}

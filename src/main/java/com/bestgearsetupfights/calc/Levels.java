@@ -22,8 +22,7 @@ public int combatLevel(){double base=(defence+hitpoints+prayer/2)/4.0, melee=13*
 	return(int)(base+Math.max(melee,Math.max(range,mage)));}
 
 /** Wear requirements use base levels, never potion boosts; ownership and locks do not bypass them. */
-public boolean canEquip(Gear item){
-	return item.getAttackReq()<=attack && item.getStrengthReq()<=strength&& item.getDefenceReq()<=defence && item.getRangedReq()<=ranged
+public boolean canEquip(Gear item){return item.getAttackReq()<=attack && item.getStrengthReq()<=strength&& item.getDefenceReq()<=defence && item.getRangedReq()<=ranged
 		&& item.getMagicReq()<=magic && item.getPrayerReq()<=prayer&& item.getHitpointsReq()<=hitpoints && item.getSlayerReq()<=slayer&& item.getCombatReq()<=combatLevel();}
 
 /** The wear requirements these levels miss, e.g. "75 Ranged (you have 70)", or null if none. */

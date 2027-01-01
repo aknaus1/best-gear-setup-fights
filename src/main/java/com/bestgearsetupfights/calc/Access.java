@@ -48,8 +48,7 @@ private String disallowedReason(Gear item){if(settings.getExcluded().contains(it
 	if(item.isKitted()&&!owns(item)){
 		// Unrestricted Best in slot assumes the Avernic, but never the achievement tier.
 		var hilt=item.hilt();
-		if(hilt==null ||!owned.test(hilt)|| settings.getMode()!=SearchMode.UNLIMITED
-			|| settings.isTradeableOnly()|| settings.getShopStock()!=null)return "you do not own this decoration";}
+		if(hilt==null ||!owned.test(hilt)|| settings.getMode()!=SearchMode.UNLIMITED|| settings.isTradeableOnly()|| settings.getShopStock()!=null)return "you do not own this decoration";}
 	if(!Rules.equipmentAllowed(monster,item))return "it can't be used against "+monster.getDisplayName();
 	if(!settings.isMembersItems()&& item.isMembers())return "members equipment is turned off";
 	if(!settings.isDmmItems()&& item.isDmmEquipment())return "DMM equipment is turned off";
@@ -71,8 +70,7 @@ public boolean owns(Gear item){
 		ownedItems.put(item,known);}
 	return known;}
 
-private List<Integer> ownershipVariants(Gear item){
-	return item.getVariants().isEmpty()?Collections.emptyList():ownershipVariants.computeIfAbsent(item,Gear::getOwnershipVariants);}
+private List<Integer> ownershipVariants(Gear item){return item.getVariants().isEmpty()?Collections.emptyList():ownershipVariants.computeIfAbsent(item,Gear::getOwnershipVariants);}
 
 boolean available(Gear item){return equipmentAllowed(item)&& obtainable(item);}
 
@@ -131,8 +129,7 @@ public String unusableReason(Gear item){String disallowed=disallowedReason(item)
 	if(DiaryRewards.isReward(item.getId()))
 		return settings.getMode()==SearchMode.INVENTORY_ONLY?"this diary tier isn't in your inventory or equipment":"you don't own this diary tier";
 	if(settings.getMode().isHeldOnly()){boolean carried=settings.getMode()==SearchMode.INVENTORY_ONLY;
-		return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.getAmmoCount()
-			+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only"
+		return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.getAmmoCount()+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only"
 			:carried?"it isn't in your inventory or equipment and the search uses carried items only":"you don't own it and the search uses owned items only";}
 	if(!purchasable(item))
 		return upgradable(item)?unpriced:settings.getShopStock()!=null?"it must be earned and you don't own it":"it's untradeable and you don't own it";
@@ -219,15 +216,13 @@ long[] riskValues(Outfit... loadouts){return items(loadouts).values().stream().m
 
 /** The different items worn across the loadouts, by id. */
 private static Map<Integer,Gear> items(Outfit... loadouts){Map<Integer,Gear> items=new HashMap<>();
-	for(Outfit l:loadouts){
-		for(Slot slot:SLOTS){Gear item=l.get(slot);
+	for(Outfit l:loadouts){for(Slot slot:SLOTS){Gear item=l.get(slot);
 			if(item!=null)items.put(item.getId(),item);}}
 	return items;}
 
 /** The sum of the risk values (highest first) after the {@code kept} most valuable. */
 private static long lost(long[] values,int kept){long lost=0;
-	for(int i=max(0,kept);i<values.length;i++){
-		if(values[i]==Long.MAX_VALUE)return Long.MAX_VALUE;
+	for(int i=max(0,kept);i<values.length;i++){if(values[i]==Long.MAX_VALUE)return Long.MAX_VALUE;
 		lost+=values[i];}
 	return lost;}
 
@@ -239,5 +234,4 @@ private static long lost(long[] values,int kept){long lost=0;
 boolean withinWildernessRisk(Outfit... loadouts){if(!settings.isWildernessRiskLimited())return true;
 	var values=riskValues(loadouts);
 	int kept=max(0,settings.getMaxExpensiveItems());
-	return values.length<=kept || values[kept]<max(0,settings.getExpensiveItemThreshold())&&(settings.getMaxTotalRisk()<=0 || lost(values,kept)<=settings.getMaxTotalRisk());
-}}
+	return values.length<=kept || values[kept]<max(0,settings.getExpensiveItemThreshold())&&(settings.getMaxTotalRisk()<=0 || lost(values,kept)<=settings.getMaxTotalRisk());}}
