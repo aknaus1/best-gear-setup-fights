@@ -48,7 +48,7 @@ public class BgsBridgeTest
 	@Test
 	public void formsSelectExactPagesWithoutReplacingTheRaid() throws Exception
 	{
-		hostTombs();
+		hostRaid("Tombs of Amascut");
 		form(11790, "Praying melee");
 		form(11791, "Praying ranged");
 		form(11792, "Praying magic");
@@ -90,13 +90,13 @@ public class BgsBridgeTest
 		});
 	}
 
-	private void hostTombs() throws Exception
+	private void hostRaid(String raid) throws Exception
 	{
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(i ->
 			new AsyncBufferedImage(plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
 		host();
 		picks = false;
-		receive("bestgearsetupfights", "account", snapshot(1, "Tombs of Amascut"));
+		receive("bestgearsetupfights", "account", snapshot(1, raid));
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		flush();
 	}
@@ -104,7 +104,7 @@ public class BgsBridgeTest
 	@Test
 	public void theBaboonPathAndBaBaShareOneHostedRaidPlan() throws Exception
 	{
-		hostTombs();
+		hostRaid("Tombs of Amascut");
 		for (int id = 11709; id <= 11718; id++)
 		{
 			assertTrue("path NPC " + id, encounter(FightPlans.byId(plugin.data, id).getName()));
@@ -118,6 +118,110 @@ public class BgsBridgeTest
 		}
 		assertEquals(List.of("tombs of amascut"), plans);
 		assertFalse(encounter("abyssal demon"));
+	}
+
+	@Test
+	public void maidenChangesAndLargeWavesKeepFollowingThroughVerzik() throws Exception
+	{
+		hostRaid("Theatre of Blood");
+		form(8360, "Maiden");
+		form(8361, "Maiden");
+		form(8366, "Nylocas");
+		form(8362, "Maiden");
+		form(8363, "Maiden");
+		form(8359, "Bloat");
+		form(8345, "Melee waves");
+		form(8352, "Ranged waves");
+		form(8347, "Magic waves");
+		form(8356, "Vasilias magic");
+		form(8388, "Sotetseg");
+		form(8340, "Xarpus");
+		form(8370, "P1");
+		form(8372, "P2");
+		form(8385, "P2");
+		form(8374, "P3");
+		form(8381, "P3");
+		assertEquals(List.of("theatre of blood"), plans);
+		assertFalse(encounter("pestilent bloat (deadman) (permanent)"));
+	}
+
+	@Test
+	public void theatreModesFollowTheSamePages() throws Exception
+	{
+		hostRaid("Theatre of Blood");
+		for (int offset : new int[]{0, 8})
+		{
+			form(10814 + offset, "Maiden");
+			form(10820 + offset, "Nylocas");
+			form(10817 + offset, "Maiden");
+		}
+		form(10783, "Melee waves");
+		form(10801, "Ranged waves");
+		form(10805, "Magic waves");
+		form(10787, "Vasilias melee");
+		form(10810, "Vasilias ranged");
+		form(10868, "Sotetseg");
+		form(10768, "Xarpus");
+		form(10848, "P1");
+		form(10833, "P2");
+		form(10852, "P3");
+		assertEquals(List.of("theatre of blood"), plans);
+	}
+
+	@Test
+	public void chambersAddsAndAlternateFormsKeepFollowingThroughOlm() throws Exception
+	{
+		hostRaid("Chambers of Xeric");
+		form(7542, "Tekton");
+		form(7544, "Enraged");
+		form(7548, "Enraged");
+		form(7585, "Ice demon");
+		form(7586, "Ice demon");
+		form(7570, "Guardians");
+		form(7530, "Portal");
+		form(7538, "Portal");
+		form(7555, "Melee hand");
+		form(7553, "Mage hand");
+		form(7554, "Head");
+		assertEquals(List.of("chambers of xeric"), plans);
+		assertFalse(encounter("lizardman shaman (standard)"));
+	}
+
+	@Test
+	public void pathAndShieldAddsKeepFollowingThroughWardens() throws Exception
+	{
+		hostRaid("Tombs of Amascut");
+		form(11778, "Ba-Ba");
+		form(11697, "Ba-Ba");
+		form(11719, "Shield");
+		form(11723, "Shield");
+		form(11726, "Arcane scarab");
+		form(11727, "Arcane scarab");
+		form(11729, "Arcane scarab");
+		form(11721, "Kephri");
+		form(11705, "Kephri");
+		form(11732, "Enraged");
+		form(11751, "Obelisk");
+		form(11756, "P2 shield, magic");
+		assertEquals(List.of("tombs of amascut"), plans);
+	}
+
+	@Test
+	public void archiveAddsAndUnchosenRoomsKeepFollowingThroughOcellus() throws Exception
+	{
+		hostRaid("The Fractured Archive");
+		form(16659, "Flying");
+		form(16662, "Flying");
+		form(16660, "Grounded");
+		form(16653, "Grounded");
+		form(16650, "Grounded");
+		form(16687, "Grounded");
+		form(16674, "P1");
+		form(16676, "The Blade");
+		form(16677, "P3");
+		form(16679, "P3");
+		assertEquals(List.of("the fractured archive"), plans);
+		assertFalse(encounter("jelly (regular)"));
 	}
 
 	@Test

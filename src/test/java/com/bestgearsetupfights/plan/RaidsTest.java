@@ -86,6 +86,31 @@ public class RaidsTest
 	}
 
 	@Test
+	public void extraEncountersOnlyPointToPagesInTheirOwnRaid()
+	{
+		for (Fights.Fight raid : Fights.raids())
+		{
+			JsonObject aliases = raids.getAsJsonObject(raid.getKey()).getAsJsonObject("encounters");
+			for (String name : aliases.keySet())
+			{
+				String target = raid.encounter(name);
+				if (name.matches("[0-9]+"))
+				{
+					assertTrue(name, target.isEmpty());
+				}
+				else
+				{
+					assertNotNull(name, monsters.monster(name));
+				}
+				if (!target.isEmpty())
+				{
+					assertSame(name, raid, Fights.of(target));
+				}
+			}
+		}
+	}
+
+	@Test
 	public void teamCountsFollowTheWiki()
 	{
 		Fights.Fight cox = Fights.get("chambers of xeric");

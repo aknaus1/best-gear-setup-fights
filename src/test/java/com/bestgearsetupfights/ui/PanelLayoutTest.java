@@ -1135,6 +1135,7 @@ public class PanelLayoutTest
 			assertNotNull(named(view, "max7"));
 			assertNull(named(view, "wave7"));
 			assertTrue(view.follow(List.of("nylocas toxobolos (small)"), null));
+			assertTrue(view.follow(List.of("nylocas toxobolos (big)"), 8352));
 			assertNotNull(named(view, "max7"));
 			view.show(2, 1);
 			((AbstractButton) named(view, "wave4")).doClick();

@@ -1687,6 +1687,8 @@ public boolean follow(List<?> monsters,Object id){
 	if(fight==null){
 		return false;
 	}
+	// Unlisted raid adds can otherwise match an unrelated monster by name in the host.
+	if(id instanceof Integer && fight.encounter(id.toString()).isEmpty()) return true;
 	Set<String> targets=new HashSet<>();
 	for(Object name : monsters){
 		if(name instanceof String){
