@@ -126,7 +126,6 @@ public static class Result {
 				if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item->regular.add(item.getId()));}
 		}
 		if(role!=null) FightPlan.items(role.getOutfit()).forEach(item -> regular.add(item.getId()));
-		if(role!=null) FightPlan.items(role.getOutfit()).forEach(item -> regular.add(item.getId()));
 		special.removeAll(regular);
 		return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());}
 

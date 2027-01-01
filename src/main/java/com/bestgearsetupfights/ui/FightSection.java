@@ -1073,7 +1073,7 @@ private void layout(JPanel into,FightChoices choices){
 private void archive(JPanel into,FightChoices choices){
 	into.add(spacer(4));
 	into.add(tick("dagonCaster","Dagon'hai caster",choices.isDagonCaster(),
-		"Bring all four elements and +75 Magic attack",on -> choose(c -> c.withDagonCaster(on),true)));
+		"Bring four elements and +75 Magic attack on Standard, without thralls",on -> choose(c -> c.withDagonCaster(on),true)));
 	into.add(tick("xarthFreezer","Xarth freezer",choices.isXarthFreezer(),
 		"Bring a guaranteed corpse freeze with minimal gear changes",on -> choose(c -> c.withXarthFreezer(on),true)));
 	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),
