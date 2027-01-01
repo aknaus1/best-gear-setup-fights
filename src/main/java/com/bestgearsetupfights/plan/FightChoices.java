@@ -96,8 +96,7 @@ public FightChoices raidPlan(Fight fight){
 	case "tob":
 		for(String key:List.of("Mode","Supplies","Dawn","Purple"))plan=plan.cox(key,cox(key));
 		plan=plan.withFreeze(role.endsWith("freeze")).cox("Reds",cox("Mode")==1?0:1);
-		if(!weapons.containsKey(1)&&cox("Crabs")==1)plan=plan.withStyle(1,null);
-		return role.equals("Range DPS")&&!plan.styles.containsKey(1)?plan.withStyle(1,Style.Type.RANGED):plan;
+		return cox("Crabs")==1&&styles.get(1)==Style.Type.RANGED&&!weapons.containsKey(1)?plan.withStyle(1,null):plan;
 	case "tfa":
 		return plan.cox("Learner",Math.min(1,cox("Learner"))).cox("Savings",1).cox("Corpses",xarthFreezer?1:0);
 	case "toa":

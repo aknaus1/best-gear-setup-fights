@@ -59,6 +59,44 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void upgradesUpdateOnlyTheMatchingPlanWithoutReplacingControls() throws Exception
+	{
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 11907, 1L, 9185, 1L, 9144, 1L))).build();
+		var options = FightChoices.NONE.withManual(true);
+		var search = Panels.search();
+		try
+		{
+			var raid = Panels.plan(search, data, "tombs of amascut", gear, options);
+			var budget = gear.toBuilder().mode(SearchMode.BUDGET).bankKnown(true).build();
+			var job = Panels.job(budget).toBuilder().choices(options.option(Toa.UPGRADES, true)).build();
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(new HashMap<>(), data);
+				view.setHosted(true);
+				view.setFight(raid.getFight(), -1);
+				view.showResult(raid, job);
+				view.show(-1, 0);
+				assertTrue(said(view, "Ranking upgrades"));
+				var picker = named(view, "pageTitle");
+				view.showUpgrades(queen, List.of("Stale purchase"));
+				assertFalse(said(view, "Stale purchase"));
+				view.showUpgrades(raid, List.of("Purchase comparison"));
+				assertSame(picker, named(view, "pageTitle"));
+				assertFalse(said(view, "Ranking upgrades"));
+				assertTrue(said(view, "Purchase comparison"));
+				view.render();
+				assertTrue(said(view, "Purchase comparison"));
+				for (int i = 0; i < 3; i++) Panels.layOut(view, HOSTED_WIDTH);
+				assertEquals(List.of(), Panels.overflow(view, HOSTED_WIDTH));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void adrenalineCostGetsItsOwnLineInTheHostedCorePanel() throws Exception
 	{
 		var held = new HashMap<Integer, Long>();
@@ -1625,6 +1663,44 @@ public class PanelLayoutTest
 			view.show(5, 1);
 			assertEquals(0, view.choices().cox("Reds"));
 		});
+	}
+
+	@Test
+	public void maidenAutoSurvivesRangeRoleAndRetiredChinnerSettings() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L, 9144, 1L))).build();
+		var saved = new HashMap<String, String>();
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, raid.getKey(), gear);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setFight(raid, -1);
+				view.showResult(plan, Panels.job(gear));
+				view.show(-1, 0);
+				((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Range DPS");
+				view.render();
+				view.show(0, 1);
+				click(named(view, "auto1"));
+				assertEquals("Range DPS", view.choices().getRole());
+				assertFalse(view.choices().getStyles().containsKey(1));
+
+				var old = FightChoices.NONE.select("Crabs", 1);
+				saved.put("choices", FightChoices.format(Map.of(raid.getKey(), old)));
+				view.render();
+				var tabs = (Container) named(view, "styleTabs");
+				click(tabs.getComponent(tabs.getComponentCount() - 1));
+				assertNotNull(view.choices().getStyles().get(1));
+				assertEquals(0, FightChoices.parse(saved.get("choices")).get(raid.getKey()).cox("Crabs"));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
 	}
 
 	@Test

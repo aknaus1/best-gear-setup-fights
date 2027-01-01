@@ -12,12 +12,27 @@ public class FightChoicesTest
 	public void theatreSavedLimitsMatchThePlan()
 	{
 		var limits = Fights.HELP.getAsJsonObject("theatreLimits");
+		var legacy = new HashSet<>(limits.keySet());
 		for (var option : Fights.HELP.getAsJsonArray("theatre"))
 		{
 			var values = option.getAsJsonArray();
 			String key = values.get(0).getAsString();
 			assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
+			legacy.remove(key);
 		}
+		assertEquals(Set.of("Crabs", "Verzik", "Xarpus", "Reds", "Delay"), legacy);
+	}
+
+	@Test
+	public void oldChinnerDefaultDoesNotEraseAnExplicitStyleOrWeapon()
+	{
+		var raid = Fights.get("theatre of blood");
+		var legacy = FightChoices.NONE.select("Crabs", 1);
+		assertFalse(legacy.raidPlan(raid).getStyles().containsKey(1));
+		assertEquals(Style.Type.MAGIC, legacy.withStyle(1, Style.Type.MAGIC).raidPlan(raid).getStyles().get(1));
+		var pinned = legacy.withWeapon(1, Style.Type.RANGED, 9185).raidPlan(raid);
+		assertEquals(Integer.valueOf(9185), pinned.getWeapons().get(1));
+		assertEquals(Style.Type.RANGED, pinned.getStyles().get(1));
 	}
 
 	@Test

@@ -7,6 +7,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Limit each raid plan to five choices. Keep Tombs invocations in a separate collapsible list.
 - Use the route, role, gear settings and account to calculate raid supplies, switch savings and tactics. Ignore retired overrides in saved plans.
+- Show the Tombs gear plan before comparing Budget upgrades in the background.
 
 - Sync secondary Salve and chinchompa damage rules, equipment messages and shared controls.
 - Update the mirror checks for the task bonus helper and shared theme imports.

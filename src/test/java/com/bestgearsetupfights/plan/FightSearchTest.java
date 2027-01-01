@@ -29,6 +29,8 @@ public class FightSearchTest
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
 	private boolean failOwned;
+	private final BlockingQueue<List<String>> purchases = new LinkedBlockingQueue<>();
+	private int searchesAtDelivery;
 	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
@@ -178,8 +180,16 @@ public class FightSearchTest
 			@Override
 			public void done(FightPlanner.Result result, FightChoices resolved)
 			{
+				searchesAtDelivery = searches.get();
 				selected = resolved;
 				done.complete(result);
+			}
+
+			@Override
+			public void upgrades(FightPlanner.Result result, List<String> tips)
+			{
+				assertSame(result, done.getNow(null));
+				purchases.add(tips);
 			}
 
 			@Override
@@ -206,13 +216,18 @@ public class FightSearchTest
 		var ranked = job(raid, budget).choices(choices.option(Toa.UPGRADES, true)).build();
 		var main = plan(ranked);
 		assertNotNull(main.getWorn());
-		assertFalse(main.getTips().contains("Upgrade comparison unavailable."));
+		var tips = purchases.poll(60, TimeUnit.SECONDS);
+		assertNotNull(tips);
+		assertFalse(tips.contains("Upgrade comparison unavailable."));
+		assertTrue("plan delivered before purchase searches", searchesAtDelivery < searches.get());
+		assertTrue(Collections.disjoint(main.getTips(), tips));
 		int count = searches.get();
 		plan(job(raid, budget).choices(choices).build());
 		assertEquals("main kit stays cached", count, searches.get());
 		failOwned = true;
 		var fallback = plan(ranked);
-		assertTrue(fallback.getTips().contains("Upgrade comparison unavailable."));
+		assertEquals(List.of("Upgrade comparison unavailable."), purchases.poll(60, TimeUnit.SECONDS));
+		assertFalse(fallback.getTips().contains("Upgrade comparison unavailable."));
 		assertEquals(main.getTotalSeconds(), fallback.getTotalSeconds(), 1e-6);
 		failOwned = false;
 		plan(job(raid, owned).choices(choices).build());

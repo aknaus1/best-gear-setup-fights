@@ -209,7 +209,7 @@ lists puzzle items and [Path of Het](https://oldschool.runescape.wiki/w/Het%27s_
 The planner tries Lightbearer where usable and assumes no energy return from
 [Death Charge](https://oldschool.runescape.wiki/w/Death_Charge). In Budget mode with a known bank,
 it compares individual purchases on the same route and shows up to five upgrades by time saved, with seconds per million GP.
-Each purchase needs another search.
+The gear plan appears first. Each purchase needs another search in the background.
 
 The planner weighs saving specials for Ba-Ba, Akkha's Last stand and [Warden enrage](https://oldschool.runescape.wiki/w/Tumeken%27s_Warden).
 It estimates [core exposures](https://oldschool.runescape.wiki/w/Core) over 21, 29 or 37 ticks,

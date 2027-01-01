@@ -109,6 +109,8 @@ final transient List<AbstractButton>buttons=new ArrayList<>();
 final transient List<JComponent>details=new ArrayList<>();
 boolean expanded;
 boolean invocationsOpen;
+JPanel rankings;
+transient List<String>purchases=List.of();
 /** What the page being built says first in its Search details. */
 final transient List<String>information=new ArrayList<>();
 final JPanel body=new JPanel();
@@ -313,7 +315,7 @@ status(searching,max(0,percent),false);}
 
 /** Show which layout is being evaluated after the gear searches. */
 public void showPlanning(int layout,int layouts,double fraction){searching=null;
-var label=layouts==0?"Ranking upgrades...":pageGroup==LAYOUT?"Planning...":"Planning from the searches...";
+var label=pageGroup==LAYOUT?"Planning...":"Planning from the searches...";
 status(layouts>1?"Layout "+layout+"/"+layouts:label,(int)(fraction*100),false);}
 
 public void showError(String message){searching=null;
@@ -323,6 +325,7 @@ public void showResult(Result planned,FightSearch.Job plannedWith){showResult(pl
 
 public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices resolved){if(fight==null||!planned.fight.key.equals(fight.key))return;
 result=planned;
+purchases=plannedWith.ranks(planned)?List.of("Ranking upgrades..."):List.of();
 spellbook=fight.isRaid()?FightResult.book(planned):null;
 recommendation=resolved;
 job=plannedWith;
@@ -335,6 +338,15 @@ searching=null;
 status="";
 percent=-1;
 render();}
+
+/** Update Going in without replacing the active controls or recalculating the gear. */
+public void showUpgrades(Result plan,List<String>tips){if(result!=plan)return;
+purchases=tips;
+if(rankings!=null){rankings.removeAll();
+ tips.forEach(tip->rankings.add(note(tip)));
+ rankings.revalidate();
+ rankings.repaint();
+ actions.redrawn();}}
 
 /** A search can finish after a supply change. Keep its gear inputs and pack from the newest stacks. */
 private Account latest(Account source){var held=hosted&&source.shared?actions.held():null;
@@ -386,6 +398,7 @@ for(JLabel[] card:waiting){card[0].setText(busy?"Planning...":"No plan yet");
 
 /** Rebuild everything from the saved settings and the plan; new components also carry no theme's colours. */
 public void render(){current=null;
+rankings=null;
 overlay=null;
 pending=null;
 body.removeAll();
@@ -717,6 +730,11 @@ if(job!=null){var mode=account.mode;
  information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
  :account.lockedPrayers.isEmpty()?"allow":"and unlocks allow",mode.isHeldOnly()?" you have":""));}
 if(!fight.is("tfa"))result.tips.forEach(tip->into.add(note(tip)));
+if(!purchases.isEmpty()){rankings=new JPanel();
+ clearColumn(rankings);
+ rankings.setAlignmentX(LEFT_ALIGNMENT);
+ purchases.forEach(tip->rankings.add(note(tip)));
+ into.add(rankings);}
 information.add("Switch slots: "+result.getSlots()+" of "+result.slotLimit);
 information.add("Figures against "+against.label+".");
 var engine=against.engine();
@@ -1412,7 +1430,9 @@ return icon;}
 private void choose(UnaryOperator<FightChoices>change,boolean redraw){
 // Read afresh at each change, as other fights' choices are saved with these.
 var all=FightChoices.parse(saved());
-all.put(fight.key,change.apply(all.getOrDefault(fight.key,FightChoices.NONE).in(fight)).in(fight));
+var saved=all.getOrDefault(fight.key,FightChoices.NONE).in(fight);
+// Retire the old Chinner preset before saving a new Maiden pick.
+all.put(fight.key,change.apply(fight.is("tob")?saved.raidPlan(fight):saved).in(fight));
 actions.save("choices",FightChoices.format(all));
 if(redraw){
  // Later, so the control that changed finishes its event before it is replaced.

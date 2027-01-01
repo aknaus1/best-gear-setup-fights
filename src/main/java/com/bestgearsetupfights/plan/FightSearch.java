@@ -56,7 +56,9 @@ int wildernessItems;
 boolean wildernessLimited;
 /** GP from which an item is expensive, and the most the items beyond those may lose on death; 0 for no cap. */
 @Builder.Default long wildernessThreshold=1_000_000;
-long wildernessMaxRisk;}
+long wildernessMaxRisk;
+
+public boolean ranks(Result plan){return plan.fight.is("toa")&&plan.initial!=null&&choices.toa.contains(Toa.UPGRADES)&&account.mode==SearchMode.BUDGET&&account.bankKnown;}}
 
 /** Told on the search thread, and only while its plan is the current one. */
 public interface Listener{
@@ -69,6 +71,9 @@ default void searching(int search,int searches){}
 default void planning(int layout,int layouts,double fraction){}
 
 void done(Result result,FightChoices layout);
+
+/** Optional purchase comparisons follow the usable plan, without mutating it. */
+default void upgrades(Result result,List<String>tips){}
 
 /** An {@link Error} too, e.g. out of memory. */
 void failed(Throwable e);}
@@ -311,11 +316,14 @@ try{var best=solve(job,listener,stop);
     lines.add(trial.getKey()+" - "+score);}}
   result.tips.addAll(0,lines);}
  var choices=best.getKey().in(job.fight);
- if(job.fight.is("toa")&&result.initial!=null){if(choices.toa.contains(Toa.DEATH)&&!result.has(Toa.DEATH))result.tips.add(Fights.tip("charge"));
-  if(choices.toa.contains(Toa.UPGRADES)&&job.account.mode==SearchMode.BUDGET&&job.account.bankKnown)try{upgrades(job,choices,result,listener,stop);}
+ if(job.fight.is("toa")&&result.initial!=null&&choices.toa.contains(Toa.DEATH)&&!result.has(Toa.DEATH))result.tips.add(Fights.tip("charge"));
+ if(stopped(stop))return;
+ listener.done(result,choices);
+ if(job.ranks(result)&&!stopped(stop)){var tips=new ArrayList<String>();
+  try{upgrades(job,choices,result,tips,stop);}
   catch(Exception e){log.warn("Upgrade comparison failed",e);
-   result.tips.add("Upgrade comparison unavailable.");}}
- if(!stopped(stop))listener.done(result,choices);}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
+   tips.add("Upgrade comparison unavailable.");}
+  if(!stopped(stop))listener.upgrades(result,tips);}}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
   listener.failed(e);}}}
 
 private Map.Entry<FightChoices,Result>solve(Job job,Listener listener,BooleanSupplier stop)throws IOException{var baseChoices=job.choices.in(job.fight);
@@ -371,12 +379,11 @@ if(!stopped(stop)){var order=Map.Entry.<FightChoices,Result>comparingByValue(COV
 return null;}
 
 /** Re-plan each purchase on the same path order, with no other purchases. */
-private void upgrades(Job job,FightChoices layout,Result plan,Listener listener,BooleanSupplier stop)throws IOException{var tips=plan.tips;
+private void upgrades(Job job,FightChoices layout,Result plan,List<String>tips,BooleanSupplier stop)throws IOException{
 var choices=layout.withManual(true).option(Toa.VALUES,false);
 var account=job.account.toBuilder().mode(SearchMode.OWNED_ONLY).build();
 var trial=job.toBuilder().choices(choices);
-// Optional searches report per purchase. Keep the main layout in the shared cache.
-listener.planning(0,0,0);
+// Keep purchase trials out of the shared cache.
 var base=solve(trial.account(account).build(),null,stop);
 if(base==null)return;
 if(rows(base.getValue()).anyMatch(r->!Double.isFinite(r.seconds))){tips.add(Fights.tip("coverage"));
@@ -387,9 +394,7 @@ kit.addAll(plan.carried);
 rows(plan).filter(r->r.outfit!=null).forEach(r->kit.addAll(FightPlan.items(r.outfit)));
 var gains=new TreeMap<Double,List<String>>(Comparator.reverseOrder());
 kit.removeIf(item->engine.itemCost(item)<=0||engine.itemCost(item)>account.budget);
-int i=0;
 for(var item:kit){long cost=engine.itemCost(item);
- listener.planning(0,0,++i/(kit.size()+1.));
  var held=new HashMap<>(account.owned.quantities);
  held.put(item.getId(),(long)Math.max(1,account.ammoCount));
  var one=account.toBuilder().owned(OwnedItems.Snapshot.of(held)).build();
