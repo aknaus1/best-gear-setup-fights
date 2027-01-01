@@ -16,14 +16,12 @@ import net.runelite.api.gameval.ItemID;
  * what the Swing thread reads is worked out when it is made ({@link #locks()}) or kept apart ({@link #cost}).
  */
 public final class EngineAccess{
-@Getter
-private final Game data;
+@Getter private final Game data;
 private final Limits limits;
 private final Optimizer optimizer;
 /** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */
 private final Context ctx,specCtx;
-@Getter
-private final Monster monster;
+@Getter private final Monster monster;
 /** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
 private final BiFunction<Limits,Integer,Optimizer>maker;
 private final Map<Style.Type,Optimizer>recalculators=new EnumMap<>(Style.Type.class);
@@ -75,8 +73,7 @@ public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate h
 					option.apply(o);
 					int speed=o.getSpell()==null?Weapons.attackSpeed(weapon,o.getStyle()):Effects.castSpeed(o);
 					return(baboon(ctx.getMonster().getLowerName())||utility(ctx.getMonster())?speed:Math.max(3,speed))!=ticks;});
-				return options;}
-		};
+				return options;}};
 		optimizer.getAccess().setRiskPriceFn(ge);
 		return optimizer;};
 	var shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
@@ -186,8 +183,7 @@ public boolean addCasts(List<Outfit>pool,BooleanSupplier cancelled){if(!limits.g
 		int size=pool.size();
 		if(limits.isPreventManualCast()){var excluded=new HashSet<>(limits.getExcluded());
 			for(Gear w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
-			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE)))
-				.killSpecials(false).build()).optimize(Combat.MAGIC,cancelled,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
+			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE))).killSpecials(false).build()).optimize(Combat.MAGIC,cancelled,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
 			cast.setStyle(Style.MANUAL_CAST);
 			cast.setSpell(spell);
 			pool.add(cast);}
@@ -268,8 +264,7 @@ public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier cancelled)
 public SpecialAttack special(Outfit held){return held.getStyle()==null?null:SpecialAttack.of(held,specCtx);}
 
 /** Required protection (dragonfire, Slayer equipment) and, when required, an ammunition recovery cape. */
-public boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recovery||l.getStyle()==null||!Weapons.firesRecoverableAmmo(l.getWeapon(),Weapons.classOf(l.getStyle()))
-		||Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));}
+public boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recovery||l.getStyle()==null||!Weapons.firesRecoverableAmmo(l.getWeapon(),Weapons.classOf(l.getStyle()))||Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));}
 
 /** The protection rules a special attack switch must meet too; it keeps the worn cape, so no recovery cape. */
 public boolean protectedEquipment(Outfit l){boolean fire=optimizer.isFireProtectionRequired()?Dragonfire.protects(monster,l,limits,ctx.getLevels()):!optimizer.isFireShieldRequired()||Dragonfire.cutsBreath(monster,l);

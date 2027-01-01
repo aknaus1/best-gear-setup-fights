@@ -326,8 +326,7 @@ private static Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx
 				break;}}
 
 	String sub=weapon.getSubcategory();
-	int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard()
-		:sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
+	int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard():sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
 	if(sub.equals("chinchompa")){int distance=AttackReach.distance(m,ctx.getTargetDistance());
 		int band=distance<=3?0:distance<=6?1:2;
 		int preferred=stance.equals("accurate")?0:stance.equals("rapid")?1:2;
@@ -422,7 +421,7 @@ private static Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,
 	damagePercent+=aim;
 	// Salve and avarice are additive percentages for Magic; the imbued helmet still multiplies afterwards.
 	int tier=targetBonus(l,m,ctx,true);
-	int additive=tier==AVARICE?mods.isForinthrySurge()?35:20:tier==SALVE?15:tier==ENHANCED?20:0;
+	int additive=tier==AVARICE?20:tier==SALVE?15:tier==ENHANCED?20:0;
 	aim+=additive;
 	damagePercent+=additive;
 	if(vampyre(ctx)&& named(l,RING,"efaritay's aid")&& EncounterImmunities.silver(l))aim+=15;
@@ -550,7 +549,7 @@ private static int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){if
 	return ctx.isOnTask()&& isSlayerHelm(head)&&(!imbued || lower(head).contains("(i)"))?TASK:NONE;}
 
 /** Scales a roll by a target bonus; the Slayer helmet's factor is the class's (7/6 melee, 23/20 imbued). */
-private static long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){switch(tier){case AVARICE:return roll*(ctx.getModifiers().isForinthrySurge()?27:24)/20;
+private static long applyBonus(long roll,int tier,Context ctx,long helmNum,long helmDen){switch(tier){case AVARICE:return roll*24/20;
 		case SALVE:return roll*7/6;
 		case ENHANCED:return roll*6/5;
 		case TASK:return roll*helmNum/helmDen;
@@ -560,8 +559,7 @@ static boolean isSlayerHelm(Gear head){String n=lower(head);
 	return n.startsWith("slayer helmet")|| n.startsWith("black mask")||(n.endsWith("slayer helmet")|| n.endsWith("slayer helmet (i)"));}
 
 private static boolean hasVoid(Outfit l,String helm){String body=lower(l.get(BODY)), legs=lower(l.get(LEGS));
-	return named(l,HEAD,helm)&& lower(l.get(HANDS)).startsWith("void knight gloves")&&(body.startsWith("void knight top")|| body.startsWith("elite void top"))
-		&&(legs.startsWith("void knight robe")|| legs.startsWith("elite void robe"));}
+	return named(l,HEAD,helm)&& lower(l.get(HANDS)).startsWith("void knight gloves")&&(body.startsWith("void knight top")|| body.startsWith("elite void top"))&&(legs.startsWith("void knight robe")|| legs.startsWith("elite void robe"));}
 
 private static boolean isEliteVoid(Outfit l){return lower(l.get(BODY)).startsWith("elite void top")&& lower(l.get(LEGS)).startsWith("elite void robe");}
 

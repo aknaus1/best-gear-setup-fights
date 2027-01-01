@@ -23,8 +23,7 @@ static final int FULL_ENERGY=100;
 private SpecialRotation(){}
 
 /** Whole-kill damage rates with specs, and the specs used per kill. */
-@Value
-public static class Blend{
+@Value public static class Blend{
 	Dps result;
 	double specsPerKill;}
 
@@ -96,8 +95,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
 	return new Blend(start.withDamageRates(total,primary),r[1]);}
 
 /** Expected kill time and specs used from a point in the opening. */
-@RequiredArgsConstructor
-private static final class DrainKill{
+@RequiredArgsConstructor private static final class DrainKill{
 	private final Fight fight;
 	private final SpecialAttack.Drain drain;
 	private final int energy;

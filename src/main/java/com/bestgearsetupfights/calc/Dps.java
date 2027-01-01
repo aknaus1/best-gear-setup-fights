@@ -2,10 +2,7 @@ package com.bestgearsetupfights.calc;
 
 import lombok.*;
 
-@Value
-@Builder(toBuilder=true)
-@AllArgsConstructor
-public class Dps{
+@Value @Builder(toBuilder=true) @AllArgsConstructor public class Dps{
 
 public static final Dps ZERO=new Dps(0,0,0,0,0,null);
 

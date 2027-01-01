@@ -118,7 +118,36 @@ Room drops, prayer flicking, travel, healing and any extra food from Fill food a
 
 #### Theatre of Blood
 
-In the Theatre of Blood, select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
+Choose **Team role** on **Going in**. Balanced keeps an equal share of each wave colour.
+In groups, **Melee DPS** and **North freeze** focus on melee waves, **Range DPS** on ranged
+waves and **South freeze** on magic waves. The planner gives the main colour half your wave
+work and each other colour a quarter. These are estimates for comparing kits. Solo keeps every wave.
+Changing roles resets the Maiden crab style and freeze choice. You can edit them afterwards.
+
+**Range DPS** selects ranged for the crabs, so chinchompas compete with your other ranged weapons.
+Both Range DPS and North freeze plan for three [crab stacks](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies),
+each with two crabs per player less three isolated crabs, falling back to individual crabs in small parties.
+The estimates credit area damage on each stack and leave the isolated crabs to others.
+A single-target weapon still has to clear the assigned stack one crab at a time.
+Other roles time an individual share. Both freeze roles enable Ancient Magicks.
+
+On Maiden, Bloat, Sotetseg or Xarpus, select **Team specials** to replace the default assumption
+that teammates copy your draining specials. Enter their combined landed Elder maul and dragon
+warhammer hits, Bandos godsword damage for the drain, and any extra damage above ordinary attacks.
+Leave all four at zero to plan your own opener alone. Only the Expected drain setting applies their
+stat losses. These estimates apply to group plans and never add to observed drains in the raid.
+
+- [Sotetseg](https://oldschool.runescape.wiki/w/Sotetseg) starts each third at full Defence.
+  The planner spreads team totals evenly, putting remainders first, and compares your own specials
+  across all three thirds on one energy bar. P1, P2 and P3 identify the thirds.
+- [Bloat](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Strategies) assumes an on-time down
+  with five scythe or six whip attacks. Each down allows one slow finisher such as a crystal halberd.
+  Combat time uses 24 active ticks per down, prorated by damage, and excludes walking.
+- Hover over carried gear on **Going in** to see the estimated combat time saved by that switch.
+  This compares dropping one item from the kit and reassigns specials among the remaining planned weapons. It flags missing
+  coverage. Lower **Switch slots** to replan the whole inventory with more room for supplies.
+
+Select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
 Magicks. The planner first aims for the [guaranteed freeze threshold](https://oldschool.runescape.wiki/w/Nylocas_Matomenos#Freezing_Nylocas_Matomenos)
 with your boosts and prayer, then uses the remaining switches for damage. **Target max** counts changes
 from the setup used against Maiden. The planner favours Ice Barrage or Ice Burst for
@@ -213,7 +242,7 @@ over the default number of changes. Neither plan changes your saved general sett
   matching melee or ranged attack lands a maximum hit inside ten ticks. The **Ancient censer**
   restores up to 50% special energy on entering P3. These are pre-raid assumptions.
 - On any boss page, **Room specials** overrides the raid's team plan for that room only.
-  Set Ralos, elder maul, dragon warhammer and BGS counts. Set all four to zero for no
+  Enable specials and Expected drains. Set Ralos, elder maul, dragon warhammer and BGS counts. Set all four to zero for no
   teammate drains. Warnings flag excess teammates and potentially redundant drains, assuming
   earlier hits land and BGS hits 30. The time estimate still uses expected hits.
 
@@ -353,11 +382,11 @@ ammunition. Raids are planned as before.
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from
-  each target's Wiki stats and scaling. Approximated or left out: Bloat is planned as if always down; Vasa with two
+  each target's Wiki stats and scaling. Approximated or left out: Bloat walking time; Vasa with two
   crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of his health per prayer by default and
   four shadows, his last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
-  healed in P3; Maiden's nylocas timed one by one even when freezing; each colour of wave nylocas a third of the
-  room. CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
+  healed in P3; Maiden's crab stacks and Nylocas wave duties estimated by role.
+  CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
   Mode, and ToA invocations outside the options above aren't planned.
 - Verzik's first phase uses the room's Dawnbringer only for special attacks. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal

@@ -65,7 +65,7 @@ HOST_ONLY = {
     "calc/EncounterPhases.java": ("applies",),
     "calc/Mitigation.java": ("encounterNote",),
     "calc/Optimizer.java": ("fillMetric", "keepingTies", "scoreWithBestOption"),
-    "calc/SlayerEquipment.java": ("notes",),
+    "calc/SlayerEquipment.java": ("notes", "inKaruulm(Monster monster,Limits settings"),
     "calc/SpecialPlan.java": ("isSwitch",),
     "calc/SpellFilter.java": ("isEmpty",),
     "data/Budget.java": ("floorShown",),
@@ -76,7 +76,7 @@ HOST_ONLY = {
     "supplies/RuneUse.java": ("isEmpty",),
     "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
     "ui/EquipmentGrid.java": ("setCorner",),
-    "ui/SetupView.java": ("refreshComparison", "loadPeek", "updatePeek", "addKillTime", "refreshSupplies", "open"),
+    "ui/SetupView.java": ("tabDetail", "refreshComparison", "loadPeek", "updatePeek", "addKillTime", "refreshSupplies", "open"),
     "ui/ItemMenus.java": ("withFieldGuide",),
     "ui/SidebarCard.java": ("setToolTip",),
     "ui/Theme.java": ("current", "text", "strings"),
@@ -101,6 +101,12 @@ def without_host_methods(name, text):
 # The host can display God Wars and death risk inputs which Fights supplied as an empty list
 # and null respectively. Omit those blocks and the host-only result fields. Keep Wilderness limits.
 HOST_DISPLAY = {
+    # No hosted or standalone setting selects a Karuulm assignment, a diary
+    # exemption or a Forinthry Surge. Keep the ordinary dungeon requirements.
+    "calc/Limits.java": ("boolean kourendEliteDiary;", "boolean karuulmDungeon;"),
+    "calc/CombatModifiers.java": ("boolean forinthrySurge;",),
+    "calc/Optimizer.java": ("static boolean pruneSpells=true;", "\tboolean anyStyle=false;", "\t\tanyStyle=true;"),
+    "calc/WeaponPoison.java": ("private final String displayName;", "@Override public String toString()"),
     # Fight resolution retains encounter names and all matching NPC IDs. Full
     # attributes are on the monster, so don't build a second list per variant.
     "data/Summary.java": ("private int combatLevel;", "private boolean boss;",
@@ -111,6 +117,7 @@ HOST_DISPLAY = {
         "@Getter private final String retrieved;", "\tprivate String retrievedUtc;",
     ),
     "data/WikiData.java": ("@Getter private final String retrieved;", "\tprivate String retrievedUtc;"),
+    "ui/EquipmentGrid.java": ("private final JPanel corner=clearPanel(new GridBagLayout());",),
     "ui/Controls.java": (
         'private static final String LABEL=', "\t\tif(child && c instanceof AbstractButton){",
         "interface ExtraStyle {", "\t\t\t((ExtraStyle) kind).apply(true);",
@@ -200,6 +207,18 @@ def planner_settings(name, text):
             sys.exit(f"{name}: review host option labels")
         constants = ",".join(token.strip() for token in declaration[2].split(","))
         return f"{declaration[1]}\n\npublic enum {key} {{\n{constants}\n}}\n"
+    if name == "calc/WeaponPoison.java":
+        # The host transmits enum names. Retain each option's real severity.
+        text, count = re.subn(r'([A-Z_]+)\("[^"\n]+",(\d+)\)', r'\1(\2)', text)
+        if count != 4:
+            sys.exit(f"{name}: review poison options")
+    if name == "calc/SlayerEquipment.java":
+        text = replace_once(name, text, ', WYRMS=Names.list("wyrms")', '')
+        text = replace_once(name, text, '(settings.isKourendEliteDiary() || !inKaruulm(monster,settings))',
+                            '!inKaruulm(monster)')
+    if name == "calc/Calc.java":
+        text = replace_once(name, text, "mods.isForinthrySurge() ? 35 : 20", "20")
+        text = replace_once(name, text, "(ctx.getModifiers().isForinthrySurge() ? 27 : 24)", "24")
     if name == "calc/Limits.java":
         return replace_once(name, text, """@Builder.Default
 FillMode fillMode=FillMode.NONE;
@@ -211,7 +230,18 @@ double fillMarginPercent;
     if name == "calc/Optimizer.java":
         # Fights always leaves spare slots empty. Keep explicit FILL locks and
         # the target's defence and prayer tie-breaks as in the host's NONE mode.
+        # Every Fights optimizer starts on normal attacks. Spec switches
+        # still get a dedicated context, and still use hasSpecialAttack.
         for old, new in (
+            ("private final boolean budgeted, onlySpecs;", "private final boolean budgeted;"),
+            ("\tonlySpecs=this.ctx.getModifiers().isSpecialAttack();\n", ""),
+            ("settings.isKillSpecials() && !onlySpecs", "settings.isKillSpecials()"),
+            ("!onlySpecs && !effectApplies", "!effectApplies"),
+            ("!onlySpecs && !settings.isPreventManualCast()", "!settings.isPreventManualCast()"),
+            ("\t\tif(onlySpecs && !hasSpecialAttack(w,cls)) continue;\n", ""),
+            ("\t\tif(onlySpecs && !hasSpecialAttack(weapon,cls)) continue;\n", ""),
+            ('return anyStyle ? "it has no damaging special attack (Only special attacks is on)"\n\t\t: ', 'return '),
+            ("!pruneSpells || spells.stream().noneMatch(", "spells.stream().noneMatch("),
             ("\t\tvar mode=settings.getFillMode();\n", ""),
             ("var prayer=fillMetric(FillMode.PRAYER);", "ToDoubleFunction<Gear> prayer=Gear::getPrayerBonus;"),
             ("var defence=fillMetric(FillMode.DEFENCE);", "var defence=targetDefenceMetric();"),
@@ -239,17 +269,23 @@ def plan_view(name, text):
     # Fights has one local adapter and no single-target bank or Field Guide actions.
     if name in ("ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java"):
         text = re.sub(r"\bSetupActions\b", "BestGearSetupPlugin", text)
+    if name == "ui/EquipmentGrid.java":
+        return replace_once(name, text, "add(cell==2 ? corner : clearPanel(null));", "add(clearPanel(null));")
     if name != "ui/SetupView.java":
         return text
     show = "void show(Setup setup){display(setup,potionsFor(setup));}"
     changes = (
-        (show, show + """
-
-abstract void addKillTime(JPanel box,Dps d);
+        (show, """abstract void addKillTime(JPanel box,Dps d);
 
 void open(Type type){select(type,best(type));}
 
 void refreshSupplies(){if(selected!=null)show(selected);}"""),
+        ("private List<Supply> display(Setup setup,List<Potion> potions){", "void show(Setup setup){\n\tvar potions=potionsFor(setup);"),
+        ("\treturn supplies;\n", ""),
+        ('" DPS"+tabDetail(this,found)', '" DPS with "+itemName(found.getLoadout().getWeapon())'),
+        ("plugin!=null && plugin.isSunfireRunes()", "plugin.isSunfireRunes()"),
+        ("if(plugin!=null)\n\t\taddTripLines", "addTripLines"),
+        ("boolean trip=target()==null || Scaling.raid(target())", "boolean trip=Scaling.raid(target())"),
         ("(original==null ? selected : original)", "selected"),
         ("if(original==null) fillSwaps();", "fillSwaps();"),
         ("if(original==null && selected!=searched)", "if(selected!=searched)"),
@@ -268,6 +304,8 @@ void refreshSupplies(){if(selected!=null)show(selected);}"""),
     for old, new in changes:
         text = replace_once(name, text, old, new)
     return (text.replace(", or null to cost only the selected setup", "")
+            .replace("/** Shows the setup, found or with a what-if tried on (the bank keeps the found one). */\n", "")
+            .replace("Reuse the same potion choice for trip supplies, boost icons and the bank.", "Show the setup and its trip supplies and boosts.")
             .replace(" and gives it to the bank", "")
             .replace("\t\t// A held comparison hides the swaps, but they still belong to the setup we return to.\n", ""))
 
@@ -281,18 +319,18 @@ SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
 
 def joins(before, tail):
     """Fold expression continuations and block boundaries without joining separate statements."""
-    if not before or not tail or len(before) + len(tail) > 220:
+    if not before or not tail or len(before) + len(tail) > 285:
         return False
     if any(marker in before + tail for marker in ("//", "/*", "*/")):
         return False
     if tail.startswith("*") or before.lstrip().startswith("*"):
         return False
-    if tail == "}":
+    if re.fullmatch(r"}+[);]*", tail):
         return True
     if before.endswith(";"):
         return False
     if before.endswith("{"):
-        return not re.search(r"\b(class|interface|enum) ", before)
+        return len(before) + len(tail) <= 220 and not re.search(r"\b(class|interface|enum) ", before)
     return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
             before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
             before.endswith(")") and tail.endswith(";"))
@@ -304,7 +342,13 @@ def compact(text):
     out = []
     for line in plain.splitlines():
         tail = line.lstrip()
-        if out and joins(out[-1], tail):
+        # Annotations and their declaration belong together. Comments, literal
+        # arguments with delimiters and annotation bodies keep their own lines.
+        if (out and tail and len(out[-1]) + len(tail) < 220
+                and re.fullmatch(r'(?:@\w+(?:\.\w+)*(?:\([\w.=, ]*\))? ?)+', out[-1].lstrip())
+                and not tail.startswith(("*", "/")) and not any(m in tail for m in ("//", "/*", "*/"))):
+            out[-1] += " " + tail
+        elif out and joins(out[-1], tail):
             out[-1] += tail
         else:
             out.append(line)

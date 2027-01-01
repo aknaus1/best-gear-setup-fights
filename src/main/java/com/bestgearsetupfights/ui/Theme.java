@@ -47,8 +47,7 @@ public static void setCustom(String json){var parsed=parse(json);
  */
 static String flat(String key){Theme theme=current;
 	return theme.styles.computeIfAbsent(key,k->{String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
-		return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));
-	});}
+		return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));});}
 
 private String styleColor(String key){switch(key){case "darkGray":return Controls.hex(DARK_GRAY_COLOR);
 		case "darkHover":return Controls.hex(DARK_GRAY_HOVER_COLOR);

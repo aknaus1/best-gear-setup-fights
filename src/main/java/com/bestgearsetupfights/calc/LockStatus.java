@@ -5,8 +5,7 @@ import java.util.*;
 import lombok.Value;
 
 /** How one slot lock affected a search, in plain words, for the results view. */
-@Value
-public class LockStatus{
+@Value public class LockStatus{
 
 Slot slot;
 Lock lock;

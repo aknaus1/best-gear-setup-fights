@@ -29,8 +29,7 @@ private static final Comparator<Piece>GEAR_ORDER=Comparator.comparingInt((Piece 
 private Packing(){}
 
 /** A carried item: the combat class whose block it joins (null for none), and how many targets wear it. */
-@Value
-static class Piece{
+@Value static class Piece{
 	Gear item;
 	Combat group;
 	/** A special attack weapon or what it is held with: an extra of its block, never core. */
@@ -81,16 +80,14 @@ static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
 	// Keep all short switches together in the first pair. If the blocks cannot be separated,
 	// keep them in click order across successive pairs instead.
 	if(!blocks.isEmpty()&&(pieces.size()<=PAIR||!place(cells,blocks,loose))){int i=0;
-		for(var block:blocks)
-			for(var piece:block.gear)if(i<CELLS)cells[rowCell(i++)]=piece;
+		for(var block:blocks)for(var piece:block.gear)if(i<CELLS)cells[rowCell(i++)]=piece;
 		if(pieces.size()<=PAIR){for(var piece:loose)cells[rowCell(i++)]=piece;
 			return Arrays.asList(cells);}}
 	var rest=loose.iterator();
 	for(int i=0;i<CELLS&&rest.hasNext();i++)if(cells[i]==null)cells[i]=rest.next();
 	return Arrays.asList(cells);}
 
-@Value
-private static class Block{
+@Value private static class Block{
 	List<Piece>gear;
 	int core;}
 
@@ -100,9 +97,7 @@ private static class Block{
  * suffix for later blocks. Trying column heights in order minimizes occupied rows.
  */
 private static boolean place(Piece[] cells,List<Block>blocks,List<Piece>loose){if(blocks.stream().mapToInt(b->b.gear.size()).sum()>CELLS)return false;
-	for(boolean columns:new boolean[]{false,true})
-		for(boolean cores:new boolean[]{false,true})
-			attempt:for(int rows=columns?1:7;rows<=7;rows++){int width=columns?rows*2:PAIR,next=0;
+	for(boolean columns:new boolean[]{false,true})for(boolean cores:new boolean[]{false,true})attempt:for(int rows=columns?1:7;rows<=7;rows++){int width=columns?rows*2:PAIR,next=0;
 				var extras=new ArrayList<Piece>();
 				for(var block:blocks){int size=cores?block.core:block.gear.size();
 					if(next%width+size>width)next+=width-next%width;

@@ -37,8 +37,7 @@ import static net.runelite.api.gameval.ItemID.*;
  * prayers and potions used, and the other setups found for the selected tab. Clicking a slot in the grid opens its
  * what-if swaps under it; clicking one shows the setup with that item instead, recalculated, until Undo.
  */
-@RequiredArgsConstructor(access=AccessLevel.PACKAGE)
-abstract class SetupView extends JPanel{
+@RequiredArgsConstructor(access=AccessLevel.PACKAGE) abstract class SetupView extends JPanel{
 
 /** Whether the statistics box shows more than its DPS line; closed until opened, then kept for the session. */
 static boolean statsOpen;
@@ -125,21 +124,18 @@ private void select(Type type,Setup setup){selectedType=type;
 	tabs.repaint();
 	refreshSupplies();}
 
-/** Shows the setup, found or with a what-if tried on (the bank keeps the found one). */
-void show(Setup setup){display(setup,potionsFor(setup));}
-
 abstract void addKillTime(JPanel box,Dps d);
 
 void open(Type type){select(type,best(type));}
 
 void refreshSupplies(){if(selected!=null)show(selected);}
 
-/** Reuse the same potion choice for trip supplies, boost icons and the bank. */
-private List<Supply> display(Setup setup,List<Potion> potions){selected=setup;
+/** Show the setup and its trip supplies and boosts. */
+void show(Setup setup){var potions=potionsFor(setup);
+	selected=setup;
 	var supplies=plugin.tripSupplies(setup,results,potions);
 	rebuildBody(potions,supplies);
-	restyle(this);
-	return supplies;}
+	restyle(this);}
 
 /** Opens the slot's swaps under the grid, or closes them when they are open. */
 private void pickSlot(Slot slot){Slot next=slot==expanded?null:slot;
@@ -177,8 +173,7 @@ private void searchSwaps(){if(expanded==null || selected==null)return;
 
 /** Shows swaps worked out for a slot, or {@link #UNAVAILABLE} when that failed, unless others were asked for since. */
 private void showSwaps(Setup shown,Slot slot,String search,List<Setup> found){SwingUtilities.invokeLater(()->{if(selected==shown && expanded==slot && search.equals(query.getText())){swaps=found;
-			fillSwaps();}
-	});}
+			fillSwaps();}});}
 
 // ------------------------------------------------------------ tabs
 
@@ -186,8 +181,6 @@ private static int weaponId(Setup setup){Gear weapon=setup.getLoadout().getWeapo
 	return weapon==null?0:weapon.getId();}
 
 private Setup best(Type type){return results.getByType().get(type).get(0);}
-
-String tabDetail(StyleTab tab,Setup found){return " with "+itemName(found.getLoadout().getWeapon());}
 
 private static String typeName(Type type){return titleCase(type.name().toLowerCase(Locale.ROOT));}
 
@@ -207,11 +200,10 @@ final class StyleTab extends JComponent{
 		setPreferredSize(new Dimension(TAB_SIZE,TAB_SIZE));
 		compare();
 		onClick(this,()->{onPick.accept(type,null);
-			open(type);
-		});}
+			open(type);});}
 
 	private void compare(){Setup found=best(type);
-		setToolTipText(typeName(type)+": "+fmt(dps(found))+" DPS"+tabDetail(this,found));}
+		setToolTipText(typeName(type)+": "+fmt(dps(found))+" DPS with "+itemName(found.getLoadout().getWeapon()));}
 
 	@Override protected void paintComponent(Graphics g){var pen=smooth(g);
 		int width=getWidth(), height=getHeight();
@@ -241,8 +233,8 @@ private void rebuildBody(List<Potion> potions,List<Supply> supplies){body.remove
 
 	var runes=RuneUse.of(selected,target().getHitpoints(),results.getBaseMagic(),results.getBoostedMagic());
 	boolean poweredStaff=selected.getCombatClass()==Combat.MAGIC && l.getSpell()==null;
-	var stats=statsBox(selected.getDps(),thrall(),runes,plugin!=null && plugin.isSunfireRunes(),poweredStaff);
-	if(plugin!=null)addTripLines(stats,selected,Supplies.kills(target(),plugin.getKillsPerTrip()),supplies);
+	var stats=statsBox(selected.getDps(),thrall(),runes,plugin.isSunfireRunes(),poweredStaff);
+	addTripLines(stats,selected,Supplies.kills(target(),plugin.getKillsPerTrip()),supplies);
 	collapsible(stats);
 	body.add(left(stats));
 	var special=selected.getSpecial();
@@ -351,7 +343,7 @@ JPanel statsBox(Dps d,Thrall thrall,RuneUse runes,boolean sunfire,boolean powere
 /** A trip's combat time, prayer use per kill and supplies (Kills per trip), then the overhead advice, below the setup's stats. */
 void addTripLines(JPanel box,Setup setup,int kills,List<Supply> supplies){int first=box.getComponentCount();
 	// Raid targets have no trip: the raid hands out its supplies. Their overhead advice still shows.
-	boolean trip=target()==null || Scaling.raid(target())==Scaling.Raid.NONE;
+	boolean trip=Scaling.raid(target())==Scaling.Raid.NONE;
 	double seconds=Supplies.killSeconds(setup,results)*kills;
 	if(trip && kills>1 && Double.isFinite(seconds))
 		line(box,"Trip combat: ~"+duration(seconds),"tripCombatTime","Kills per trip times TTK; no banking");
@@ -384,12 +376,10 @@ static void collapsible(JPanel box){JLabel head=(JLabel)box.getComponent(0);
 	head.setIconTextGap(6);
 	Runnable show=()->{head.setIcon(Chevron.fold(statsOpen));
 		for(int i=1;i<box.getComponentCount();i++)box.getComponent(i).setVisible(statsOpen);
-		redraw(box);
-	};
+		redraw(box);};
 	show.run();
 	head.addMouseListener(new MouseAdapter(){@Override public void mousePressed(MouseEvent e){statsOpen=!statsOpen;
-			show.run();}
-	});}
+			show.run();}});}
 
 /** Separate trip and overhead groups with a thin line. */
 private static final javax.swing.border.Border DIVIDER=createCompoundBorder(new EmptyBorder(2,0,0,0),createCompoundBorder(createMatteBorder(1,0,0,0,MEDIUM_GRAY_COLOR),new EmptyBorder(3,0,0,0)));
@@ -415,8 +405,8 @@ private JPanel specBox(SpecialPlan plan,Outfit worn){var box=framed(new BorderLa
 	if(icons.getComponentCount()>0)box.add(icons,WEST);
 	String uses=newWeapon?"switch":plan.getOffhand()!=null?"add off-hand":"same weapon";
 	var spec=plan.getSpec();
-	var label=stat(tint("#FF9F40",escape(titleCase(special.getName())))+" spec ("+special.getEnergy()+"%)"+"<br>~"+tenth(plan.getSpecsPerKill())+" per kill, "+uses
-		+"<br>Max "+spec.getMaxHit()+(special.getKind()==SpecialAttack.Kind.ZORYA?" total":"")+", "+tenth(spec.getAccuracy()*100)+"% acc");
+	var label=stat(tint("#FF9F40",escape(titleCase(special.getName())))+" spec ("+special.getEnergy()+"%)"+"<br>~"+tenth(plan.getSpecsPerKill())+" per kill, "+uses+"<br>Max "+spec.getMaxHit()+(special.getKind()==SpecialAttack.Kind.ZORYA?" total":"")
+		+", "+tenth(spec.getAccuracy()*100)+"% acc");
 	// The label already shows energy, specs per kill, max hit and accuracy; the icons show the spec weapon.
 	box.setToolTipText("Without specs: "+fmt(plan.getOrdinary().getDps())+" DPS"+(newWeapon?"; switch weapons for it":""));
 	box.add(label);
@@ -497,8 +487,7 @@ private JPanel styleRow(Outfit l,List<Potion> potions){var row=darkPanel(new Bor
 
 	JPanel boosts=darkPanel(new GridLayout(0,5,2,0));
 	addPrayerIcons(boosts);
-	if(results.isMarkOfDarkness()&& spell!=null && spell.getLowerName().contains("demonbane")&& target().hasAttribute("demon")){var mark=new SpriteIcon(MARK_OF_DARKNESS,
-			"Mark of Darkness (boosts demonbane spells against demons)");
+	if(results.isMarkOfDarkness()&& spell!=null && spell.getLowerName().contains("demonbane")&& target().hasAttribute("demon")){var mark=new SpriteIcon(MARK_OF_DARKNESS,"Mark of Darkness (boosts demonbane spells against demons)");
 		mark.setComponentPopupMenu(ItemMenus.of("Exclude Mark of Darkness",()-> plugin.setSpellRule("mark of darkness",SpellRule.BLOCK)));
 		boosts.add(mark);}
 	var thrall=thrall();
@@ -560,8 +549,7 @@ private JPanel alternativeRow(Setup r,boolean current){var plan=r.getSpecial();
 			// Here the best setup is no pick: -1 matches no weapon, so the style opens on its best again.
 			// A plan's first row is its own choice, not the fastest setup, so it keeps the weapon it names.
 			onPick.accept(selectedType,weaponId(r));
-			select(selectedType,r);
-		});}
+			select(selectedType,r);});}
 
 /** "owned" in green, or the GP to buy in yellow ("+?" with unpriced items, "+ shop" with other currencies). */
 private String costNote(Setup r){

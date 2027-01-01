@@ -49,7 +49,7 @@ public static Supply cure(Set<Integer>excluded,Result plan){boolean queen=plan.g
 	Supply cure=null;
 	// Model the hazard separately so the trip selector doesn't assume a raid resupply.
 	Monster hazard=new Monster();
-	for(Row row:rows(plan)){var engine=row.getSearched().getEngine();
+	for(Row row:rows(plan)){var engine=row.engine();
 		var effect=queen?"poison":EngineAccess.baboon(row.getMonster())?"venom":engine.getMonster().getPoisons();
 		if(effect==null)continue;
 		hazard.setPoisons(effect);
@@ -76,14 +76,12 @@ static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.get
 	var order=c.order(fight);
 	int first=order.stream().filter(i->!c.getExcluded().contains(i)).findFirst().orElse(-1);
 	if(first>=0)rows.removeIf(row->fight.getGroups().get(first).getTargets().stream().anyMatch(t->t.getMonster().equals(row.getMonster())));
-	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spellSlots(plan,job)
-		-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
+	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spellSlots(plan,job)-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
 	if(room<0)plan.getNotes().add("Supplies alone exceed 28 slots. Reduce the supply preset.");
 	return room;}
 
-static int spellSlots(Result plan,FightSearch.Job job){
-	var runes=new HashSet<>(plan.getUtilityRunes());
+static int spellSlots(Result plan,FightSearch.Job job){var runes=new HashSet<>(plan.getUtilityRunes());
 	if(plan.getRole()!=null)runes.addAll(plan.getRole().runes());
-	for(Row row:rows(plan))runes.addAll(Runes.required(planned(row.getSearched().getEngine(),row,null,null)));
+	for(Row row:rows(plan))runes.addAll(Runes.required(planned(row.engine(),row,null,null)));
 	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
 	return book+(runes.isEmpty()?0:1+Math.max(0,runes.size()-(job.isLooseRunes()?0:3)));}}

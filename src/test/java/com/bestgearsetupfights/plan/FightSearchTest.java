@@ -39,7 +39,7 @@ public class FightSearchTest
 	/** Whether each monster was last searched without the raid's potions, by name. */
 	private final Map<String, Boolean> plain = new ConcurrentHashMap<>();
 	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
-		prayers, raidPotions, cancelled, progress) ->
+		prayers, raidPotions, cluster, cancelled, progress) ->
 	{
 		plain.put(scaled.getName(), !raidPotions);
 		searches.incrementAndGet();
@@ -58,7 +58,7 @@ public class FightSearchTest
 				throw new IllegalStateException(e);
 			}
 		}
-		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cancelled, progress);
+		return FightSearch.searchTarget(game, scaled, styles, account, limits, onTask, prayers, raidPotions, cluster, cancelled, progress);
 	})
 	{
 		@Override
@@ -89,7 +89,7 @@ public class FightSearchTest
 				Account account = Account.builder().mode(SearchMode.UNLIMITED).levels(levels).levelsKnown(true)
 					.tradeableOnly(tradeable).build();
 				FightPlanner.Searched found = FightSearch.searchTarget(data, serpent, Set.of(Combat.MELEE), account,
-					FightSearch.limits(account), false, true, false, () -> false, progress -> { });
+					FightSearch.limits(account), false, true, false, 1, () -> false, progress -> { });
 				for (Style.Type type : List.of(Style.Type.STAB, Style.Type.SLASH))
 				{
 					Gear neck = found.getTyped().get(type).get(0).getLoadout().get(Slot.NECK);
@@ -430,7 +430,7 @@ public class FightSearchTest
 	public void anErrorIsToldAndAStoppedSearchTakesNoWork() throws Exception
 	{
 		FightSearch failing = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask, prayers,
-			raidPotions, cancelled, progress) ->
+			raidPotions, cluster, cancelled, progress) ->
 		{
 			throw new StackOverflowError();
 		});
@@ -860,5 +860,87 @@ public class FightSearchTest
 		assertNotNull(latest.get(60, TimeUnit.SECONDS));
 		assertFalse("the cancelled plan never reports", cancelled.isDone());
 		assertEquals("the cancelled search is not kept", 3, searches.get());
+	}
+
+	@Test
+	public void theatreAssignmentsAndMixedOpenersRoundTrip()
+	{
+		String key = "theatre of blood";
+		var choices = FightChoices.NONE.withRole("North freeze").withFreeze(true).withWave(4, false)
+			.withTeam(0, List.of(1, 2, 85, 19)).withTeam(3, List.of(0, 0, 0, 0));
+		var saved = Map.of(key, choices);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		assertFalse(FightChoices.parse(key + ":|maiden=f/1/2/9999/0|").get(key).getTeam().containsKey(0));
+		for (String role : FightChoices.ROLES)
+		{
+			var duty = choices.withRole(role);
+			var waves = Fights.get(key).getGroups().get(2).getTargets().subList(0, 3);
+			assertEquals(3, waves.stream().mapToDouble(w -> duty.weight(w.getMonster(), 4)).sum(), 0);
+			assertEquals(1, duty.weight(waves.get(1).getMonster(), 1), 0);
+			if (!role.equals("Balanced"))
+			{
+				int main = role.equals("Range DPS") ? 1 : role.equals("South freeze") ? 2 : 0;
+				assertEquals(1.5, duty.weight(waves.get(main).getMonster(), 4), 0);
+			}
+		}
+	}
+
+	@Test
+	public void theatreChangingRolesRepricesCrabsWithoutLeakingTeamDrains() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var choices = FightChoices.NONE.preset("Range DPS");
+		for (int g = 1; g < raid.getGroups().size(); g++) choices = choices.withIncluded(g, false);
+		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
+		var job = job(raid, gear).party(4).switchSlots(12);
+		var ranged = plan(job.choices(choices).build()).getGroups().get(0);
+		var stack = ranged.getRows().get(1);
+		assertEquals(11959, stack.getOutfit().getWeapon().getId());
+		assertEquals(5, stack.getStats().getTargetsHit());
+		assertEquals(15 * stack.getSearched().getEngine().getTargetHitpoints(),
+			stack.getSeconds() * stack.getStats().getDps(), 1e-6);
+		var drained = choices.withTeam(0, List.of(1, 1, 60, 30));
+		var team = plan(job.choices(drained).build()).getGroups().get(0);
+		assertTrue(team.getRows().get(0).getSeconds() < ranged.getRows().get(0).getSeconds());
+		assertEquals(stack.getSeconds(), team.getRows().get(1).getSeconds(), 1e-6);
+		var live = job.choices(drained).build();
+		var current = FightSearch.current(live, stack, 0, 1, null, Specials.NONE, "standard", () -> false);
+		assertEquals(5, current.getStats().getTargetsHit());
+		// In-raid gear and boosts can differ. The same three stacks should still be timed.
+		assertEquals(15 * current.getSearched().getEngine().getTargetHitpoints(),
+			current.getSeconds() * current.getStats().getDps(), 1e-6);
+		var boss = ranged.getRows().get(0);
+		var observed = Specials.NONE.withDragonWarhammer(1);
+		var withEstimate = FightSearch.current(live, boss, 0, 0, null, observed, "standard", () -> false);
+		var without = FightSearch.current(job.choices(choices).build(), boss, 0, 0, null, observed, "standard", () -> false);
+		assertTrue(Double.isFinite(withEstimate.getSeconds()));
+		assertEquals(without.getSeconds(), withEstimate.getSeconds(), 1e-6);
+		var north = choices.preset("North freeze");
+		var barrage = plan(job.choices(north).build()).getGroups().get(0).getRows().get(1);
+		assertEquals(5, barrage.getStats().getTargetsHit());
+		assertTrue(barrage.getStats().getDps() > barrage.getStats().getPrimaryDps());
+		var south = plan(job.choices(north.preset("South freeze")).build()).getGroups().get(0).getRows().get(1);
+		assertEquals(1, south.getStats().getTargetsHit());
+		assertEquals(1, FightSearch.cluster(job.party(2).choices(choices).build(), Maiden.TARGET));
+	}
+
+	@Test
+	public void theatreWholeKitReservesEachRolesShareOfTheWaves() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
+		for (String role : FightChoices.ROLES)
+		{
+			var choices = FightChoices.NONE.preset(role).withTeam(3, List.of(1, 2, 30, 60));
+			var plan = plan(job(raid, gear).choices(choices).party(4).switchSlots(12).build());
+			assertEquals(6, plan.getGroups().size());
+			assertTrue(plan.getSlots() <= 12);
+			assertEquals(plan.getCarried().stream().map(item -> item.getId()).collect(java.util.stream.Collectors.toSet()), plan.getSavings().keySet());
+			for (var wave : plan.getGroups().get(2).getRows().subList(0, 3))
+			{
+				double work = 21 * choices.weight(wave.getMonster(), 4) * wave.getSearched().getEngine().getTargetHitpoints();
+				assertEquals(role + " " + wave.getLabel(), work, wave.getSeconds() * wave.getStats().getDps(), 1e-6);
+			}
+		}
 	}
 }

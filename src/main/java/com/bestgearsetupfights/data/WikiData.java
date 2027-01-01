@@ -13,8 +13,7 @@ import lombok.*;
  * (tools/wiki_equipment.py), in the plugin's JSON schema. Nothing is downloaded at runtime. Wear
  * requirements are already combined from cache parameters, Wiki text and the reviewed rule table.
  */
-@RequiredArgsConstructor(access=AccessLevel.PRIVATE)
-public final class WikiData{
+@RequiredArgsConstructor(access=AccessLevel.PRIVATE) public final class WikiData{
 
 private static volatile WikiData instance;
 

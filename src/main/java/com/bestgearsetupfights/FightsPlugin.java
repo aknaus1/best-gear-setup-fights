@@ -41,40 +41,26 @@ import net.runelite.client.ui.NavigationButton;
  * this plugin has its own side panel. Plans are made before
  * the fight from the bundled data and the account's items; nothing reads the fight itself.
  */
-@Slf4j
-@PluginDescriptor(name="Best Gear Setup: Fights",description="Plan gear and switches for multi-phase boss fights and raids",tags={"gear","setup","switches","boss","phases","raid","planner"})
+@Slf4j @PluginDescriptor(name="Best Gear Setup: Fights",description="Plan gear and switches for multi-phase boss fights and raids",tags={"gear","setup","switches","boss","phases","raid","planner"})
 public class FightsPlugin extends Plugin implements FightSection.Actions{
 /** The skills of {@link Levels} in constructor order, followed by Mining; remembered per profile for logged-out plans. */
 private static final Skill[] SKILLS={Skill.ATTACK,Skill.STRENGTH,Skill.DEFENCE,Skill.RANGED,Skill.MAGIC,Skill.PRAYER,Skill.HITPOINTS,Skill.SLAYER,Skill.MINING};
 private static final String LEVELS_KEY="levels";
 /** Best Gear Setup's raid settings a hosted raid plan is made with. */
-private static final List<String>HOST_RAID_KEYS=Arrays.asList("raidPartySize","toaRaidLevel","toaPathLevel","coxChallengeMode",
-	"excludedPrayers","blockedSpells","forcedSpells","excludedSpellbooks","thrall","limitWildernessRisk","maxExpensiveItems","expensiveItemThreshold",
-	"maxTotalRisk","ammoCount","attackXp","strengthXp","defenceXp","membersItems","dmmItems","betaItems","bountyHunterItems","requireAtlatlAmmoRecovery","weaponHands","preventManualCast","killSpecials",
-	"specEnergy","drainSpecs","weaponPoison","charge","sunfireRunes","currentHitpoints","soulreaperStacks","prayerUnlocks","detectedKandarinHard","miningLevel");
+private static final com.google.gson.JsonObject HOST_RAID_KEYS=Names.load("/com/bestgearsetupfights/host-raid-keys.json");
 /** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
 private static final List<String>HOST_SUPPLY_KEYS=Arrays.asList("killsPerTrip","fillFood");
 
-@Inject
-Client client;
-@Inject
-ClientThread clientThread;
-@Inject
-ClientToolbar clientToolbar;
-@Inject
-ConfigManager configManager;
-@Inject
-ItemManager itemManager;
-@Inject
-SpriteManager spriteManager;
-@Inject
-EventBus eventBus;
-@Inject
-FightsConfig config;
-@Inject
-Gson gson;
-@Inject
-OwnedItems ownedItems;
+@Inject Client client;
+@Inject ClientThread clientThread;
+@Inject ClientToolbar clientToolbar;
+@Inject ConfigManager configManager;
+@Inject ItemManager itemManager;
+@Inject SpriteManager spriteManager;
+@Inject EventBus eventBus;
+@Inject FightsConfig config;
+@Inject Gson gson;
+@Inject OwnedItems ownedItems;
 
 /** Prices are read again after this long. */
 private static final long PRICES_MILLIS=5*60_000;
@@ -105,11 +91,9 @@ private Map<Integer,Long>prices;
 private Game pricedGame;
 private long pricedAt;
 
-@Provides
-FightsConfig provideConfig(ConfigManager configManager){return configManager.getConfig(FightsConfig.class);}
+@Provides FightsConfig provideConfig(ConfigManager configManager){return configManager.getConfig(FightsConfig.class);}
 
-@Override
-protected void startUp(){int life=lifecycle.incrementAndGet();
+@Override protected void startUp(){int life=lifecycle.incrementAndGet();
 	OwnershipRules.init(gson);
 	search=new FightSearch(gson);
 	// Before the panels: they draw the account's saved choices as they are built.
@@ -121,8 +105,7 @@ protected void startUp(){int life=lifecycle.incrementAndGet();
 	clientToolbar.addNavigation(navButton);
 	navShown=true;
 	bridge=new BgsBridge(eventBus,()->section,()->hostedSettings,Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
-		Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName,Fights.Fight::boss)),this::onHosted,this::onUnhosted,this::onAccount,
-		this::onSelected,event->section.getFight()==targetFight()&&section.encounter(event),held->ownedItems.relevant(held,ammoCount()));
+		Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName,Fights.Fight::boss)),this::onHosted,this::onUnhosted,this::onAccount,this::onSelected,event->section.getFight()==targetFight()&&section.encounter(event),held->ownedItems.relevant(held,ammoCount()));
 	eventBus.register(bridge);
 	search.submit(()->{try{Game loaded=WikiData.get(gson).gameData(gson);
 			// Ownership rules read the catalogue; built here, off the Swing and client threads.
@@ -136,20 +119,15 @@ protected void startUp(){int life=lifecycle.incrementAndGet();
 					panel.setLoaded();
 					// A plan asked for while the data loaded.
 					section.replan();
-					clientThread.invokeLater(this::nameVariants);}
-			});
+					clientThread.invokeLater(this::nameVariants);}});
 		}catch(Throwable e){log.warn("Unable to load the bundled game data",e);
-			SwingUtilities.invokeLater(()->{if(life==lifecycle.get())section.showError("could not read the bundled game data.");
-			});}
-	});}
+			SwingUtilities.invokeLater(()->{if(life==lifecycle.get())section.showError("could not read the bundled game data.");});}});}
 
 /** Offered here, not in startUp, so this plugin is registered to hear Best Gear Setup's "hosted". */
-@Subscribe
-public void onPluginChanged(PluginChanged event){var offering=bridge;
+@Subscribe public void onPluginChanged(PluginChanged event){var offering=bridge;
 	if(event.getPlugin()==this&&event.isLoaded()&&offering!=null)offering.offer();}
 
-@Override
-protected void shutDown(){lifecycle.incrementAndGet();
+@Override protected void shutDown(){lifecycle.incrementAndGet();
 	Theme.setCustom("");
 	Theme.use(Theme.CLASSIC);
 	prices=null;
@@ -179,8 +157,7 @@ private void nav(boolean show){if(show!=navShown){if(show){clientToolbar.addNavi
 		navShown=show;}}
 
 /** A plugin enabled at client launch starts before the game cache has loaded. */
-@Subscribe
-public void onGameStateChanged(GameStateChanged event){if(event.getGameState()!=GameState.LOGGED_IN&&event.getGameState()!=GameState.LOADING&&inside!=null)updateRaid(null);
+@Subscribe public void onGameStateChanged(GameStateChanged event){if(event.getGameState()!=GameState.LOGGED_IN&&event.getGameState()!=GameState.LOADING&&inside!=null)updateRaid(null);
 	nameVariants();}
 
 /**
@@ -203,8 +180,7 @@ private void nameVariants(){Game game=unnamed;
 			// The kept searches read the other catalogue.
 			searching.cancel();
 			searching.clear();
-			section.replan();}
-	});}
+			section.replan();}});}
 
 /** Swing thread: Best Gear Setup shows the plan and the settings card, so the side-panel button goes. */
 void onHosted(){if(panel==null)return;
@@ -236,8 +212,7 @@ void onAccount(boolean changed){
 	if(changed){target();
 	}else{entry();}}
 
-@Override
-public Map<Integer,Long>held(){var current=shared();
+@Override public Map<Integer,Long>held(){var current=shared();
 	return current==null?null:current.getOwned();}
 
 /** Swing thread, while hosted: the shown fight's entry, offered again. */
@@ -261,8 +236,7 @@ void onSelected(){if(section==null||bridge==null||!bridge.isSelected())return;
 	 * inventory with every switch and special attack weapon where it is clicked and the runes, boosts and food its
 	 * targets need.
 	 */
-@Override
-public void publishLayout(){if(!hosted()||!bridge.isSelected())return;
+@Override public void publishLayout(){if(!hosted()||!bridge.isSelected())return;
 	var plan=section==null?null:section.layout(bankSections());
 	if(plan==null)bridge.layout(Map.of(),List.of(),List.of(),List.of(),List.of());
 	else
@@ -297,8 +271,7 @@ private BgsBridge.Shared shared(){var hosting=bridge;
 private Fights.Fight targetFight(){var shared=shared();
 	return Fights.forTarget(shared==null?null:shared.getTarget());}
 
-@Override
-public boolean bankSections(){return bridge!=null&&bridge.isBankSections();}
+@Override public boolean bankSections(){return bridge!=null&&bridge.isBankSections();}
 
 private boolean hosted(){return bridge!=null&&bridge.isHosted();}
 
@@ -318,13 +291,11 @@ private<T extends Enum<T>>T choice(String key,T[] values){var saved=host(key);
 /** Capture host constraints on the client thread. The planner still ranks complete routes by combat time. */
 void hostRules(Account.AccountBuilder account,String unlocks,SpellFilter spells){var styles=EnumSet.allOf(Style.Type.class);
 	styles.removeIf(type->!enabled("style"+Game.titleCase(type.name().toLowerCase(Locale.ROOT))));
-	account.filters(Limits.builder().styles(styles).weaponHands(choice("weaponHands",WeaponHands.values()))
-		.attackXp(enabled("attackXp")).strengthXp(enabled("strengthXp")).defenceXp(enabled("defenceXp")).membersItems(enabled("membersItems")).dmmItems(flag("dmmItems"))
+	account.filters(Limits.builder().styles(styles).weaponHands(choice("weaponHands",WeaponHands.values())).attackXp(enabled("attackXp")).strengthXp(enabled("strengthXp")).defenceXp(enabled("defenceXp")).membersItems(enabled("membersItems")).dmmItems(flag("dmmItems"))
 		.betaItems(flag("betaItems")).bountyHunterItems(flag("bountyHunterItems")).requireAtlatlAmmoRecovery(enabled("requireAtlatlAmmoRecovery")).preventManualCast(flag("preventManualCast"))
 		.killSpecials(enabled("killSpecials")).specEnergy(choice("specEnergy",SpecEnergy.values())).drainSpecs(choice("drainSpecs",DrainSpecs.values())).build());
 	int override=hostSetting("miningLevel",0);
-	account.modifiers(CombatModifiers.builder().miningLevel(override>0&&override<=99?override:mining).charge(flag("charge"))
-		.markOfDarkness(!spells.getBlocked().contains("mark of darkness")).sunfireRunes(flag("sunfireRunes")).weaponPoison(choice("weaponPoison",WeaponPoison.values()))
+	account.modifiers(CombatModifiers.builder().miningLevel(override>0&&override<=99?override:mining).charge(flag("charge")).markOfDarkness(!spells.getBlocked().contains("mark of darkness")).sunfireRunes(flag("sunfireRunes")).weaponPoison(choice("weaponPoison",WeaponPoison.values()))
 		.currentHitpoints(hostSetting("currentHitpoints",0)).soulreaperStacks(hostSetting("soulreaperStacks",0)).unlocks(unlocks==null?Names.exact("unlock flags").keySet():BestGearSetupPlugin.names(unlocks))
 		.kandarinDiary(Boolean.parseBoolean(configManager.getRSProfileConfiguration(BgsBridge.HOST,"detectedKandarinHard"))).build());}
 
@@ -332,8 +303,7 @@ void hostRules(Account.AccountBuilder account,String unlocks,SpellFilter spells)
 private int hostSetting(String key,int fallback){try{return Integer.parseInt(host(key));
 	}catch(RuntimeException e){return fallback;}}
 
-@Override
-public void save(String key,String value){var account=profile;
+@Override public void save(String key,String value){var account=profile;
 	if("choices".equals(key)&&account!=null){configManager.setConfiguration(FightsConfig.GROUP,account,key,value);
 		return;}
 	configManager.setConfiguration(FightsConfig.GROUP,key,value);}
@@ -342,56 +312,43 @@ public void save(String key,String value){var account=profile;
 	 * The choices of the account in use, which keeps its own whichever RuneLite profile is active. One with none saved
 	 * yet, and no account at all, reads the RuneLite profile's.
 	 */
-@Override
-public String choices(){var account=profile;
+@Override public String choices(){var account=profile;
 	return account==null?null:configManager.getConfiguration(FightsConfig.GROUP,account,"choices");}
 
 /** A rule or supply setting: Best Gear Setup's while it shows the plan, else this plugin's own copy of it. */
-@Override
-public String setting(String key){return configManager.getConfiguration(hosted()&&!key.startsWith("downtime_")?BgsBridge.HOST:FightsConfig.GROUP,key);}
+@Override public String setting(String key){return configManager.getConfiguration(hosted()&&!key.startsWith("downtime_")?BgsBridge.HOST:FightsConfig.GROUP,key);}
 
-@Override
-public void challengeMode(boolean on){if(hosted()){bridge.set("coxChallengeMode",String.valueOf(on));
+@Override public void challengeMode(boolean on){if(hosted()){bridge.set("coxChallengeMode",String.valueOf(on));
 	}else{save("challengeMode",String.valueOf(on));}}
 
 /** A rule the result's menus changed: Best Gear Setup stores its own, and the plan follows the change. */
-@Override
-public void set(String key,String value){if(hosted()){bridge.set(key,value);
+@Override public void set(String key,String value){if(hosted()){bridge.set(key,value);
 	}else{save(key,value);}}
 
 /** Best Gear Setup's mark while it shows the plan, else this plugin's own; the plan follows the change. */
-@Override
-public void owned(int itemId,boolean owned){if(hosted()){bridge.owned(itemId,owned);
-	}else{clientThread.invokeLater(()->{ownedItems.setManual(itemId,owned);
-			SwingUtilities.invokeLater(()->{if(section!=null)section.replan();
-			});
-		});}}
+@Override public void owned(int itemId,boolean owned){if(hosted()){bridge.owned(itemId,owned);
+		}else{clientThread.invokeLater(()->{ownedItems.setManual(itemId,owned);
+			SwingUtilities.invokeLater(()->{if(section!=null)section.replan();});});}}
 
-@Override
-public boolean chooseLock(Slot slot){if(!hosted())return false;
+@Override public boolean chooseLock(Slot slot){if(!hosted())return false;
 	bridge.chooseLock(slot.name());
 	return true;}
 
-@Override
-public void offThread(Runnable work){var searching=search;
+@Override public void offThread(Runnable work){var searching=search;
 	if(searching!=null)searching.submit(work);}
 
-@Override
-public OwnedItems ownedItems(){return ownedItems;}
+@Override public OwnedItems ownedItems(){return ownedItems;}
 
-@Override
-public boolean picture(String monster,Consumer<Image>to){var hosting=bridge;
+@Override public boolean picture(String monster,Consumer<Image>to){var hosting=bridge;
 	return hosting!=null&&hosting.picture(monster,to);}
 
-@Override
-public void redrawn(){if(bridge!=null)bridge.restyle();}
+@Override public void redrawn(){if(bridge!=null)bridge.restyle();}
 
 /**
 	 * Swing thread: the account is read on the client thread, then the plan is made on the search thread. While
 	 * Best Gear Setup shows the plan, a raid's party and scaling are that plugin's raid settings.
 	 */
-@Override
-public void plan(){Game game=data;
+@Override public void plan(){Game game=data;
 	var view=section;
 	if(search==null||view==null||view.getFight()==null)return;
 	if(game==null){view.showLoading();
@@ -412,28 +369,19 @@ public void plan(){Game game=data;
 			SwingUtilities.invokeLater(()->shown(view,fight,()->view.showError(e.getMessage())));
 			return;}
 		FightSearch.Job job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
-			.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
-			.looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
-			.arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.isShared()||config.unlockedPrayers())
-			.wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
+			.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel).looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
+			.arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.isShared()||config.unlockedPrayers()).wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
 		searching.start(job,generation->new FightSearch.Listener(){@Override
 			public void progress(double fraction){onView(generation,()->shown(view,fight,()->view.showProgress(fraction)));}
 
-			@Override
-			public void searching(int search,int searches){onView(generation,()->shown(view,fight,()->view.showSearching(search,searches)));}
+			@Override public void searching(int search,int searches){onView(generation,()->shown(view,fight,()->view.showSearching(search,searches)));}
 
-			@Override
-			public void planning(int layout,int layouts,double fraction){onView(generation,()->shown(view,fight,()->view.showPlanning(layout,layouts,fraction)));}
+			@Override public void planning(int layout,int layouts,double fraction){onView(generation,()->shown(view,fight,()->view.showPlanning(layout,layouts,fraction)));}
 
-			@Override
-			public void done(FightPlanner.Result result,FightChoices resolved){onView(generation,()->{view.showResult(result,job,resolved);
-					publishLayout();
-				});}
+			@Override public void done(FightPlanner.Result result,FightChoices resolved){onView(generation,()->{view.showResult(result,job,resolved);
+					publishLayout();});}
 
-			@Override
-			public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}
-		});
-	});}
+			@Override public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}});});}
 
 /**
 	 * A Wilderness fight's risk limit: whether there is one (1 or 0), the most expensive items, the GP an item is
@@ -458,8 +406,7 @@ private static void shown(FightSection view,Fights.Fight fight,Runnable action){
 
 /** Swing thread, later, while that plan is the latest. */
 private void onView(int generation,Runnable action){var searching=search;
-	SwingUtilities.invokeLater(()->{if(searching!=null&&searching==search&&searching.isCurrent(generation))action.run();
-	});}
+	SwingUtilities.invokeLater(()->{if(searching!=null&&searching==search&&searching.isCurrent(generation))action.run();});}
 
 /**
 	 * Client thread, once the data and ownership rules have loaded: levels, and Best Gear Setup's items and settings
@@ -480,8 +427,7 @@ Account account(Game game){var levels=levels();
 		hostRules(account,unlocks,spells);
 	}else{if(client.getGameState()==GameState.LOGGED_IN&&client.getRealSkillLevel(Skill.HITPOINTS)>=10){Set<String>known=new TreeSet<>();
 			if(client.getVarbitValue(net.runelite.api.gameval.VarbitID.KR_KNIGHTWAVES_STATE)>=8)known.addAll(List.of("chivalry","piety"));
-			Names.exact("unlock flags").forEach((name,id)->{if(client.getVarbitValue(id)==1)known.add(name);
-			});
+			Names.exact("unlock flags").forEach((name,id)->{if(client.getVarbitValue(id)==1)known.add(name);});
 			unlocks=String.join(",",known);
 			configManager.setRSProfileConfiguration(FightsConfig.GROUP,"prayerUnlocks",unlocks);
 		}else if(unlocks==null){unlocks=configManager.getRSProfileConfiguration(FightsConfig.GROUP,"prayerUnlocks");}
@@ -525,7 +471,7 @@ private Levels levels(){int[] l=null;
 	if(client.getGameState()==GameState.LOGGED_IN&&client.getRealSkillLevel(Skill.HITPOINTS)>=10){l=Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
 		configManager.setRSProfileConfiguration(FightsConfig.GROUP,LEVELS_KEY,Arrays.toString(l).replaceAll("[\\[\\] ]",""));
 	}else{try{l=Arrays.stream(configManager.getRSProfileConfiguration(FightsConfig.GROUP,LEVELS_KEY).split(",")).mapToInt(Integer::parseInt).toArray();
-		}catch(RuntimeException ignored){
+	}catch(RuntimeException ignored){
 			// None saved or readable: the last ones read stay.
 		}}
 	if(l!=null&&(l.length==8||l.length==SKILLS.length)){
@@ -545,11 +491,9 @@ private void loadOwnedItems(){ownedItems.load();
 		if(container!=null)ownedItems.onContainerChanged(id,container);}
 	ownedItems.publish();}
 
-@Subscribe
-public void onItemContainerChanged(ItemContainerChanged event){ownedItems.onContainerChanged(event.getContainerId(),event.getItemContainer());}
+@Subscribe public void onItemContainerChanged(ItemContainerChanged event){ownedItems.onContainerChanged(event.getContainerId(),event.getItemContainer());}
 
-@Subscribe
-public void onGameTick(GameTick event){ownedItems.settle();
+@Subscribe public void onGameTick(GameTick event){ownedItems.settle();
 	var key=raid();
 	if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);}
 
@@ -560,8 +504,7 @@ private void updateRaid(String raid){var held=raid==null?null:ownedItems.capture
 		carried=held;
 		inside=raid;
 		activeBook=book;
-		SwingUtilities.invokeLater(()->{if(section==view)view.raid(raid,held,search,book);
-		});}}
+		SwingUtilities.invokeLater(()->{if(section==view)view.raid(raid,held,search,book);});}}
 
 static String spellbook(int id){switch(id){case 0:return "standard";
 		case 1:return "ancient";
@@ -587,8 +530,7 @@ String raid(){if(client.getGameState()!=GameState.LOGGED_IN)return null;
 	 * Another account's profile: its items and levels, and none of the last one's plans, which a running plan can't
 	 * show either. Logging out leaves no profile; what was loaded stays in use until another loads.
 	 */
-@Subscribe
-public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){var key=event.getNewProfile();
+@Subscribe public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){var key=event.getNewProfile();
 	if(key==null||key.equals(profile))return;
 	profile=key;
 	updateRaid(null);
@@ -600,15 +542,13 @@ public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){var key=eve
 		// After the bundled data, which the ownership rules read.
 		searching.submit(()->clientThread.invokeLater(this::loadOwnedItems));}
 	SwingUtilities.invokeLater(()->{if(panel!=null){section.forget();
-			planned=false;}
-	});}
+			planned=false;}});}
 
 /**
 	 * A setting of this plugin's changed: the controls show it and the plan is made with it. While Best Gear Setup
 	 * shows the plan, so do its theme and its raid settings.
 	 */
-@Subscribe
-public void onConfigChanged(ConfigChanged event){var key=event.getKey();
+@Subscribe public void onConfigChanged(ConfigChanged event){var key=event.getKey();
 	boolean own=FightsConfig.GROUP.equals(event.getGroup())&&event.getProfile()==null&&!"fight".equals(key)&&!key.startsWith("downtime_");
 	boolean theirs=BgsBridge.HOST.equals(event.getGroup());
 	if(!own&&!theirs)return;
@@ -619,10 +559,8 @@ public void onConfigChanged(ConfigChanged event){var key=event.getKey();
 			if(!"choices".equals(key)){
 				// The fight's and phases' default Max switches is shown with their choices.
 				if("maxSwitches".equals(key))section.render();
-				section.replan();}
-		}else if(hosted()){if("theme".equals(key)||"customTheme".equals(key)){theme();
+				section.replan();}}else if(hosted()){if("theme".equals(key)||"customTheme".equals(key)){theme();
 				section.render();
-			}else if(HOST_RAID_KEYS.contains(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){section.replan();
-			}else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
-				publishLayout();}}
-	});}}
+		}else if(HOST_RAID_KEYS.has(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){section.replan();
+		}else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
+				publishLayout();}}});}}

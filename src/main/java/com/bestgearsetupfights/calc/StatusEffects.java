@@ -28,8 +28,7 @@ private static final Sources NONE=new Sources(0,0,0,0,0,List.of());
 private StatusEffects(){}
 
 /** Chances per attack (already multiplied by accuracy), severities, and the burn mitigation factor. */
-@Value
-static class Sources{
+@Value static class Sources{
 	double poisonChance;
 	int poisonSeverity;
 	double venomChance, burnChance;

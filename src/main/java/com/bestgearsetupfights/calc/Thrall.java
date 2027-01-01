@@ -8,8 +8,7 @@ import lombok.*;
  * average damage is half the max hit per 2.4 seconds. Each tier comes as a ghostly, skeletal or zombified thrall
  * with the same max hit; {@link #eligibleType} picks the one that can damage a target.
  */
-@Getter @RequiredArgsConstructor
-public enum Thrall{
+@Getter @RequiredArgsConstructor public enum Thrall{
 
 LESSER("Lesser thrall",38,1),SUPERIOR("Superior thrall",57,2), GREATER("Greater thrall",76,3);
 
@@ -22,8 +21,7 @@ private final String displayName;
 private final int magicLevel, maxHit;
 
 /** The three thrall types, in the Wiki's order of preference: magic first, as it hits a tick or two sooner. */
-@Getter @RequiredArgsConstructor
-public enum Type{
+@Getter @RequiredArgsConstructor public enum Type{
 	GHOSTLY("ghostly",Combat.MAGIC),SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
 
 	private final String label;

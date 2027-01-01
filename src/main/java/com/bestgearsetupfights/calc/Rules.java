@@ -7,8 +7,8 @@ import static java.lang.Math.*;
 /** Static encounter identity rules from the OSRS Wiki calculator; phases remain separate targets. */
 final class Rules{
 
-private static final int[] TOA=ids("toa"),DUSK_AND_CYCLOPES=ids("dusk and cyclopes"),DEFENCE_MAGIC=ids("defence-based magic"),WARDEN_CORE=ids("warden core"),WARDEN_P2=ids("warden p2"),ONE_HIT=ids("one hit"),
-	MAX_MELEE=ids("always max melee"),MAX_RANGED=ids("always max ranged"), MAX_MAGIC=ids("always max magic");
+private static final int[] TOA=ids("toa"),DUSK_AND_CYCLOPES=ids("dusk and cyclopes"),DEFENCE_MAGIC=ids("defence-based magic"),WARDEN_CORE=ids("warden core"),WARDEN_P2=ids("warden p2"),ONE_HIT=ids("one hit"),MAX_MELEE=ids("always max melee"),
+	MAX_RANGED=ids("always max ranged"), MAX_MAGIC=ids("always max magic");
 /** Combat modifiers indexed by monster name. */
 private static final Names.NameTable VULNERABILITY=Names.table("demonbane vulnerability"),DEFENCE_FLOORS=Names.table("defence floors");
 private static final Names.NameList GAUNTLET=Names.list("gauntlet gear"),TFA_DRAIN_CAPPED=Names.list("tfa drain-capped bosses");
@@ -114,9 +114,8 @@ static boolean alwaysMax(Monster m,Combat cls){switch(cls){case MELEE:return in(
 
 static boolean oneHit(Monster m){return in(ONE_HIT,m);}
 
-static double accuracy(Monster m,Outfit l,double normal){return alwaysMax(m,Weapons.classOf(l.getStyle()))|| oneHit(m)|| m.getId()==5916 || wardenP2(m)|| m.getLowerName().contains("(100% accuracy)")
-		|| phase(m,Phase.MOKHAIOTL_SHIELDED)|| phase(m,Phase.MOKHAIOTL_BURROWING)|| phase(m,Phase.TD_DEFENCELESS)||(eclipseClone(m)|| phase(m,Phase.BORK_STUNNED))&& l.getStyle().isMelee()
-		|| unshielded(m)|| verzikP1(m)&& lower(l.getWeapon()).equals("dawnbringer")?1:normal;}
+static double accuracy(Monster m,Outfit l,double normal){return alwaysMax(m,Weapons.classOf(l.getStyle()))|| oneHit(m)|| m.getId()==5916 || wardenP2(m)|| m.getLowerName().contains("(100% accuracy)")|| phase(m,Phase.MOKHAIOTL_SHIELDED)|| phase(m,Phase.MOKHAIOTL_BURROWING)
+		|| phase(m,Phase.TD_DEFENCELESS)||(eclipseClone(m)|| phase(m,Phase.BORK_STUNNED))&& l.getStyle().isMelee()|| unshielded(m)|| verzikP1(m)&& lower(l.getWeapon()).equals("dawnbringer")?1:normal;}
 
 static boolean eclipseClone(Monster m){
 	// By name: the clone shares no reliable NPC id across data sources.
@@ -128,8 +127,7 @@ static boolean bonusMax(Monster m,Outfit l,Calc.Bonuses b){
 	if(m.getId()==16680)return type==Style.Type.MAGIC&& b.magic>b.stab && b.magic>b.slash && b.magic>b.crush && b.magic>b.ranged;
 	if(!named(m,"acidic araxyte")&&!named(m,"mirrorback araxyte"))return false;
 	if(lower(l.getWeapon()).equals("noxious halberd"))return true;
-	return type==Style.Type.CRUSH && b.crush>b.stab && b.crush>b.slash&& b.crush>=b.magic && b.crush>=b.ranged|| type==Style.Type.RANGED && l.getWeapon().getSubcategory().equals("crossbow")
-		&& b.ranged>b.stab && b.ranged>b.slash && b.ranged>b.crush && b.ranged>b.magic;}
+	return type==Style.Type.CRUSH && b.crush>b.stab && b.crush>b.slash&& b.crush>=b.magic && b.crush>=b.ranged|| type==Style.Type.RANGED && l.getWeapon().getSubcategory().equals("crossbow")&& b.ranged>b.stab && b.ranged>b.slash && b.ranged>b.crush && b.ranged>b.magic;}
 
 static boolean tormentedBonus(Monster m,Outfit l){if(!unshielded(m))return false;
 	var type=l.getStyle().getType();

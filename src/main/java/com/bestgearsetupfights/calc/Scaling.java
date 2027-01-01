@@ -19,20 +19,14 @@ private static final int COX_CM_PERCENT=50;
 private Scaling(){}
 
 /** Party inputs. CoX uses the highest party combat and HP levels, normally the player's own. */
-@Value
-@Builder(toBuilder=true)
-public static class Settings{
-	@Builder.Default
-	int partySize=1;
+@Value @Builder(toBuilder=true) public static class Settings{
+	@Builder.Default int partySize=1;
 	int toaRaidLevel, toaPathLevel;
 	boolean coxChallengeMode;
-	@Builder.Default
-	int partyMaxCombat=126;
-	@Builder.Default
-	int partyMaxHitpoints=99;
+	@Builder.Default int partyMaxCombat=126;
+	@Builder.Default int partyMaxHitpoints=99;
 	/** Average party Mining level, used for CoX guardian HP. */
-	@Builder.Default
-	int partyAverageMining=99;}
+	@Builder.Default int partyAverageMining=99;}
 
 public enum Raid{
 	NONE, COX, TOB, TOB_ENTRY, TOA, TFA}

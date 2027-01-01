@@ -47,7 +47,10 @@ of those display inputs. Its Wilderness risk limits still apply. The monster sum
 The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.
 `planner_settings` keeps enum names in order without labels for host-only selectors. Fights always uses the host's
 default fill mode and defence focus. The projection retains target defence and prayer tie-breaks and explicit
-Fill locks. If Fights starts reading the host's fill settings, restore those options in the sync first.
+Fill locks. Searches start with normal attacks and compare special attacks separately. Fights has no
+Forinthry Surge, Kourend Elite diary or optional Karuulm location setting. If any of these or the fill
+settings are added, restore those options in the sync first. The bundled `host-raid-keys.json` lists
+the host settings that invalidate a hosted plan, alongside the style settings handled by prefix.
 
 Sync stops if an expected declaration is missing,
 ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
