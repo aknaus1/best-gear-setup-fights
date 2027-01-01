@@ -109,7 +109,7 @@ public class SpecWeaponsTest
 			assertEquals(def - (id == 11804 ? 10 : def / 20), model.missed(held, 0, after, 1).apply(target).getDefenceLevel());
 		}
 		assertEquals(weapons, found);
-		var choices = FightChoices.NONE.cox("Custom team", 1).cox("Mauls", 1).cox("Hammers", 1).cox("BGS", 2);
+		var choices = FightChoices.NONE.setting("Custom team", 1).setting("Mauls", 1).setting("Hammers", 1).setting("BGS", 2);
 		var all = new ArrayList<>(engines);
 		int total = cox.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
 		while (all.size() < total)

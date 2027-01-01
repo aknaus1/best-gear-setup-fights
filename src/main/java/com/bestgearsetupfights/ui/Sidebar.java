@@ -15,9 +15,6 @@ static final int WRAP=168;
 
 private Sidebar(){}
 
-static final com.google.gson.JsonObject HELP=com.bestgearsetupfights.data.Names.load("/com/bestgearsetupfights/help.json");
-static String tip(String key){return HELP.get(key).getAsString();}
-
 /** A full-width gap this tall in a column. */
 static JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 

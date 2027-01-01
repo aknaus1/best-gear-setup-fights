@@ -206,7 +206,7 @@ private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread())
 static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=data.get("mode"),budget=data.get("budget"),locks=data.get("locks"),excluded=data.get("excluded"),target=data.get("target");
 	if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection)){return null;}
 	Map<Integer,Long>items=new HashMap<>();
-	for(Map.Entry<?,?>e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
+	for(var e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
 		items.put((Integer)e.getKey(),(Long)e.getValue());}
 	Set<Integer>ids=new HashSet<>();
 	for(Object id:(Collection<?>)excluded){if(!(id instanceof Integer))return null;

@@ -411,10 +411,10 @@ public void plan(){Game game=data;
 		}catch(IllegalArgumentException e){searching.cancel();
 			SwingUtilities.invokeLater(()->shown(view,fight,()->view.showError(e.getMessage())));
 			return;}
-		FightSearch.Job job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
+		var job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
 			.maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel)
 			.looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
-			.arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.isShared()||config.unlockedPrayers())
+			.arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.shared||config.unlockedPrayers())
 			.wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
 		searching.start(job,generation->new FightSearch.Listener(){@Override
 			public void progress(double fraction){onView(generation,()->shown(view,fight,()->view.showProgress(fraction)));}
@@ -454,7 +454,7 @@ static String reason(Throwable e){var shown=e instanceof ExecutionException&&e.g
 	return shown.getMessage()!=null?shown.getMessage():shown.getClass().getSimpleName();}
 
 /** Swing thread: a plan's news shows only while its fight is the one shown. */
-private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().getKey().equals(fight.getKey()))action.run();}
+private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().key.equals(fight.key))action.run();}
 
 /** Swing thread, later, while that plan is the latest. */
 private void onView(int generation,Runnable action){var searching=search;
@@ -469,7 +469,7 @@ private void onView(int generation,Runnable action){var searching=search;
 Account account(Game game){var levels=levels();
 	var shared=shared();
 	var spells=SpellFilter.parse(setting("blockedSpells"),setting("forcedSpells"));
-	Account.AccountBuilder account=Account.builder().levels(levels!=null?levels:Levels.maxed()).levelsKnown(levels!=null).spells(spells);
+	var account=Account.builder().levels(levels!=null?levels:Levels.maxed()).levelsKnown(levels!=null).spells(spells);
 	var unlocks=configManager.getRSProfileConfiguration(BgsBridge.HOST,"prayerUnlocks");
 	if(shared!=null){int count=ammoCount();
 		// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.

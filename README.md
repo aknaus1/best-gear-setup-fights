@@ -66,8 +66,8 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 
 - **Going in:** the gear to wear and one **Carried** list shared by every room, within **Raid switch slots**
   (the page's **Switch slots** box). The gear worn is the first room's, as far as the slots allow.
-  Prayer restores cover planned combat up to the last ghost before Wardens in ToA, the last chest before
-  Xarpus in ToB, or the quartermaster after room three in The Fractured Archive. The estimate assumes full
+  Prayer restores cover planned combat up to the last ghost before Wardens in ToA, the first chest after
+  Bloat in ToB, or the quartermaster after room three in The Fractured Archive. The estimate assumes full
   prayer on entry and no earlier refills. It excludes time between targets. Going in warns when the planned
   restores need more inventory slots than the gear and spell items leave free.
 - **A page per target** in the raid's order, named by room, and by target where a room has several (Nylocas,
@@ -118,6 +118,20 @@ Room drops, prayer flicking, travel, healing and any extra food from Fill food a
 
 #### Theatre of Blood
 
+On **Going in**, choose **Normal**, **Entry** or **Hard**. The planner uses the selected
+mode's monster stats and party scaling. [Hard Mode](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Hard_Mode)
+includes ten Maiden crabs per wave and three Prinkipas, split equally across styles.
+[Entry Mode](https://oldschool.runescape.wiki/w/Theatre_of_Blood/Entry_Mode) allows for prayer refills after each room.
+Switching modes keeps your room settings.
+
+**Supplies** sets a starting estimate of three brews in Normal, two in Entry or five in Hard.
+Light subtracts two (minimum one) and Extra adds two. Allow a super restore per three brews,
+more if prayer demand before Bloat's chest requires it, and a stamina potion outside Light or Entry.
+Off keeps the existing prayer and food settings. Gear competes for the slots left after supplies,
+runes, later boosts and space for gear removal or a temporary Dawnbringer. The plan suggests
+where to restock at the [chests](https://oldschool.runescape.wiki/w/Chest_%28Theatre_of_Blood%29)
+after Bloat and Sotetseg. It cannot predict deaths, points or damage taken.
+
 Choose **Team role** on **Going in**. Balanced keeps an equal share of each wave colour.
 In groups, **Melee DPS** and **North freeze** focus on melee waves, **Range DPS** on ranged
 waves and **South freeze** on magic waves. The planner gives the main colour half your wave
@@ -130,6 +144,9 @@ each with two crabs per player less three isolated crabs, falling back to indivi
 The estimates credit area damage on each stack and leave the isolated crabs to others.
 A single-target weapon still has to clear the assigned stack one crab at a time.
 Other roles time an individual share. Both freeze roles enable Ancient Magicks.
+Use **Maiden duty** on the Nylocas page in Maiden to override that assignment. Chinner favours
+chinchompas and can fall back to single hits. Solo freeze covers the full wave, Shared freeze
+takes half, and Single target removes splash credit. You can still choose a weapon manually.
 
 On Maiden, Bloat, Sotetseg or Xarpus, select **Team specials** to replace the default assumption
 that teammates copy your draining specials. Enter their combined landed Elder maul and dragon
@@ -161,13 +178,28 @@ For waves, the planner favours attacks of three ticks or faster, then four ticks
 damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
 first if they cost at most one extra attack in total across your share of that colour.
 [Vasilias changes colour every ten ticks](https://oldschool.runescape.wiki/w/Nylocas_Vasilias).
+Use **Switch delay** on Vasilias melee to lose zero, one or two ticks per colour.
+The estimate averages available attack starts over the possible weapon cooldowns.
 The planner keeps each form's weapon and trims other switches if dropping them together adds at most
 one tick (0.6 seconds) across your share of that form, before specials.
 
-If your team assigns you [Verzik's purple Nylocas](https://oldschool.runescape.wiki/w/Nylocas_Athanatos),
-check the plan for a poison or venom option, such as a toxic blowpipe or a charged serpentine helm.
-The planner warns when it finds none in the selected kits. It respects your weapon poison setting
-and leaves the choice of an extra item to you.
+On [Xarpus](https://oldschool.runescape.wiki/w/Xarpus), Standard assumes three five-tick melee
+swings in 16 ticks. Once he screeches at about a quarter health, two eight-tick turns allow
+eight blowpipe hits, four whip hits or three five-tick hits including a twisted bow. Advanced assumes
+full speed. Ranged keeps melee damage specials available. On Verzik P2, Standard allows a five-tick
+melee weapon one hit every eight ticks and Advanced allows three in 16. Four-tick melee keeps its speed.
+These are estimates for comparing equipment, with no live movement prompts.
+
+Set **Dawnbringer** on Verzik P1 to your position in the rotation. Auto assumes first.
+The planner allows two specials each on the first pass and one per return, with no extra delay
+for passing the staff. It accounts for 35% per special, your own energy and time spent waiting. Skip leaves
+the staff to teammates.
+
+On P2, assign [purple Nylocas](https://oldschool.runescape.wiki/w/Nylocas_Athanatos) to **Mine**
+to include an owned poison or venom option when one fits. Auto warns if the kit lacks one.
+Choose one or two **Red crabs** waves to plan your share of the damage before P3.
+This assumes one crab solo and two in a team. Entry omits this estimate because its bundled crab
+has no fixed HP.
 
 With specials enabled, every raid compares the full gear plan against plans that reserve one or two
 inventory slots for special attacks. Each boss can use a stat drain followed by damage specials when

@@ -37,7 +37,7 @@ public class FightInventoryTest
 		}
 		ArchiveRole role = new ArchiveRole("Interrupts", spells, new Outfit(), 0, "No gear changes");
 		var raid = new FightPlanner.Result(Fights.get("the fractured archive"), null, new Outfit(),
-			List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(), role, java.util.Set.of());
+			List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(), role, java.util.Set.of(),0);
 		assertEquals("standard", FightResult.book(raid));
 		assertEquals(spells, new ArrayList<>(FightResult.spells(raid).keySet()));
 		var plugin = new BestGearSetupPlugin(null, Panels.saving(new HashMap<>()));

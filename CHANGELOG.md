@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Add Entry and Hard Mode Theatre plans with mode-specific targets, health and supplies.
+- Compare attack cycles at Xarpus and Verzik, Vasilias switch delays and Dawnbringer rotations.
+- Plan Maiden duties, Verzik red crabs and a poison switch for the assigned purple crab.
+- Reserve inventory for Theatre supplies, equipment changes and room pickups, with both chest stops.
+- Share raid controls and supply calculations and simplify access to final plan fields to stay within the source limit.
 - Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
 - Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
 - Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.

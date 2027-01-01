@@ -899,4 +899,60 @@ public class FightSearchTest
 			}
 		}
 	}
+
+	@Test
+	public void theatreDifficultiesScaleAndKeepSavedRolesAcrossCachedSearches() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var route = FightChoices.NONE.preset("North freeze").select("Crabs", 1).setting("Reds", 2)
+			.setting("Delay", 1).setting("Purple", 2).setting("Dawn", 6).setting("Supplies", 1);
+		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
+		var job = job(raid, gear).party(3).switchSlots(12);
+		for (int mode : new int[]{0, 1, 2, 0})
+		{
+			var c = route.setting("Mode", mode);
+			var saved = Map.of(raid.getKey(), c);
+			assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+			var rooms = plan(job.choices(c).build()).getGroups();
+			var maiden = rooms.get(0).getRows();
+			assertEquals(mode == 1 ? 1350 : 2625, maiden.get(0).getSearched().getEngine().getTargetHitpoints());
+			assertEquals(mode == 2 ? 7 : 3, maiden.get(1).getStats().getTargetsHit());
+			var nylo = rooms.get(2).getRows();
+			assertEquals(mode == 2 ? 9 : 6, nylo.size());
+			if (mode == 2) assertEquals(300, nylo.get(3).getSearched().getEngine().getTargetHitpoints());
+			var xarpus = rooms.get(4).getRows().get(0);
+			assertEquals(new int[]{3750, 2295, 4500}[mode], xarpus.getSearched().getEngine().getTargetHitpoints());
+			var verzik = rooms.get(5);
+			assertEquals(mode == 1 ? 3 : 4, verzik.getRows().size());
+			assertFalse(verzik.getSpecs().stream().anyMatch(spec -> spec.getSpecial().equals("Dawnbringer")));
+			if (mode != 1)
+			{
+				var red = verzik.getRows().get(2);
+				assertEquals("Red crabs", red.getLabel());
+				assertEquals(200, red.getSeconds() * red.getStats().getDps(), 1e-6);
+			}
+		}
+	}
+
+	@Test
+	public void theatreCrabAssignmentsCanOverrideTheRoleAndFallBackWithoutChins() throws Exception
+	{
+		var c = FightChoices.NONE.preset("Melee DPS");
+		var solo = c.select("Crabs", 2);
+		assertTrue(solo.isFreeze());
+		assertEquals(8, solo.assignments(4), 0);
+		assertEquals(5, solo.stack(4));
+		var shared = solo.select("Crabs", 3);
+		assertTrue(shared.isFreeze());
+		assertEquals(4, shared.stack(4));
+		assertEquals(4, shared.assignments(4), 0);
+		assertEquals(1, shared.select("Crabs", 4).stack(4));
+		assertEquals(c, shared.select("Crabs", 0));
+		var only = c.select("Crabs", 1);
+		for (int i = 1; i < 6; i++) only = only.withIncluded(i, false);
+		var raid = Fights.get("theatre of blood");
+		var fallback = plan(job(raid, FEW.toBuilder().filters(Limits.builder().killSpecials(false).build()).build()).party(4).choices(only).build()).getGroups().get(0).getRows().get(1);
+		assertEquals(1, fallback.getStats().getTargetsHit());
+		assertEquals(15 * 87, fallback.getSeconds() * fallback.getStats().getDps(), 1e-6);
+	}
 }

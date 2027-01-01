@@ -85,8 +85,8 @@ public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate h
 public Optimizer optimizer(Limits other){return maker.apply(other,0);}
 
 /** Search a wave's legal attack modes before the per-weapon and DPS cuts. */
-public List<Setup>wave(Style.Type type,int ticks,BooleanSupplier cancelled){var only=limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
-	return maker.apply(only,ticks).optimize(classOf(type),cancelled,f->{});}
+public List<Setup>wave(Style.Type type,int ticks,BooleanSupplier abort){var only=limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
+	return maker.apply(only,ticks).optimize(classOf(type),abort,f->{});}
 
 /** Costs from now on read these prices, which no search unpriced by them reads. */
 public void prices(Map<Integer,Long>now){if(prices!=null)prices.set(now);}
@@ -179,13 +179,13 @@ private static final String CRUMBLE="crumble undead";
 public boolean crumble(Outfit outfit){return monster.getId()==8063&&outfit!=null&&Mitigation.spell(outfit).equals(CRUMBLE);}
 
 /** Try a hand cast without changing Vorkath gear, or a legal autocast staff when manual casting is off. */
-public boolean addCasts(List<Outfit>pool,BooleanSupplier cancelled){if(!limits.getStyles().contains(Style.Type.MAGIC))return false;
+public boolean addCasts(List<Outfit>pool,BooleanSupplier abort){if(!limits.getStyles().contains(Style.Type.MAGIC))return false;
 	for(Spell spell:SpellRules.autocastSpells(data,getMagic(),monster,limits)){if(!spell.getLowerName().equals(CRUMBLE))continue;
 		int size=pool.size();
 		if(limits.isPreventManualCast()){var excluded=new HashSet<>(limits.getExcluded());
 			for(Gear w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
 			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE)))
-				.killSpecials(false).build()).optimize(Combat.MAGIC,cancelled,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
+				.killSpecials(false).build()).optimize(Combat.MAGIC,abort,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
 			cast.setStyle(Style.MANUAL_CAST);
 			cast.setSpell(spell);
 			pool.add(cast);}
@@ -241,9 +241,9 @@ public double[] spec(Outfit held,Specials drains){var attack=special(held);
  * A weapon's way is picked on the first worn setup its special damages with (some need worn armour) and kept for
  * later ones; one whose special doesn't damage with this setup is tried again with the next. Empty if cancelled first.
  */
-public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier cancelled){var best=specOptions.computeIfAbsent(cls,c->new LinkedHashMap<>());
+public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier abort){var best=specOptions.computeIfAbsent(cls,c->new LinkedHashMap<>());
 	var out=new ArrayList<Outfit>();
-	for(var weapon:optimizer.specWeapons(cls)){if(cancelled.getAsBoolean())return List.of();
+	for(var weapon:optimizer.specWeapons(cls)){if(abort.getAsBoolean())return List.of();
 		var base=optimizer.specLoadout(worn,weapon);
 		if(base==null)continue;
 		var way=best.get(weapon);
@@ -278,6 +278,8 @@ public long itemCost(Gear item){return optimizer.getAccess().itemCost(item);}
 
 /** Gear eligible for a utility switch. */
 public boolean usable(Gear item){return optimizer.getAccess().usable(item);}
+/** A carried sidearm must also satisfy the user's hands, styles and ammo settings. */
+public boolean sidearm(Gear item){return optimizer.getAccess().owns(item)&&optimizer.weaponLockReason(item)==null;}
 
 /** GP the item weighs against the Wilderness limit's total risk. */
 public long riskValue(Gear item){return optimizer.getAccess().riskValue(item);}

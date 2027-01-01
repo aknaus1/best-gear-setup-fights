@@ -305,7 +305,7 @@ public class FightChoicesTest
 		var tombs = FightChoices.NONE.option(Toa.HEAL, true).option(Toa.WALK, true);
 		var theatre = FightChoices.NONE.preset("North freeze").withGroupMax(0, 3)
 			.withTeam(0, List.of(2, 1, 75, 10)).withTeam(3, List.of(0, 0, 0, 0));
-		var chambers = FightChoices.NONE.withManual(true).cox("Team role", 3).cox("Custom team", 1).cox("Hammers", 2);
+		var chambers = FightChoices.NONE.withManual(true).setting("Team role", 3).setting("Custom team", 1).setting("Hammers", 2);
 		var saved = Map.of("theatre of blood", theatre, "tombs of amascut", tombs,
 			"the fractured archive", archive, "chambers of xeric", chambers);
 		String text = FightChoices.format(saved);

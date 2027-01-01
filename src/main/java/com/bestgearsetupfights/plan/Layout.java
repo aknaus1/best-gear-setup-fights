@@ -14,9 +14,9 @@ import lombok.Value;
 public class Layout{
 public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.of());
 
-boolean ordered;
-boolean removable;
-Set<Integer>fixed;
+public boolean ordered;
+public boolean removable;
+public Set<Integer>fixed;
 List<List<Integer>>together;
 List<List<Integer>>picks;
 
@@ -81,11 +81,11 @@ List<Integer>includedPaths(List<Integer>order,Set<Integer>excluded){List<Integer
 /** All path permutations or combinations of boss picks, catalog first for ties. */
 List<FightChoices>alternatives(Fights.Fight fight,FightChoices base){List<FightChoices>options=new ArrayList<>();
 	if(ordered){permute(units(base.order(fight)),new ArrayList<>(),base,options);
-		if(!base.getRequiredSalts().isEmpty())options.removeIf(route->base.getRequiredSalts().stream().anyMatch(g->!route.handsOut(fight,g)));
+		if(!base.requiredSalts.isEmpty())options.removeIf(route->base.requiredSalts.stream().anyMatch(g->!route.handsOut(fight,g)));
 		return options;}
 	options.add(base);
 	for(var pair:picks){List<FightChoices>next=new ArrayList<>();
-		for(FightChoices option:options){for(int chosen:pair){var picked=option;
+		for(var option:options){for(int chosen:pair){var picked=option;
 				for(int room:pair)picked=picked.withIncluded(room,room==chosen);
 				next.add(picked);}}
 		options=next;}
@@ -102,12 +102,11 @@ private void permute(List<List<Integer>>paths,List<Integer>prefix,FightChoices b
 /** A raid's layout from raids.json, its rooms named by their groups' labels. */
 static Layout parse(String raid,JsonObject json,List<Fights.Group>groups){if(json==null)return NONE;
 	List<String>labels=new ArrayList<>();
-	groups.forEach(group->labels.add(group.getLabel()));
+	groups.forEach(group->labels.add(group.label));
 	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),
 		lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
 	Set<Integer>listed=new HashSet<>();
-	for(var lists:List.of(layout.together,layout.picks)){for(var list:lists){for(int g:list){if(!listed.add(g)||layout.fixed.contains(g))throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");}}
-	}
+	for(var lists:List.of(layout.together,layout.picks)){for(var list:lists){for(int g:list){if(!listed.add(g)||layout.fixed.contains(g))throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");}}}
 	return layout;}
 
 static boolean flag(JsonObject json,String name){return json.has(name)&&json.get(name).getAsBoolean();}
@@ -118,7 +117,7 @@ private static List<List<Integer>>lists(String raid,JsonObject json,String name,
 
 /** The named rooms, in catalog order. */
 private static List<Integer>rooms(String raid,JsonArray names,List<String>labels){Set<Integer>rooms=new TreeSet<>();
-	for(JsonElement name:names){int g=labels.indexOf(name.getAsString());
+	for(var name:names){int g=labels.indexOf(name.getAsString());
 		if(g<0)throw new IllegalStateException(raid+" has no room "+name.getAsString());
 		rooms.add(g);}
 	return List.copyOf(rooms);}}
