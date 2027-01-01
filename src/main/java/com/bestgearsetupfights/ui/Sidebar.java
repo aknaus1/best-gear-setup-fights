@@ -26,15 +26,14 @@ static JPanel heading(String text){
 	header.setBorder(new EmptyBorder(8,0,2,0));
 	JPanel row=left(header);
 	Controls.ownColours(header);
-	return row;
-}
+	return row;}
 
 /** Small grey text that wraps to the width it is given. */
 static JPanel note(String text){return left(text(text,ColorScheme.LIGHT_GRAY_COLOR));}
 
 /** Small wrapping text in this colour. */
 static JTextArea text(String text,Color color){
-	JTextArea area=new JTextArea(text);
+	var area=new JTextArea(text);
 	area.setLineWrap(true);
 	area.setWrapStyleWord(true);
 	area.setEditable(false);
@@ -45,16 +44,14 @@ static JTextArea text(String text,Color color){
 	area.setBorder(new EmptyBorder(2,0,2,0));
 	// Wrapped for a narrow column until it is laid out, so its preferred height is never one long line's.
 	area.setSize(WRAP,Short.MAX_VALUE);
-	return area;
-}
+	return area;}
 
 /** The component at its own size in the middle of a full-width row. */
 static JPanel centred(Component c){
 	JPanel row=clearPanel(new FlowLayout(FlowLayout.CENTER,0,0));
 	row.add(c);
 	row.setAlignmentX(Component.LEFT_ALIGNMENT);
-	return row;
-}
+	return row;}
 
 /** A caption above a full-width control. */
 static JPanel captioned(String caption,JComponent control,String tip){
@@ -64,8 +61,7 @@ static JPanel captioned(String caption,JComponent control,String tip){
 	control.setToolTipText(tip);
 	row.add(label,BorderLayout.NORTH);
 	row.add(control);
-	return spaced(row);
-}
+	return spaced(row);}
 
 /** A label beside a compact control such as a spinner. */
 static JPanel inline(String caption,JComponent control,String tip){
@@ -76,32 +72,28 @@ static JPanel inline(String caption,JComponent control,String tip){
 	control.setToolTipText(tip);
 	row.add(label);
 	row.add(control,BorderLayout.EAST);
-	return spaced(row);
-}
+	return spaced(row);}
 
 /** A row of a column that lets what holds it show through. */
 static JPanel clear(Component c){
 	JPanel row=left(c);
 	row.setOpaque(false);
-	return row;
-}
+	return row;}
 
 private static JPanel spaced(JPanel row){
 	JPanel wrap=clear(row);
 	wrap.setBorder(new EmptyBorder(3,0,1,0));
-	return wrap;
-}
+	return wrap;}
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */
 static JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){
-	JSpinner spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
+	var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
 	spinner.setName(name);
 	spinner.setEditor(new JSpinner.NumberEditor(spinner,"#"));
 	((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(3);
 	Controls.field(spinner);
-	spinner.addChangeListener(e -> onChange.accept(((Number) spinner.getValue()).intValue()));
-	return spinner;
-}
+	spinner.addChangeListener(e->onChange.accept(((Number) spinner.getValue()).intValue()));
+	return spinner;}
 
 /** A drop-down styled as a field, which doesn't take the keyboard. */
 static <T> JComboBox<T> combo(String name,List<T> values,T selected){
@@ -116,6 +108,5 @@ static <T> JComboBox<T> combo(String name,List<T> values,T selected){
 	box.setPrototypeDisplayValue(null);
 	box.setMinimumSize(new Dimension(0,box.getPreferredSize().height));
 	box.setPreferredSize(new Dimension(40,box.getPreferredSize().height));
-	return box;
-}
+	return box;}
 }

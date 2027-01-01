@@ -96,7 +96,7 @@ private final Monster monster;
 /** Spells that pass the search-wide gates, before each weapon's autocast restrictions. */
 private final List<Spell> castable;
 /** Targets rewarding an attack bonus above the others ({@link #stats}). */
-private final boolean araxyte, hueyTail;
+private final boolean araxyte, hueyTail, augmenter;
 // Whether the target demands protective equipment is fixed for the search; only the setup varies.
 private final boolean slayerEquipmentRequired;
 // Fire protection is required wherever it applies and something usable gives it; null until first asked.
@@ -132,6 +132,7 @@ public Optimizer(Game data,Context ctx,Limits settings,IntPredicate owned,IntToL
 	slayerEquipmentRequired=SlayerEquipment.applies(monster,settings);
 	araxyte=named(monster,"acidic araxyte")|| named(monster,"mirrorback araxyte");
 	hueyTail=hueyTail(monster);
+	augmenter=monster.getId()==16680;
 }
 
 /**
@@ -578,8 +579,8 @@ private List<Integer> stats(Outfit trial){
 	out.add(attack);
 	out.add(cls==Combat.MAGIC?MAGIC_STR:cls==Combat.RANGED &&!scalesWithStrength(weapon)?RANGED_STR:MELEE_STR);
 	if(lower(weapon).contains("bulwark"))out.add(DEFENCE);
-	// Huey's tail and the araxytes reward an attack bonus above the others (Mitigation, Rules.araxyteMax).
-	boolean lead=araxyte &&(attack==CRUSH || attack==RANGED && weapon.getSubcategory().equals("crossbow"));
+	// Preserve relative bonuses for the tail, araxytes and Void Augmenters.
+	boolean lead=augmenter && attack==MAGIC|| araxyte &&(attack==CRUSH || attack==RANGED && weapon.getSubcategory().equals("crossbow"));
 	if(lead || hueyTail && attack==CRUSH){for(int other=STAB;other<=MAGIC;other++)if(other!=attack &&(lead || other<CRUSH))out.add(ABOVE+attack*10+other);}
 	return out;
 }
@@ -1359,7 +1360,7 @@ Pools candidates(Combat cls){
 	var out=new Pools();
 	for(Slot slot:SLOTS){
 		if(slot==WEAPON || slot==AMMO)continue;
-		List<Gear> pool=data.getItems(slot).stream().filter(access::usable).collect(toList());
+		var pool=data.getItems(slot).stream().filter(access::usable).collect(toList());
 		var keep=new LinkedHashSet<>(nondominated(pool,stats));
 		for(Gear item:pool){
 			if(isSpecial(item)|| Dragonfire.isProtectiveShield(item)|| required(item)|| recoveryRequired()&& isAmmoRecoveryCape(item)&&!outranked(item,pool))keep.add(item);
@@ -1375,7 +1376,9 @@ private List<ToDoubleFunction<Gear>> damageStats(Combat cls){
 	switch(cls){
 		case MELEE:
 			// Defence-derived strength reads the defences' sum.
-			m.addAll(Arrays.asList(STATS.get(STAB),STATS.get(SLASH),STATS.get(CRUSH),STATS.get(MELEE_STR),STATS.get(DEFENCE)));
+			m.addAll(STATS.subList(STAB,CRUSH+1));
+			m.add(Gear::getMeleeStr);
+			m.add(STATS.get(DEFENCE));
 			break;
 		case RANGED:m.add(Gear::getRangedBonus);
 			m.add(Gear::getRangedStr);
@@ -1388,12 +1391,10 @@ private List<ToDoubleFunction<Gear>> damageStats(Combat cls){
 			m.add(Gear::getMagicStr);
 			break;
 	}
-	if(araxyte || hueyTail){
+	if(araxyte || hueyTail || augmenter && cls==Combat.MAGIC){
 		// These targets reward an attack bonus above the others, so a lower other bonus can be worth more.
-		for(int code=STAB;code<=MAGIC;code++){
-			var bonus=STATS.get(code);
-			m.add(i->-bonus.applyAsDouble(i));
-		}}
+		for(var bonus:STATS.subList(STAB,MAGIC+1))m.add(i->-bonus.applyAsDouble(i));
+	}
 	return m;
 }
 

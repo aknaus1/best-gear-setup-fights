@@ -279,4 +279,21 @@ public class FightChoicesTest
 	{
 		return FightChoices.targetKeys(Fights.get(raid)).indexOf(key);
 	}
+
+	@Test
+	public void archiveOptionsRoundTripIndependentlyOfRoute()
+	{
+		String key = "the fractured archive";
+		var options = FightChoices.NONE.withDagonCaster(true).withXarthFreezer(true).withCrystals(true)
+			.withTeamRalos(1).withTeamMaul(2).withTeamBgs(0);
+		for (var chosen : java.util.List.of(options, options.withManual(true), options.in(Fights.get(key))))
+		{
+			String tombs = "tombs of amascut";
+			var toa = FightChoices.NONE.option(Toa.BUTTERFLY, true).option(Toa.HEAL, true).in(Fights.get(tombs));
+			var saved = java.util.Map.of(key, chosen.in(Fights.get(key)), tombs, toa);
+			assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		}
+		assertTrue(FightChoices.NONE.teamAuto());
+		assertFalse(options.teamAuto());
+	}
 }

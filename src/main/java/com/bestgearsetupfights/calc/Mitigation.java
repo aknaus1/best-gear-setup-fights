@@ -14,7 +14,7 @@ final class Mitigation{
 private static final JsonObject IDS=Names.load("/com/bestgearsetupfights/monster-ids.json");
 private static final JsonObject NOTES=Names.load("/com/bestgearsetupfights/encounter-notes.json");
 private static final int[] TOTEMS=ids("nightmare totems"), VERZIK_P1=ids("verzik phase 1");
-private static final Names.NameList DEMONBANE_MELEE=Names.list("demonbane melee weapons");
+static final Names.NameTable DEMONBANE_MELEE=Names.table("demonbane melee weapons");
 private static final Names.NameList ABYSSAL_WEAPONS=Names.list("abyssal weapons");
 private static final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),
 	KRAKEN=scaled(1,7,true,"kraken divide"),TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),
@@ -109,7 +109,7 @@ static boolean demonbane(Outfit kit){
 	if(type==Style.Type.MAGIC)return spell(kit).contains("demonbane");
 	String weapon=lower(kit.getWeapon());
 	if(type==Style.Type.RANGED)return weapon.startsWith("scorching bow");
-	return DEMONBANE_MELEE.matches(weapon);
+	return DEMONBANE_MELEE.get(weapon,0)>0;
 }
 
 static boolean abyssal(Outfit kit){return kit.getStyle().isMelee()&& ABYSSAL_WEAPONS.matches(lower(kit.getWeapon()));}
@@ -132,7 +132,8 @@ static Rule rule(Monster monster,Outfit kit,Combat cls){
 	Rule base=baseRule(monster,kit,cls);
 	int id=monster.getId();
 	Integer armour=monster.getFlatArmour();
-	int flat=cls==MAGIC?0:armour!=null?armour:id==13011?-2:id==13013?-5:id==13012?monster.getLowerName().contains("clone")?4:6:Rules.eclipseClone(monster)?4:0;
+	int flat=id==16640?Rules.borkArmour(monster.getPhase(),cls):cls==MAGIC?0:armour!=null?armour:id==13011?-2:id==13013?-5
+		:id==13012?monster.getLowerName().contains("clone")?4:6:Rules.eclipseClone(monster)?4:0;
 	boolean pillar=Rules.phase(monster,Phase.HUEYCOATL_PILLAR);
 	if(flat==0 &&!pillar)return base;
 	// Distinct keys for each armour value with and without the pillar buff.

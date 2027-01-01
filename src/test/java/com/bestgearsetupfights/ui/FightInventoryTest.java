@@ -5,7 +5,10 @@ import static org.junit.Assert.assertTrue;
 
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Potion;
+import com.bestgearsetupfights.data.Spell;
+import com.bestgearsetupfights.plan.ArchiveRole;
 import com.bestgearsetupfights.plan.FightPlanner;
 import com.bestgearsetupfights.plan.Fights;
 import com.bestgearsetupfights.plan.Packing;
@@ -13,11 +16,41 @@ import com.bestgearsetupfights.supplies.Supplies;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
 
 public class FightInventoryTest
 {
+	@Test
+	public void casterSpellsAndRunesAppearEvenWithoutMagicDamageRows()
+	{
+		List<Spell> spells = new ArrayList<>();
+		for (String element : List.of("wind", "water", "earth", "fire"))
+		{
+			Spell spell = new Spell();
+			spell.setName(element + " surge");
+			spell.setSpellbook("standard");
+			spells.add(spell);
+		}
+		ArchiveRole role = new ArchiveRole("Interrupts", spells, new Outfit(), 0, "No gear changes");
+		var raid = new FightPlanner.Result(Fights.get("the fractured archive"), null, new Outfit(),
+			List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(), role, java.util.Set.of());
+		assertEquals("standard", FightResult.book(raid));
+		assertEquals(spells, new ArrayList<>(FightResult.spells(raid).keySet()));
+		var plugin = new BestGearSetupPlugin(null, Panels.saving(new HashMap<>()));
+		var prep = new ArrayList<List<Integer>>();
+		var inventory = FightResult.inventory(plugin, Account.builder().build(), raid, prep, List.of(), List.of());
+		assertEquals(3, prep.size());
+		assertTrue(inventory.stream().anyMatch(c -> c.contains(ItemID.DIVINE_RUNE_POUCH)));
+		var packed = Stream.concat(prep.stream(), inventory.stream())
+			.filter(c -> !c.isEmpty() && c.get(0) == FightResult.SPELL && !c.contains(ItemID.DIVINE_RUNE_POUCH))
+			.map(c -> c.get(1)).collect(Collectors.toSet());
+		assertEquals(Set.of(ItemID.AIRRUNE, ItemID.FIRERUNE, ItemID.EARTHRUNE, ItemID.WATERRUNE, ItemID.WRATHRUNE), packed);
+	}
+
 	@Test
 	public void laterBoostsUseInventorySpaceBeforeRestores()
 	{
