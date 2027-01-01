@@ -441,6 +441,20 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void ignoringDrainsStillSharesTektonsGuaranteedHit()
+	{
+		guaranteed = true;
+		players = 2;
+		var worn = outfit(gear(Slot.WEAPON, 10));
+		var hammer = holding(worn, specWeapon(false, 50, 40, 0.5, true));
+		double[] work = {300};
+		var planner = new FightPlan.Specs(work, new String[]{"boss"}, work, fight, true, new int[]{1});
+		var seconds = planner.seconds(List.of(worn), List.of(new FightPlan.Spec(hammer, 0, 1, false)));
+		// One guaranteed 40 and one expected 20 deal 30 per player, with no Defence reduction.
+		assertEquals(3 + (300 - 30) / 10.0, seconds[0], 1e-9);
+	}
+
+	@Test
 	public void teammatesRollDrainsIndependentlyAndShareOnlyTheDamage()
 	{
 		players = 2;

@@ -243,8 +243,9 @@ ammunition. Raids are planned as before.
 - At [Tekton](https://oldschool.runescape.wiki/w/Tekton) the first dragon warhammer or elder maul special
   is guaranteed once across the party. Subsequent misses and missed godsword specials get no credit for
   partial Defence reductions in the estimate. At [Olm](https://oldschool.runescape.wiki/w/Great_Olm) the
-  planner values opening drains on the first melee hand only. Later hands start fresh, with no extra
-  opening specials assumed.
+  planner credits a melee-hand opener for one phase. Later hands start fresh, with no extra opening
+  specials assumed. The head can have its own drain. In-raid recalculation uses the current target's
+  tracked stats for the entire displayed row, even when that row represents multiple hands.
 - Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
   more during combat. The host's **Spec energy** setting applies only to non-raid fights.
 - On shared targets, the planner assumes each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll

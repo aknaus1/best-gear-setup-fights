@@ -299,7 +299,8 @@ static final class Specs {
 						double landed=p>0 ? Math.min(cap[i],hit[1]/(p+both)) : 0;
 						// Simultaneous drain attempts roll independently against the same starting defence.
 						// Apply each hit, but average damage across players to match the phase's share of HP.
-						int n=spec.drain ? model.players(i) : 1;
+						// The team shares Tekton's guaranteed hit even when ignoring the stat drain.
+						int n=spec.drain || first ? model.players(i) : 1;
 						Specials drains=before.drains;
 						// Each player lands zero, one or two throws. Update high counts first to keep
 						// this player's rolls separate from the rest of the team's.
