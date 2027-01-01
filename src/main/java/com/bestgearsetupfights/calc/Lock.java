@@ -7,8 +7,7 @@ import java.util.*;
  * A user constraint on one equipment slot: a specific item, always empty, or always filled with
  * the fill-mode item (prayer / defence) even when that costs DPS.
  */
-@lombok.Value
-public class Lock{
+@lombok.Value public class Lock{
 
 public enum Kind{
 	ITEM, EMPTY, FILL}

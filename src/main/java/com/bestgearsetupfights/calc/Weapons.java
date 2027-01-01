@@ -6,8 +6,7 @@ import static com.bestgearsetupfights.calc.Mitigation.*;
 /**
  * Weapon classification helpers shared by the calculator and the optimiser.
  */
-@lombok.experimental.UtilityClass
-public class Weapons{
+@lombok.experimental.UtilityClass public class Weapons{
 
 private final Names.NameTable SALAMANDER_BONUS=Names.table("salamander magic bonus");
 private final Names.NameTable STAFF_PENALTY=Names.table("powered staff magic penalty");

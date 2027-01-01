@@ -3,8 +3,7 @@ package com.bestgearsetupfights.calc;
 import com.bestgearsetupfights.data.*;
 import java.util.Set;
 
-@lombok.Value
-public class Setup{
+@lombok.Value public class Setup{
 
 Combat combatClass;
 public Outfit loadout;

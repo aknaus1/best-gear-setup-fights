@@ -13,8 +13,7 @@ import net.runelite.client.game.ItemVariationMapping;
  * potion, and a divine potion counts as its ordinary version. Raid supplies (overloads, smelling salts) are handed
  * out inside the raid, so they need no ownership. Excluded items leave any of them out.
  */
-@lombok.experimental.UtilityClass
-public class BoostAccess{
+@lombok.experimental.UtilityClass public class BoostAccess{
 
 /** The skills a potion can boost, each with the combat class whose potion setting applies to it. */
 private final String[] BOOST_SKILLS={"attack","strength","ranged","magic"};

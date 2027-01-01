@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import static java.lang.Math.max;
+import static java.lang.Math.*;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.*;
 import lombok.Builder;
+import lombok.Builder.Default;
 import lombok.Value;
 import net.runelite.api.gameval.ItemID;
 
@@ -21,24 +22,21 @@ import net.runelite.api.gameval.ItemID;
  * share one search, and a plan that only changes switch limits or style picks reuses them all. A newer plan cancels
  * the running one through a generation counter; nothing is interrupted.
  */
-@lombok.extern.slf4j.Slf4j
-public class FightSearch{
+@lombok.extern.slf4j.Slf4j public class FightSearch{
 public static final List<String>SPELLBOOKS=Arrays.asList("standard","ancient","arceuus");
 /** Searched targets kept: a few fights' and raids' worth, each a handful of setups. */
 private static final int CACHE_SIZE=128;
 /** Assumed cluster sizes for the add waves in the Archive. */
-private static final Map<String,Integer>CLUSTERS=Map.of("undead binder",2,"jelly (dreadnoth)",3);
+private static final Map<String,Integer>CLUSTERS=Map.of("undead binder",2,"jelly (dreadnoth)",3,"corpse (xarth) (normal)",2);
 
-@Value
-@Builder(toBuilder=true)
-public static class Job{
+@Value @Builder(toBuilder=true) public static class Job{
 	public Game data;
 	public Account account;
 	public Fights.Fight fight;
-	@Builder.Default public int party=1;
-	@Builder.Default int switchSlots=FightPlanner.DEFAULT_SWITCH_SLOTS;
-	@Builder.Default int maxSwitches=FightPlanner.DEFAULT_MAX_SWITCHES;
-	@Builder.Default public FightChoices choices=FightChoices.NONE;
+	@Default public int party=1;
+	@Default int switchSlots=FightPlanner.DEFAULT_SWITCH_SLOTS;
+	@Default int maxSwitches=FightPlanner.DEFAULT_MAX_SWITCHES;
+	@Default public FightChoices choices=FightChoices.NONE;
 	/** Tombs of Amascut raid and path levels, and Chambers of Xeric's Challenge Mode. */
 	int raidLevel;
 	int pathLevel;
@@ -49,14 +47,14 @@ public static class Job{
 	/** On a Slayer task, for fights that aren't fought only on one. */
 	public boolean onTask;
 	/** The spellbooks beyond the standard one, and whether the prayers a quest or scroll unlocks may be prayed. */
-	@Builder.Default boolean ancientMagicks=true;
-	@Builder.Default boolean arceuusSpells=true;
-	@Builder.Default public boolean unlockedPrayers=true;
+	@Default boolean ancientMagicks=true;
+	@Default boolean arceuusSpells=true;
+	@Default public boolean unlockedPrayers=true;
 	/** Most expensive items a Wilderness fight's plan may risk; 0 for no limit, unless limited anyway. */
 	int wildernessItems;
 	boolean wildernessLimited;
 	/** GP from which an item is expensive, and the most the items beyond those may lose on death; 0 for no cap. */
-	@Builder.Default long wildernessThreshold=1_000_000;
+	@Default long wildernessThreshold=1_000_000;
 	long wildernessMaxRisk;}
 
 /** Told on the search thread, and only while its plan is the current one. */
@@ -86,8 +84,7 @@ private final Gson gson;
 private final Engine engine;
 private final ExecutorService executor;
 private final AtomicInteger generation=new AtomicInteger();
-private final Map<List<Object>,Searched>cache=new LinkedHashMap<>(16,0.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<List<Object>,Searched>eldest){return size()>CACHE_SIZE;}
-};
+private final Map<List<Object>,Searched>cache=new LinkedHashMap<>(16,0.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<List<Object>,Searched>eldest){return size()>CACHE_SIZE;}};
 
 public FightSearch(Gson gson){this(gson,FightSearch::searchTarget);}
 
@@ -122,8 +119,7 @@ public void stop(){cancel();
 	clear();}
 
 /** Each route has a key per catalog position, including nulls for omitted rooms. */
-@Value
-private static class Route{
+@Value private static class Route{
 	FightChoices choices;
 	Limits limits;
 	List<List<Object>>keys;
@@ -138,8 +134,7 @@ private static class Route{
 		return targets;}}
 
 /** The inputs for one cache miss. Scaling makes a fresh copy when the search runs. */
-@Value
-private static class Evaluation{
+@Value private static class Evaluation{
 	Monster base;
 	Fights.Target target;
 	Scaling.Settings settings;
@@ -169,15 +164,15 @@ private final class Batch{
 		var account=job.account;
 		var normal=limits(job);
 		if((choices.freeze&&!choices.excluded.contains(0)||job.barrage())&&normal.spellbooks.contains("ancient"))normal=normal.toBuilder().spellbooks(Set.of("ancient")).build();
-		boolean summon=account.thrall&&normal.spellbooks.contains("arceuus")&&!normal.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)
-			&&(normal.mode==SearchMode.UNLIMITED||account.owned.ids.contains(ItemID.BOOK_OF_THE_DEAD))&&Thrall.forLevel(account.levels.magic)!=null;
+		boolean summon=account.thrall&&normal.spellbooks.contains("arceuus")&&!normal.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)&&(normal.mode==SearchMode.UNLIMITED||account.owned.ids.contains(ItemID.BOOK_OF_THE_DEAD))&&Thrall.forLevel(account.levels.magic)!=null;
 		// A role uses one legal book throughout, even if no damage setup needs a spell.
 		var routes=new ArrayList<Route>();
 		var plain=account.thrall?account.toBuilder().thrall(false).build():account;
 		for(FightChoices layout:layouts){String role=ArchiveRole.room(job.fight,layout);
-			if(role!=null&&!normal.spellbooks.isEmpty()&&(role.equals("Xarth")||normal.spellbooks.contains("standard"))){for(var book:SPELLBOOKS)
-					if(normal.spellbooks.contains(book)&&(role.equals("Xarth")||book.equals("standard")))
-						routes.add(prepare(layout,summon&&book.equals("arceuus")?account:plain,normal.toBuilder().spellbooks(Set.of(book)).build(),null));
+			boolean swords=layout.cox("Swords")>0&&layout.includes(job.fight,"Ezekiel");
+			boolean standard=(swords||"Dagon'hai".equals(role))&&normal.spellbooks.contains("standard");
+			if((role!=null||swords||layout.cox("Books")>0)&&!normal.spellbooks.isEmpty()){for(var book:SPELLBOOKS)
+					if(normal.spellbooks.contains(book)&&(!standard||book.equals("standard")))routes.add(prepare(layout,summon&&book.equals("arceuus")?account:plain,normal.toBuilder().spellbooks(Set.of(book)).build(),null));
 				continue;}
 			Route all=null;
 			if(!summon||normal.spellbooks.size()>1){all=prepare(layout,plain,normal,null);
@@ -189,9 +184,8 @@ private final class Batch{
 		var order=choices.order(job.fight);
 		for(int g=0;g<job.fight.groups.size();g++){boolean handed=choices.raidPotions(job.fight,g);
 			boolean in=job.fight.isRaid()?!choices.excluded.contains(g):g==0;
-			int paths="toa".equals(job.fight.raid)&&in?job.fight.layout.place(order,g,choices.excluded):0;
-			for(Fights.Target target:job.fight.groups.get(g).targets){keys.add(in&&!choices.omit(target)&&!choices.skipped.contains(keys.size())?lookup(target,paths,handed,account,limits):null);
-			}}
+			int paths=job.fight.is("toa")&&in?job.fight.layout.place(order,g,choices.excluded):0;
+			for(Fights.Target target:job.fight.groups.get(g).targets){keys.add(in&&!choices.omit(target)&&!choices.skipped.contains(keys.size())?lookup(target,paths,handed,account,limits):null);}}
 		return new Route(choices,limits,Collections.unmodifiableList(keys),alternative);}
 
 	private List<Object>lookup(Fights.Target target,int paths,boolean handed,Account account,Limits limits)throws java.io.IOException{var name=target.monster;
@@ -231,15 +225,16 @@ private final class Batch{
 				monster.setHitpoints(boulder(job.party,pathLevel(job.pathLevel,task.earlier)));
 			}else if(task.earlier>0){int hp=0;
 				for(int extra:ROLLS[task.earlier])hp+=Scaling.apply(task.base,scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,extra)).build()).getHitpoints();
-				monster.setHitpoints(Math.round(hp/6f));}
-			var searched=engine.search(job.data,monster,task.styles,task.account,task.limits,onTask,job.unlockedPrayers,task.potions,cluster(job,task.target.monster),stop,f->{if(!stop.getAsBoolean())listener.progress((step+f)/steps);
-				});
+				monster.setHitpoints(round(hp/6f));}
+			var searched=engine.search(job.data,monster,task.styles,task.account,task.limits,onTask,job.unlockedPrayers,task.potions,cluster(job,task.target.monster),stop,f->{if(!stop.getAsBoolean())listener.progress((step+f)/steps);});
 			if(stop.getAsBoolean())return;
 			searched=freeze(job,task.target,searched,task.limits,stop);
 			found.put(entry.getKey(),searched);
 			synchronized(cache){cache.put(entry.getKey(),searched);}}}}
 
-static int cluster(Job job,String name){return Maiden.TARGET.equals(name)?job.choices.stack(job.party):CLUSTERS.getOrDefault(name,1);}
+static int cluster(Job job,String name){if(Maiden.TARGET.equals(name))return job.choices.stack(job.party);
+	int n=name.equals("undead binder")?job.choices.cox("Binders"):name.equals("jelly (dreadnoth)")?job.choices.cox("Jellies"):0;
+	return n>0?n:CLUSTERS.getOrDefault(name,1);}
 
 private static Searched freeze(Job job,Fights.Target target,Searched searched,Limits limits,BooleanSupplier stop){if(!job.choices.freeze||!Maiden.TARGET.equals(target.monster))return searched;
 	var ice=limits.getStyles().contains(Style.Type.MAGIC)?Maiden.search(searched.engine,limits,stop):List.<Setup>of();
@@ -255,21 +250,21 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	if(choices.noMelee.contains(index))phase=phase.withoutMelee();
 	var prior=original.searched;
 	// P3 and P4 share an NPC id, so the host cannot distinguish pre-reset hits.
-	var monster=(phase.finalQuadrant()?Specials.NONE:drains).apply(prior.engine.getMonster());
+	var monster=(phase.finalQuadrant()?Specials.NONE:drains).apply(prior.engine.monster);
 	var allowed=limits(job);
 	var limits=allowed.toBuilder().spellbooks(allowed.spellbooks.contains(book)?Set.of(book):Set.of()).killSpecials(false).build();
 	var searched=searchTarget(job.data,monster,phase.styles,job.account,limits,false,job.unlockedPrayers,prior.raidPotions,cluster(job,phase.monster),stop,f->{});
 	if(stop.getAsBoolean())return null;
 	var rows=new ArrayList<Searched>(Collections.nCopies(count,null));
 	rows.set(index,freeze(job,phase,searched,limits,stop));
-	var room=new Prepared(Request.builder().fight(job.fight).targets(rows).party(job.party).limits(limits).choices(choices.cox("Custom team",0)).maxSwitches(job.maxSwitches).build(),group,stop);
+	var room=new Prepared(Request.builder().fight(job.fight).targets(rows).party(job.party).limits(limits).choices(choices.cox("Custom team",0)).maxSwitches(choices.max(job.maxSwitches)).build(),group,stop);
 	// Keep only gear actually brought in, even when a planned item was locked or a switch limit is tight.
 	var worn=new Outfit();
 	for(var slot:Slot.values()){var item=entry==null?null:entry.get(slot);
 		if(item!=null&&job.account.owned.ids.contains(item.getId()))worn.set(slot,item);}
 	room.model.specsOff=true;
-	var times=new FightPlan.Specs(room.work,room.bar,room.cap,room.model,false,room.maxSwitches);
-	var search=new FightPlan.Search(new ArrayList<>(room.candidates),times::alone,room.maxSwitches,limits.locks.keySet(),stop,null);
+	var times=new FightPlan.Specs(room.work,room.bar,room.cap,room.model,false,room.caps);
+	var search=new FightPlan.Search(new ArrayList<>(room.candidates),times::alone,room.caps,limits.locks.keySet(),stop,null);
 	var plan=search.best(worn,28,FightPlan.ANY);
 	if(stop.getAsBoolean())return null;
 	if(plan.used.get(0).getStyle()==null&&!room.honoured.isEmpty())return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,book,stop);
@@ -318,28 +313,44 @@ private Map.Entry<FightChoices,Result>plan(Job job,Listener listener,BooleanSupp
 		batch.evaluate(steps,listener,stop);
 
 		var plans=new LinkedHashMap<FightChoices,Result>();
+		var books=new HashMap<FightChoices,List<String>>();
 		var rates=new HashMap<EngineAccess,Map<Outfit,Double>>();
 		var byStyle=byStyle(job.party,baseChoices);
 		for(int n=0;n<routes.size()&&!stop.getAsBoolean();n++){listener.planning(n+1,routes.size(),(searches+n)/(double)steps);
 			var route=routes.get(n);
 			var choices=route.choices;
 			if(choices.cox("Rope")==1)choices=choices.withIncluded(5,false);
-			var builder=Request.builder().fight(job.fight).targets(route.targets(batch.found)).rates(rates).limits(route.limits).party(job.party).maxSwitches(job.maxSwitches).choices(choices).order(choices.order(job.fight));
-			int slots=job.switchSlots;
+			var builder=Request.builder().fight(job.fight).targets(route.targets(batch.found)).rates(rates).limits(route.limits).party(job.party).maxSwitches(choices.max(job.maxSwitches)).choices(choices).order(choices.order(job.fight));
+			int slots=choices.cox("Learner")==1?min(6,job.switchSlots):job.switchSlots;
 			Result result;
 			while(true){result=ArchiveRole.plan(builder.switchSlots(slots).build(),stop);
-				if(result==null||!"cox".equals(job.fight.raid)||result.worn==null)break;
+				if(result==null||!job.fight.is("cox")||result.worn==null)break;
 				int room=RaidKit.chambers(result,job,route.limits);
 				if(room>=result.getSlots()||slots==0)break;
-				slots=max(0,Math.min(slots-1,room));}
+				slots=max(0,min(slots-1,room));}
 			if(result!=null){if("vorkath".equals(job.fight.key)&&(result.rows.get(1).picked==null||result.rows.get(1).picked==Style.Type.MAGIC)){
 					if(job.account.excludedSpellbooks.contains("standard"))result.notes.add(Fights.tip("crumbleBook"));
 					else if(job.account.spells.getBlocked().contains("crumble undead"))result.notes.add(Fights.tip("crumbleRule"));}
+				var allowed=route.limits.spellbooks;
+				if(choices.cox("Books")>0&&allowed.size()==1)books.computeIfAbsent(route.choices,k->new ArrayList<>()).add(Game.titleCase(allowed.iterator().next())+summary(result,choices,job));
 				plans.merge(route.choices,result,BinaryOperator.minBy(byStyle));}}
-		if(!stop.getAsBoolean()){var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE).thenComparingInt(e->e.getValue().getRole()!=null?0:ArchiveRole.room(job.fight,e.getKey())==null?1:2)
-				.thenComparing(Map.Entry.comparingByValue(baseChoices.weapons.isEmpty()?BY_TIME:byStyle));
-			return plans.entrySet().stream().min(order).orElse(null);}
+		if(!stop.getAsBoolean()){var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE).thenComparingInt(e->e.getValue().getRole()!=null?0:ArchiveRole.room(job.fight,e.getKey())==null?1:2).thenComparing(Map.Entry.comparingByValue(baseChoices.weapons.isEmpty()?BY_TIME:byStyle));
+			var best=plans.entrySet().stream().min(order).orElse(null);
+			if(best==null)return null;
+			var tips=best.getValue().tips;
+			if(books.containsKey(best.getKey())){tips.add("Spellbooks for this route");
+				tips.addAll(books.get(best.getKey()));}
+			if(plans.size()>1&&baseChoices.cox("Routes")>0){tips.add("Auto routes, best first");
+				plans.entrySet().stream().sorted(order).forEach(e->{var names=new StringJoiner(" / ");
+				for(var pick:job.fight.layout.picks)for(int g:pick)if(!e.getKey().excluded.contains(g))names.add(job.fight.groups.get(g).label);
+				tips.add(names+summary(e.getValue(),e.getKey(),job));});}
+			return best;}
 		return null;}
+
+private static String summary(Result plan,FightChoices c,Job job){var role=plan.getRole();
+	long missing=rows(plan).filter(r->!Double.isFinite(r.seconds)).count();
+	return " - "+(missing>0?missing+" unavailable":round(plan.getTotalSeconds())+"s")+", "+plan.getSlots()+" gear + "+RaidKit.spellSlots(plan,job)+" spell slots"
+		+(RaidKit.rows(plan).stream().anyMatch(r->r.engine().support(r.outfit).contains(SupportSpell.THRALL))?", thralls":"")+(role!=null?", "+role.label:ArchiveRole.room(plan.fight,c)!=null?", duty unavailable":"");}
 
 private static boolean incomplete(Result r){return r.worn==null||rows(r).anyMatch(row->!Double.isFinite(row.seconds));}
 
@@ -351,13 +362,12 @@ private static final Comparator<Result>COVERAGE=Comparator.comparingLong(plan->
 	rows(plan).filter(row->!Double.isFinite(row.seconds)).count());
 static final Comparator<Result>BY_TIME=COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 private static final Comparator<Result>BY_STYLE=COVERAGE.thenComparing(plan->plan.getRole()==null).thenComparingLong(plan->-rows(plan).filter(row->row.picked!=null&&row.picked==row.tab).count())
-	.thenComparingInt(plan->plan.getRole()==null?0:plan.getRole().switches).thenComparing(plan->plan.rows.stream().noneMatch(row->row.searched.engine.crumble(row.outfit)));
+	.thenComparingInt(plan->plan.getRole()==null?0:plan.getRole().switches).thenComparing(plan->plan.rows.stream().noneMatch(row->row.engine().crumble(row.outfit)));
 
 static Comparator<Result>byStyle(int party,FightChoices choices){
 	// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
-	return BY_STYLE.thenComparingInt(p->choices.freeze?rows(p).filter(r->Maiden.TARGET.equals(r.monster)&&r.stats!=null).mapToInt(r->max(0,Maiden.minimum(r.outfit,r.searched.engine)
-			-Maiden.bonus(r.outfit))).sum():0).thenComparingDouble(plan->plan.getTotalSeconds()+84.0/max(1,party)*rows(plan).filter(r->r.stats!=null&&wave(r.monster))
-				.mapToDouble(r->choices.weight(r.monster,party)*waveCost(r.stats,r.searched.engine.getTargetHitpoints())).sum());}
+	return BY_STYLE.thenComparingInt(p->choices.freeze?rows(p).filter(r->Maiden.TARGET.equals(r.monster)&&r.stats!=null).mapToInt(r->max(0,Maiden.minimum(r.outfit,r.engine())
+			-Maiden.bonus(r.outfit))).sum():0).thenComparingDouble(plan->plan.getTotalSeconds()+84.0/max(1,party)*rows(plan).filter(r->r.stats!=null&&wave(r.monster)).mapToDouble(r->choices.weight(r.monster,party)*waveCost(r.stats,r.engine().getTargetHitpoints())).sum());}
 
 /** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 private static Set<Combat>classes(Fights.Fight fight,Fights.Target target){var classes=EnumSet.noneOf(Combat.class);
@@ -388,11 +398,11 @@ public static boolean priced(Limits limits){return limits.mode==SearchMode.BUDGE
 private static final int[][] ROLLS={{},{0,0,1,1,1,1},{0,1,1,1,2,2},{1,2,2,2,3,3}};
 
 /** Wiki Boulder (Tombs of Amascut), including rounding at each team size. */
-static int boulder(int party,int level){int base=new int[]{25,36,47,55,62,70,77,85}[max(1,Math.min(8,party))-1];
+static int boulder(int party,int level){int base=new int[]{25,36,47,55,62,70,77,85}[max(1,min(8,party))-1];
 	return base*(level>=4?125:level>=2?110:100)/100;}
 
 /** Highest possible level after this many completed paths. */
-public static int pathLevel(int first,int earlier){return Math.min(6,max(0,first)+earlier);}
+public static int pathLevel(int first,int earlier){return min(6,max(0,first)+earlier);}
 
 private Monster base(Fights.Target target)throws java.io.IOException{var base=Monsters.get(gson).monster(target.monster);
 	if(base==null)throw new IllegalStateException("No bundled data for "+target.monster);
@@ -431,8 +441,7 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account 
 	var quantities=account.owned.quantities;
 	var boosts=boosts(account,limits,raidPotions);
 	int[] boosted=BoostAccess.boostedLevels(data,levels,monster,boosts);
-	var ctx=new Context(monster,levels,onTask,boosted[0],boosted[1],boosted[2],boosted[3],prayers(data,account,unlockedPrayers),account.thrall&&limits.spellbooks.contains("arceuus"))
-		.withModifiers(account.modifiers).withHealthStates(hp->MonsterStates.atHealth(scaled,hp));
+	var ctx=new Context(monster,levels,onTask,boosted[0],boosted[1],boosted[2],boosted[3],prayers(data,account,unlockedPrayers),account.thrall&&limits.spellbooks.contains("arceuus")).withModifiers(account.modifiers).withHealthStates(hp->MonsterStates.atHealth(scaled,hp));
 	if(cluster>1)ctx=ctx.withFightOptions(cluster,limits.targetDistance);
 	// Include the relevant room pickups. The kept engine starts afresh: a search's optimizer holds every
 	// special attack it scored, too much to keep for a raid's targets.
@@ -457,21 +466,20 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account 
 			int most=max(found.size(),all.size());
 			found.stream().filter(s->all.stream().noneMatch(a->a.loadout.equals(s.loadout))).forEach(all::add);
 			all.sort(Comparator.comparingDouble((Setup s)->-s.dps.dps));
-			all.subList(Math.min(most,all.size()),all.size()).clear();}}
+			all.subList(min(most,all.size()),all.size()).clear();}}
 	// Keep the normal choices for pins and tight kits. Add fast weapons after the class DPS cut.
 	boolean baboon=EngineAccess.baboon(monster.getLowerName())||engine.utility();
 	boolean hand=monster.getLowerName().startsWith("great olm (")&&monster.getLowerName().endsWith(" hand)");
 	if(wave(monster.getLowerName())||baboon||hand){typed.forEach((type,list)->{
 			if(baboon&&!engine.utility()&&!engine.maxes(type)||hand&&EngineAccess.classOf(type)!=(monster.getLowerName().contains("mage")?Combat.MAGIC:Combat.MELEE))return;
 			for(int ticks=hand?4:baboon&&type==Style.Type.RANGED?2:3;ticks<=4;ticks++){if(stop.getAsBoolean())return;
-				for(var fast:engine.wave(type,ticks,stop)){for(var pool:List.of(list,setups.get(EngineAccess.classOf(type))))if(pool.stream().noneMatch(s->s.loadout.equals(fast.loadout)))pool.add(fast);
-				}}
+				for(var fast:engine.wave(type,ticks,stop)){for(var pool:List.of(list,setups.get(EngineAccess.classOf(type))))if(pool.stream().noneMatch(s->s.loadout.equals(fast.loadout)))pool.add(fast);}}
 		});}
 	return new Searched(engine,setups,typed,raidPotions);}
 
 /** At least one successful attack per small Nylo, plus two ticks per speed tier after three. */
 static double waveCost(Dps hit,double hp){if(hit.primaryDps<=0)return 0;
-	return max(0,0.6*hit.expectedSpeedTicks/hit.getAccuracy()-hp/hit.primaryDps)+1.2*Math.min(2,max(0,hit.attackSpeedTicks-3));}
+	return max(0,0.6*hit.expectedSpeedTicks/hit.getAccuracy()-hp/hit.primaryDps)+1.2*min(2,max(0,hit.attackSpeedTicks-3));}
 
 static boolean wave(String name){return name.startsWith("nylocas ")&&name.endsWith(" (small)");}
 

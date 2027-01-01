@@ -1,5 +1,7 @@
 package com.bestgearsetupfights.plan;
 
+import static java.lang.Math.*;
+import static com.bestgearsetupfights.plan.Fights.tip;
 import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
@@ -20,8 +22,7 @@ public static Setup planned(EngineAccess engine,Row row,Setup found,FightPlanner
 		boolean switched=held.getWeapon()!=worn.getWeapon();
 		Gear offhand=held.get(Slot.SHIELD);
 		Gear ammunition=held.get(Slot.AMMO);
-		special=new SpecialPlan(held.getWeapon(),offhand!=worn.get(Slot.SHIELD)?offhand:null,ammunition!=worn.get(Slot.AMMO)?ammunition:null,held.getStyle(),held.getSpell(),
-			switched?held.getLoadedAmmo():null,engine.special(held),engine.specStats(held),row.stats,null,spec.uses,0,0);
+		special=new SpecialPlan(held.getWeapon(),offhand!=worn.get(Slot.SHIELD)?offhand:null,ammunition!=worn.get(Slot.AMMO)?ammunition:null,held.getStyle(),held.getSpell(),switched?held.getLoadedAmmo():null,engine.special(held),engine.specStats(held),row.stats,null,spec.uses,0,0);
 		special=special.special==null?null:special;}
 	// At the prices read for this plan: a kept search's own setups are costed at the prices of their search.
 	long[] cost=engine.cost(worn);
@@ -32,8 +33,7 @@ public static Setup planned(EngineAccess engine,Row row,Setup found,FightPlanner
 	 */
 public static List<Potion>prepots(List<Row>against,com.bestgearsetupfights.account.Account account){Map<Integer,Potion>drunk=new LinkedHashMap<>();
 	for(Row row:against){var searched=row.searched;
-		searched.engine.potions(FightSearch.boosts(account,FightSearch.limits(account),searched.raidPotions))
-			.getOrDefault(row.style,List.of()).stream().filter(potion->!potion.isRaidSupply()).forEach(potion->drunk.putIfAbsent(potion.getId(),potion));}
+		searched.engine.potions(FightSearch.boosts(account,FightSearch.limits(account),searched.raidPotions)).getOrDefault(row.style,List.of()).stream().filter(potion->!potion.isRaidSupply()).forEach(potion->drunk.putIfAbsent(potion.getId(),potion));}
 	return new ArrayList<>(drunk.values());}
 
 /** Every target the plan attacks, a raid's rooms included. */
@@ -46,9 +46,9 @@ public static Supply cure(Set<Integer>excluded,Result plan){boolean queen=plan.f
 	if(!queen&&!plan.fight.isRaid())return null;
 	Supply cure=null;
 	// Model the hazard separately so the trip selector doesn't assume a raid resupply.
-	Monster hazard=new Monster();
-	for(Row row:rows(plan)){var engine=row.searched.engine;
-		var effect=queen?"poison":EngineAccess.baboon(row.monster)?"venom":engine.getMonster().getPoisons();
+	var hazard=new Monster();
+	for(Row row:rows(plan)){var engine=row.engine();
+		var effect=queen?"poison":EngineAccess.baboon(row.monster)?"venom":engine.monster.getPoisons();
 		if(effect==null)continue;
 		hazard.setPoisons(effect);
 		Supply bottle=Supplies.cure(planned(engine,row,null,null),hazard,excluded::contains);
@@ -70,31 +70,24 @@ static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.cho
 	supplies.add(new Supply("Super restore",BoostAccess.doseIds(3024),restores+(bottle==2?1:0)));
 	int stamina=(job.party==1||c.cox("Team role")==3?prep?1:2:0)+(bottle==3?1:0);
 	if(stamina>0)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),stamina));
-	if(c.mutt(fight)==1){if(!limits.spellbooks.contains("ancient")||!job.barrage())plan.notes.add(Fights.tip("axe"));
+	if(c.mutt(fight)==1){if(!limits.spellbooks.contains("ancient")||!job.barrage())plan.notes.add(tip("axe"));
 		else plan.utilityRunes.addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
 	var tips=plan.tips;
 	var held=account.mode.isHeldOnly()?account.getHeld().ids:null;
-	if(c.cox("Rope")==1&&c.includes(fight,"Tightrope")){
-		if(limits.getExcluded().contains(11090)||account.locks.containsKey(Slot.NECK))plan.notes.add(Fights.tip("ropeLock"));
+	if(c.cox("Rope")==1&&c.includes(fight,"Tightrope")){if(limits.getExcluded().contains(11090)||account.locks.containsKey(Slot.NECK))plan.notes.add(tip("ropeLock"));
 		else{supplies.add(new Supply("Phoenix necklace",List.of(11090),1));
-			if(held!=null&&!held.contains(11090))plan.notes.add(Fights.tip("phoenix"));
-			rows.stream().filter(r->!FightPlan.given(r.outfit.getWeapon())).max(Comparator.comparingInt(r->defence(r.outfit)))
-				.ifPresent(r->tips.add(Fights.tip("skipGear",r.label,defence(r.outfit),defence(plan.worn))));}}
-	if(c.cox("Flames")==1&&c.includes(fight,"Great Olm")){String water=plan.utilityRunes.isEmpty()?rows.stream().map(r->r.outfit.getSpell()).filter(Objects::nonNull)
-			.filter(s->s.getLowerName().matches("(ice|water) .*")).map(Spell::toString).findFirst().orElse(null):"Ice Barrage";
-		if(water==null&&limits.getExcluded().contains(5340))plan.notes.add(Fights.tip("can"));
+			if(held!=null&&!held.contains(11090))plan.notes.add(tip("phoenix"));
+			rows.stream().filter(r->!FightPlan.given(r.outfit.getWeapon())).max(Comparator.comparingInt(r->defence(r.outfit))).ifPresent(r->tips.add(tip("skipGear",r.label,defence(r.outfit),defence(plan.worn))));}}
+	if(c.cox("Flames")==1&&c.includes(fight,"Great Olm")){String water=plan.utilityRunes.isEmpty()?rows.stream().map(r->r.outfit.getSpell()).filter(Objects::nonNull).filter(s->s.getLowerName().matches("(ice|water) .*")).map(Spell::toString).findFirst().orElse(null):"Ice Barrage";
+		if(water==null&&limits.getExcluded().contains(5340))plan.notes.add(tip("can"));
 		else{if(water==null){supplies.add(new Supply("Watering can(8)",List.of(5340),1));
-				if(held!=null&&!held.contains(5340))plan.notes.add(Fights.tip("fill"));}
+				if(held!=null&&!held.contains(5340))plan.notes.add(tip("fill"));}
 			tips.add("Olm flame wall — "+(water==null?"bring a filled watering can":"save runes for "+water));}}
 	forecast(plan,job,rows);
-	var runes=new HashSet<>(plan.utilityRunes);
-	for(Row row:rows)runes.addAll(com.bestgearsetupfights.supplies.Runes.required(planned(row.searched.engine,row,null,null)));
-	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
 	var order=c.order(fight);
 	plan.groups.stream().filter(g->!rows(g).isEmpty()).min(Comparator.comparingInt(g->order.indexOf(fight.groups.indexOf(g.group)))).ifPresent(g->rows.removeAll(rows(g)));
-	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-book
-		-(runes.isEmpty()?0:1+Math.max(0,runes.size()-(job.looseRunes?0:3)))-prepots(rows,account).size()-(cure(account.excluded,plan)==null?0:1);
-	if(room<0)plan.notes.add(Fights.tip("pack"));
+	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spellSlots(plan,job)-prepots(rows,account).size()-(cure(account.excluded,plan)==null?0:1);
+	if(room<0)plan.notes.add(tip("pack"));
 	return room;}
 
 private static int defence(Outfit o){return FightPlan.items(o).stream().filter(g->g.getSlot()!=Slot.NECK).mapToInt(Gear::getRangedDef).sum();}
@@ -102,7 +95,7 @@ private static int defence(Outfit o){return FightPlan.items(o).stream().filter(g
 private static void forecast(Result plan,FightSearch.Job job,List<Row>rows){var c=job.choices;
 	var fight=job.fight;
 	var tips=plan.tips;
-	int party=job.party,travel=15*Math.min(2,c.cox("Travel")),drops=0,used=0,shortage=0;
+	int party=job.party,travel=15*min(2,c.cox("Travel")),drops=0,used=0,shortage=0;
 	var store=new LinkedHashSet<>(FightPlan.items(plan.worn));
 	store.addAll(plan.carried);
 	var sword=job.data.findItem(11808);
@@ -115,31 +108,31 @@ private static void forecast(Result plan,FightSearch.Job job,List<Row>rows){var 
 		String name=group.label;
 		boolean olm=name.equals("Great Olm");
 		// One five-minute timer per player. Only count drops after payment for that room.
-		left=Math.max(0,left-travel-(olm&&travel>0&&c.cox("No prep")==0?60:0))-room.getTotalSeconds();
-		int doses=c.raidPotions(fight,i)?Math.max(0,(int)Math.ceil(-left/300)):0;
+		left=max(0,left-travel-(olm&&travel>0&&c.cox("No prep")==0?60:0))-room.getTotalSeconds();
+		int doses=c.raidPotions(fight,i)?max(0,(int)ceil(-left/300)):0;
 		left+=300*doses;
 		used+=doses*party;
 		if(doses>0)refills.add(name+" x"+doses);
-		shortage=Math.max(shortage,used-drops);
+		shortage=max(shortage,used-drops);
 		if(name.equals("Muttadiles"))tree(job,plan,room,rows,store.contains(sword)?sword:null);
 		drops+=FightChoices.OVERLOADS.getOrDefault(name,0);
 		if(olm){rows(room).forEach(r->store.removeAll(FightPlan.items(r.outfit)));
 			room.specs.forEach(s->store.removeAll(FightPlan.items(s.held)));
 			store.removeIf(FightPlan::given);
-			if(!store.isEmpty())tips.add("Store before Olm — "+String.join(", ",store.stream().map(Gear::getName).toArray(String[]::new)));
-			tips.add(Fights.tip("stock",doses)+(c.cox("No prep")==0?Fights.tip("withdraw"):Fights.tip("brewCheck")));}}
-	if(used>0)tips.add(Fights.tip("refills",refills));
-	tips.add(Fights.tip("doses",used,drops)+(shortage>0?". Short by "+shortage+" along route.":"."));}
+			if(!store.isEmpty())tips.add("Store before Olm — "+FightPlan.names(store));
+			tips.add(tip("stock",doses)+(c.cox("No prep")==0?tip("withdraw"):tip("brewCheck")));}}
+	if(used>0)tips.add(tip("refills",refills));
+	tips.add(tip("doses",used,drops)+(shortage>0?". Short by "+shortage+" along route.":"."));}
 
 private static void tree(FightSearch.Job job,Result plan,Result room,List<Row>rows,Gear sword){int wc=job.choices.cox("Woodcutting"),n=job.party;
 	if(wc==0)wc=80;
 	// Meat tree HP and damage range from the Wiki. Interpolate success between 1 and 99 WC.
-	double time=2.4*Math.max(100,5*wc*job.choices.scale(n))/n/Math.max(1,wc/2-2)/(.2+.58*(wc-1)/98);
-	String tip=Fights.tip("tree",Math.round(time),wc,n);
+	double time=2.4*max(100,5*wc*job.choices.scale(n))/n/max(1,wc/2-2)/(.2+.58*(wc-1)/98);
+	String tip=tip("tree",round(time),wc,n);
 	boolean ice=!plan.utilityRunes.isEmpty();
 	if(ice||job.choices.mutt(job.fight)==2&&sword!=null){var spell=job.data.getSpells().stream().filter(s->s.getLowerName().equals("ice barrage")).findFirst().orElse(null);
 		tip+=ice?" Ice Barrage":" ZGS spec";
-		for(Row r:rows(room)){var engine=r.searched.engine;
+		for(Row r:rows(room)){var engine=r.engine();
 			double best=0;
 			for(Row base:rows){var o=base.outfit.copy();
 				if(ice){o.setStyle(Style.MANUAL_CAST);
@@ -148,7 +141,13 @@ private static void tree(FightSearch.Job job,Result plan,Result room,List<Row>ro
 					o.set(Slot.SHIELD,null);
 					o.setStyle(Style.parse("chop,slash,accurate"));
 					o.setSpell(null);}
-				best=Math.max(best,(ice?engine.stats(o):engine.specStats(o)).getAccuracy());}
-			tip+=" · "+r.label+" "+Math.round(100*best)+"%";}
+				best=max(best,(ice?engine.stats(o):engine.specStats(o)).getAccuracy());}
+			tip+=" · "+r.label+" "+round(100*best)+"%";}
 		tip+=" per attempt in best planned gear.";}
-	plan.tips.add(tip);}}
+	plan.tips.add(tip);}
+
+static int spellSlots(Result plan,FightSearch.Job job){var runes=new HashSet<>(plan.utilityRunes);
+	if(plan.getRole()!=null)runes.addAll(plan.getRole().runes());
+	for(Row row:rows(plan))runes.addAll(com.bestgearsetupfights.supplies.Runes.required(planned(row.engine(),row,null,null)));
+	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
+	return book+(runes.isEmpty()?0:1+max(0,runes.size()-(job.looseRunes?0:3)));}}

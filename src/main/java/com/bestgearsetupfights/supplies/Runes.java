@@ -11,8 +11,7 @@ import static net.runelite.api.gameval.ItemID.*;
  * The rune types a setup's combat and support spells consume, less any the equipped staff or tome
  * supplies, plus the Book of the dead a thrall needs.
  */
-@lombok.experimental.UtilityClass
-public class Runes{
+@lombok.experimental.UtilityClass public class Runes{
 
 /** The base runes, in the order results list them, and their short names. */
 final List<Integer> RUNES=List.of(AIRRUNE,WATERRUNE,EARTHRUNE,FIRERUNE,MINDRUNE,CHAOSRUNE,DEATHRUNE,BLOODRUNE,SOULRUNE,WRATHRUNE,COSMICRUNE);
@@ -22,8 +21,8 @@ private final Map<String,Map<Integer,Integer>> SPELLS=load("spell runes",true),S
 private final Map<String,Integer> SPRITES=Names.exact("spell sprites");
 /** Rune pouches, best first; the bank can't see the runes inside them. */
 public final List<Integer> POUCHES=List.of(DIVINE_RUNE_POUCH,DIVINE_RUNE_POUCH_TROUVER,BH_RUNE_POUCH,BH_RUNE_POUCH_TROUVER);
-private final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),
-	FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
+private final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),
+	SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
 // "air battlestaff", "mystic dust staff", "staff of fire"; sceptres and other staves supply nothing.
 private final Pattern ELEMENTAL=Pattern.compile("(?:mystic )?(\\w+) (?:battle)?staff\\b.*"),BASIC=Pattern.compile("staff of (\\w+)"),TOME=Pattern.compile("tome of (\\w+)");
 

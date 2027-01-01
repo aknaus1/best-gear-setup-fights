@@ -5,8 +5,7 @@ import java.util.*;
 /**
  * A stat boost for one skill: level + base + floor(level * percent / 100).
  */
-@lombok.Data
-public class Potion{
+@lombok.Data public class Potion{
 
 private int id;
 private String name;

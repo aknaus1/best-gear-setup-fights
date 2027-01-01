@@ -6,8 +6,7 @@ import lombok.Data;
 /**
  * Full monster stats from the bundled Wiki snapshot.
  */
-@Data
-public class Monster implements Cloneable{
+@Data public class Monster implements Cloneable{
 
 private int id;
 private String name;
@@ -50,12 +49,10 @@ private transient Phase phase=Phase.STANDARD;
 /** Tombs of Amascut raid level applied to this target's defence roll; zero when unscaled. */
 private transient int toaRaidLevel;
 
-@Data
-public static class Attribute{
+@Data public static class Attribute{
 	private String name;}
 
-@Data
-public static class MonsterAttack{
+@Data public static class MonsterAttack{
 	private int maxHit;
 	private double weighting;
 	private boolean typeless;}

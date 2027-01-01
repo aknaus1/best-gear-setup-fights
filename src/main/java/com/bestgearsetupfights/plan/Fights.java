@@ -1,5 +1,6 @@
 package com.bestgearsetupfights.plan;
 
+import static java.lang.Math.*;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
@@ -15,8 +16,7 @@ private Fights(){}
 public static final JsonObject HELP=Names.load("/com/bestgearsetupfights/help.json");
 public static String tip(String key,Object...args){return String.format(Locale.ROOT,HELP.get(key).getAsString(),args);}
 
-@Value
-public static class Fight{
+@Value public static class Fight{
 	/** The catalog key: the lower-case boss name. */
 	public String key;
 	public String name;
@@ -44,10 +44,10 @@ public static class Fight{
 	/** Whether the fight's work depends on the party size. */
 	public boolean isPartySized(){return raid!=null||groups.stream().flatMap(group->group.targets.stream()).anyMatch(target->target.split||target.hp!=null&&target.hp[1]>0||target.counts!=null);}
 
-	public boolean isRaid(){return raid!=null;}}
+	public boolean isRaid(){return raid!=null;}
+	public boolean is(String key){return key.equals(raid);}}
 
-@Value
-public static class Group{
+@Value public static class Group{
 	public String label;
 	public List<Target> targets;
 	/** The item whose icon stands for the room on a raid's Layout page, or 0. */
@@ -56,8 +56,7 @@ public static class Group{
 	public int sprite;}
 
 /** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
-@Value
-public static class Target{
+@Value public static class Target{
 	public String label;
 	/** The bundled monster's name. */
 	public String monster;
@@ -83,15 +82,16 @@ public static class Target{
 	public Set<Integer> forms;
 
 	/** Times the target is fought per kill, for this party size. */
-	public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
+	public double count(int party){if(forms.contains(16687))return count*(party<=1?1:max(2,(party+1)/2));
+		return counts==null?count:team(counts,max(1,party));}
 
 	/** Your damage to deal to it per kill, for this party size. */
-	public double work(int party,double hitpoints){int players=Math.max(1,party);
+	public double work(int party,double hitpoints){int players=max(1,party);
 		double each=hp==null?hitpoints:team(hp,players);
 		return work/count*count(players)*each/(split?players:1);}
 
 	/** The most one special attack can deal to it per fight of it: its whole share, though a party splits it. */
-	public double cap(int party,double hitpoints){return work(party,hitpoints)/count(party)*(split?Math.max(1,party):1);}
+	public double cap(int party,double hitpoints){return work(party,hitpoints)/count(party)*(split?max(1,party):1);}
 
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
@@ -115,8 +115,8 @@ public static class Target{
 	public boolean allows(com.bestgearsetupfights.calc.Style.Type type){return allows(com.bestgearsetupfights.calc.EngineAccess.classOf(type));}}
 
 /** min(cap, base + per × n), n = max(0, party − from), divided by step and rounded down when there is one. */
-static double team(double[] formula,int party){double n=Math.max(0,party-formula[2]);
-	return Math.min(formula[3],formula[0]+formula[1]*(formula.length>4&&formula[4]>0?Math.floor(n/formula[4]):n));}
+static double team(double[] formula,int party){double n=max(0,party-formula[2]);
+	return min(formula[3],formula[0]+formula[1]*(formula.length>4&&formula[4]>0?floor(n/formula[4]):n));}
 
 /** Read on first use. */
 private static final class Catalog{
@@ -188,8 +188,7 @@ private static List<Target> targets(String fight,JsonArray rows){List<Target> ta
 		double share=fraction(row.get("share"));
 		double[] counts=row.has("count")&&row.get("count").isJsonObject()?hp(row.get("count")):null;
 		double count=counts!=null?team(counts,1):fraction(row.get("count"));
-		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,
-			text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
+		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
 	return List.copyOf(targets);}
 
 private static String text(JsonObject row,String key,String fallback){return row.has(key)?row.get(key).getAsString():fallback;}

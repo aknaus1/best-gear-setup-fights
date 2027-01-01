@@ -17,8 +17,7 @@ import net.runelite.client.game.ItemVariationMapping;
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
-@javax.inject.Singleton
-@lombok.RequiredArgsConstructor(onConstructor_=@javax.inject.Inject)
+@javax.inject.Singleton @lombok.RequiredArgsConstructor(onConstructor_=@javax.inject.Inject)
 public class OwnedItems{
 /** The items marked as owned by hand, kept as a container of their own. */
 private static final int MARKED=-1;
@@ -29,8 +28,7 @@ private final net.runelite.client.config.ConfigManager configManager;
 private final net.runelite.client.game.ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
-@lombok.Value
-public static class Snapshot{
+@lombok.Value public static class Snapshot{
 	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
 	public Set<Integer> ids;
 	public Map<Integer,Long> quantities;
@@ -50,13 +48,11 @@ private boolean unsettled;
 /** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
 private volatile boolean ready;
 /** Best Gear Setup shows the plan, with its own owned items and marks. */
-@lombok.Setter
-private volatile boolean hosted;
+@lombok.Setter private volatile boolean hosted;
 /** Containers saved since the last load. */
 private final Set<Integer> saved=new HashSet<>();
 /** Whether the profile's bank was ever read or saved. */
-@lombok.Getter
-private volatile boolean bankKnown;
+@lombok.Getter private volatile boolean bankKnown;
 /** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
 private volatile Set<Integer> readable;
 private volatile Map<Integer,Set<Integer>> verdicts=new ConcurrentHashMap<>();
@@ -109,8 +105,7 @@ public synchronized void load(){containers.clear();
 		String saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
 		if(saved!=null){
 			// Marks stay as marked, so taking one back takes it all back.
-			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}
-	});
+			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}});
 	bankKnown=containers.containsKey(InventoryID.BANK);
 	publish();
 	ready=true;}

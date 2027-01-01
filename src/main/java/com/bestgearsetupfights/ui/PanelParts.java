@@ -7,8 +7,7 @@ import javax.swing.*;
 import net.runelite.client.ui.*;
 
 /** Low-level Swing helpers for both sidebars. */
-@lombok.experimental.UtilityClass
-class PanelParts{
+@lombok.experimental.UtilityClass class PanelParts{
 
 
 JPanel left(Component c){JPanel p=darkPanel(new BorderLayout());
@@ -45,14 +44,12 @@ void hand(Component c){c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR
 
 /** Shows the hand cursor over {@code c} and runs {@code action} when it is clicked. */
 void onClick(Component c,Runnable action){hand(c);
-	c.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){action.run();}
-	});}
+	c.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){action.run();}});}
 
 /** Gives {@code c} the background {@code over} supplies while the mouse is over it, and {@code out}'s once it leaves. */
 void hover(Component c,Supplier<Color> over,Supplier<Color> out){c.addMouseListener(new MouseAdapter(){@Override public void mouseEntered(MouseEvent e){c.setBackground(over.get());}
 
-		@Override public void mouseExited(MouseEvent e){c.setBackground(out.get());}
-	});}
+		@Override public void mouseExited(MouseEvent e){c.setBackground(out.get());}});}
 
 /** Makes {@code p} a full-width gap {@code height} tall in a column. */
 JPanel strut(JPanel p,int height){p.setPreferredSize(new Dimension(1,height));

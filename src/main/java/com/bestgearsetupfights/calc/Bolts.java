@@ -64,11 +64,9 @@ static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accurac
 	double onHit=guaranteed?1:chance;
 	double average=accuracy*(onHit*effectHit+(1-onHit)*normal)+(effectMiss>=0?(1-accuracy)*chance*effectMiss:0);
 	double accurate=missBecomesAccurate?accuracy+(1-accuracy)*chance:accuracy;
-	return new Result(average,Math.max(normalMax,effectMax),accurate,String.format(java.util.Locale.ROOT,"%s: %s proc%s",ammo,guaranteed?"guaranteed on hit":String.format(java.util.Locale.ROOT,"%.1f%%",chance*100),
-			hp>0?"; target HP "+hp:""));}
+	return new Result(average,Math.max(normalMax,effectMax),accurate,String.format(java.util.Locale.ROOT,"%s: %s proc%s",ammo,guaranteed?"guaranteed on hit":String.format(java.util.Locale.ROOT,"%.1f%%",chance*100),hp>0?"; target HP "+hp:""));}
 
-@lombok.Value
-static class Result{
+@lombok.Value static class Result{
 	double average;
 	int maximum;
 	double accuracy;

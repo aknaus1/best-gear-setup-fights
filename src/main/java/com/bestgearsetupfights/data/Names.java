@@ -9,8 +9,7 @@ import java.util.*;
  * A pattern is an exact name, or uses {@code *} for any text ({@code "dragon dagger*"}, {@code "*sickle*"});
  * {@code "kraken (*)"} matches "kraken" alone or with a version, as in "kraken (cave)".
  */
-@lombok.experimental.UtilityClass
-public class Names{
+@lombok.experimental.UtilityClass public class Names{
 
 /** Parsed on first use without Gson: classes read their lists at class load, before the client's Gson exists. */
 private static final class Lists{

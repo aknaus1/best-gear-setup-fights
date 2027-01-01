@@ -19,8 +19,7 @@ import static net.runelite.api.gameval.ItemID.*;
  * line shows. Prayer is the setup's offensive prayer and the target's recommended overhead ({@link Overheads}), kept on
  * throughout; a target without advice needs none.
  */
-@lombok.experimental.UtilityClass
-public class Supplies{
+@lombok.experimental.UtilityClass public class Supplies{
 
 final String SUPER_RESTORE="Super restore", SANFEW="Sanfew serum";
 private final Map<String,Integer> DRAIN_EFFECTS=Names.exact("prayer drain");
@@ -42,8 +41,7 @@ final int ALTERNATIVES=3;
 
 
 /** One kind of carried supply: its bank ids (its own first, then alternatives) and how many to bring. */
-@lombok.Value
-public static class Supply{
+@lombok.Value public static class Supply{
 	String name;
 	List<Integer> ids;
 	int count;}

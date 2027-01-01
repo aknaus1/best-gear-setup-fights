@@ -8,8 +8,7 @@ import java.util.function.*;
 /**
  * Everything the results view shows for one search.
  */
-@lombok.Value
-public class SearchResults{
+@lombok.Value public class SearchResults{
 
 /** The target after any pre-fight stat drains. */
 public Monster monster;

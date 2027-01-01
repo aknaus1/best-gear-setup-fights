@@ -13,8 +13,7 @@ import static java.lang.Math.*;
  * for 10 hits, up to 5 stacks, and are mitigated as ranged damage. The kill time T solves
  * direct damage x T + expected damage over time by T = HP, so short kills gain little.
  */
-@lombok.experimental.UtilityClass
-public class StatusEffects{
+@lombok.experimental.UtilityClass public class StatusEffects{
 
 private final Names.NameList VENOM_HELMS=Names.list("venom helms");
 
@@ -27,8 +26,7 @@ private final Sources NONE=new Sources(0,0,0,0,0,List.of());
 
 
 /** Chances per attack (already multiplied by accuracy), severities, and the burn mitigation factor. */
-@lombok.Value
-static class Sources{
+@lombok.Value static class Sources{
 	double poisonChance;
 	int poisonSeverity;
 	double venomChance, burnChance;

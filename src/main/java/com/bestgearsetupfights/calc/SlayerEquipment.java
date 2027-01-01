@@ -10,10 +10,9 @@ import java.util.*;
  * name-lists.json; superior variants share their base monster's rule. Requirements that are only recommended
  * (insulated boots, slayer gloves, witchwood icon) or only needed to start a fight (wall beasts) are notes.
  */
-@lombok.experimental.UtilityClass
-public class SlayerEquipment{
+@lombok.experimental.UtilityClass public class SlayerEquipment{
 
-private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters"), WYRMS=Names.list("wyrms");
+private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters");
 /** One rule per row of name-lists.json's "slayer equipment", each from the monster's OSRS Wiki page. */
 private final List<Rule> RULES=rules();
 
@@ -31,14 +30,11 @@ private List<Rule> rules(){List<Rule> rules=new ArrayList<>();
 /** The rules this target imposes under these settings. */
 private List<Rule> rules(Monster monster,Limits settings){String name=monster.getLowerName();
 	List<Rule> out=new ArrayList<>();
-	for(var rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&(settings.isKourendEliteDiary()||!inKaruulm(monster,settings))))out.add(rule);}
+	for(var rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&!inKaruulm(monster)))out.add(rule);}
 	return out;}
 
 /** Whether the target lives only inside the Karuulm Slayer Dungeon, where heat-protection boots apply. */
 public boolean inKaruulm(Monster monster){return KARUULM_ONLY.matches(monster.getLowerName());}
-
-/** Whether heat-protection boots apply at this search's target location, before the diary exemption. */
-public boolean inKaruulm(Monster monster,Limits settings){return inKaruulm(monster)|| settings.isKaruulmDungeon()&& WYRMS.matches(monster.getLowerName());}
 
 /** Whether the target requires protective equipment in any slot. */
 public boolean applies(Monster monster,Limits settings){return!rules(monster,settings).isEmpty();}
@@ -61,8 +57,7 @@ String lockConflict(Monster monster,Limits settings,Slot slot,Gear item){for(var
 			return monster.getDisplayName()+" requires "+rule.items+" in the "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot";}
 	return null;}
 
-@lombok.RequiredArgsConstructor
-private static final class Rule{
+@lombok.RequiredArgsConstructor private static final class Rule{
 	private final Slot slot;
 	private final String items;
 	/** Waived by the Elite Kourend & Kebos Diary. */

@@ -4,8 +4,7 @@ import com.bestgearsetupfights.data.*;
 import java.util.*;
 
 /** How one slot lock affected a search, in plain words, for the results view. */
-@lombok.Value
-public class LockStatus{
+@lombok.Value public class LockStatus{
 
 Slot slot;
 Lock lock;

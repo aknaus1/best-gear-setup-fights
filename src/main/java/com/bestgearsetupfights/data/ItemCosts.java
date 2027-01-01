@@ -7,8 +7,7 @@ import static net.runelite.client.game.ItemVariationMapping.map;
 import static net.runelite.api.gameval.ItemID.*;
 
 /** Tradable components needed to acquire equipment, rather than its resale value. */
-@lombok.experimental.UtilityClass
-public class ItemCosts{
+@lombok.experimental.UtilityClass public class ItemCosts{
 
 /**
  * Untradeables bought for coins from a shop, at their full price: the Culinaromancer's Chest gloves after all

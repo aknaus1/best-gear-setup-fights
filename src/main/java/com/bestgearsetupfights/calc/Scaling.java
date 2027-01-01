@@ -12,27 +12,20 @@ import static java.lang.Math.*;
  * Chambers of Xeric scales levels and HP, Theatre of Blood scales HP, Tombs of Amascut scales HP
  * and multiplies the target's defence roll by its raid level, and The Fractured Archive scales boss HP.
  */
-@lombok.experimental.UtilityClass
-public class Scaling{
+@lombok.experimental.UtilityClass public class Scaling{
 
 private final int COX_CM_PERCENT=50;
 
 
 /** Party inputs. CoX uses the highest party combat and HP levels, normally the player's own. */
-@Value
-@Builder(toBuilder=true)
-public static class Settings{
-	@Builder.Default
-	int partySize=1;
+@Value @Builder(toBuilder=true) public static class Settings{
+	@Builder.Default int partySize=1;
 	int toaRaidLevel, toaPathLevel;
 	boolean coxChallengeMode;
-	@Builder.Default
-	int partyMaxCombat=126;
-	@Builder.Default
-	int partyMaxHitpoints=99;
+	@Builder.Default int partyMaxCombat=126;
+	@Builder.Default int partyMaxHitpoints=99;
 	/** Average party Mining level, used for CoX guardian HP. */
-	@Builder.Default
-	int partyAverageMining=99;}
+	@Builder.Default int partyAverageMining=99;}
 
 public enum Raid{
 	NONE, COX, TOB, TOB_ENTRY, TOA, TFA}

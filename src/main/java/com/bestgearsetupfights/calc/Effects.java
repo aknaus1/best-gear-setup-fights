@@ -5,11 +5,9 @@ import static com.bestgearsetupfights.calc.Mitigation.*;
 import static com.bestgearsetupfights.data.Slot.*;
 
 /** Equipment predicates shared by calculation and optimizer set seeds. */
-@lombok.experimental.UtilityClass
-class Effects{
+@lombok.experimental.UtilityClass class Effects{
 
-private final Names.NameList TWO_HIT=Names.list("two-hit weapons"),RAT_WEAPONS=Names.list("rat weapons"),WILDERNESS_MELEE=Names.list("wilderness melee weapons"),WILDERNESS_RANGED=Names.list("wilderness ranged weapons"),
-	WILDERNESS_MAGIC=Names.list("wilderness magic weapons");
+private final Names.NameList TWO_HIT=Names.list("two-hit weapons"),RAT_WEAPONS=Names.list("rat weapons"),WILDERNESS_MELEE=Names.list("wilderness melee weapons"),WILDERNESS_RANGED=Names.list("wilderness ranged weapons"),WILDERNESS_MAGIC=Names.list("wilderness magic weapons");
 private final Names.NameTable PICKAXE_BONUS=Names.table("guardian pickaxe bonus");
 private final Names.NameTable VAMPYREBANE_DAMAGE=Names.table("vampyrebane damage percent");
 

@@ -4,8 +4,7 @@ import java.util.*;
 import lombok.*;
 
 /** Immutable blocked and forced autocast spell names, in their stored order. */
-@Getter @EqualsAndHashCode
-public final class SpellFilter{
+@Getter @EqualsAndHashCode public final class SpellFilter{
 
 public static final SpellFilter NONE=new SpellFilter(new LinkedHashSet<>(),new LinkedHashSet<>());
 

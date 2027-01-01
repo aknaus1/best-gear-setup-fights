@@ -1,5 +1,6 @@
 package com.bestgearsetupfights.plan;
 
+import static com.bestgearsetupfights.data.Slot.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import static java.util.stream.Collectors.toList;
@@ -17,18 +18,17 @@ public final class Packing{
 public static final int CELLS=28;
 private static final int PAIR=8;
 /** The order of pieces equal in damage and accuracy. */
-private static final List<Slot>SLOTS=List.of(Slot.WEAPON,Slot.CAPE,Slot.HEAD,Slot.BODY,Slot.LEGS,Slot.NECK,Slot.HANDS,Slot.FEET,Slot.RING,Slot.AMMO,Slot.SHIELD);
+private static final List<Slot>SLOTS=List.of(WEAPON,CAPE,HEAD,BODY,LEGS,NECK,HANDS,FEET,RING,AMMO,SHIELD);
 private static final Comparator<Piece>BY_USES=Comparator.comparingInt(Piece::getUses).reversed();
-private static final Comparator<Piece>WEAPON_FIRST=Comparator.comparingInt((Piece p)->p.slot()==Slot.WEAPON?0:1).thenComparing(BY_USES);
+private static final Comparator<Piece>WEAPON_FIRST=Comparator.comparingInt((Piece p)->p.slot()==WEAPON?0:1).thenComparing(BY_USES);
 private static final Comparator<Piece>GEAR_ORDER=Comparator.comparingInt((Piece p)->
-		p.slot()==Slot.WEAPON?0:p.slot()==Slot.CAPE?1:p.slot()==Slot.SHIELD?3:2).thenComparing(Comparator.comparingDouble(Piece::getDamage).reversed()).thenComparing(Comparator.comparingInt(Piece::getAccuracy).reversed())
+		p.slot()==WEAPON?0:p.slot()==CAPE?1:p.slot()==SHIELD?3:2).thenComparing(Comparator.comparingDouble(Piece::getDamage).reversed()).thenComparing(Comparator.comparingInt(Piece::getAccuracy).reversed())
 	.thenComparingInt(p->SLOTS.indexOf(p.slot())).thenComparing(p->p.item.getName(),String.CASE_INSENSITIVE_ORDER).thenComparingInt(p->p.item.getId());
 
 private Packing(){}
 
 /** A carried item: the combat class whose block it joins (null for none), and how many targets wear it. */
-@Value
-static class Piece{
+@Value static class Piece{
 	Gear item;
 	Combat group;
 	/** A special attack weapon or what it is held with: an extra of its block, never core. */
@@ -65,7 +65,7 @@ static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
 		int frequent=gear.stream().filter(p->!p.special).mapToInt(Piece::getUses).max().orElse(0);
 		Map<Slot,Piece>core=new LinkedHashMap<>();
 		List<Piece>extras=new ArrayList<>();
-		for(Piece piece:gear){boolean mainWeapon=piece.slot()==Slot.WEAPON&&!core.containsKey(Slot.WEAPON);
+		for(Piece piece:gear){boolean mainWeapon=piece.slot()==WEAPON&&!core.containsKey(WEAPON);
 			if(piece.special||!mainWeapon&&piece.uses*2<frequent||core.putIfAbsent(piece.slot(),piece)!=null){extras.add(piece);}}
 		List<Piece>ordered=new ArrayList<>(core.values());
 		ordered.sort(GEAR_ORDER);
@@ -86,8 +86,7 @@ static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
 	for(int i=0;i<CELLS&&rest.hasNext();i++)if(cells[i]==null)cells[i]=rest.next();
 	return Arrays.asList(cells);}
 
-@Value
-private static class Block{
+@Value private static class Block{
 	List<Piece>gear;
 	int core;}
 

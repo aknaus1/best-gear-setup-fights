@@ -19,8 +19,7 @@ private static final JsonArray RULES=Names.load("/com/bestgearsetupfights/encoun
 private Overheads(){}
 
 /** Overhead protection prayers with their Prayer level requirements. */
-@Getter @RequiredArgsConstructor
-public enum Overhead{
+@Getter @RequiredArgsConstructor public enum Overhead{
 	MISSILES("Missiles",40), MAGIC("Magic",37), MELEE("Melee",43);
 
 	private final String shortName;
@@ -32,8 +31,7 @@ public enum Overhead{
  * One recommendation: the prayer to start on (null for none), every prayer the fight switches between, why, and
  * the advised overheads left out because they are excluded.
  */
-@Value
-public static class Advice{
+@Value public static class Advice{
 	Overhead prayer;
 	/** Every overhead used in the fight in priority order, including {@link #prayer}; empty when none is. */
 	List<Overhead> switches;

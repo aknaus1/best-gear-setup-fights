@@ -4,8 +4,7 @@ import com.bestgearsetupfights.data.*;
 import java.util.*;
 
 /** Which spells a search may cast, elemental spell scaling and equipment compatibility, independent of API max-hit snapshots. */
-@lombok.experimental.UtilityClass
-public class SpellRules{
+@lombok.experimental.UtilityClass public class SpellRules{
 
 /** Spells that need one of their staves wielded to be cast at all, so no other weapon casts them by hand. */
 private final Names.NameList STAFF_BOUND_SPELLS=Names.list("staff-bound spells");
@@ -65,6 +64,6 @@ boolean immune(Monster target,String book){return "ancient".equalsIgnoreCase(boo
 public List<Spell> autocastSpells(Game data,int magic,Monster monster,Limits settings){List<Spell> out=new ArrayList<>();
 	for(var spell:data.getSpells()){String name=spell.getLowerName();
 		String book=spell.getSpellbook()==null?"":spell.getSpellbook().toLowerCase(Locale.ROOT);
-		if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.spellbooks.contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))
-			&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.getSpellFilter().allows(spell))out.add(spell);}
+		if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.spellbooks.contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.getSpellFilter().allows(spell))
+			out.add(spell);}
 	return out;}}

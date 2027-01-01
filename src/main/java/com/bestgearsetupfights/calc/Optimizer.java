@@ -59,12 +59,10 @@ private static final JsonArray SETS=Names.rows("optimizer sets");
 /** Bonuses a total can read; {@link #ABOVE} plus ten times one attack bonus plus another is how far it leads. */
 private static final int STAB=1, SLASH=2, CRUSH=3, RANGED=4, MAGIC=5, MELEE_STR=6, RANGED_STR=7,MAGIC_STR=8, DEFENCE=9, ABOVE=100;
 /** Each total's bonus by code: the defences' sum for {@link #DEFENCE}; after it, each defence and prayer for {@link #noWorseBonuses}. */
-private static final List<ToDoubleFunction<Gear>> STATS=Arrays.asList(null,Gear::getStabBonus,Gear::getSlashBonus,
-	Gear::getCrushBonus,Gear::getRangedBonus,Gear::getMagicBonus,Gear::getMeleeStr,Gear::getRangedStr,Gear::getMagicStr,i-> i.getStabDef()+i.getSlashDef()+i.getCrushDef()+i.getRangedDef(),Gear::getStabDef,Gear::getSlashDef,
-	Gear::getCrushDef,Gear::getRangedDef,Gear::getMagicDef,Gear::getPrayerBonus);
+private static final List<ToDoubleFunction<Gear>> STATS=Arrays.asList(null,Gear::getStabBonus,Gear::getSlashBonus,Gear::getCrushBonus,Gear::getRangedBonus,Gear::getMagicBonus,Gear::getMeleeStr,Gear::getRangedStr,Gear::getMagicStr,
+	i-> i.getStabDef()+i.getSlashDef()+i.getCrushDef()+i.getRangedDef(),Gear::getStabDef,Gear::getSlashDef,Gear::getCrushDef,Gear::getRangedDef,Gear::getMagicDef,Gear::getPrayerBonus);
 /** Sets a total's bonus on an imaginary item: the stab defence for {@link #DEFENCE}. */
-private static final List<ObjIntConsumer<Gear>> SETTERS=Arrays.asList(null,Gear::setStabBonus,Gear::setSlashBonus,Gear::setCrushBonus,Gear::setRangedBonus,Gear::setMagicBonus,Gear::setMeleeStr,Gear::setRangedStr,
-	null,Gear::setStabDef);
+private static final List<ObjIntConsumer<Gear>> SETTERS=Arrays.asList(null,Gear::setStabBonus,Gear::setSlashBonus,Gear::setCrushBonus,Gear::setRangedBonus,Gear::setMagicBonus,Gear::setMeleeStr,Gear::setRangedStr,null,Gear::setStabDef);
 
 private final Game data;
 private final Context ctx;
@@ -72,7 +70,7 @@ private final Context ctx;
 private final Context specCtx;
 private final Limits settings;
 private final Map<Slot,Lock> locks;
-private final boolean budgeted, onlySpecs;
+private final boolean budgeted;
 /** What the search may wear and what it costs. */
 @Getter private final Access access;
 private final Map<Combat,List<Gear>> specWeapons=new EnumMap<>(Combat.class);
@@ -108,9 +106,6 @@ private Boolean recoveryRequired;
 // Whether chaos gauntlets could be worn, which keeps bolt spells in the search; null until first asked.
 private Boolean chaosGauntlets;
 private List<ToDoubleFunction<Gear>> tieOrder;
-/** Tests turn this off to compare the search against one that scores every spell. */
-static boolean pruneSpells=true;
-
 /**
  * @param owned         whether the player owns an item id (bank, inventory, worn or marked owned)
  * @param ownedQuantity units of an item id held; ammunition beyond this is bought for the ammo quantity
@@ -121,7 +116,6 @@ public Optimizer(Game data,Context ctx,Limits settings,IntPredicate owned,IntToL
 	specCtx=this.ctx.withModifiers(this.ctx.modifiers.toBuilder().specialAttack(true).build());
 	this.settings=settings;
 	locks=settings.locks;
-	onlySpecs=this.ctx.modifiers.specialAttack;
 	budgeted=settings.mode==SearchMode.BUDGET;
 	levels=ctx.levels;
 	monster=ctx.monster;
@@ -214,10 +208,9 @@ private static double worn(Outfit l,ToDoubleFunction<Gear> bonus){double total=0
  * What breaks ties between items (and setups) of the same DPS before cost: the Fill with bonus first, then the
  * other. Leaving slots empty, defence comes first against a {@link #hardHitter} and prayer elsewhere.
  */
-private List<ToDoubleFunction<Gear>> tieOrder(){if(tieOrder==null){var mode=settings.fillMode;
-		var prayer=fillMetric(FillMode.PRAYER);
-		var defence=fillMetric(FillMode.DEFENCE);
-		tieOrder=mode==FillMode.DEFENCE|| mode==FillMode.NONE&& hardHitter()?Arrays.asList(defence,prayer):Arrays.asList(prayer,defence);}
+private List<ToDoubleFunction<Gear>> tieOrder(){if(tieOrder==null){ToDoubleFunction<Gear> prayer=Gear::getPrayerBonus;
+		var defence=targetDefenceMetric();
+		tieOrder=hardHitter()?Arrays.asList(defence,prayer):Arrays.asList(prayer,defence);}
 	return tieOrder;}
 
 /**
@@ -297,8 +290,8 @@ public List<Setup> swaps(Setup setup,Slot slot,int count,String search){Combat c
 	// Wearable items for the slot, whatever the budget or ownership: none for the shield beside a two-handed weapon.
 	Gear weapon=worn.getWeapon();
 	if(slot==SHIELD&& weapon.isTwoHanded())return new ArrayList<>();
-	for(var item:withoutCosmeticCopies(data.getItems(slot).stream().filter(item->(slot==WEAPON?supports(item,cls):slot!=AMMO|| ammoFits(weapon,item))
-				&& access.equipmentAllowed(item)&& levels.canEquip(item)).collect(toList()))){if(!item.getName().toLowerCase(Locale.ROOT).contains(query))continue;
+	for(var item:withoutCosmeticCopies(data.getItems(slot).stream().filter(item->(slot==WEAPON?supports(item,cls):slot!=AMMO|| ammoFits(weapon,item))&& access.equipmentAllowed(item)&& levels.canEquip(item)).collect(toList()))){
+		if(!item.getName().toLowerCase(Locale.ROOT).contains(query))continue;
 		Outfit l=item==worn.get(slot)|| item==worn.getLoadedAmmo()?null:swapped(worn,slot,item,cls);
 		double score=l==null?0:calculate(l).dps;
 		if(score>0)found.add(new Found(l,score,access.cost(l),null));}
@@ -503,8 +496,7 @@ private String effectKey(Outfit trial,Gear item){String name=lower(item);
 	return VENOM_HELMS.matches(name)&&!name.contains("uncharged")?"venom helm":Calc.Bonuses.QUIVERS.contains(name)?"quiver":name;}
 
 private boolean setPiece(Gear item){return setPieces.computeIfAbsent(item,i->{for(var set:SETS){for(var piece:set.getAsJsonObject().getAsJsonArray("pieces"))if(namedAny(i,piece.getAsJsonArray()))return true;}
-		return false;
-	});}
+		return false;});}
 
 /** Whether the item has one of a set piece's names (after its slot). */
 private static boolean namedAny(Gear item,JsonArray names){for(int i=1;i<names.size();i++)if(namedWeapon(item,names.get(i).getAsString()))return true;
@@ -532,14 +524,12 @@ private List<Pools> wholeSets(Outfit trial,List<Slot> free,Pools choices){List<P
 		out.add(pieces);}
 	return out;}
 
-@RequiredArgsConstructor
-private static final class Bound{
+@RequiredArgsConstructor private static final class Bound{
 	final Option option;
 	final double score;}
 
 /** One option group's search around {@code base}: its free slots, their plain items and effect gear, and the stats. */
-@RequiredArgsConstructor
-private final class GroupSearch{
+@RequiredArgsConstructor private final class GroupSearch{
 	final Outfit base;
 	final List<Slot> free;
 	final Pools plainPools;
@@ -585,8 +575,7 @@ private final class GroupSearch{
 				top.set(slot,combined.computeIfAbsent(slot,s->{var alike=effects.get(s).iterator().next();
 					var all=new ArrayList<>(plainPools.get(s));
 					all.addAll(alike);
-					return boundItem(s,alike.get(0),all,stats);
-				}));
+					return boundItem(s,alike.get(0),all,stats);}));
 			}else
 				top.set(slot,upperItem(slot,fixed.getOrDefault(slot,plainPools.get(slot))));}
 		for(var o:options)if(bound(top,o)>=floor-EPS-BOUND_MARGIN)return true;
@@ -648,8 +637,7 @@ private static Gear boundItem(Slot slot,Gear like,List<Gear> items,int[] stats){
  * A partial loadout over the plain slots: its stats, cost, the items it keeps on death (every expensive one among
  * them) and the risk value it loses, and the item it last added.
  */
-@RequiredArgsConstructor
-private static final class Partial{
+@RequiredArgsConstructor private static final class Partial{
 	final double[] stats;
 	final long cost;
 	final int expensive;
@@ -760,13 +748,11 @@ private List<Partial> loadouts(Outfit l,List<Slot> plainSlots,Pools pools,int[] 
 		if(bounded)
 			grown.removeIf(p->{p.wear(top);
 				double bound=metric(Calc.calculate(top,ctx));
-				return bound>0&& bound<floor-EPS-BOUND_MARGIN;
-			});
+				return bound>0&& bound<floor-EPS-BOUND_MARGIN;});
 		partials=undominated(grown,bounded|| budgeted);}
 	return partials;}
 
-@RequiredArgsConstructor
-private static final class Trade{
+@RequiredArgsConstructor private static final class Trade{
 	final Outfit kit;
 	final double ordinary, spec;}
 
@@ -814,8 +800,7 @@ private static List<Partial> undominated(List<Partial> partials,boolean costed){
 		if(costed&& cost!=0)return cost;
 		if(costed&& a.expensive!=b.expensive)return Integer.compare(a.expensive,b.expensive);
 		int c=Arrays.compare(b.stats,a.stats);
-		return c!=0?c:cost!=0?cost:Double.compare(b.spare,a.spare);
-	});
+		return c!=0?c:cost!=0?cost:Double.compare(b.spare,a.spare);});
 	List<Partial> kept=new ArrayList<>();
 	for(var p:partials)if(!p.coveredBy(kept))kept.add(p);
 	return kept;}
@@ -858,7 +843,7 @@ private Specced special(Outfit worn,Combat cls,Dps ordinary,long wornCost){if(!p
 	return alternative!=null&&(best==null|| metric(alternative.result)>metric(best.result)+EPS)?alternative:best;}
 
 /** Whether the kill mixes in specials: not when they are off, nor in a search of the specials alone. */
-private boolean plansSpecials(){return settings.killSpecials&&!onlySpecs;}
+private boolean plansSpecials(){return settings.killSpecials;}
 
 /** Special energy regained per second in the setup: lightbearer doubles it. */
 private static double regen(Outfit l){return SpecialRotation.REGEN_PER_SECOND*(lightbearer(l)?2:1);}
@@ -905,8 +890,7 @@ private Specced special(Outfit worn,Combat cls,Dps ordinary,long wornCost,double
 				specs.put(Specials.NONE,opening);
 				var fight=new SpecialRotation.Fight(){@Override public Dps ordinary(Specials drains){return drainedOrdinary.computeIfAbsent(drains,d-> Calc.calculate(worn,ctx.withDrains(d)));}
 
-					@Override public Dps spec(Specials drains){return specs.computeIfAbsent(drains,d-> Calc.calculate(held,specCtx.withDrains(d)));}
-				};
+					@Override public Dps spec(Specials drains){return specs.computeIfAbsent(drains,d-> Calc.calculate(held,specCtx.withDrains(d)));}};
 				blend=SpecialRotation.draining(fight,spec.getDrain(),spec.energy,hp,settings.specEnergy,regen,settings.drainSpecs==DrainSpecs.ALL_MISS);
 				// Shown as the ordinary attacks after one landed spec of average damage.
 				int damage=(int)round(opening.getAccuracy()>0?opening.primaryDps*opening.expectedSpeedTicks*0.6/opening.getAccuracy():0);
@@ -956,8 +940,7 @@ Outfit specLoadout(Outfit worn,Gear weapon){Outfit l=worn.copy();
 	return l;}
 
 /** Usable weapons of the class with a damaging special attack; weapon locks and hand limits apply to the worn weapon only. */
-List<Gear> specWeapons(Combat cls){return specWeapons.computeIfAbsent(cls,c-> withoutCosmeticCopies(data.getItems(WEAPON).stream().filter(w-> access.usable(w)&& supports(w,c)&& hasSpecialAttack(w,c)).collect(toList())));
-}
+List<Gear> specWeapons(Combat cls){return specWeapons.computeIfAbsent(cls,c-> withoutCosmeticCopies(data.getItems(WEAPON).stream().filter(w-> access.usable(w)&& supports(w,c)&& hasSpecialAttack(w,c)).collect(toList())));}
 
 // ------------------------------------------------------------ fill phase
 
@@ -967,18 +950,17 @@ List<Gear> specWeapons(Combat cls){return specWeapons.computeIfAbsent(cls,c-> wi
  */
 private Set<Slot> fill(Outfit l){
 	// Leaving slots empty, worn items are still swapped for others of the same DPS that come first in the tie order.
-	boolean tiesOnly=settings.fillMode==FillMode.NONE;
 	Gear weapon=l.getWeapon();
 	boolean firesAmmo=firesAmmoSlot(weapon);
 	var base=Calc.calculate(l,ctx);
-	double minDps=base.dps*(1-(tiesOnly?0:max(0,settings.getFillMarginPercent()))/100)-EPS;
+	double minDps=base.dps-EPS;
 	double basePrimary=primary(base);
 	var order=tieOrder();
 
 	Set<Slot> filled=EnumSet.noneOf(Slot.class);
 	long curCost=access.cost(l);
 	for(var slot:SLOTS){Lock lock=locks.get(slot);
-		boolean forced=lock!=null&& lock.kind==Lock.Kind.FILL, tie=tiesOnly&&!forced;
+		boolean forced=lock!=null&& lock.kind==Lock.Kind.FILL, tie=!forced;
 		Gear orig=l.get(slot);
 		if(slot==WEAPON||(slot==AMMO&& firesAmmo)||(slot==SHIELD&& weapon.isTwoHanded())||(lock!=null&&!forced)|| tie&& orig==null)continue;
 		Gear bestItem=orig;
@@ -1021,10 +1003,9 @@ private static boolean noWorse(Gear a,Gear b,int last){for(int code=STAB;code<=l
  * mode's bonus (the mode asked for them) and lightbearer behind a spec plan (it pays in energy, not rates) also stay.
  */
 private void prune(Outfit l,Set<Slot> filled,SpecialPlan spec){boolean firesAmmo=firesAmmoSlot(l.getWeapon());
-	ToDoubleFunction<Gear> fillBonus=settings.fillMode==FillMode.NONE?null:fillMetric(settings.fillMode);
 	var worn=calculate(l);
 	for(var slot:SLOTS){Gear item=l.get(slot);
-		if(item==null|| slot==WEAPON||(slot==AMMO&& firesAmmo)|| locks.containsKey(slot)|| filled.contains(slot)||(fillBonus!=null&& fillBonus.applyAsDouble(item)>0)||(slot==RING&& spec!=null&& lightbearer(l)))continue;
+		if(item==null|| slot==WEAPON||(slot==AMMO&& firesAmmo)|| locks.containsKey(slot)|| filled.contains(slot)||(slot==RING&& spec!=null&& lightbearer(l)))continue;
 		l.set(slot,null);
 		if(differs(worn,calculate(l))|| spec!=null&& specDiffers(l,slot,item,spec))l.set(slot,item);}}
 
@@ -1058,16 +1039,6 @@ private boolean differs(Dps a,Dps b){return differs(a.dps,b.dps)|| differs(a.pri
 private static boolean differs(double a,double b){return abs(a-b)>1e-6*max(abs(a),abs(b));}
 
 // ------------------------------------------------------------ fill metrics
-
-private ToDoubleFunction<Gear> fillMetric(FillMode mode){if(mode==FillMode.PRAYER)return Gear::getPrayerBonus;
-	switch(settings.getDefenceFocus()){case STAB:return Gear::getStabDef;
-		case SLASH:return Gear::getSlashDef;
-		case CRUSH:return Gear::getCrushDef;
-		case MELEE:return i-> i.getStabDef()+i.getSlashDef()+i.getCrushDef();
-		case MAGIC:return Gear::getMagicDef;
-		case RANGED:return Gear::getRangedDef;
-		case TOTAL:return ALL_DEFENCES;
-		default:return targetDefenceMetric();}}
 
 /** Weighted by how often the monster uses each attack type (typeless attacks ignored). */
 private ToDoubleFunction<Gear> targetDefenceMetric(){var w=new double[5];
@@ -1153,7 +1124,7 @@ private boolean plain(Gear item,Outfit trial){Gear weapon=trial.getWeapon();
 	String name=lower(item);
 	// Coloured slayer helmets ("hydra slayer helmet") have the effect without the special name.
 	if(!SPECIAL_GEAR.matches(name)&&(name.equals(item.getLowerCombatName())||!isSpecial(item))&&!name.contains("max cape")&&!Calc.isSlayerHelm(item))return true;
-	return!onlySpecs&&!effectApplies(item,name,trial);}
+	return!effectApplies(item,name,trial);}
 
 /** Whether a named effect of the item could change this weapon's score against this target; true if unsure. */
 private boolean effectApplies(Gear item,String name,Outfit trial){Combat cls=boundClass;
@@ -1197,8 +1168,8 @@ private boolean dominates(List<Gear> pool,double[][] values,long[] costs,long[] 
 	return noWorseBonuses(a,b)&&(!noWorseBonuses(b,a)|| preferredDuplicate(a,b));}
 
 /** Whether another item in the pool is an exact duplicate of this one that is preferred to it. */
-private boolean outranked(Gear item,List<Gear> pool){return pool.stream().anyMatch(other-> other!=item&& noWorseBonuses(other,item)&& noWorseBonuses(item,other)
-		&& access.itemCost(other)==access.itemCost(item)&& access.risk(other)==access.risk(item)&& isSpecial(other)==isSpecial(item)&& preferredDuplicate(other,item));}
+private boolean outranked(Gear item,List<Gear> pool){return pool.stream().anyMatch(other-> other!=item&& noWorseBonuses(other,item)&& noWorseBonuses(item,other)&& access.itemCost(other)==access.itemCost(item)&& access.risk(other)==access.risk(item)
+		&& isSpecial(other)==isSpecial(item)&& preferredDuplicate(other,item));}
 
 /**
  * Of two exact duplicates: the one held, then a catalogue item over a cosmetic copy, then the newer catalogue
@@ -1220,7 +1191,7 @@ private boolean required(Gear item){return slayerEquipmentRequired&& SlayerEquip
 
 private static boolean isSpecial(Gear item){return SPECIAL_GEAR.matches(item.getLowerCombatName());}
 
-private boolean manual(Combat cls){return cls==Combat.MAGIC&&!onlySpecs&&!settings.preventManualCast;}
+private boolean manual(Combat cls){return cls==Combat.MAGIC&&!settings.preventManualCast;}
 
 private List<Gear> weapons(Combat cls){Lock weaponLock=locks.get(WEAPON);
 	List<Gear> out=new ArrayList<>(), byHand=new ArrayList<>();
@@ -1230,7 +1201,6 @@ private List<Gear> weapons(Combat cls){Lock weaponLock=locks.get(WEAPON);
 		if(!access.usable(w)||!access.withinWildernessRisk(alone)||!matchesLock(weaponLock,w)|| handsReason(w)!=null)continue;
 		if(!supports(w,cls)){if(manual(cls))byHand.add(w);
 			continue;}
-		if(onlySpecs&&!hasSpecialAttack(w,cls))continue;
 		out.add(w);}
 	// With no Magic weapon left (none held, or the weapon locked to another kind), spells are cast by hand.
 	return withoutCosmeticCopies(out.isEmpty()?byHand:out);}
@@ -1329,27 +1299,24 @@ private boolean styleAllowed(Gear weapon,Style s,boolean anyType){if(!AttackReac
 private List<Spell> strongest(List<Spell> spells,Gear weapon){if(chaosGauntlets==null)
 		chaosGauntlets=data.getItems(HANDS).stream().anyMatch(hands-> hands.getLowerCombatName().startsWith("chaos gauntlets")&& access.usable(hands));
 	boolean twinflame=weapon.getLowerCombatName().startsWith("twinflame staff");
-	return spells.stream().filter(weak->!pruneSpells|| spells.stream().noneMatch(strong-> SpellRules.outclasses(strong,weak,ctx.magic,twinflame,chaosGauntlets,ctx.aoeTargets>1))).collect(toList());}
+	return spells.stream().filter(weak-> spells.stream().noneMatch(strong-> SpellRules.outclasses(strong,weak,ctx.magic,twinflame,chaosGauntlets,ctx.aoeTargets>1))).collect(toList());}
 private List<Gear> compatibleAmmo(Gear weapon,boolean firesAmmoSlot){Lock ammoLock=firesAmmoSlot?locks.get(AMMO):null;
 	// Cosmetic copies such as poisoned arrows have ids the Wiki's ammunition list doesn't name; they follow
 	// their original, after it so equal-strength ties keep the listed order.
-	return Stream.concat(weapon.getAmmunition().stream().map(id-> data.getItem(AMMO,id)).filter(Objects::nonNull),data.getItems(AMMO).stream()
-				.filter(a-> a.getCombatId()!=a.getId()&& weapon.getAmmunition().contains(a.getCombatId()))).filter(a-> access.usable(a)&& matchesLock(ammoLock,a)).sorted(comparingInt((Gear a)->-a.getRangedStr())).collect(toList());}
+	return Stream.concat(weapon.getAmmunition().stream().map(id-> data.getItem(AMMO,id)).filter(Objects::nonNull),data.getItems(AMMO).stream().filter(a-> a.getCombatId()!=a.getId()&& weapon.getAmmunition().contains(a.getCombatId()))).filter(a-> access.usable(a)&& matchesLock(ammoLock,a))
+		.sorted(comparingInt((Gear a)->-a.getRangedStr())).collect(toList());}
 
 /** Why a locked weapon gives no setup at all in this search, in plain words, or null if it can be searched. */
 public String weaponLockReason(Gear weapon){String reason=access.unusableReason(weapon);
 	if(reason!=null)return reason;
 	reason=handsReason(weapon);
 	if(reason!=null)return reason;
-	boolean anyStyle=false;
 	for(var cls:Combat.values()){if(!supports(weapon,cls)||!EncounterImmunities.classAllowed(monster,cls)|| options(weapon,cls,false).isEmpty())continue;
-		anyStyle=true;
-		if(onlySpecs&&!hasSpecialAttack(weapon,cls))continue;
 		boolean fires=firesAmmoSlot(weapon);
 		if((fires|| loadsAmmo(weapon))&& compatibleAmmo(weapon,fires).isEmpty())
 			return "none of its ammunition can be used"+(fires&& locks.containsKey(AMMO)?" with the ammo slot lock":"");
 		return null;}
-	return anyStyle?"it has no damaging special attack (Only special attacks is on)":"none of its attack styles are allowed by your style, experience or distance settings";}
+	return "none of its attack styles are allowed by your style, experience or distance settings";}
 
 /** Why the weapon's hands rule it out: a locked shield slot or the one- or two-handed setting; null if they don't. */
 private String handsReason(Gear weapon){Lock shieldLock=locks.get(SHIELD);
@@ -1358,8 +1325,7 @@ private String handsReason(Gear weapon){Lock shieldLock=locks.get(SHIELD);
 	if(settings.weaponHands==WeaponHands.ONE_HANDED&& two)return "it's two-handed and the search only allows one-handed weapons";
 	return settings.weaponHands==WeaponHands.TWO_HANDED&&!two?"it's one-handed and the search only allows two-handed weapons":null;}
 
-@Value
-static class Option{
+@Value static class Option{
 	Style style;
 	Spell spell;
 
@@ -1368,22 +1334,19 @@ static class Option{
 		l.setSpell(spell);}}
 
 /** A spec loadout, one special attack with it, and the GP it adds to the worn setup. */
-@RequiredArgsConstructor
-private static final class Held{
+@RequiredArgsConstructor private static final class Held{
 	final Outfit kit;
 	final Dps result;
 	final long cost;}
 
-@RequiredArgsConstructor
-private static final class Specced{
+@RequiredArgsConstructor private static final class Specced{
 	final SpecialPlan plan;
 	/** The worn setup's whole-kill rates with the specs mixed in. */
 	final Dps result;
 	/** The worn setup the specs are mixed into (with lightbearer, when it pays). */
 	final Outfit worn;}
 
-@RequiredArgsConstructor
-private static final class Found{
+@RequiredArgsConstructor private static final class Found{
 	final Outfit kit;
 	final double score;
 	final long cost;

@@ -12,8 +12,7 @@ import static java.lang.Math.*;
  * What one search lets the player wear and what it costs: the equipment rules, ownership, buying within the budget
  * and the Wilderness risk of dying with a setup, with the reasons an item is left out.
  */
-@RequiredArgsConstructor
-public class Access{
+@RequiredArgsConstructor public class Access{
 
 /** Slot.values() copies the array on every call; the cost loops share this one. */
 private static final Slot[] SLOTS=Slot.values();
@@ -129,8 +128,8 @@ public String unusableReason(Gear item){String disallowed=disallowedReason(item)
 	if(DiaryRewards.isReward(item.getId()))
 		return settings.mode==SearchMode.INVENTORY_ONLY?"this diary tier isn't in your inventory or equipment":"you don't own this diary tier";
 	if(settings.mode.isHeldOnly()){boolean carried=settings.mode==SearchMode.INVENTORY_ONLY;
-		return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.ammoCount+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only"
-			:carried?"it isn't in your inventory or equipment and the search uses carried items only":"you don't own it and the search uses owned items only";}
+		return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.ammoCount+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only":carried?"it isn't in your inventory or equipment and the search uses carried items only"
+			:"you don't own it and the search uses owned items only";}
 	if(!purchasable(item))
 		return upgradable(item)?unpriced:settings.shopStock!=null?"it must be earned and you don't own it":"it's untradeable and you don't own it";
 	long price=price(item);

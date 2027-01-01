@@ -9,8 +9,7 @@ import lombok.Value;
  * infoboxes (tools/wiki_status_immunities.py), consulted by NPC id, then by the variant's
  * base name. Target flags supplement the snapshot and serve as a fallback when no Wiki entry exists.
  */
-@lombok.experimental.UtilityClass
-public class Immunities{
+@lombok.experimental.UtilityClass public class Immunities{
 
 /** Burn severities a target can resist: a burn is blocked when its severity is at most the immunity. */
 public final int BURN_NONE=0, BURN_WEAK=1, BURN_NORMAL=2, BURN_STRONG=3;
@@ -29,8 +28,7 @@ private static final class Index{
 			names.clear();}}}
 
 
-@Value
-public static class Immunity{
+@Value public static class Immunity{
 	boolean poisonImmune, venomImmune;
 	/** Venom applied to this target becomes poison. */
 	boolean venomBecomesPoison;
@@ -42,8 +40,7 @@ public static class Immunity{
 /** The last target looked up and its answer: a search asks about the same target for every setup it scores. */
 private volatile Lookup last;
 
-@Value
-private static class Lookup{
+@Value private static class Lookup{
 	Monster monster;
 	int id;
 	String name;

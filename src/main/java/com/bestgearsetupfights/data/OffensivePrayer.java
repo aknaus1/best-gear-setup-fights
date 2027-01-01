@@ -6,8 +6,7 @@ package com.bestgearsetupfights.data;
  * For melee both apply to levels; for ranged both apply to levels; for magic the accuracy
  * applies to the level and the damage is an additive magic damage bonus.
  */
-@lombok.Value
-public class OffensivePrayer{
+@lombok.Value public class OffensivePrayer{
 
 String name;
 double accuracyPercent, damagePercent;

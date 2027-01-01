@@ -10,10 +10,7 @@ import static java.lang.Math.*;
  * eye of ayak, bandos godsword). Counts are successful hits; the godsword, seercull and ayak
  * values are total damage dealt, since they drain by the damage.
  */
-@Value
-@Builder
-@With
-public class Specials{
+@Value @Builder @With public class Specials{
 
 public static final Specials NONE=Specials.builder().build();
 

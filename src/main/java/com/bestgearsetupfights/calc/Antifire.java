@@ -4,8 +4,7 @@ import lombok.*;
 import static net.runelite.api.gameval.ItemID.*;
 
 /** Antifire potion assumption; extended potions have identical protection. Ids are the 4-dose potions. */
-@Getter @RequiredArgsConstructor
-public enum Antifire{
+@Getter @RequiredArgsConstructor public enum Antifire{
 
 NONE("None",-1,-1),REGULAR("Antifire",_4DOSE1ANTIDRAGON,_4DOSE2ANTIDRAGON),SUPER("Super antifire",_4DOSE3ANTIDRAGON,_4DOSE4ANTIDRAGON);
 

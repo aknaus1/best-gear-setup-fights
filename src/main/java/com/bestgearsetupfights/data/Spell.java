@@ -5,8 +5,7 @@ import java.util.*;
 /**
  * A combat spell. {@code spellWeapons} lists the weapon ids that can autocast it.
  */
-@lombok.Data
-public class Spell{
+@lombok.Data public class Spell{
 
 private String name, spellbook;
 private int maxHit, level, attackSpeed=5;

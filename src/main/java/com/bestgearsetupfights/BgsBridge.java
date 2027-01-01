@@ -24,8 +24,7 @@ import net.runelite.client.events.PluginMessage;
  * ("layout"). After each redraw it asks Best Gear Setup to theme the components again ("restyle"), since a theme only
  * reaches them there when it is applied.
  */
-@RequiredArgsConstructor
-public class BgsBridge{
+@RequiredArgsConstructor public class BgsBridge{
 static final String ID=FightsConfig.GROUP;
 static final String HOST="bestgearsetup";
 static final String TITLE="Fight plan";
@@ -53,14 +52,11 @@ private final Predicate<Map<String,Object>>follow;
 /** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
 private final UnaryOperator<Map<Integer,Long>>relevant;
 
-@Getter
-private volatile boolean hosted;
+@Getter private volatile boolean hosted;
 /** The host has separate bank rows for pouch runes and pre-pots. */
-@Getter
-private boolean bankSections;
+@Getter private boolean bankSections;
 /** The plan's entry is picked in Best Gear Setup's Version picker, or a raid is searched, so the plan shows there. */
-@Getter
-private volatile boolean selected;
+@Getter private volatile boolean selected;
 /** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 private volatile boolean offered;
 /** Best Gear Setup's latest account snapshot for the current offer, kept from any thread; else null. */
@@ -72,8 +68,7 @@ private final AtomicLong arrivals=new AtomicLong();
 private long kept;
 
 /** Best Gear Setup's owned items and search settings. */
-@Value
-public static class Shared{
+@Value public static class Shared{
 	/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
 	@With Map<Integer,Long>owned;
 	SearchMode mode;
@@ -153,8 +148,7 @@ synchronized void keep(long arrival,Shared shared){if(shared!=null&&offered&&arr
 /** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
 public void restyle(){send("restyle");}
 
-@net.runelite.client.eventbus.Subscribe
-public void onPluginMessage(PluginMessage message){var name=message.getName();
+@net.runelite.client.eventbus.Subscribe public void onPluginMessage(PluginMessage message){var name=message.getName();
 	var data=message.getData();
 	if(data==null)return;
 	if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
@@ -166,12 +160,10 @@ public void onPluginMessage(PluginMessage message){var name=message.getName();
 				hosted=true;
 				// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
 				followed=account;
-				onHosted.run();}
-		});
+				onHosted.run();}});
 	}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
 			drop();
-			if(was)onUnhosted.run();
-		});
+			if(was)onUnhosted.run();});
 	}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
 		swing(()->{if(hosted&&selected!=now){selected=now;
 				onSelected.run();}
@@ -213,6 +205,5 @@ static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=
 		@SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
 		if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
 			if(shops==null){return null;}}}
-	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",
-			Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));
+	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));
 	}catch(IllegalArgumentException e){return null;}}}

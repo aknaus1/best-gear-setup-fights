@@ -20,7 +20,7 @@ static String tip(String key){return HELP.get(key).getAsString();}
 static JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 
 /** A section heading: bold, in the theme's accent. */
-static JPanel heading(String text){JLabel header=new JLabel(text);
+static JPanel heading(String text){var header=new JLabel(text);
 	header.setFont(FontManager.getRunescapeBoldFont());
 	header.setForeground(Theme.color("accent"));
 	header.setBorder(new EmptyBorder(8,0,2,0));
@@ -32,7 +32,7 @@ static JPanel heading(String text){JLabel header=new JLabel(text);
 static JPanel note(String text){return left(text(text,net.runelite.client.ui.ColorScheme.LIGHT_GRAY_COLOR));}
 
 /** Small wrapping text in this colour. */
-static JTextArea text(String text,Color color){JTextArea area=new JTextArea(text);
+static JTextArea text(String text,Color color){var area=new JTextArea(text);
 	area.setLineWrap(true);
 	area.setWrapStyleWord(true);
 	area.setEditable(false);
@@ -52,7 +52,7 @@ static JPanel centred(Component c){JPanel row=clearPanel(new FlowLayout(FlowLayo
 	return row;}
 
 /** A checkbox shared by the raid and settings cards. */
-static JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){JCheckBox box=new JCheckBox(text,value);
+static JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){var box=new JCheckBox(text,value);
 	box.setName(key);
 	Controls.checkBox(box);
 	box.setFont(FontManager.getRunescapeSmallFont());
@@ -85,7 +85,7 @@ static JPanel clear(Component c){JPanel row=left(c);
 	return row;}
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */
-static JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){JSpinner spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
+static JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
 	spinner.setName(name);
 	spinner.setEditor(new JSpinner.NumberEditor(spinner,"#"));
 	((JSpinner.DefaultEditor)spinner.getEditor()).getTextField().setColumns(3);

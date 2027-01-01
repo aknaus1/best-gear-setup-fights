@@ -14,12 +14,12 @@ private Maiden(){}
 
 /** Search for both damage and accuracy pieces. A powered attack is never a freeze. */
 static List<Setup> search(EngineAccess engine,Limits limits,java.util.function.BooleanSupplier stop){Set<String> ice=new HashSet<>();
-	for(var s:SpellRules.autocastSpells(engine.getData(),engine.getMagic(),engine.getMonster(),limits))if(s.getLowerName().startsWith("ice "))ice.add(s.getLowerName());
+	for(var s:SpellRules.autocastSpells(engine.data,engine.getMagic(),engine.monster,limits))if(s.getLowerName().startsWith("ice "))ice.add(s.getLowerName());
 	if(ice.isEmpty())return List.of();
 	// Blitz can outdamage Burst on one crab, but it cannot freeze the stack.
 	if(!Collections.disjoint(ice,AREA))ice.retainAll(AREA);
 	Set<Integer> excluded=new HashSet<>(limits.getExcluded());
-	for(var w:engine.getData().getItems(Slot.WEAPON))if(Weapons.isPoweredStaff(w)||"salamander".equals(w.getSubcategory()))excluded.add(w.getId());
+	for(var w:engine.data.getItems(Slot.WEAPON))if(Weapons.isPoweredStaff(w)||"salamander".equals(w.getSubcategory()))excluded.add(w.getId());
 	List<Setup> found=new ArrayList<>();
 	for(CalcMode mode:List.of(CalcMode.DPS,CalcMode.ACCURACY)){Limits only=limits.toBuilder().killSpecials(false).calcMode(mode).excluded(excluded).spellFilter(SpellFilter.of(Set.of(),ice)).build();
 		for(var s:engine.optimizer(only).optimize(Combat.MAGIC,stop,f->{}))
@@ -59,5 +59,5 @@ static Dps stats(Outfit o,EngineAccess engine){var hit=engine.stats(o);
 
 public static String summary(FightPlanner.Row row){var o=row.outfit;
 	if(o==null||!cast(o)||!Double.isFinite(row.seconds))return Fights.tip("noFreeze");
-	int needed=minimum(o,row.searched.engine);
+	int needed=minimum(o,row.engine());
 	return(AREA.contains(o.getSpell().getLowerName())?"":"Single target only. ")+"Magic attack "+bonus(o)+" / "+needed+" required. "+(bonus(o)>=needed?"Guaranteed freeze.":"Freeze can miss.");}}

@@ -7,8 +7,7 @@ import java.util.*;
  * Loads game sprites (slot tiles, empty-slot icons, prayer icons) once and notifies waiting
  * components on the Swing thread. Swing thread only.
  */
-@lombok.RequiredArgsConstructor
-class SpriteCache{
+@lombok.RequiredArgsConstructor class SpriteCache{
 
 private final net.runelite.client.game.SpriteManager spriteManager;
 private final Map<Integer,BufferedImage> images=new HashMap<>();
@@ -21,6 +20,5 @@ BufferedImage get(int spriteId,Runnable onReady){var img=images.get(spriteId);
 	waiting.computeIfAbsent(spriteId,id-> new ArrayList<>()).add(onReady);
 	if(!loading){spriteManager.getSpriteAsync(spriteId,0,loaded-> javax.swing.SwingUtilities.invokeLater(()->{if(loaded!=null)images.put(spriteId,loaded);
 			var callbacks=waiting.remove(spriteId);
-			if(callbacks!=null&& loaded!=null)callbacks.forEach(Runnable::run);
-		}));}
+			if(callbacks!=null&& loaded!=null)callbacks.forEach(Runnable::run);}));}
 	return null;}}
