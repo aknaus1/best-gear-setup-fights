@@ -40,6 +40,7 @@ import static com.bestgearsetupfights.ui.Controls.*;
  * result pages keep one height. Best Gear Setup shows it in place of its result while the plan is
  * picked in its Version picker; this plugin's own panel shows it under its fight picker. Swing thread only.
  */
+@lombok.extern.slf4j.Slf4j
 public class FightSection extends JPanel {
 /** What the section asks of the plugin. */
 public interface Actions extends BestGearSetupPlugin.Host {
@@ -134,6 +135,18 @@ private transient List<Supplies.Supply> restores=List.of();
 private transient PackedPlan packed;
 /** The job the shown plan was made for, or null. */
 private transient FightSearch.Job job;
+private transient FightSearch worker;
+private transient OwnedItems.Snapshot kit;
+private String raid;
+private String activeBook,plannedBook;
+private Object npc;
+private int observed=-1;
+private Specials drains=Specials.NONE;
+private transient volatile Object pending;
+private transient Row current;
+private JPanel overlay;
+private JLabel pagePosition;
+private String planPosition;
 /** The route shown by Auto, separate from the saved choices used to replan. */
 private transient FightChoices recommendation;
 /** The title and the text of each card shown in a plan's place. */
@@ -167,6 +180,7 @@ public FightSection(FightsConfig config,ItemManager items,SpriteManager spriteMa
 
 /** Whether Best Gear Setup shows the section: its target is the fight, and its settings the raid's. */
 public void setHosted(boolean hosted){
+	if(!hosted) observed=-1;
 	this.hosted=hosted;
 	packed=null;
 	// A Best Gear Setup started again answers afresh the pictures still asked of it.
@@ -236,6 +250,11 @@ public void forget(){
 
 /** Drops the plan shown and what was under way for it. */
 private void reset(){
+	pending=null;
+	observed=-1;
+	npc=null;
+	current=null;
+	plannedBook=null;
 	result=null;
 	packed=null;
 	restores=List.of();
@@ -393,6 +412,7 @@ public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices r
 		return;
 	}
 	result=planned;
+	plannedBook=fight.isRaid() ? FightResult.book(planned) : null;
 	recommendation=resolved;
 	job=plannedWith;
 	view=null;
@@ -476,6 +496,9 @@ private void awaited(){
 
 /** Rebuild everything from the saved settings and the plan; new components also carry no theme's colours. */
 public void render(){
+	current=null;
+	overlay=null;
+	pending=null;
 	body.removeAll();
 	content=null;
 	details.clear();
@@ -547,7 +570,7 @@ private void build(){
 			goingIn(column,choices);
 			details(column,result);
 		} else {
-			target(column,page,choices,fallback);
+			target(column,page,choices,fallback,null);
 			details(column,planned(page));
 		}
 		// At the top of the room the tallest page takes.
@@ -671,6 +694,8 @@ private void turn(){
 	String time=page.group==LAYOUT ? "" : page.group==GOING_IN ? result==null ? "" : " · "+combatTime(result)
 		: skipped ? " · skipped" : row==null ? "" : " · "+time(row.getSeconds());
 	JLabel position=caption(at+1+" of "+pages.size()+time);
+	pagePosition=position;
+	planPosition=position.getText();
 	position.setName("pagePosition");
 	if(page.group==GOING_IN && result!=null && undamaged(result) > 0){
 		position.setForeground(ERROR_COLOR);
@@ -712,6 +737,87 @@ private void turn(){
 	pagerRow.removeAll();
 	pagerRow.add(picker);
 	((CardLayout) content.getLayout()).show(content,"page"+at);
+	recalculate();
+}
+
+/** A settled inventory and worn kit from the matching raid, never the host's bank snapshot. */
+public void raid(String key,OwnedItems.Snapshot held,FightSearch search,String book){
+	activeBook=book;
+	raid=key;
+	kit=held;
+	worker=search;
+	if(key==null || !key.equals(fight==null ? null : fight.getRaid())) observed=-1;
+	recalculate();
+}
+
+/** Replace just the visible card. A page turn, new plan, inventory change or raid exit invalidates pending work. */
+private void recalculate(){
+	pending=null;
+	if(overlay!=null){
+		content.remove(overlay);
+		overlay=null;
+		current=null;
+		pagePosition.setText(planPosition);
+		((CardLayout) content.getLayout()).show(content,"page"+at());
+		revalidate();
+		repaint();
+		actions.publishLayout();
+	}
+	if(kit==null || worker==null || job==null || !raid.equals(fight.getRaid()) || pages.isEmpty()) return;
+	Page page=pages.get(at());
+	if(page.phase==null) return;
+	var choices=displayedChoices();
+	Row original=row(page,choices);
+	if(original==null || original.getSearched()==null) return;
+	var held=kit;
+	var locks=new HashMap<>(account.getLocks());
+	locks.values().removeIf(l -> l.getKind()==Lock.Kind.ITEM && !held.getIds().contains(l.getItemId()));
+	var local=account.toBuilder().mode(SearchMode.INVENTORY_ONLY).owned(held).held(held).tradeableOnly(false)
+		.locks(locks).ammoCount(0).shops(null).thrall(account.isThrall() && held.getIds().contains(ItemID.BOOK_OF_THE_DEAD)
+			&& !account.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)).build();
+	var book=activeBook;
+	var request=job.toBuilder().account(local).choices(choices).build();
+	var entry=result.getWorn();
+	var landed=observed==page.index ? drains : Specials.NONE;
+	Object ticket=new Object();
+	pending=ticket;
+	worker.submit(() -> {
+		if(pending!=ticket) return;
+		Row updated;
+		try {
+			updated=FightSearch.current(request,original,page.group,page.index,entry,landed,book,() -> pending!=ticket);
+		} catch(RuntimeException e){
+			if(pending==ticket) log.warn("Unable to recalculate raid gear",e);
+			return;
+		}
+		SwingUtilities.invokeLater(() -> {
+			if(pending!=ticket || updated==null) return;
+			current=updated;
+			pagePosition.setText(at()+1+" of "+pages.size()+" · "+time(updated.getSeconds()));
+			JPanel column=new JPanel();
+			clearColumn(column);
+			column.add(note("In raid · Equipment and inventory"+(landed.isAny() ? " · Tracked drains" : "")));
+			column.add(note(Game.titleCase(book)+" spellbook"+(plannedBook!=null && !plannedBook.equals(book)
+				? " · Planned "+Game.titleCase(plannedBook) : "")));
+			pageLines.clear();
+			target(column,page,choices,choices.getBoss()==null ? config.maxSwitches() : choices.getBoss(),local);
+			for(var spec : planned(page).getSpecs()){
+				if(planned(page).getRows().get(spec.getRow())==original
+					&& FightPlan.items(spec.getHeld()).stream().allMatch(i -> held.getIds().contains(i.getId())))
+					column.add(note("Planned special: "+spec.getUses()+" x "+spec.getSpecial()));
+			}
+			pageLines.forEach(line -> column.add(note(line)));
+			overlay=clearPanel(new BorderLayout());
+			overlay.setName("inRaid");
+			overlay.add(column,BorderLayout.NORTH);
+			content.add(overlay,"current");
+			((CardLayout) content.getLayout()).show(content,"current");
+			actions.redrawn();
+			actions.publishLayout();
+			revalidate();
+			repaint();
+		});
+	});
 }
 
 /** A mark for each page over the pager, the shown page's in the accent: where it is in the fight. A click turns to a page. */
@@ -771,6 +877,7 @@ private void defence(JPanel into,EngineAccess engine){
 	JLabel label=small(html("Defence: <b>"+engine.getMonster().getDefenceLevel()+"</b>"
 		+ (account!=null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : ""),TEXT_WIDTH),
 		Theme.color("muted"));
+	label.setName("defence");
 	ownColours(label);
 	into.add(clear(label));
 	into.add(spacer(4));
@@ -886,6 +993,7 @@ private void goingIn(JPanel into,FightChoices choices){
 	Map<Spell,Set<String>> spells=FightResult.spells(result);
 	Map<String,Thrall.Type> summons=FightResult.summons(result);
 	if(!spells.isEmpty() || !summons.isEmpty()){
+		if(plannedBook!=null) into.add(note(Game.titleCase(plannedBook)+" spellbook"));
 		JPanel strip=iconRow(into,"Spells");
 		summons.forEach((name,type) -> strip.add(spellCell("plannedThrall",name,
 			type==Thrall.Type.GHOSTLY ? SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
@@ -1472,13 +1580,13 @@ private Row row(Page page,FightChoices choices){
 	 * A phase's or raid target's page: its Max switches, then Best Gear Setup's result view of it, whose style tabs
 	 * pick the style it is planned with.
 	 */
-private void target(JPanel into,Page page,FightChoices choices,int fallback){
+private void target(JPanel into,Page page,FightChoices choices,int fallback,Account local){
 	Fights.Group group=group(page.group);
 	Fights.Target target=page.phase;
 	boolean raid=fight.isRaid();
 	boolean included=!raid || !choices.getExcluded().contains(page.group);
 	Result planned=included ? planned(page) : null;
-	Row row=row(page,choices);
+	Row row=local==null ? row(page,choices) : current;
 	int index=page.index;
 	int inherited=fallback;
 	List<JPanel> checks=new ArrayList<>();
@@ -1560,6 +1668,7 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback){
 	}
 	Style.Type forced=choices.getStyles().get(index);
 	boolean damaged=Double.isFinite(row.getSeconds()) && row.getSearched()!=null && view!=null;
+	if(local!=null && !damaged) into.add(note("No usable setup in equipment or inventory within the switch limit."));
 	if(damaged){
 		// In a raid the room's gear is changed into too; in a fight these are the phase's switches.
 		List<Gear> switched=row.getSwitchedIn();
@@ -1592,16 +1701,24 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback){
 		into.add(spacer(4));
 	}
 	if(damaged){
-		int place=planned.getRows().indexOf(row);
+		int place=local==null ? planned.getRows().indexOf(row) : -1;
 		var specs=planned.getSpecs().stream().filter(use -> use.getRow()==place).collect(Collectors.toList());
 		if(specs.size()>1)
 			into.add(note(specs.stream().map(s -> s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
 		// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
+		var display=view;
+		if(local!=null){
+			display=new BestGearSetupPlugin(job.getData(),actions);
+			display.setAccount(local);
+			display.setRaid(true);
+		}
 		into.add(left(new FightResult(FightResult.results(row.getSearched(),
-			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0)),account,null),
-			view,items,sprites,skillIcons,row.getTab(),
+			FightResult.setups(row,prevent ? target.withoutMelee() : target,specs.isEmpty() ? null : specs.get(0),
+				local==null ? plannedBook : activeBook),local==null ? account : local,null),
+			display,items,sprites,skillIcons,row.getTab(),
 			(type,id) -> choose(c -> id==null ? c.withStyle(index,type) : c.withWeapon(index,type,id),false),
-			FightResult.gear(result),"Planned phase: "+time(row.getSeconds()),null)));
+			local==null ? FightResult.gear(result) : FightPlan.items(row.getOutfit()),
+			(local==null ? "Planned phase: " : "In raid: ")+time(row.getSeconds()),null)));
 	}
 }
 
@@ -1682,8 +1799,39 @@ private JButton arrow(String name,int direction,Page to){
 	return arrow;
 }
 
-/** Prefer an exact NPC form, then the current matching page, then layout order. An omitted room stays omitted. */
+/** Updates for the same NPC must not change a page the player picked manually. */
+public boolean encounter(Map<String,Object> data){
+	Object id=data.get("npcId");
+	if(Boolean.TRUE.equals(data.get("refresh"))){
+		if(Objects.equals(id,npc) && observed>=0){
+			drains=tracked(data);
+			if(pages.get(at()).index==observed) recalculate();
+		}
+		return true;
+	}
+	return follow((List<?>)data.get("monsters"),id,data);
+}
+
+private static Specials tracked(Map<String,Object> data){
+	if(!(data.get("drains") instanceof Map)) return Specials.NONE;
+	Map<?,?> amounts=(Map<?,?>)data.get("drains");
+	ToIntFunction<String> n=key -> {
+		Object v=amounts.get("spec"+key);
+		int cap=key.endsWith("Damage") ? 2000 : key.equals("Dwh") || key.equals("ElderMaul") ? 10 : 20;
+		return v instanceof Integer ? Math.max(0,Math.min(cap,(int)v)) : 0;
+	};
+	return Specials.builder().elderMaul(n.applyAsInt("ElderMaul")).dragonWarhammer(n.applyAsInt("Dwh"))
+		.arclight(n.applyAsInt("Arclight")).emberlight(n.applyAsInt("Emberlight")).tonalztics(n.applyAsInt("Tonalztics"))
+		.bandosGodswordDamage(n.applyAsInt("BgsDamage")).seercullDamage(n.applyAsInt("SeercullDamage"))
+		.ayakDamage(n.applyAsInt("AyakDamage")).build();
+}
+
 public boolean follow(List<?> monsters,Object id){
+	return follow(monsters,id,Map.of());
+}
+
+/** Prefer an exact NPC form, then the current matching page, then layout order. An omitted room stays omitted. */
+private boolean follow(List<?> monsters,Object id,Map<String,Object> data){
 	if(fight==null){
 		return false;
 	}
@@ -1709,7 +1857,12 @@ public boolean follow(List<?> monsters,Object id){
 		}
 	}
 	if(match!=null){
+		npc=id;
+		var previous=observed==match.index ? drains : Specials.NONE;
+		observed=match.index;
+		drains=tracked(data);
 		if(match!=current){ show(match.group,match.target); }
+		else if(!previous.equals(drains)) recalculate();
 		return true;
 	}
 	return targets.contains("") || targets.stream().anyMatch(name -> Fights.of(name)==fight);
@@ -1719,7 +1872,7 @@ public boolean follow(List<?> monsters,Object id){
 public List<Integer> phaseGear(){
 	if(result==null || pages.isEmpty()){ return List.of(); }
 	Page page=pages.get(at());
-	Row row=row(page,displayedChoices());
+	Row row=current!=null ? current : row(page,displayedChoices());
 	Outfit outfit=page.group==GOING_IN ? result.getWorn()
 		: row==null || !Double.isFinite(row.getSeconds()) ? null : row.getOutfit();
 	List<Integer> ids=new ArrayList<>();

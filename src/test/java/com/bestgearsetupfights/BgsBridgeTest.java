@@ -227,6 +227,44 @@ public class BgsBridgeTest
 	}
 
 	@Test
+	public void clientSpellbookIdsHaveNoFallbackToOtherBooks()
+	{
+		assertEquals("standard", FightsPlugin.spellbook(0));
+		assertEquals("ancient", FightsPlugin.spellbook(1));
+		assertEquals("lunar", FightsPlugin.spellbook(2));
+		assertEquals("arceuus", FightsPlugin.spellbook(3));
+		assertEquals("unknown", FightsPlugin.spellbook(-1));
+	}
+
+	@Test
+	public void onlyAnActiveRaidUsesTheCarriedKit()
+	{
+		var client = plugin.client;
+		var world = mock(net.runelite.api.WorldView.class);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getTopLevelWorldView()).thenReturn(world);
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(1);
+		assertNull(plugin.raid());
+		when(world.isInstance()).thenReturn(true);
+		assertNull(plugin.raid());
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(2);
+		assertEquals("tob", plugin.raid());
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(0);
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TFA_CLIENT_PARTYSTATUS)).thenReturn(1);
+		assertEquals("tfa", plugin.raid());
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TFA_CLIENT_SPECTATE_MODE)).thenReturn(1);
+		assertNull(plugin.raid());
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.TOA_CLIENT_PARTYSTATUS)).thenReturn(1);
+		assertEquals("toa", plugin.raid());
+		when(world.isInstance()).thenReturn(false);
+		assertNull(plugin.raid());
+		when(client.getVarbitValue(net.runelite.api.gameval.VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(1);
+		assertEquals("cox", plugin.raid());
+		when(client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		assertNull(plugin.raid());
+	}
+
+	@Test
 	public void onlyTheSelectedFightHandlesItsOwnEncountersWithoutReplanning() throws Exception
 	{
 		host();

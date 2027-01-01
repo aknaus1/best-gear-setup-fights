@@ -81,6 +81,76 @@ public class RaidPlannerTest
 		return FightPlan.changed(new Outfit(), outfit);
 	}
 
+	@Test
+	public void magicWavesAndVasiliasUseTheSameActiveBookEvenAfterDroppingAPin() throws Exception
+	{
+		var kit = OwnedItems.Snapshot.of(Map.of(4675, 1L, 1387, 1L, 4151, 1L, 4091, 1L,
+			net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD, 1L));
+		var account = account(Map.of()).toBuilder().owned(kit).held(kit).mode(SearchMode.INVENTORY_ONLY).build();
+		var builder = FightSearch.Job.builder().account(account).fight(TOB).party(4).maxSwitches(8);
+		var raid = plan(builder);
+		var nylos = raid.getGroups().stream().filter(g -> g.getGroup() == TOB.getGroups().get(2)).findFirst().orElseThrow();
+		for (var book : List.of("standard", "ancient", "arceuus", "lunar", "unknown"))
+		{
+			for (int index : List.of(5, 8))
+			{
+				var original = nylos.getRows().get(index - 3);
+				var job = builder.account(account.toBuilder().thrall(true).build())
+					.choices(FightChoices.NONE.withWeapon(index, Style.Type.MAGIC, 999999)).build();
+				var row = FightSearch.current(job, original, 2, index, raid.getWorn(), Specials.NONE, book, () -> false);
+				var found = row.getSearched();
+				assertEquals(book, book.equals("arceuus"), found.getEngine().thrall() != null);
+				for (var setup : found.getTyped().getOrDefault(Style.Type.MAGIC, List.of()))
+				{
+					var spell = setup.getLoadout().getSpell();
+					if (spell != null) assertEquals(book, spell.getSpellbook());
+				}
+				if (book.equals("standard") || book.equals("ancient"))
+				{
+					assertNotNull(book + " " + original.getLabel(), row.getOutfit());
+					assertEquals(book, row.getOutfit().getSpell().getSpellbook());
+				}
+				if (book.equals("lunar") || book.equals("unknown")) assertNull(book, row.getOutfit());
+			}
+		}
+	}
+
+	@Test
+	public void everyIncludedRaidPageCanBeRecalculatedAgainstOnlyTheKit() throws Exception
+	{
+		var account = account(Map.of());
+		var kit = OwnedItems.Snapshot.of(Map.of(4587, 1L, 9185, 1L, 9144, 1L, 4091, 1L, 1409, 1L));
+		var local = account.toBuilder().mode(SearchMode.INVENTORY_ONLY).owned(kit).held(kit).build();
+		for (var fight : Fights.raids())
+		{
+			var builder = FightSearch.Job.builder().fight(fight).party(4).maxSwitches(4).account(account);
+			var result = plan(builder);
+			assertFalse(fight.getName(), result.getGroups().isEmpty());
+			var job = builder.account(local).build();
+			for (var group : result.getGroups())
+			{
+				int g = fight.getGroups().indexOf(group.getGroup());
+				int index = fight.getGroups().subList(0, g).stream().mapToInt(r -> r.getTargets().size()).sum();
+				for (var original : group.getRows())
+				{
+					var base = original.getSearched().getEngine().getMonster();
+					int defence = base.getDefenceLevel();
+					var current = FightSearch.current(job, original, g, index++, result.getWorn(), Specials.NONE, "standard", () -> false);
+					String name = fight.getName() + " " + original.getLabel();
+					assertEquals(name, original.getLabel(), current.getLabel());
+					assertEquals(name, defence, current.getSearched().getEngine().getMonster().getDefenceLevel());
+					assertEquals(name, defence, base.getDefenceLevel());
+					if (current.getOutfit() != null)
+					{
+						assertTrue(name, Double.isFinite(current.getSeconds()));
+						assertTrue(name, items(current.getOutfit()).stream().allMatch(i -> kit.getIds().contains(i.getId())));
+						assertTrue(name, current.getSwitchedIn().size() <= 4);
+					}
+				}
+			}
+		}
+	}
+
 	/** The items, but what the fight hands out: those are had without being worn or carried. */
 	private static List<Gear> brought(Outfit outfit)
 	{

@@ -234,6 +234,10 @@ public class PanelLayoutTest
 			assertNull(row.getSearched().tab(Style.Type.MAGIC).getEngine().thrall());
 			assertEquals("fire strike", FightResult.setups(row, plan.getGroup().getTargets().get(0), null)
 				.get(Style.Type.MAGIC).get(0).getLoadout().getSpell().getLowerName());
+			assertEquals("arceuus", FightResult.book(plan));
+			assertFalse("A raid committed to thralls must not offer Standard spells from its alternative search",
+				FightResult.setups(row, plan.getGroup().getTargets().get(0), null, FightResult.book(plan))
+					.containsKey(Style.Type.MAGIC));
 		}
 		finally
 		{
@@ -414,6 +418,127 @@ public class PanelLayoutTest
 		Monsters monsters = Monsters.get(RuneLiteAPI.GSON);
 		for (String form : List.of("archive guardian (flying)", "archive guardian (grounded)"))
 			assertEquals(form, "poison", monsters.monster(form).getPoisons());
+	}
+
+	@Test
+	public void liveMaidenRequiresAncientsAndDistinguishesThePlannedBook() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var choices = FightChoices.NONE.withFreeze(true);
+		for (int i = 1; i < raid.getGroups().size(); i++) choices = choices.withIncluded(i, false);
+		var kit = OwnedItems.Snapshot.of(Map.of(4151, 1L, 4675, 1L, 4091, 1L, 1387, 1L));
+		var account = Account.builder().owned(kit).build();
+		var saved = new HashMap<String, String>();
+		saved.put("choices", FightChoices.format(Map.of(raid.getKey(), choices)));
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, raid.getKey(), account, choices);
+			assertEquals("ancient", FightResult.book(plan));
+			var job = Panels.job(account).toBuilder().data(data).fight(raid).party(4).choices(choices).build();
+			FightSection[] section = new FightSection[1];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = section[0] = Panels.section(saved, data);
+				view.setFight(raid, 0);
+				view.showResult(plan, job);
+				view.show(0, 1);
+				view.raid("tob", kit, search, "standard");
+			});
+			drainWorker(search);
+			var view = section[0];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				String shown = String.join(" ", texts((Container) named(view, "inRaid")));
+				assertTrue(shown, shown.contains("Standard spellbook") && shown.contains("Planned Ancient"));
+				assertTrue(shown, shown.contains("No freeze"));
+				assertTrue(view.phaseGear().isEmpty());
+				view.raid("tob", kit, search, "ancient");
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				String shown = String.join(" ", texts((Container) named(view, "inRaid")));
+				assertTrue(shown, shown.contains("Ancient spellbook") && !shown.contains("No freeze"));
+				assertFalse(view.phaseGear().isEmpty());
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void liveRaidUsesTheKitAndObservedDrainsWithoutChangingThePlan() throws Exception
+	{
+		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 6585, 1L)))
+			.locks(Map.of(Slot.WEAPON, com.bestgearsetupfights.calc.Lock.item(4151))).build();
+		FightSearch search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, "theatre of blood", account);
+			var job = Panels.job(account).toBuilder().data(data).fight(plan.getFight()).party(4).build();
+			var kit = OwnedItems.Snapshot.of(Map.of(4587, 1L, 1725, 1L));
+			FightSection[] section = new FightSection[1];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = section[0] = Panels.section(new HashMap<>(), data);
+				view.setFight(plan.getFight(), 3);
+				view.showResult(plan, job);
+				assertTrue(view.phaseGear().contains(4151));
+				view.raid("toa", kit, search, "standard");
+				assertNull(named(view, "inRaid"));
+				view.raid("tob", kit, search, "standard");
+				assertTrue(view.encounter(Map.of("monsters", List.of("sotetseg (normal)"), "npcId", 8388,
+					"drains", Map.of("specElderMaul", 1))));
+			});
+			drainWorker(search);
+			var view = section[0];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				Container live = (Container) named(view, "inRaid");
+				assertNotNull(live);
+				assertTrue(view.phaseGear().toString(), view.phaseGear().containsAll(List.of(4587, 1725)));
+				assertTrue(kit.getIds().containsAll(view.phaseGear()));
+				assertTrue(text(live, "defence"), text(live, "defence").contains(">130<"));
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of("specElderMaul", 2)));
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertTrue(text((Container) named(view, "inRaid"), "defence").contains(">100<"));
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of()));
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertTrue(text((Container) named(view, "inRaid"), "defence").contains(">200<"));
+				view.show(1, 0);
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of("specDwh", 2)));
+				assertEquals("Bloat", text(view, "pageTitle"));
+				view.raid(null, null, search, null);
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertNull(named(view, "inRaid"));
+				view.show(3, 0);
+				assertTrue(view.phaseGear().contains(4151));
+				assertTrue(text(view, "defence").contains(">200<"));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	private static void drainWorker(FightSearch search) throws Exception
+	{
+		var done = new java.util.concurrent.CountDownLatch(1);
+		search.submit(done::countDown);
+		assertTrue(done.await(30, java.util.concurrent.TimeUnit.SECONDS));
 	}
 
 	@Test
