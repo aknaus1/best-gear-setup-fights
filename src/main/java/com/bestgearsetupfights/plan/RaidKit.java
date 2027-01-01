@@ -4,7 +4,7 @@ import static java.lang.Math.*;
 import static com.bestgearsetupfights.plan.Fights.tip;
 import com.bestgearsetupfights.SearchResults;
 import com.bestgearsetupfights.account.Account;
-import static com.bestgearsetupfights.account.BoostAccess.doseIds;
+import com.bestgearsetupfights.account.BoostAccess;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.plan.FightPlanner.Result;
@@ -93,9 +93,9 @@ static int room(Result plan,FightSearch.Job job,Limits limits){var c=job.choices
 		for(String boss:List.of("Bloat","Sotetseg"))if(extra!=3&&c.includes(fight,boss))tips.add("After "+boss+": "+(mode==1?"up to 10 bandages.":boss.equals("Bloat")?tip("afterBloat"):tip("afterSote")));
 		// Turning off the preset keeps the prayer, rune and boost requirements of the actual setups.
 		if(extra==3)supplies=raidRestores(plan,account);
-		else{supplies.add(new Supply("Saradomin brew",doseIds(6685),max(1,(mode==1?2:mode==2?5:3)+change)));
+		else{supplies.add(new Supply("Saradomin brew",BoostAccess.doseIds(6685),max(1,(mode==1?2:mode==2?5:3)+change)));
 			supplies.addAll(raidRestores(plan,account));
-			if(mode!=1&&extra!=1)supplies.add(new Supply("Stamina potion",doseIds(12625),1));}}
+			if(mode!=1&&extra!=1)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),1));}}
 	else chambers(plan,job,limits,rows,change);
 	var order=c.order(fight);
 	plan.groups.stream().filter(g->!rows(g).isEmpty()).min(Comparator.comparingInt(g->order.indexOf(fight.groups.indexOf(g.group)))).ifPresent(g->rows.removeAll(rows(g)));
@@ -110,10 +110,10 @@ private static void chambers(Result plan,FightSearch.Job job,Limits limits,List<
 	var supplies=plan.supplies;
 	int bottle=c.cox("Bottle"),brews=(prep?3:6)+change;
 	int restores=(brews+2)/3+(c.includes(fight,"Vespula")&&c.cox("Vespula")==0?1:0);
-	supplies.add(new Supply("Saradomin brew",doseIds(6685),brews+(bottle==1?1:0)));
-	supplies.add(new Supply("Super restore",doseIds(3024),restores+(bottle==2?1:0)));
+	supplies.add(new Supply("Saradomin brew",BoostAccess.doseIds(6685),brews+(bottle==1?1:0)));
+	supplies.add(new Supply("Super restore",BoostAccess.doseIds(3024),restores+(bottle==2?1:0)));
 	int stamina=(job.party==1||c.cox("Team role")==3?prep?1:2:0)+(bottle==3?1:0);
-	if(stamina>0)supplies.add(new Supply("Stamina potion",doseIds(12625),stamina));
+	if(stamina>0)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),stamina));
 	if(c.mutt(fight)==1){if(!limits.spellbooks.contains("ancient")||!job.barrage())plan.notes.add(tip("axe"));
 		else plan.utilityRunes.addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
 	var tips=plan.tips;
