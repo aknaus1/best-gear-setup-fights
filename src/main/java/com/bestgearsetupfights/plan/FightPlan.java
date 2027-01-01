@@ -79,12 +79,17 @@ public static class Plan {
 
 /** A special attack used in a phase: the worn setup holding the spec weapon, and how often. */
 @Value
+@AllArgsConstructor
 public static class Spec {
-	Outfit held;
+	@With Outfit held;
 	int phase;
 	int uses;
 	/** Its stat drain is counted: on this phase and the later ones on the same health bar. */
 	boolean drain;
+	/** Zero-based Sotetseg third, or zero in other rooms. */
+	int third;
+
+	public Spec(Outfit held,int phase,int uses,boolean drain){this(held,phase,uses,drain,0);}
 }
 
 /** The fight's damage numbers, each asked once per distinct input. */
@@ -106,6 +111,13 @@ public interface Model {
 
 	/** Players using the same opener on this target, whose HP is already split between them. */
 	default int players(int phase){return 1;}
+
+	default boolean sote(int phase){return false;}
+
+	/** Attack speed in ticks at Bloat, zero elsewhere. */
+	default int bloat(Outfit outfit,int phase){return 0;}
+
+	default Specials team(int phase,int third){return Specials.NONE;}
 
 	/** Amount of the phase's work after a fresh spawn resets an opening drain. */
 	default double fresh(int phase){return 0;}
@@ -276,13 +288,28 @@ static final class Specs {
 	 * together until the phase ends, then carry only the drains forward to the next phase on the same bar.
 	 */
 	double[] seconds(List<Outfit> used,List<Spec> specs){
+		return seconds(used,specs,null);
+	}
+
+	private int parts(int i){return model.sote(i) ? 3 : 1;}
+
+	private double[] seconds(List<Outfit> used,List<Spec> specs,double[] thirds){
 		double[] seconds=new double[work.length];
 		boolean guaranteed=false;
 		var bars=new HashMap<String,Map<Outcome,Double>>();
-		for(int i=0;i<work.length;i++){
-			var states=bars.getOrDefault(bar[i],FRESH);
+		for(int i=0;i<work.length;i++) for(int third=0;third<parts(i);third++){
+			double hp=work[i]/parts(i),start=seconds[i];
+			Specials team=model.team(i,third);
+			var states=bars.getOrDefault(bar[i],team.isAny() ? Map.of(new Outcome(team,0),1.0) : FRESH);
+			// An on-time Bloat down fits starts at ticks 0 through 20 (five scythe or six whip
+			// attacks). Compare their damage over the same 24 active ticks, excluding the walk.
+			int ticks=model.bloat(used.get(i),i),finishers=0;
+			double slot=ticks>0 ? 14.4/(1+20/ticks) : 0,cooldown=0;
 			for(Spec spec : specs){
-				for(int use=0;use<(spec.phase==i ? spec.uses : 0);use++){
+				if(spec.phase!=i || spec.third!=third) continue;
+				for(int use=0;use<spec.uses;use++){
+					boolean finish=slot>0 && !spec.drain && attack(spec.held,i,Specials.NONE)[0]>slot;
+					if(finish) finishers++;
 					// Tekton guarantees one hammer or maul across the team and both stances.
 					boolean first=!guaranteed && model.guaranteed(spec.held,i);
 					guaranteed|=first;
@@ -290,13 +317,15 @@ static final class Specs {
 					for(var state : states.entrySet()){
 						Outcome before=state.getKey();
 						double chance=state.getValue();
-						if(before.damage>=work[i]){
+						if(before.damage>=hp){
 							next.merge(before,chance,Double::sum);
 							continue;
 						}
 						double[] hit=attack(spec.held,i,before.drains);
-						seconds[i]+=chance*hit[0];
-						double independent=hit.length > 3 ? hit[3] : 0;
+						double cost=finish ? slot : hit[0];
+						seconds[i]+=chance*cost;
+						cooldown+=chance*(hit[0]-cost);
+						double independent=hit.length > 3 && hit[0]>0 ? hit[3]*cost/hit[0] : 0;
 						double p=Math.max(0,Math.min(1,hit[2]));
 						double both=hit.length>4 ? Math.min(p,hit[4]) : 0;
 						double landed=p>0 ? Math.min(cap[i],hit[1]/(p+both)) : 0;
@@ -329,18 +358,19 @@ static final class Specs {
 					states=next;
 				}
 			}
-			if(states!=FRESH && bar[i]!=null){
+			if(states!=FRESH && bar[i]!=null && !model.sote(i)){
 				var carried=new LinkedHashMap<Outcome,Double>();
 				states.forEach((outcome,chance) -> carried.merge(new Outcome(outcome.drains,0),chance,Double::sum));
 				bars.put(bar[i],carried);
 			}
 			for(var state : states.entrySet()){
 				Outcome outcome=state.getKey();
-				double left=work[i]-outcome.damage;
+				double left=hp-outcome.damage;
 				if(left<=0) continue;
 				// A single opener on Olm cannot lower Defence on subsequent hands.
 				double fresh=outcome.drains.isAny() ? Math.min(left,model.fresh(i)) : 0;
 				double rate=rate(used.get(i),i,outcome.drains);
+				if(slot>0) rate*=ticks*.6/slot;
 				if(fresh>0){
 					double base=rate(used.get(i),i,Specials.NONE);
 					if(base<=0) rate=0;
@@ -353,6 +383,9 @@ static final class Specs {
 				}
 				seconds[i]+=state.getValue()*Math.min(NEVER,left/rate);
 			}
+			// Only one long cooldown (e.g. a crystal halberd) can run into the walk per down.
+			if(finishers>0) seconds[i]+=cooldown*Math.max(0,1-Math.ceil(seconds[i]/14.4)/finishers);
+			if(thirds!=null && model.sote(i)) thirds[third]=seconds[i]-start;
 		}
 		return seconds;
 	}
@@ -373,17 +406,18 @@ static final class Specs {
 	}
 
 	/** Drains are paid on entry. A damage spec can use energy regenerated before its attack starts. */
-	private boolean affordable(Plan plan,List<Spec> uses,double[] seconds){
+	private boolean affordable(Plan plan,List<Spec> uses,double[] seconds,double[] thirds){
 		double left=energy(plan);
-		for(int i=0;i<work.length;i++){
+		for(int i=0;i<work.length;i++) for(int third=0;third<parts(i);third++){
+			double time=real(model.sote(i) ? thirds[third] : seconds[i]);
 			double regen=fullBar ? model.regen(plan.used.get(i)) : 0;
 			for(Spec spec : uses){
-				if(spec.phase!=i) continue;
+				if(spec.phase!=i || spec.third!=third) continue;
 				left-=spec.uses*model.energy(spec.held);
-				if(left<0 && (spec.drain || left+regen*(real(seconds[i])-attack(spec.held,i,Specials.NONE)[0])<0))
+				if(left<0 && (spec.drain || left+regen*(time-attack(spec.held,i,Specials.NONE)[0])<0))
 					return false;
 			}
-			left=Math.min(100,left+regen*real(seconds[i]));
+			left=Math.min(100,left+regen*time);
 		}
 		return true;
 	}
@@ -391,28 +425,29 @@ static final class Specs {
 	/** Add the most useful affordable attack each time, always scoring drains before damage on a target. */
 	List<Spec> allocate(Plan plan,List<Outfit> held){
 		List<Spec> best=List.of();
+		double[] thirds=new double[3];
 		double total=plan.getTotal();
 		while(true){
 			var current=best;
 			for(var base : held)
-				for(int i=0;i<work.length;i++)
+				for(int i=0;i<work.length;i++) for(int third=0;third<parts(i);third++)
 					for(var weapon : model.variants(i,plan.used.get(i),base)){
 						if(plan.switches(weapon).size()>maxSwitches[i]) continue;
 						var tried=new ArrayList<>(current);
 						int uses=1;
 						for(Spec spec : current){
-							if(spec.phase==i && spec.held.equals(weapon)){
+							if(spec.phase==i && spec.third==third && spec.held.equals(weapon)){
 								tried.remove(spec);
 								uses+=spec.uses;
 							}
 						}
 						boolean drain=(bar[i]!=null || model.fresh(i)>0) && model.landed(weapon,Specials.NONE,1).isAny();
 						if(drain && uses*model.energy(weapon)>100) continue;
-						tried.add(new Spec(weapon,i,uses,drain));
-						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparing(s -> !s.drain));
-						double[] seconds=seconds(plan.used,tried);
+						tried.add(new Spec(weapon,i,uses,drain,third));
+						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparingInt(Spec::getThird).thenComparing(s -> !s.drain));
+						double[] seconds=seconds(plan.used,tried,thirds);
 						double sum=Arrays.stream(seconds).sum();
-						if(sum<total-1e-9 && affordable(plan,tried,seconds)){
+						if(sum<total-1e-9 && affordable(plan,tried,seconds,thirds)){
 							total=sum;
 							best=tried;
 						}

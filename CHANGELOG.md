@@ -5,6 +5,15 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
+- Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
+- Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.
+- Credit chinchompas and area spells for stacked Maiden crabs on the assigned roles.
+- Accept mixed teammate drain hits and damage on Maiden, Bloat, Sotetseg and Xarpus.
+- Weight Nylocas wave colours by the selected role while keeping manual exclusions.
+- Show estimated time saved by each carried Theatre switch and flag items without a fallback.
+- Simplify packing, settings and panel code to stay within the existing source size limit.
+
 - Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
 - Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.

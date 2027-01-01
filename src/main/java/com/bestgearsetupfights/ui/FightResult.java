@@ -15,7 +15,6 @@ import java.util.*;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.awt.*;
-import java.awt.image.BufferedImage;
 import javax.swing.*;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.SpriteID;
@@ -50,24 +49,23 @@ void addPrayerIcons(JPanel boosts){
 		super.addPrayerIcons(boosts);
 		return;
 	}
-	for(Map.Entry<Overheads.Overhead,List<String>> entry : overheads.entrySet()){
-		String phases=String.join(", ",entry.getValue());
-		Integer sprite=entry.getKey()==null ? null : PrayerBook.SPRITES.get(entry.getKey().toString().toLowerCase(Locale.ROOT));
-		if(entry.getKey()==null){
+	overheads.forEach((prayer,targets) -> {
+		String phases=String.join(", ",targets);
+		if(prayer==null)
 			boosts.add(new Sprite(SpriteID.Staticons.PRAYER,"No overhead needed: "+phases,true));
-		} else if(sprite!=null){
-			boosts.add(new Sprite(sprite,entry.getKey()+": "+phases,false));
+		else {
+			Integer sprite=PrayerBook.SPRITES.get(prayer.toString().toLowerCase(Locale.ROOT));
+			if(sprite!=null) boosts.add(new Sprite(sprite,prayer+": "+phases,false));
 		}
-	}
+	});
 }
 
 /** Where no overhead is needed, Best Gear Setup's Prayer icon crossed out in red. */
 @Override
 JComponent overheadIcon(Overheads.Advice advice){
-	JComponent icon=super.overheadIcon(advice);
-	if(advice.getPrayer()!=null || !advice.getSwitches().isEmpty() || !advice.getExcluded().isEmpty()){
+	var icon=super.overheadIcon(advice);
+	if(advice.getPrayer()!=null || !advice.getSwitches().isEmpty() || !advice.getExcluded().isEmpty())
 		return icon;
-	}
 	Sprite none=new Sprite(SpriteID.Staticons.PRAYER,null,true);
 	none.setToolTipText(icon.getToolTipText());
 	none.setComponentPopupMenu(icon.getComponentPopupMenu());
@@ -89,10 +87,8 @@ private final class Sprite extends JComponent {
 
 	@Override
 	protected void paintComponent(Graphics g){
-		BufferedImage img=sprites.get(id,this::repaint);
-		if(img!=null){
-			g.drawImage(img,(getWidth()-img.getWidth())/2,(getHeight()-img.getHeight())/2,null);
-		}
+		var img=sprites.get(id,this::repaint);
+		if(img!=null) g.drawImage(img,(getWidth()-img.getWidth())/2,(getHeight()-img.getHeight())/2,null);
 		if(crossed){
 			Graphics2D g2=(Graphics2D) g.create();
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -112,15 +108,14 @@ private final class Sprite extends JComponent {
 	 * that need none; none for a raid.
 	 */
 static Map<Overheads.Overhead,List<String>> overheads(Result plan,Account account){
-	Map<Overheads.Overhead,List<String>> found=new LinkedHashMap<>();
+	var found=new LinkedHashMap<Overheads.Overhead,List<String>>();
 	if(plan.getGroups().isEmpty()){
 		for(Row row : rows(plan)){
-			Overheads.Advice advice=Overheads.recommend(row.getSearched().getEngine().getMonster(),row.getStyle());
-			Overheads.Advice left=advice==null ? null : advice.without(account.getExcludedPrayers());
+			var advice=Overheads.recommend(row.getSearched().getEngine().getMonster(),row.getStyle());
+			var left=advice==null ? null : advice.without(account.getExcludedPrayers());
 			// A phase that needs none is listed under null; one whose advised overheads are all excluded, nowhere.
-			if(left!=null && (left.getPrayer()!=null || left.getSwitches().isEmpty() && left.getExcluded().isEmpty())){
+			if(left!=null && (left.getPrayer()!=null || left.getSwitches().isEmpty() && left.getExcluded().isEmpty()))
 				found.computeIfAbsent(left.getPrayer(),p -> new ArrayList<>()).add(row.getLabel());
-			}
 		}
 	}
 	return found;
@@ -131,13 +126,18 @@ static Collection<Gear> gear(Result plan){
 	var all=new LinkedHashMap<Integer,Gear>();
 	Outfit worn=plan.getWorn();
 	if(worn!=null){
-		for(Slot slot : Slot.values()){
-			add(all,worn.get(slot));
-		}
+		for(Slot slot : Slot.values()) add(all,worn.get(slot));
 	}
 	plan.getCarried().forEach(item -> add(all,item));
 	all.putAll(loaded(plan));
 	return all.values();
+}
+
+static String carriedTip(Result plan,Gear item){
+	Double saved=plan.getSavings().get(item);
+	String detail=saved==null ? "" : saved.isInfinite() ? "<br>No fallback for a planned target"
+		: "<br>Estimated combat time saved: "+FightSection.time(saved)+"<br>Compared with dropping this item";
+	return "<html>"+Game.titleCase(item.getName())+detail+"<br><i>Right-click: options</i></html>";
 }
 
 /** Darts are loaded before entry, including those for a carried switch or a special. */
@@ -161,9 +161,7 @@ private static Map<Integer,Gear> loaded(Result plan){
 }
 
 private static void add(Map<Integer,Gear> all,Gear item){
-	if(item!=null){
-		all.putIfAbsent(item.getId(),item);
-	}
+	if(item!=null) all.putIfAbsent(item.getId(),item);
 }
 
 /**
@@ -172,15 +170,13 @@ private static void add(Map<Integer,Gear> all,Gear item){
 	 */
 static SearchResults results(FightPlanner.Searched searched,Map<Style.Type,List<Setup>> byType,Account account,
 	List<Potion> prepots){
-	EngineAccess engine=searched.getEngine();
+	var engine=searched.getEngine();
 	Monster monster=engine.getMonster();
-	Levels levels=engine.getLevels();
+	var levels=engine.getLevels();
 	Map<Combat,List<Potion>> potions=engine.potions(FightSearch.boosts(account,FightSearch.limits(account),searched.isRaidPotions()));
 	if(prepots!=null){
 		potions=new EnumMap<>(Combat.class);
-		for(Combat cls : Combat.values()){
-			potions.put(cls,prepots);
-		}
+		for(Combat cls : Combat.values()) potions.put(cls,prepots);
 	}
 	return new SearchResults(monster,engine.getTargetHitpoints(),byType,List.of(),engine.getPrayers(),potions,!account.isLevelsKnown(),engine.locks(),account.getModifiers().isMarkOfDarkness(),
 		false,List.of(),engine.thrall(),null,monster.getDefenceLevel(),levels.getMagic(),engine.getMagic(),levels,
@@ -197,9 +193,8 @@ static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlan
 }
 
 static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlanner.SpecUse spec,String book){
-	EngineAccess engine=row.getSearched().getEngine();
 	Outfit worn=row.getOutfit();
-	Map<Style.Type,List<Setup>> byType=new LinkedHashMap<>();
+	var byType=new LinkedHashMap<Style.Type,List<Setup>>();
 	for(Style.Type type : Style.Type.values()){
 		var list=new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type,List.of()));
 		if(book!=null) list.removeIf(s -> s.getLoadout().getSpell()!=null
@@ -207,11 +202,9 @@ static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlan
 		if(type==row.getTab()){
 			var found=list.stream().filter(s -> same(s.getLoadout(),worn)).findFirst().orElse(null);
 			list.remove(found);
-			list.add(0,planned(engine,row,found,spec));
+			list.add(0,planned(row,found,spec));
 		}
-		if(!list.isEmpty() && (type==row.getTab() || target.allows(type))){
-			byType.put(type,list);
-		}
+		if(!list.isEmpty() && (type==row.getTab() || target.allows(type))) byType.put(type,list);
 	}
 	return byType;
 }
@@ -220,14 +213,14 @@ static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlan
 private static boolean same(Outfit found,Outfit worn){
 	Gear weapon=worn.getWeapon();
 	for(Slot slot : Slot.values()){
-		if(found.get(slot)!=worn.get(slot) && (slot!=Slot.AMMO || weapon!=null && Weapons.firesAmmoSlot(weapon))){
+		if(found.get(slot)!=worn.get(slot) && (slot!=Slot.AMMO || weapon!=null && Weapons.firesAmmoSlot(weapon)))
 			return false;
-		}
 	}
 	return found.getStyle()==worn.getStyle() && found.getSpell()==worn.getSpell() && found.getLoadedAmmo()==worn.getLoadedAmmo();
 }
 
-private static Setup planned(EngineAccess engine,Row row,Setup found,FightPlanner.SpecUse spec){
+private static Setup planned(Row row,Setup found,FightPlanner.SpecUse spec){
+	var engine=row.getSearched().getEngine();
 	Outfit worn=row.getOutfit();
 	SpecialPlan special=null;
 	if(spec!=null){
@@ -252,9 +245,9 @@ private static Setup planned(EngineAccess engine,Row row,Setup found,FightPlanne
 	 * The potions drunk before going in: each of these targets' own, once, but those the raid hands out inside.
 	 */
 static List<Potion> prepots(List<Row> against,Account account){
-	Map<Integer,Potion> drunk=new LinkedHashMap<>();
+	var drunk=new LinkedHashMap<Integer,Potion>();
 	for(Row row : against){
-		FightPlanner.Searched searched=row.getSearched();
+		var searched=row.getSearched();
 		searched.getEngine().potions(FightSearch.boosts(account,FightSearch.limits(account),searched.isRaidPotions()))
 			.getOrDefault(row.getStyle(),List.of()).stream().filter(potion -> !potion.isRaidSupply())
 			.forEach(potion -> drunk.putIfAbsent(potion.getId(),potion));
@@ -264,9 +257,9 @@ static List<Potion> prepots(List<Row> against,Account account){
 
 /** Summons used anywhere in the plan, including on melee and ranged targets. */
 static Map<String,Thrall.Type> summons(Result plan){
-	Map<String,Thrall.Type> names=new LinkedHashMap<>();
+	var names=new LinkedHashMap<String,Thrall.Type>();
 	for(Row row : rows(plan)){
-		EngineAccess engine=row.getSearched().getEngine();
+		var engine=row.getSearched().getEngine();
 		if(engine.support(row.getOutfit()).contains(SupportSpell.THRALL)){
 			Thrall.Type type=Thrall.eligibleType(engine.getMonster());
 			names.put(engine.thrall().displayName(type),type);
@@ -282,7 +275,7 @@ static String book(Result plan){
 
 /** Combat spells actually cast, in order of first use, with the targets for each. */
 static Map<Spell,Set<String>> spells(Result plan){
-	Map<Spell,Set<String>> casts=new LinkedHashMap<>();
+	var casts=new LinkedHashMap<Spell,Set<String>>();
 	for(Result part : plan.parts()){
 		for(Row row : rows(part)){
 			Spell spell=row.getOutfit().getSpell();
@@ -314,12 +307,12 @@ static Supply cure(BestGearSetupPlugin plugin,Result plan){
 	// Model the hazard separately so the trip selector doesn't assume a raid resupply.
 	Monster hazard=new Monster();
 	for(Row row : rows(plan)){
-		EngineAccess engine=row.getSearched().getEngine();
+		var engine=row.getSearched().getEngine();
 		String effect=queen ? "poison" : EngineAccess.baboon(row.getMonster()) ? "venom" : engine.getMonster().getPoisons();
 		if(effect==null)
 			continue;
 		hazard.setPoisons(effect);
-		Supply bottle=Supplies.cure(planned(engine,row,null,null),hazard,excluded::contains);
+		Supply bottle=Supplies.cure(planned(row,null,null),hazard,excluded::contains);
 		if(bottle!=null){
 			if("venom".equals(effect))
 				return bottle;
@@ -333,8 +326,8 @@ static Supply cure(BestGearSetupPlugin plugin,Result plan){
 static List<Supply> raidRestores(Result plan,Account account){
 	RaidPrayer raid=RaidPrayer.forPlan(plan);
 	return raid==null ? List.of() : raid.restores(plan,account,room -> rows(room).stream().mapToDouble(row -> {
-		Setup setup=planned(row.getSearched().getEngine(),row,null,null);
-		SearchResults target=results(row.getSearched(),Map.of(row.getTab(),List.of(setup)),account,null);
+		Setup setup=planned(row,null,null);
+		var target=results(row.getSearched(),Map.of(row.getTab(),List.of(setup)),account,null);
 		double seconds=Supplies.killSeconds(setup,target);
 		return seconds > 0 ? Supplies.prayerPerKill(setup,target)*row.getSeconds()/seconds : 0;
 	}).sum());
@@ -360,10 +353,10 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 /** Collect the bottles for Going in in the same pass that assigns the bank's inventory cells. */
 static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,Result plan,
 	List<List<Integer>> preparation,List<Supply> restores,List<Potion> laterBoosts,Map<Integer,String> bottles){
-	Set<Integer> runes=new LinkedHashSet<>();
-	Map<Integer,List<Integer>> ids=new LinkedHashMap<>();
-	Map<Integer,Integer> counts=new HashMap<>();
-	Map<Integer,Integer> kinds=new HashMap<>();
+	var runes=new LinkedHashSet<Integer>();
+	var ids=new LinkedHashMap<Integer,List<Integer>>();
+	var counts=new HashMap<Integer,Integer>();
+	var kinds=new HashMap<Integer,Integer>();
 	Supply cure=plugin==null ? null : cure(plugin,plan);
 	if(cure!=null){
 		int id=cure.getIds().get(0);
@@ -374,18 +367,15 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 			bottles.put(id,cure.getName());
 	}
 	for(Row row : plugin==null ? List.<Row>of() : rows(plan)){
-		EngineAccess engine=row.getSearched().getEngine();
-		Setup setup=planned(engine,row,null,null);
+		Setup setup=planned(row,null,null);
 		runes.addAll(Runes.required(setup));
 		if(plan.getFight().isRaid())
 			continue;
-		SearchResults results=results(row.getSearched(),Map.of(row.getTab(),List.of(setup)),account,null);
+		var results=results(row.getSearched(),Map.of(row.getTab(),List.of(setup)),account,null);
 		List<Potion> potions=potionsFor(results,row.getTab(),row.getStyle());
 		for(Supply supply : plugin.tripSupplies(setup,results,potions)){
 			int first=supply.getIds().get(0);
-			if(bottles!=null && !Supplies.isFood(first)){
-				bottles.put(first,supply.getName());
-			}
+			if(bottles!=null && !Supplies.isFood(first)) bottles.put(first,supply.getName());
 			ids.putIfAbsent(first,supply.getIds());
 			counts.merge(first,supply.getCount(),Math::max);
 			kinds.put(first,Supplies.isFood(first) || supply.getIds().contains(ItemID._4DOSEPOTIONOFSARADOMIN) ? FOOD
@@ -409,13 +399,11 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 		counts.put(first,restore.getCount());
 		kinds.put(first,RESTORE);
 	}
-	List<List<Integer>> cells=new ArrayList<>();
+	var cells=new ArrayList<List<Integer>>();
 	// The host's second preparation group sits below the pouch runes. Loading costs no switch slot.
 	if(preparation!=null)
 		loaded(plan).keySet().forEach(id -> preparation.add(List.of(BOOST,id)));
-	for(Gear item : Packing.cells(plan)){
-		cells.add(item==null ? List.of() : List.of(GEAR,item.getId()));
-	}
+	for(Gear item : Packing.cells(plan)) cells.add(item==null ? List.of() : List.of(GEAR,item.getId()));
 	// The runes go below the carried gear when they fit there, the supplies into the free cells from the top.
 	int below=0;
 	for(int i=0;i<cells.size();i++)
@@ -434,12 +422,8 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 	}
 	int spellSlots=runes.size()+(pouch ? 1 : 0);
 	int at=below+spellSlots<=cells.size() ? below : 0;
-	if(pouch){
-		at=fill(cells,at,1,bankCell(SPELL,Runes.POUCHES));
-	}
-	for(int rune : runes){
-		at=fill(cells,at,1,spellCell(rune));
-	}
+	if(pouch) at=fill(cells,at,1,bankCell(SPELL,Runes.POUCHES));
+	for(int rune : runes) at=fill(cells,at,1,spellCell(rune));
 	at=0;
 	int free=Packing.CELLS-plan.getSlots()-spellSlots;
 	for(boolean food : new boolean[]{false,true}){
@@ -457,9 +441,7 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 		for(Supply food : RaidFood.forSlots(free,account,rows(plan),restores))
 			at=fill(cells,at,food.getCount(),bankCell(FOOD,food.getIds()));
 	}
-	while(!cells.isEmpty() && cells.get(cells.size()-1).isEmpty()){
-		cells.remove(cells.size()-1);
-	}
+	while(!cells.isEmpty() && cells.get(cells.size()-1).isEmpty()) cells.remove(cells.size()-1);
 	// Raids show everything assumed up to resupply, even when the player needs to free slots.
 	// A boss trip shows only the bottles that fit, in inventory order.
 	if(bottles!=null && !plan.getFight().isRaid()){

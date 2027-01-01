@@ -92,7 +92,7 @@ static Result plan(Request request,BooleanSupplier cancelled){
 	int trials=request.getLimits().isKillSpecials()
 		? Math.min(2,request.getSwitchSlots()) : 0;
 	Result best=null;
-	var order=FightSearch.byStyle(request.getParty(),request.getChoices().isFreeze());
+	var order=FightSearch.byStyle(request.getParty(),request.getChoices());
 	for(int reserve=0;reserve<=trials;reserve++){
 		Result next=plan(request,reserve,cancelled);
 		if(next==null || cancelled.getAsBoolean()) return null;
@@ -428,9 +428,8 @@ private State improve(State state){
 		var pool=new LinkedHashSet<Outfit>();
 		for(Outfit source : sources){
 			var held=EnumSet.noneOf(Slot.class);
-			for(Slot slot : Slot.values()){
+			for(Slot slot : Slot.values())
 				if(have.contains(source.get(slot))) held.add(slot);
-			}
 			Optional.ofNullable(switchTo(base,source,held,locked)).ifPresent(pool::add);
 		}
 		int group=g;
@@ -518,9 +517,8 @@ private State honour(State state){
 	var dropped=new HashMap<Integer,Style.Type>();
 	for(int g=0;g<groups.size();g++){
 		Prepared group=groups.get(g);
-		for(int t : new ArrayList<>(group.honoured.keySet())){
+		for(int t : new ArrayList<>(group.honoured.keySet()))
 			if(time(g,state.used[g][t])[t]>=NEVER) dropped.put(g*TARGETS+t,group.honoured.remove(t));
-		}
 	}
 	if(dropped.isEmpty()) return state;
 	forget();
@@ -661,9 +659,43 @@ private Result result(State state){
 	}
 	var carried=new ArrayList<>(pool(state));
 	carried.addAll(extra);
-	return new Result(firstRoom.request.getFight(),null,state.worn,carried,
+	var result=new Result(firstRoom.request.getFight(),null,state.worn,carried,
 		capacity,List.of(),List.of(),0,
 		new ArrayList<>(notes),results);
+	if("tob".equals(result.getFight().getRaid())){
+		for(Gear item : carried){
+			if(cancelled.getAsBoolean()) return null;
+			result.getSavings().put(item,saved(without(state,item),uses,results,item));
+		}
+	}
+	return result;
+}
+
+/** Price one drop against the same targets, keeping the planned specials that still fit the kit. */
+private double saved(State next,List<List<Spec>> uses,List<Result> results,Gear item){
+	double saved=0;
+	for(int g=0;g<groups.size();g++){
+		var keep=new ArrayList<Spec>();
+		for(var spec : uses.get(g)){
+			Outfit held=spec.getHeld();
+			Slot slot=slotOf(held,item);
+			if(slot!=null){
+				if(slot==Slot.WEAPON || slot==Slot.AMMO && Weapons.firesAmmoSlot(held.getWeapon())) continue;
+				held=held.copy();
+				held.set(slot,next.bases[g].get(slot));
+				spec=spec.withHeld(held);
+			}
+			keep.add(spec);
+		}
+		double[] after=specs.get(g).seconds(Arrays.asList(next.used[g]),keep);
+		for(int t=0;t<after.length;t++){
+			double before=results.get(g).getRows().get(t).getSeconds();
+			if(!Double.isFinite(before)) continue;
+			if(after[t]>=NEVER) return Double.POSITIVE_INFINITY;
+			saved+=after[t]-before;
+		}
+	}
+	return Math.max(0,saved);
 }
 
 private static boolean needsSlot(Outfit worn,Gear stored,Outfit o){
@@ -735,16 +767,14 @@ private static List<Gear> worn(Outfit outfit){return changed(new Outfit(),outfit
 /** Slots where to wears an item from doesn't. */
 static Set<Slot> differing(Outfit from,Outfit to){
 	var slots=EnumSet.noneOf(Slot.class);
-	for(Slot slot : Slot.values()){
+	for(Slot slot : Slot.values())
 		if(to.get(slot)!=null && !to.get(slot).equals(from.get(slot))) slots.add(slot);
-	}
 	return slots;
 }
 
 private static Slot slotOf(Outfit outfit,Gear item){
-	for(Slot slot : Slot.values()){
+	for(Slot slot : Slot.values())
 		if(item.equals(outfit.get(slot))) return slot;
-	}
 	return null;
 }
 

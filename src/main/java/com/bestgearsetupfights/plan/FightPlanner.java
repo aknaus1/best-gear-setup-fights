@@ -38,12 +38,12 @@ public static class Searched {
 	}
 
 	/** The search that supplies this tab and its what-if swaps. */
-	public Searched tab(Style.Type type){return alternative!=null && !typed.containsKey(type) ? alternative : this;}
+	public Searched tab(Style.Type type){return alternative!=null&&!typed.containsKey(type)?alternative:this;}
 
 	/** Its setups attacking with this tab. */
 	List<Setup> of(Style.Type type){
 		var found=typed.get(type);
-		return found!=null ? found : setups.getOrDefault(EngineAccess.classOf(type),List.of()).stream()
+		return found!=null?found:setups.getOrDefault(EngineAccess.classOf(type),List.of()).stream()
 			.filter(s -> EngineAccess.tabType(s.getLoadout())==type).collect(toList());
 	}
 }
@@ -59,33 +59,29 @@ public static class Request {
 	/** The limits the searches used: mode and budget, Wilderness limit, locks, special attack settings. */
 	Limits limits;
 	/** Undrained rates shared by this search's layouts and slot trials, after checking each room's restrictions. */
-	@Builder.Default
-	Map<EngineAccess,Map<Outfit,Double>> rates=new HashMap<>();
-	@Builder.Default
-	int party=1;
+	@Builder.Default Map<EngineAccess,Map<Outfit,Double>> rates=new HashMap<>();
+	@Builder.Default int party=1;
 	/** Inventory slots the whole fight's switch items may take, a raid's included. */
-	@Builder.Default
-	int switchSlots=DEFAULT_SWITCH_SLOTS;
+	@Builder.Default int switchSlots=DEFAULT_SWITCH_SLOTS;
 	/** Items a target's setup may change from the worn one, unless overridden. */
-	@Builder.Default
-	int maxSwitches=DEFAULT_MAX_SWITCHES;
+	@Builder.Default int maxSwitches=DEFAULT_MAX_SWITCHES;
 	/** The choices for this layout, including its room exclusions and per-target overrides. */
-	@Builder.Default
-	FightChoices choices=FightChoices.NONE;
+	@Builder.Default FightChoices choices=FightChoices.NONE;
 	/** The resolved raid order, including fixed rooms omitted from an automatic route. */
-	@Builder.Default
-	List<Integer> order=List.of();
+	@Builder.Default List<Integer> order=List.of();
 
 	/** Its own override, else its group's, else the boss's or raid's, else the default. */
 	int maxSwitches(int target,int group){
 		Integer shared=choices.getGroupMax().getOrDefault(group,choices.getBoss());
-		return Math.max(0,choices.getMaxSwitches().getOrDefault(target,shared==null ? maxSwitches : shared));
+		return Math.max(0,choices.getMaxSwitches().getOrDefault(target,shared==null?maxSwitches:shared));
 	}
 }
 
 /** A planned group, ready to show. */
 @Value
 public static class Result {
+	@EqualsAndHashCode.Exclude
+	Map<Gear,Double> savings=new HashMap<>();
 	Fights.Fight fight;
 	Fights.Group group;
 	/** The setup to wear going in; null when no allowed setup damages any target. */
@@ -107,28 +103,22 @@ public static class Result {
 
 	/** Extra stack loaded into Dizana's quiver before entry. */
 	public Gear quiverAmmo(){
-		return worn==null ? null : parts().stream().flatMap(part -> Stream.concat(
+		return worn==null?null:parts().stream().flatMap(part -> Stream.concat(
 			part.rows.stream().map(Row::getOutfit),part.specs.stream().map(SpecUse::getHeld)))
 			.filter(Objects::nonNull).map(o -> FightPlan.pouch(worn,o))
-			.filter(a -> a!=null && !carried.contains(a)).findFirst().orElse(null);
+			.filter(a -> a!=null&&!carried.contains(a)).findFirst().orElse(null);
 	}
 
 	/** The planned rooms or, for a single fight, the fight itself. */
-	public List<Result> parts(){
-		return groups.isEmpty() ? List.of(this) : groups;
-	}
+	public List<Result> parts(){return groups.isEmpty()?List.of(this):groups;}
 
 	/** Carried items used only for special attacks, excluding ordinary gear from every room. */
 	public List<Integer> specItems(){
 		var special=new HashSet<Integer>();
 		var regular=new HashSet<Integer>();
-		for(Result part : parts()){
-			for(SpecUse spec : part.specs){
-				FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
-			}
-			for(Row row : part.rows){
-				if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
-			}
+		for(Result part:parts()){
+			for(SpecUse spec:part.specs) FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
+			for(Row row:part.rows) 	if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
 		}
 		special.removeAll(regular);
 		return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());
@@ -166,7 +156,7 @@ public static class Row {
 	Searched searched;
 
 	/** The items of its setup that this going-in setup doesn't wear. */
-	public List<Gear> changedFrom(Outfit goingIn){return outfit==null ? List.of() : FightPlan.changed(goingIn,outfit);}
+	public List<Gear> changedFrom(Outfit goingIn){return outfit==null?List.of():FightPlan.changed(goingIn,outfit);}
 }
 
 /** Special attacks with one weapon on one target. */
@@ -187,7 +177,7 @@ public static Result plan(Request request,BooleanSupplier cancelled){
 	var group=new Prepared(request,request.group,cancelled);
 	FightPlan.Plan plan=group.plan(request.switchSlots,new ArrayList<>(group.candidates),Integer.MAX_VALUE,
 		false,cancelled);
-	return cancelled.getAsBoolean() ? null : group.result(plan);
+	return cancelled.getAsBoolean()?null:group.result(plan);
 }
 
 /** One group's targets ready to plan: their work, health bars, Max switches, candidates and engines. */
@@ -221,11 +211,11 @@ static final class Prepared {
 		}
 		if(request.targets.size()!=total) throw new IllegalArgumentException(total+" targets searched as "+request.targets.size());
 		var searched=new ArrayList<Searched>();
-		for(var target : group.getTargets()){
+		for(var target:group.getTargets()){
 			int slot=before++;
 			if(!request.choices.getSkipped().contains(slot)){
 				catalog.add(slot);
-				targets.add(request.choices.getNoMelee().contains(slot) ? target.withoutMelee() : target);
+				targets.add(request.choices.getNoMelee().contains(slot)?target.withoutMelee():target);
 				searched.add(request.targets.get(slot));
 			}
 		}
@@ -239,10 +229,14 @@ static final class Prepared {
 			var target=targets.get(i);
 			Searched one=searched.get(i);
 			int hp=one.engine.getTargetHitpoints();
-			work[i]=target.work(request.party,hp);
+			work[i]=target.work(request.party,hp)*request.choices.weight(target.getMonster(),request.party);
+			if(Maiden.TARGET.equals(target.getMonster())&&request.choices.stack(request.party)>1)
+				work[i]=3*hp*request.choices.stack(request.party);
+			var team=team();
+			if(team!=null&&i==0) work[i]=Math.max(1,work[i]-(double)team.get(3)/request.party);
 			bar[i]=target.getBar();
 			cap[i]=target.cap(request.party,hp);
-			maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid() ? index :-1);
+			maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid()?index :-1);
 			one.setups.forEach((cls,setups) -> {
 				if(target.allows(cls)) setups.forEach(setup -> candidates.add(setup.getLoadout()));
 			});
@@ -261,10 +255,10 @@ static final class Prepared {
 		engine=searched.get(0).engine;
 		Predicate<Collection<Gear>> mode=items -> (limits.getMode()!=SearchMode.BUDGET
 			|| purchaseCost(items,engine::itemCost)<=limits.getBudget())
-			&& (!limits.isWildernessRiskLimited() || items.stream().filter(engine::expensive).map(Gear::getId).distinct()
-			.count()<=Math.max(0,limits.getMaxExpensiveItems()) && lost(items,engine::riskValue,limits)<=limits.getMaxTotalRisk());
+			&& (!limits.isWildernessRiskLimited()||items.stream().filter(engine::expensive).map(Gear::getId).distinct()
+			.count()<=Math.max(0,limits.getMaxExpensiveItems())&&lost(items,engine::riskValue,limits)<=limits.getMaxTotalRisk());
 		// What the fight hands out costs and risks nothing.
-		allowed=limits.getMode()!=SearchMode.BUDGET && !limits.isWildernessRiskLimited() ? FightPlan.ANY
+		allowed=limits.getMode()!=SearchMode.BUDGET&&!limits.isWildernessRiskLimited()?FightPlan.ANY
 			: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(toList()));
 		model=new EngineModel(targets,searched,this,limits,specials(searched),cancelled);
 	}
@@ -282,7 +276,7 @@ static final class Prepared {
 		try {
 			while(true){
 				// A ranged weapon pick may be dropped later. Add casts once Auto or Magic applies.
-				if(checkCasts && honoured.getOrDefault(1,Style.Type.MAGIC)==Style.Type.MAGIC){
+				if(checkCasts&&honoured.getOrDefault(1,Style.Type.MAGIC)==Style.Type.MAGIC){
 					checkCasts=false;
 					preferCrumble=request.targets.get(1).engine.addCasts(pool,cancelled);
 					model.crumble=preferCrumble;
@@ -291,26 +285,26 @@ static final class Prepared {
 					request.limits.getSpecEnergy()==SpecEnergy.FULL_BAR,slots,max,
 					request.limits.getLocks().keySet(),allowed,cancelled,!request.fight.isRaid());
 				// Allow the ordinary fallback before giving up any target or explicit pick.
-				if(model.crumble && (plan==null || !Arrays.stream(plan.getSeconds()).allMatch(Double::isFinite))){
+				if(model.crumble&&(plan==null||!Arrays.stream(plan.getSeconds()).allMatch(Double::isFinite))){
 					model.crumble=false;
 					continue;
 				}
 				// None, and no pick to blame: nothing allowed damages any target, as the rows say.
-				if(cancelled.getAsBoolean() || plan==null && (honoured.isEmpty()
+				if(cancelled.getAsBoolean()||plan==null&&(honoured.isEmpty()
 					|| pool.stream().noneMatch(outfit -> allowed.test(FightPlan.items(outfit))))){
 					return null;
 				}
 				var unfit=honoured.keySet().stream().sorted()
-					.filter(i -> plan==null || Double.isInfinite(plan.getSeconds()[i])).collect(toList());
+					.filter(i -> plan==null||Double.isInfinite(plan.getSeconds()[i])).collect(toList());
 				if(unfit.isEmpty()) return plan;
 				// Retry the preferred spell when a failed weapon pick returns to Auto.
 				model.crumble=preferCrumble;
-				for(int i : unfit){
+				for(int i:unfit){
 					var pick=honoured.remove(i);
 					if(!trial){
 						notes.add(targets.get(i).getLabel()+": no "+pickName(i,pick)
-							+(request.choices.getWeapons().containsKey(catalog.get(i)) ? " setup is available under these settings" : plan==null
-							? " setup allowed damages it" : " setup fits "+slots+" switch slots and "+maxSwitches[i]
+							+(request.choices.getWeapons().containsKey(catalog.get(i))?" setup is available under these settings":plan==null
+							? " setup allowed damages it":" setup fits "+slots+" switch slots and "+maxSwitches[i]
 							+" Max switches")+", so it is planned on Auto.");
 					}
 				}
@@ -320,8 +314,10 @@ static final class Prepared {
 		}
 	}
 
+	List<Integer> team(){return request.party>1?request.choices.getTeam().get(index):null;}
+
 	String pickName(int i,Style.Type pick){
-		return name(pick)+(request.choices.getWeapons().containsKey(catalog.get(i)) ? " (picked weapon)" : "");
+		return name(pick)+(request.choices.getWeapons().containsKey(catalog.get(i))?" (picked weapon)":"");
 	}
 
 	/** The group's rows from its plan, none set up when there is no plan. */
@@ -329,16 +325,16 @@ static final class Prepared {
 		var rows=new ArrayList<Row>();
 		for(int i=0;i<n;i++){
 			var target=targets.get(i);
-			Outfit used=plan==null ? null : plan.getUsed().get(i);
-			double seconds=plan==null ? Double.POSITIVE_INFINITY : plan.getSeconds()[i];
+			Outfit used=plan==null?null:plan.getUsed().get(i);
+			double seconds=plan==null?Double.POSITIVE_INFINITY:plan.getSeconds()[i];
 			boolean damaged=Double.isFinite(seconds);
-			Dps stats=damaged ? model.stats(used,i) : null;
+			Dps stats=damaged?model.stats(used,i):null;
 			// Include the actual miss chance after selecting a reliable Crumble Undead outfit.
-			if(model.crumble && i==1 && damaged) seconds=work[i]/stats.getPrimaryDps();
+			if(model.crumble&&i==1&&damaged) seconds=work[i]/stats.getPrimaryDps();
 			if(!damaged) notes.add(target.getLabel()+": nothing allowed damages it.");
 			rows.add(new Row(target.getLabel(),target.getMonster(),honoured.get(i),maxSwitches[i],used,
-				damaged ? EngineAccess.classOf(used) : null,damaged ? EngineAccess.tabType(used) : null,
-				used==null ? List.of() : plan.switches(i),seconds,
+				damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,
+				used==null?List.of():plan.switches(i),seconds,
 				stats,model.searched.get(i)));
 		}
 		if(plan==null){
@@ -346,7 +342,7 @@ static final class Prepared {
 				List.of(),0,notes,List.of());
 		}
 		var specs=plan.getSpecs().stream().map(spec -> new SpecUse(spec.getHeld(),
-			model.special(spec.getHeld()).getName(),spec.getPhase(),spec.getUses(),spec.isDrain()))
+			model.special(spec.getHeld()).getName()+(model.sote(spec.getPhase())?" (P"+(spec.getThird()+1)+")":""),spec.getPhase(),spec.getUses(),spec.isDrain()))
 			.collect(toList());
 		return new Result(request.fight,group,plan.getWorn(),plan.getCarried(),request.switchSlots,
 			rows,specs,plan.getEnergy(),notes,List.of());
@@ -357,9 +353,7 @@ static final class Prepared {
 static long purchaseCost(Collection<Gear> items,ToLongFunction<Gear> cost){
 	var seen=new HashSet<Integer>();
 	long total=0;
-	for(Gear item : items){
-		if(seen.add(item.getId())) total+=cost.applyAsLong(item);
-	}
+	for(Gear item:items) 	if(seen.add(item.getId())) total+=cost.applyAsLong(item);
 	return total;
 }
 
@@ -369,13 +363,13 @@ static long purchaseCost(Collection<Gear> items,ToLongFunction<Gear> cost){
  */
 static long lost(Collection<Gear> items,ToLongFunction<Gear> value,Limits limits){
 	long cap=limits.getMaxTotalRisk();
-	if(!limits.isWildernessRiskLimited() || cap<=0) return 0;
+	if(!limits.isWildernessRiskLimited()||cap<=0) return 0;
 	var values=new HashMap<Integer,Long>();
 	items.forEach(item -> values.put(item.getId(),value.applyAsLong(item)));
 	long[] sorted=values.values().stream().mapToLong(v -> -v).sorted().map(v -> -v).toArray();
 	long lost=0;
-	for(int i=Math.max(0,limits.getMaxExpensiveItems());i<sorted.length && lost<=cap;i++){
-		lost=sorted[i] > cap-lost ? cap+1 : lost+sorted[i];
+	for(int i=Math.max(0,limits.getMaxExpensiveItems());i<sorted.length&&lost<=cap;i++){
+		lost=sorted[i]>cap-lost?cap+1:lost+sorted[i];
 	}
 	return lost;
 }
@@ -412,62 +406,75 @@ static final class EngineModel implements FightPlan.Model {
 	boolean waves(){return targets.stream().anyMatch(t -> FightSearch.wave(t.getMonster()));}
 	boolean crumble;
 
+	private String monster(int i){return targets.get(i).getMonster();}
+
+	public boolean sote(int i){return monster(i).equals("sotetseg (normal)");}
+
+	public int bloat(Outfit o,int i){
+		return o.getStyle()!=null&&monster(i).equals("pestilent bloat (normal)")?stats(o,i).getAttackSpeedTicks():0;
+	}
+
+	public Specials team(int i,int third){
+		var hits=group.team();
+		if(hits==null||i!=0||limits.getDrainSpecs()!=DrainSpecs.EXPECTED) return Specials.NONE;
+		int n=sote(i)?3:1;
+		return Specials.builder().elderMaul((hits.get(0)+n-third-1)/n).dragonWarhammer((hits.get(1)+n-third-1)/n)
+			.bandosGodswordDamage((hits.get(2)+n-third-1)/n).build();
+	}
+
 	boolean freeze(int i){
-		return group.request.choices.isFreeze() && Maiden.TARGET.equals(targets.get(i).getMonster());
+		return group.request.choices.isFreeze()&&Maiden.TARGET.equals(monster(i));
 	}
 
 	Dps stats(Outfit o,int i){
 		EngineAccess e=searched.get(i).engine;
-		return freeze(i) ? Maiden.stats(o,e) : e.stats(o);
+		return freeze(i)?Maiden.stats(o,e):e.stats(o);
 	}
 
 	private boolean allows(Outfit outfit,int i){
 		var cls=EngineAccess.classOf(outfit);
-		return cls!=null && targets.get(i).allows(cls);
+		return cls!=null&&targets.get(i).allows(cls);
 	}
 
-	@Override
-	public double dps(Outfit outfit,int i,Specials drains){
+	@Override public double dps(Outfit outfit,int i,Specials drains){
 		EngineAccess engine=searched.get(i).engine;
-		if(crumble && i==1 && !engine.crumble(outfit)) return 0;
+		if(crumble&&i==1&&!engine.crumble(outfit)) return 0;
 		var tab=EngineAccess.tabType(outfit);
 		var pick=group.honoured.get(i);
-		Integer weapon=pick==null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
-		if(!allows(outfit,i) || pick!=null && pick!=tab
-			|| weapon!=null && weapon!=(outfit.getWeapon()==null ? 0 : outfit.getWeapon().getId())) return 0;
+		Integer weapon=pick==null?null:group.request.choices.getWeapons().get(group.catalog.get(i));
+		if(!allows(outfit,i)||pick!=null&&pick!=tab
+			|| weapon!=null&&weapon!=(outfit.getWeapon()==null?0:outfit.getWeapon().getId())) return 0;
 		// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
-		if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
+		if(!crumble&&engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
 		// Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
-		if(specsOff && !raw && FightSearch.wave(targets.get(i).getMonster()) && engine.protectedSetup(outfit)){
+		if(specsOff&&!raw&&FightSearch.wave(monster(i))&&engine.protectedSetup(outfit)){
 			Dps hit=engine.stats(outfit);
 			double hp=group.cap[i],rate=hit.getPrimaryDps();
 			return rate/(1+rate*FightSearch.waveCost(hit,hp)/hp);
 		}
 		// A setup borrowed from another room must still use a spell from the freezer search.
 		if(freeze(i)) return searched.get(i).of(Style.Type.MAGIC).stream()
-			.anyMatch(s -> s.getLoadout().getSpell()==outfit.getSpell()) ? Maiden.rate(outfit,engine,specsOff) : 0;
+			.anyMatch(s -> s.getLoadout().getSpell()==outfit.getSpell())?Maiden.rate(outfit,engine,specsOff):0;
 		if(drains.isAny()) return engine.dps(outfit,drains);
 		return group.request.rates.computeIfAbsent(engine,k -> new HashMap<>())
 			.computeIfAbsent(outfit,o -> engine.dps(o,drains));
 	}
 
-	@Override
-	public double[] spec(Outfit held,int i,Specials drains){
-		if(crumble && i==1 || freeze(i)) return new double[3];
-		return allows(held,i) ? searched.get(i).engine.spec(held,drains) : new double[3];
+	@Override public double[] spec(Outfit held,int i,Specials drains){
+		if(crumble&&i==1||freeze(i)) return new double[3];
+		return allows(held,i)?searched.get(i).engine.spec(held,drains):new double[3];
 	}
 
 	/**
 	 * The specials the searches planned, then every spec weapon the account may use in each class a target allows.
 	 * Locked slots keep the worn items, so a locked weapon slot switches to no spec weapon.
 	 */
-	@Override
-	public List<Outfit> specs(Outfit worn){
-		if(!limits.isKillSpecials() || specsOff) return List.of();
+	@Override public List<Outfit> specs(Outfit worn){
+		if(!limits.isKillSpecials()||specsOff) return List.of();
 		var held=planned.stream().map(special -> EngineAccess.specOutfit(worn,special))
 			.filter(Objects::nonNull).collect(toList());
-		for(int i=0;i<targets.size() && !cancelled.getAsBoolean();i++){
-			for(Combat cls : Combat.values()){
+		for(int i=0;i<targets.size()&&!cancelled.getAsBoolean();i++){
+			for(Combat cls:Combat.values()){
 				if(targets.get(i).allows(cls)) held.addAll(searched.get(i).engine.specOutfits(worn,cls,cancelled));
 			}
 		}
@@ -476,7 +483,7 @@ static final class EngineModel implements FightPlan.Model {
 		return held.stream().distinct()
 			.filter(h -> limits.getStyles().contains(EngineAccess.tabType(h)))
 			.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot),worn.get(slot))))
-			.filter(h -> special(h)!=null && (limits.getDrainSpecs()!=DrainSpecs.ALL_MISS
+			.filter(h -> special(h)!=null&&(limits.getDrainSpecs()!=DrainSpecs.ALL_MISS
 				|| special(h).getDrain()==SpecialAttack.Drain.NONE))
 			.collect(toList());
 	}
@@ -487,40 +494,33 @@ static final class EngineModel implements FightPlan.Model {
 			.filter(Objects::nonNull).findFirst()).orElse(null);
 	}
 
-	@Override
-	public List<Outfit> variants(int i,Outfit used,Outfit held){
-		if(held.getStyle().isMelee() && targets.get(i).getMonster().endsWith("warden (core-ejected)")){
+	@Override public List<Outfit> variants(int i,Outfit used,Outfit held){
+		if(held.getStyle().isMelee()&&monster(i).endsWith("warden (core-ejected)")){
 			var core=FightPlan.switchTo(used,held,Set.of(Slot.WEAPON),limits.getLocks().keySet());
-			if(core!=null && special(core)!=null) return List.of(held,core);
+			if(core!=null&&special(core)!=null) return List.of(held,core);
 		}
 		return List.of(held);
 	}
 
-	@Override
-	public int energy(Outfit held){return special(held).getEnergy();}
+	@Override public int energy(Outfit held){return special(held).getEnergy();}
 
-	@Override
-	public int players(int phase){return targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;}
+	@Override public int players(int phase){return group.team()==null&&targets.get(phase).isSplit()?Math.max(1,group.request.party):1;}
 
-	@Override
-	public double fresh(int i){
-		return targets.get(i).getMonster().equals("great olm (melee hand)") ? group.work[i]-group.cap[i]/players(i) : 0;
+	@Override public double fresh(int i){
+		return monster(i).equals("great olm (melee hand)")?group.work[i]-group.cap[i]/players(i):0;
 	}
 
-	@Override
-	public boolean guaranteed(Outfit held,int i){
-		if(!targets.get(i).getMonster().startsWith("tekton (")) return false;
+	@Override public boolean guaranteed(Outfit held,int i){
+		if(!monster(i).startsWith("tekton (")) return false;
 		String name=special(held).getName();
-		return name.equals("Dragon warhammer") || name.equals("Elder maul");
+		return name.equals("Dragon warhammer")||name.equals("Elder maul");
 	}
 
-	@Override
-	public Specials landed(Outfit held,Specials drains,double damage){
-		return limits.getDrainSpecs()==DrainSpecs.DAMAGE_ONLY ? drains
+	@Override public Specials landed(Outfit held,Specials drains,double damage){
+		return limits.getDrainSpecs()==DrainSpecs.DAMAGE_ONLY?drains
 			: drains.landed(special(held).getDrain(),(int) Math.round(damage));
 	}
 
-	@Override
-	public double regen(Outfit outfit){return EngineAccess.regen(outfit);}
+	@Override public double regen(Outfit outfit){return EngineAccess.regen(outfit);}
 }
 }
