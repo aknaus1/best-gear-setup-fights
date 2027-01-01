@@ -41,6 +41,6 @@ Antifire antifire;
 Function<Style.Type,Optimizer> recalculators;
 /** The target's overhead advice for a setup of this class without excluded prayers, or null when it has none. */
 public Overheads.Advice overhead(Combat cls){Overheads.Advice advice=monster==null?null:Overheads.recommend(monster,cls);
-	return advice==null?null:advice.without(excludedPrayers);}
+ return advice==null?null:advice.without(excludedPrayers);}
 
 }

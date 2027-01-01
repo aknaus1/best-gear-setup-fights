@@ -38,6 +38,19 @@ import org.junit.Test;
  */
 public class PanelLayoutTest
 {
+	@Test
+	public void hetUsesTheMiningBracketAndIdentifiesTheBankPick()
+	{
+		for (int level : new int[]{81, 82, 84, 85, 98, 99})
+		{
+			var account = Account.builder().modifiers(com.bestgearsetupfights.calc.CombatModifiers.builder()
+				.miningLevel(level).build()).owned(com.bestgearsetupfights.account.OwnedItems.Snapshot.of(Map.of(11920, 1L))).build();
+			String tip = FightSection.het(account);
+			assertTrue(tip, tip.contains("dragon-tier"));
+			assertTrue(tip, tip.contains(level < 82 ? "two solo" : level < 85 ? "boost" : level < 99 ? "max 19" : "extra hit"));
+		}
+	}
+
 	/** The side panel's width inside its padding. */
 	private static final int WIDTH = PluginPanel.PANEL_WIDTH - 2 * PluginPanel.BORDER_OFFSET;
 	/** Best Gear Setup pads its views by 8 px and scrolls them with a scroll bar beside. */

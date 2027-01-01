@@ -29,7 +29,7 @@ public static List<Supplies.Supply> forSlots(int free,Account account,List<Fight
 	}
 	List<Supplies.Supply> out=new ArrayList<>(restores);
 	boolean combo=rows.stream().anyMatch(row ->
-		Supplies.maxHit(row.getSearched().getEngine().getMonster())>=Supplies.COMBO_MAX_HIT);
+		Supplies.maxHit(row.engine().getMonster())>=Supplies.COMBO_MAX_HIT);
 	Supplies.addFood(out,free,id -> held.contains(id) && !(dry && brew.contains(id)),combo);
 	return out.subList(restores.size(),out.size());
 }

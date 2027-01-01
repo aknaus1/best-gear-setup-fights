@@ -13,7 +13,8 @@ file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so no
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
 wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out,
 along with display blocks unused by Fights (HOST_DISPLAY).
-The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
+Pure static helpers use Lombok's UtilityClass. The generated production Java uses compact whitespace.
+The sync stops if formatting changes a token.
 """
 
 import hashlib
@@ -28,8 +29,8 @@ UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/Equipmen
     "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
-# The result view and what it shows. Each client implements SetupActions for its own account and settings.
-VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
+# The result view binds directly to Fights' account/settings adapter in plan_view.
+VIEW_FILES = ("ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
@@ -74,9 +75,10 @@ HOST_ONLY = {
     "supplies/RuneUse.java": ("isEmpty",),
     "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
     "ui/EquipmentGrid.java": ("setCorner",),
-    "ui/SetupView.java": ("refreshComparison",),
+    "ui/ItemMenus.java": ("withFieldGuide",),
+    "ui/SetupView.java": ("refreshComparison", "loadPeek", "updatePeek", "addKillTime", "refreshSupplies", "open"),
     "ui/SidebarCard.java": ("setToolTip",),
-    "ui/Theme.java": ("current",),
+    "ui/Theme.java": ("current", "text"),
 }
 
 
@@ -104,9 +106,16 @@ HOST_DISPLAY = {
         "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;",
     ),
     "ui/SetupView.java": (
+        "private final Map<Type,Integer> weapons;", "Setup original;", "\toriginal=null;",
+        "\tif(original==null) loadPeek();", "\tif(original!=null) return;", "\tupdatePeek();",
+        "\tint percent=-1;", "\t\tif(percent>=0 && percent<100){",
         "\tvar needs=results.getGodItems();",
         "\tif(needs!=null) for(var need : needs){", "\tif(results.getDeathRisk()!=null){",
     ),
+    "ui/Controls.java": (
+        "private static final String LABEL=", "\t\tif(child && c instanceof AbstractButton){", "interface ExtraStyle {",
+    ),
+    "ui/ItemMenus.java": ("import javax.swing.event.*;", "\t\twithFieldGuide(menu,id,plugin);"),
     "supplies/Supplies.java": ("\tvar godItems=new ArrayList<Gear>();", "\tfor(var need : results.getGodItems()){"),
 }
 
@@ -145,11 +154,124 @@ def without_host_display(name, text):
     return "".join(lines).replace("a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), ", "")
 
 
+# FightResult is the only SetupView subclass. It has no hold-to-compare, always
+# prices the entire plan, and provides its own phase timer. The bank follows
+# the whole plan rather than the selected setup. The host's custom labels, extra
+# painters and Field Guide lookup callback aren't installed in Fights.
+VIEW_EDITS = {
+    "ui/SetupView.java": (
+        ("final SetupActions plugin;", "final BestGearSetupPlugin plugin;"),
+        ("(original==null ? selected : original)", "selected"),
+        ("\t\t\tif(original==null) fillSwaps();", "\t\t\tfillSwaps();"),
+        ("\t\t// A held comparison hides the swaps, but they still belong to the setup we return to.\n", ""),
+        ("if(original==null && selected!=searched)", "if(selected!=searched)"),
+        ("Slot open=original==null ? expanded : null;", "Slot open=expanded;"),
+        ("/** Shows the setup, found or with a what-if tried on (the bank keeps the found one). */\n"
+         "void show(Setup setup){display(setup,potionsFor(setup));}\n\n"
+         "/** Reuse the same potion choice for trip supplies, boost icons and the bank. */\n"
+         "private List<Supply> display(Setup setup,List<Potion> potions){",
+         "abstract void addKillTime(JPanel box,Dps d);\n\n"
+         "private void open(Type type){select(type,best(type));}\n\n"
+         "void refreshSupplies(){if(selected!=null)show(selected);}\n\n"
+         "/** Shows the setup, found or with a what-if tried on (the bank keeps the whole plan). */\n"
+         "void show(Setup setup){\n\tvar potions=potionsFor(setup);"),
+        ("\treturn supplies;\n", ""),
+        (", or null to cost only the selected setup", ""),
+        (" and gives it to the bank", ""),
+        ("boolean plan=planGear!=null;\n\tfor(Gear item : plan ? planGear : pricedItems(l,special)){",
+         "for(Gear item : planGear){"),
+        ("if(plan) continue;", "continue;"),
+        ("plan ? units-ownedUnits : held ? 0 : 1;", "units-ownedUnits;"),
+        (" && (plan || other.isEmpty()) ?", " ?"),
+        ('+(plan ? "" : elsewhere))+unknown+(plan ? elsewhere : "")', ')+unknown+elsewhere'),
+        ('(plan ? "The fight\'s gear, worn and carried. " : "")', '"The fight\'s gear, worn and carried. "'),
+        ('planGear==null && r==best(selectedType) ? -1 : weaponId(r)', 'weaponId(r)'),
+        ("\t\t\t// Here the best setup is no pick: -1 matches no weapon, so the style opens on its best again.\n", ""),
+        (", with its percentage of Best in slot\n * DPS in the corner (like a stack size) when under 100.", "."),
+        (" and can look it up in Field Guide.", "."),
+        ('ItemMenus.withFieldGuide(ItemMenus.of("Exclude "+name,\n\t\t() -> plugin.setExcluded(id,true)),id,plugin)',
+         'ItemMenus.of("Exclude "+name,() -> plugin.setExcluded(id,true))'),
+    ),
+    "ui/Controls.java": (
+        ("\t\telse if(child && kind instanceof ExtraStyle)\n\t\t\t((ExtraStyle) kind).apply(true);\n", ""),
+        ("import static java.awt.Color.*;", "import static java.awt.Color.*;\nimport static com.bestgearsetup.ui.Theme.*;"),
+    ),
+}
+
+
+def plan_view(name, text):
+    for old, new in VIEW_EDITS.get(name, ()):
+        if text.count(old) != 1:
+            sys.exit(f"{name}: review the host display expression {old!r}")
+        text = text.replace(old, new)
+    if name in ("ui/ItemMenus.java", "ui/EquipmentGrid.java"):
+        text = re.sub(QUOTED + r"|\bSetupActions\b", lambda m: "BestGearSetupPlugin" if m[0] == "SetupActions" else m[0],
+                      text, flags=re.S)
+    if name == "ui/Controls.java":
+        text = re.sub(QUOTED + r"|\bTheme\.(?=(?:color|style)\()", lambda m: "" if m[0] == "Theme." else m[0], text,
+                      flags=re.S)
+    return text
+
+
 # Check Java 11 literals, comments, names and operators before and after formatting.
 # Leave a future source revision untouched on disk if two operators would fuse.
 QUOTED = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/'
 TOKEN = re.compile(QUOTED + r'|[\w$]+|>>>=|>>>|>>=|<<=|\.\.\.|::|->|\+\+|--|&&|\|\||<<|>>|[!<>=+*/%&|^-]=|\S', re.S)
-SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
+SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+&|-])|(?<=[:?(){}=!;+-]) +", re.S)
+
+
+# Already final with an empty private constructor, no instance members and no initializer blocks.
+# Keep explicit static on nested types so javac resolves them before annotation processing.
+UTILITIES = {
+    "data/ItemCosts", "data/Names", "data/OwnershipRules", "calc/AttackReach", "calc/Calc", "calc/Dragonfire",
+    "calc/Effects", "calc/Mitigation", "calc/Rules", "calc/Scaling", "calc/SlayerEquipment", "calc/StatusEffects",
+    "calc/Weapons", "ui/Controls", "ui/PanelParts", "account/BoostAccess", "supplies/Runes", "supplies/Supplies",
+}
+
+
+def utility(name, text):
+    """Let Lombok supply the existing modifiers. Inspect outer declarations, skipping nested bodies and literals."""
+    if name.removesuffix(".java") not in UTILITIES:
+        return text
+    cls = pathlib.Path(name).stem
+    header = re.compile(r"^(public )?final class " + cls + r" ?\{$", re.M)
+    constructor = "\nprivate " + cls + "(){}\n"
+    if len(header.findall(text)) != 1 or text.count(constructor) != 1:
+        sys.exit(f"{name}: expected a final utility with an empty private constructor")
+    text = text.replace(constructor, "\n")
+    depth = 0
+    declaration, remove = [], []
+    for token in TOKEN.finditer(text, header.search(text).end()):
+        word = token[0]
+        if word.startswith(("//", "/*")):
+            continue
+        if depth == 0 and word in (";", "{"):
+            # An array initializer or lambda body may leave a trailing semicolon.
+            words = [t[0] for t in declaration]
+            if words or word == "{":
+                if ("static" not in words and "enum" not in words) or words == ["static"]:
+                    sys.exit(f"{name}: review non-static member or initializer {words[:8]}")
+                if "class" not in words and "enum" not in words and "interface" not in words:
+                    at = declaration[words.index("static")].start()
+                    if not text.startswith("static ", at):
+                        sys.exit(f"{name}: expected space after static")
+                    remove.append(at)
+            declaration.clear()
+        elif depth == 0 and word != "}":
+            declaration.append(token)
+        depth += (word == "{") - (word == "}")
+    if depth != -1:
+        sys.exit(f"{name}: unbalanced utility declaration")
+    for at in reversed(remove):
+        text = text[:at] + text[at + len("static "):]
+    return header.sub(r"@lombok.experimental.UtilityClass\n\1class " + cls + "{", text)
+
+
+def check_imports(text):
+    """Lombok UtilityClass requires wildcard rather than named static imports under javac."""
+    for owner in re.findall(r"(?m)^import static com\.bestgearsetupfights\.(\w+\.\w+)\.\w+;", text):
+        if owner.replace(".", "/") in UTILITIES:
+            sys.exit(f"Use a wildcard static import for utility {owner}")
 
 
 def joins(before, tail):
@@ -181,10 +303,16 @@ def compact(text):
             out[-1] += tail
         else:
             out.append(line)
-    result = "\n".join(out) + "\n"
+    result = indent("\n".join(out) + "\n")
     if TOKEN.findall(result) != TOKEN.findall(text):
         sys.exit("Compacting the mirror would change Java tokens. Review the formatting rules before syncing.")
     return result
+
+
+def indent(text):
+    """One space per source level in generated code. Preserve embedded tabs in literals and block comments."""
+    return re.sub(QUOTED + r"|^\t+", lambda m: " " * len(m[0]) if m[0].startswith("\t") else m[0], text,
+                  flags=re.M | re.S)
 
 
 def mirrored(source):
@@ -192,7 +320,7 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY):
+    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY, *VIEW_EDITS, *(u + ".java" for u in UTILITIES)):
         if not (java / name).is_file():
             sys.exit(f"Missing source {name}: review sync omissions before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
@@ -207,6 +335,8 @@ def mirrored(source):
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         text = without_host_methods(name, text)
         text = without_host_display(name, text)
+        text = plan_view(name, text)
+        text = utility(name, text)
         resources.update(RESOURCE_REF.findall(text))
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"
@@ -224,6 +354,12 @@ def mirrored(source):
     for helper in TEST_HELPERS:
         text = (source / "src/test/java/com/bestgearsetup" / helper).read_text(encoding="utf-8").replace("\r\n", "\n")
         files[f"src/test/java/com/bestgearsetupfights/{helper}"] = rewrite(text).encode("utf-8")
+    for path, data in files.items():
+        if path.endswith(".java"):
+            check_imports(data.decode("utf-8"))
+    for path in (ROOT / "src").rglob("*.java"):
+        if path.relative_to(ROOT).as_posix() not in files:
+            check_imports(path.read_text(encoding="utf-8"))
     return files
 
 

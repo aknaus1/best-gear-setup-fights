@@ -37,14 +37,14 @@ private FightPlan(){}
 /** A planned group: the setup to wear, the switch items to carry and the setup used in each phase. */
 @Value
 public static class Plan{
-	Outfit worn;
+	public Outfit worn;
 	/** Switch items, in the order they were chosen. */
-	List<Gear>carried;
+	public List<Gear>carried;
 	/** The other stack already available from this base, in the quiver or worn on entry. */
 	@With
 	Gear freeAmmo;
 	/** Per phase: the setup used, the worn one when it needs no switch. */
-	List<Outfit>used;
+	public List<Outfit>used;
 	/** Per phase: seconds to deal its work, infinite when nothing damages it. */
 	double[] seconds;
 	/** Special attacks used, by weapon and phase. */
@@ -99,6 +99,7 @@ public interface Model{
 	default Set<Slot>locked(){return Set.of();}
 	default boolean shield(int i){return false;}
 	default boolean wardens(){return false;}
+	default boolean finale(){return false;}
 	default int core(){return-1;}
 	default Dps stats(Outfit o,int i){return Dps.ZERO;}
 
@@ -358,7 +359,7 @@ static final class Specs{
 
 	/** Drains are paid on entry. A damage spec can use energy regenerated before its attack starts. */
 	private double balance(double left,List<Outfit>used,List<Spec>uses,double[] seconds){boolean drained=model.toa().contains(Toa.DRAINING);
-		int reserve=model.wardens()&&model.toa().contains(Toa.HEAL)?(drained?100:75):0;
+		int reserve=(model.wardens()||model.finale()&&model.toa().contains(Toa.EXTRA))&&model.toa().contains(Toa.HEAL)?(drained?100:75):0;
 		double adren=0;
 		boolean dose=model.toa().contains(Toa.ADRENALINE);
 		for(int i=0;i<work.length;i++){double regen=fullBar?model.regen(used.get(i)):0;
@@ -366,17 +367,20 @@ static final class Specs{
 				// The second shield break happens between exposures, not before the first special.
 				var bursts=new ArrayList<Double>();
 				core.time(used.get(i),uses,null,bursts);
+				double charge=model.toa().contains(Toa.DEATH)&&Double.isFinite(core.retract)?15:0;
 				double last=0;
 				int n=0;
 				for(Spec spec:uses){if(spec.phase!=i)continue;
 					for(int u=0;u<spec.uses;u++){if(n>=bursts.size())return-1;
 						double at=bursts.get(n++);
 						double factor=dose&&at<150?0.5:1;
+						if(at>=core.retract){left+=charge;
+							charge=0;}
 						left=Math.min(100,left+(at-last)*regen)-factor*(drained?100:model.energy(spec.held));
 						if(left<reserve*factor)return-1;
 						last=at;}}
 				double elapsed=core.duration(real(seconds[i]));
-				left=Math.min(100,left+(elapsed-last)*regen);
+				left=Math.min(100,left+(elapsed-last)*regen+charge);
 				adren=dose?150-elapsed:0;
 				continue;}
 			for(Spec spec:uses){if(spec.phase!=i)continue;
@@ -392,12 +396,18 @@ static final class Specs{
 		return left;}
 
 	/** Add the most useful affordable attack each time, always scoring drains before damage on a target. */
-	List<Spec>allocate(Plan plan,List<Outfit>held){List<Spec>best=List.of();
+	List<Spec>allocate(Plan plan,List<Outfit>held){var best=allocate(plan,held,0);
+		int last=work.length-1;
+		// A single early hit can crowd out a better combination at Last stand or enrage.
+		if(model.finale()&&!best.isEmpty()&&best.get(0).phase<last){var saved=allocate(plan,held,last);
+			if(!saved.isEmpty()&&Arrays.stream(seconds(plan.used,saved)).sum()<Arrays.stream(seconds(plan.used,best)).sum())return saved;}
+		return best;}
+
+	private List<Spec>allocate(Plan plan,List<Outfit>held,int start){List<Spec>best=List.of();
 		double total=plan.getTotal();
 		while(true){var current=best;
 			for(var base:held)
-				for(int i=0;i<work.length;i++)
-					for(var weapon:model.variants(i,plan.used.get(i),base)){if(plan.switches(weapon).size()>maxSwitches[i])continue;
+				for(int i=start;i<work.length;i++)for(var weapon:model.variants(i,plan.used.get(i),base)){if(plan.switches(weapon).size()>maxSwitches[i])continue;
 						var tried=new ArrayList<>(current);
 						int uses=1;
 						for(Spec spec:current){if(spec.phase==i&&spec.held.equals(weapon)){tried.remove(spec);

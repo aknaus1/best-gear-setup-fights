@@ -102,7 +102,7 @@ private void permute(List<List<Integer>>paths,List<Integer>prefix,FightChoices b
 /** A raid's layout from raids.json, its rooms named by their groups' labels. */
 static Layout parse(String raid,JsonObject json,List<Fights.Group>groups){if(json==null)return NONE;
 	List<String>labels=new ArrayList<>();
-	groups.forEach(group->labels.add(group.getLabel()));
+	groups.forEach(group->labels.add(group.label));
 	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),
 		lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
 	Set<Integer>listed=new HashSet<>();

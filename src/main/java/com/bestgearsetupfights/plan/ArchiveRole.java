@@ -31,9 +31,9 @@ public Set<Integer> runes(){
 	return all;}
 
 static String room(Fights.Fight fight,FightChoices c){
-	if("tfa".equals(fight.getRaid()))
-		for(int i=0;i<fight.getGroups().size();i++){
-			String name=fight.getGroups().get(i).getLabel();
+	if("tfa".equals(fight.raid))
+		for(int i=0;i<fight.groups.size();i++){
+			String name=fight.groups.get(i).label;
 			if(!c.getExcluded().contains(i)&&(name.equals("Dagon'hai")&&c.isDagonCaster()||name.equals("Xarth")&&c.isXarthFreezer()))return name;}
 	return null;}
 
@@ -55,13 +55,13 @@ static int minimum(Outfit o,int magic,double prayer){
 static Result plan(Request request,BooleanSupplier cancelled){
 	Result original=FightPlanner.plan(request,cancelled);
 	String room=room(request.getFight(),request.getChoices());
-	if(room==null || original==null || original.getWorn()==null)return original;
+	if(room==null || original==null || original.worn==null)return original;
 	boolean freeze=room.equals("Xarth");
 	String label=freeze?"Xarth corpses":"Dagon'hai interrupts";
 	Result trial=original;
 	int cap=request.getSwitchSlots();
 	while(trial!=null&&!cancelled.getAsBoolean()){
-		var rows=trial.getGroups().stream().filter(g->room.equals(g.getGroup().getLabel())).findFirst().get().getRows();
+		var rows=trial.groups.stream().filter(g->room.equals(g.group.label)).findFirst().get().rows;
 		Row row=rows.get(rows.size()-1);
 		if(row.getStats()==null ||!request.getLimits().getStyles().contains(Style.Type.MAGIC))break;
 		var search=new Switch(row,request.getLimits(),trial,freeze,cancelled);
@@ -73,18 +73,18 @@ static Result plan(Request request,BooleanSupplier cancelled){
 			search.clicks=row.getMaxSwitches();
 			search.tryGear(0,row.getOutfit(),0,0,search.budget);}
 		if(search.best==null)break;
-		var carried=new ArrayList<>(trial.getCarried());
+		var carried=new ArrayList<>(trial.carried);
 		var kit=search.best;
 		var changes=changed(row.getOutfit(),kit);
 		for(Gear item:changes)if(!search.have.contains(item))carried.add(item);
 		var p=search.prayer;
-		String summary=label+" from "+row.getLabel()+": "+(changes.isEmpty()?"no changes":
+		String summary=label+" from "+row.label+": "+(changes.isEmpty()?"no changes":
 			changes.stream().map(Gear::getName).collect(Collectors.joining(", ")))+". Magic attack "
 			+bonus(kit)+" / "+search.need(kit)+(freeze&&p!=null?" with "+p.getName():"")+".";
 		var role=new ArchiveRole(label,search.spells,kit,changes.size(),summary);
 		int space=Math.min(request.getSwitchSlots(),Packing.CELLS-1-role.runes().size());
 		if(carried.size()<=space)
-			return new Result(trial.getFight(),null,trial.getWorn(),carried,request.getSwitchSlots(),List.of(),List.of(),0,trial.getNotes(),trial.getGroups(),role,trial.getToa());
+			return new Result(trial.getFight(),null,trial.worn,carried,request.getSwitchSlots(),List.of(),List.of(),0,trial.getNotes(),trial.groups,role,trial.getToa());
 		cap-=carried.size()-space;
 		if(cap<0)break;
 		trial=FightPlanner.plan(request.toBuilder().switchSlots(cap).build(),cancelled);}
@@ -109,13 +109,13 @@ private static class Switch{
 		this.limits=limits;
 		this.cancelled=cancelled;
 		this.freeze=freeze;
-		engine=row.getSearched().getEngine();
+		engine=row.engine();
 		prayer=engine.getPrayers().get(Combat.MAGIC);
 		clicks=row.getMaxSwitches();
-		have.addAll(items(plan.getWorn()));
-		have.addAll(plan.getCarried());
-		for(Result group:plan.getGroups()){
-			for(Row r:group.getRows())if(r.getOutfit()!=null)have.addAll(items(r.getOutfit()));
+		have.addAll(items(plan.worn));
+		have.addAll(plan.carried);
+		for(Result group:plan.groups){
+			for(Row r:group.rows)if(r.getOutfit()!=null)have.addAll(items(r.getOutfit()));
 			for(SpecUse use:group.getSpecs())have.addAll(items(use.getHeld()));}
 		budget=limits.getMode()==SearchMode.BUDGET?limits.getBudget()-FightPlanner.purchaseCost(have,engine::itemCost):Long.MAX_VALUE;
 		var allowed=SpellRules.autocastSpells(engine.getData(),engine.getLevels().getMagic(),engine.getMonster(),limits);

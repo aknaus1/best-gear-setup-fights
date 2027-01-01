@@ -1,4 +1,102 @@
 {
+  "het99": "Dragon tier can clear in one cycle without the extra hit. ",
+  "het85": "One solo cycle possible. Dragon max 19, rune max 17. ",
+  "het82": "Dragon spec can boost to 85, costing energy before Akkha. ",
+  "het": "Below 85, plan two solo cycles with dragon tier. ",
+  "dragonPick": "Store your dragon-tier pick at the statue if needed.",
+  "runePick": "Store your rune pick at the statue if needed.",
+  "checkPick": "Check for a stored pick. The room provides bronze.",
+  "puzzles": "Make room for the hammer and potions at Apmeken, and the water container at Crondis. Collect them inside.",
+  "toa": {
+ "SAFE": [
+  "Prioritize completion",
+  "Leave three more slots for supplies and cap default switches at two."
+ ],
+ "UPGRADES": [
+  "Rank upgrades",
+  "In Budget mode, compare individual purchases from the planned kit against using owned gear on the same route."
+ ],
+ "VALUES": [
+  "Show switch savings",
+  "Hover over carried items on Going in to see the estimated combat time saved."
+ ],
+ "RINGS": [
+  "Compare Lightbearer",
+  "Try wearing Lightbearer throughout or for one room against your regular rings."
+ ],
+ "SLOW": [
+  "Allow missed ticks",
+  "Allow one lost tick per ordinary attack, including core swings."
+ ],
+ "WALK": [
+  "Walk the Path",
+  "Average the six possible level rolls. Size boulders for the highest possible level."
+ ],
+ "DRAINING": [
+  "Overly Draining",
+  "Each special costs a full bar before adrenaline."
+ ],
+ "OVERLORDS": [
+  "More Overlords",
+  "Add a Soldier and a Spitting scarab."
+ ],
+ "MEDIC": [
+  "Medic!",
+  "Estimate eight extra swarms beyond normal shield phases."
+ ],
+ "DIET": [
+  "On a Diet",
+  "Leave solid food out of the raid."
+ ],
+ "DEHYDRATION": [
+  "Dehydration",
+  "Leave healing potions out of the raid."
+ ],
+ "SOME": [
+  "Need Some Help?",
+  "Reduced raid supplies from the Helpful Spirit."
+ ],
+ "LESS": [
+  "Need Less Help?",
+  "Further reduced raid supplies from the Helpful Spirit."
+ ],
+ "NONE": [
+  "No Help Needed",
+  "Plan for minimal raid supplies."
+ ],
+ "DEATH": [
+  "Try Death Charge",
+  "Compare Arceuus with one Death Charge on the first core retraction. Requires A Kingdom Divided and 80 Magic."
+ ],
+ "ADRENALINE": [
+  "Adrenaline at core",
+  "Halve special costs for 150 seconds from the first core."
+ ],
+ "HEAL": [
+  "Reserve sun keris heal",
+  "Pack the yellow keris and save prayer and special energy at Wardens."
+ ],
+ "EXTRA": [
+  "Second keris heal",
+  "Reserve another heal for Akkha in addition to Wardens."
+ ],
+ "BOULDERS": [
+  "Plan Ba-Ba boulders",
+  "Check ranged gear against cracked boulders at your team size."
+ ],
+ "SWARM": [
+  "Clear Kephri swarms",
+  "Plan fast ranged attacks during shield recharges."
+ ],
+ "PARTNER": [
+  "Teammate on swarms",
+  "Leave swarm attacks to a teammate in group raids."
+ ],
+ "BUTTERFLY": [
+  "Butterfly Akkha",
+  "Focus on the melee prayer phase. Pick ranged or magic on that page."
+ ]
+},
   "chambers": [
 	["No prep", "Preparation", "No prep reserves more supplies and needs a scouted drop to assume overloads at Olm.", "Prep before Olm", "No prep"],
 	["Supplies", "Supplies", "Standard reserves 3 brews with prep or 6 without. Light subtracts two and Extra adds two.", "Standard", "Light", "Extra"],
@@ -20,8 +118,8 @@
   "players": "Players in the fight, which scales with them",
   "task": "Plan with the slayer helmet's task bonus",
   "risk": "Most items worth 1m or more the plan may take; 0 for no limit",
-  "barrage": "Ice Barrage · bring water, death and blood runes.",
-  "chop": "Muttadiles · chop the meat tree with the room's bronze axe.",
+  "barrage": "Ice Barrage Â· bring water, death and blood runes.",
+  "chop": "Muttadiles Â· chop the meat tree with the room's bronze axe.",
   "value": "Hover over gear below or open Search details for estimated time saved with the other switches fixed.",
   "carried": "Carried gear counts toward the switch slot limit",
   "compare": "Compare estimated combat time across all layouts",

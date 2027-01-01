@@ -44,10 +44,10 @@ static class Piece{
 /** The plan's carried items by inventory cell, {@link #CELLS} of them; null where a cell is left for supplies. */
 public static List<Gear>cells(FightPlanner.Result plan){var rows=new ArrayList<FightPlanner.Row>();
 	var specs=new ArrayList<FightPlanner.SpecUse>();
-	for(var room:plan.parts()){rows.addAll(room.getRows());
+	for(var room:plan.parts()){rows.addAll(room.rows);
 		specs.addAll(room.getSpecs());}
 	List<Piece>pieces=new ArrayList<>();
-	for(Gear item:plan.getCarried()){int[] uses=new int[Combat.values().length];
+	for(Gear item:plan.carried){int[] uses=new int[Combat.values().length];
 		if(plan.getRole()!=null&&wears(plan.getRole().getOutfit(),item))uses[Combat.MAGIC.ordinal()]++;
 		for(var row:rows){if(row.getStyle()!=null&&wears(row.getOutfit(),item)){uses[row.getStyle().ordinal()]++;}}
 		Combat group=null;

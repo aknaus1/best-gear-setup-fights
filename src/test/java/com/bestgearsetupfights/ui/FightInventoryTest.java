@@ -5,13 +5,17 @@ import static org.junit.Assert.assertTrue;
 
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.calc.Dps;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Potion;
 import com.bestgearsetupfights.data.Spell;
 import com.bestgearsetupfights.plan.ArchiveRole;
 import com.bestgearsetupfights.plan.FightPlanner;
+import com.bestgearsetupfights.plan.FightSearch;
 import com.bestgearsetupfights.plan.Fights;
 import com.bestgearsetupfights.plan.Packing;
+import com.bestgearsetupfights.plan.Toa;
+import com.bestgearsetupfights.plan.ToaSupplies;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +28,55 @@ import org.junit.Test;
 
 public class FightInventoryTest
 {
+	@Test
+	public void deathChargeReservesItsRunesAndSharesThePouch()
+	{
+		var raid = new FightPlanner.Result(Fights.get("tombs of amascut"), null, new Outfit(),
+			List.of(), 27, List.of(), List.of(), 0, List.of(), List.of()).withToa(Set.of(Toa.DEATH));
+		var job = FightSearch.Job.builder().build();
+		assertEquals(27, ToaSupplies.slots(job, raid));
+		assertEquals(24, ToaSupplies.slots(job.toBuilder().looseRunes(true).build(), raid));
+		assertEquals("arceuus", FightResult.book(raid));
+		assertEquals(Set.of(ItemID.DEATHRUNE, ItemID.BLOODRUNE, ItemID.SOULRUNE), raid.getUtilityRunes());
+		var prep = new ArrayList<List<Integer>>();
+		var packed = FightResult.inventory(null, null, raid, prep, List.of(), List.of());
+		assertEquals(1, packed.size());
+		assertTrue(packed.get(0).contains(ItemID.DIVINE_RUNE_POUCH));
+		assertEquals(raid.getUtilityRunes(), prep.stream().map(c -> c.get(1)).collect(Collectors.toSet()));
+		assertEquals(4, FightResult.inventory(null, null, raid, null, List.of(), List.of()).size());
+		raid.getUtilityRunes().addAll(List.of(ItemID.BOOK_OF_THE_DEAD, ItemID.BLOODRUNE, ItemID.FIRERUNE, ItemID.COSMICRUNE));
+		assertEquals(24, ToaSupplies.slots(job, raid));
+	}
+
+	private static FightPlanner.Result timedRoom(int group, int seconds, boolean salted)
+	{
+		var fight = Fights.get("tombs of amascut");
+		var search = new FightPlanner.Searched(null, java.util.Map.of(), java.util.Map.of(), salted);
+		var row = new FightPlanner.Row("test", "test", null, 0, null, null, null, List.of(), seconds, Dps.ZERO, search);
+		return new FightPlanner.Result(fight, fight.getGroups().get(group), null,
+			List.of(), 0, List.of(row), List.of(), 0, List.of(), List.of());
+	}
+
+	@Test
+	public void supplySpiritAdaptsToActualPackedFoodRestoreShortfallAndSaltDemand()
+	{
+		var paths = List.of(timedRoom(0, 900, false), timedRoom(3, 481, true), timedRoom(5, 60, true));
+		var raid = new FightPlanner.Result(Fights.get("tombs of amascut"), null, null,
+			List.of(), 20, List.of(), List.of(), 0, List.of(), paths);
+		var food = List.of(FightResult.FOOD, ItemID.SHARK);
+		var cells = List.of(food, food, List.of(FightResult.RESTORE, ItemID._4DOSEPRAYERRESTORE));
+		var normal = FightResult.spirit(raid, cells, List.of());
+		assertTrue(normal, normal.contains("take Power") && normal.contains("take Life") && normal.contains("3 salt doses"));
+		var prayer = new Supplies.Supply("Prayer potion", List.of(ItemID._4DOSEPRAYERRESTORE), 2);
+		assertTrue(FightResult.spirit(raid, cells, List.of(prayer)).contains("Chaos if"));
+		assertTrue(FightResult.spirit(raid.withToa(Set.of(Toa.SAFE)), cells, List.of()).contains("Chaos if"));
+		for (var reduction : java.util.Map.of(Toa.SOME, "66%", Toa.LESS, "33%", Toa.NONE, "10%").entrySet())
+		{
+			var text = FightResult.spirit(raid.withToa(Set.of(reduction.getKey(), Toa.ADRENALINE)), List.of(), List.of());
+			assertTrue(text, text.contains("Wardens take Power") && text.contains(reduction.getValue()) && text.contains("adrenaline"));
+		}
+	}
+
 	@Test
 	public void casterSpellsAndRunesAppearEvenWithoutMagicDamageRows()
 	{

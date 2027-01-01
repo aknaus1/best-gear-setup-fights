@@ -69,7 +69,7 @@ static Dps stats(Outfit o,EngineAccess engine){
 public static String summary(FightPlanner.Row row){
 	var o=row.getOutfit();
 	if(o==null||!cast(o)||!Double.isFinite(row.getSeconds()))return "No freeze available. Check Magic, Ancient Magicks, ice spells and switch limits.";
-	int needed=minimum(o,row.getSearched().getEngine());
+	int needed=minimum(o,row.engine());
 	return(AREA.contains(o.getSpell().getLowerName())?"":"Single target only. ")+"Magic attack "+bonus(o)+" / "+needed+" required. "
 		+(bonus(o)>=needed?"Guaranteed freeze.":"Freeze can miss.");}
 }

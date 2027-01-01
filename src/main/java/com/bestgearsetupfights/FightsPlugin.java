@@ -454,7 +454,7 @@ static String reason(Throwable e){var shown=e instanceof ExecutionException&&e.g
 	return shown.getMessage()!=null?shown.getMessage():shown.getClass().getSimpleName();}
 
 /** Swing thread: a plan's news shows only while its fight is the one shown. */
-private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().getKey().equals(fight.getKey()))action.run();}
+private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().getKey().equals(fight.key))action.run();}
 
 /** Swing thread, later, while that plan is the latest. */
 private void onView(int generation,Runnable action){var searching=search;
@@ -494,12 +494,13 @@ Account account(Game game){var levels=levels();
 	if(unlocks!=null){Set<String>locked=new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
 		locked.removeAll(BestGearSetupPlugin.names(unlocks));
 		account.lockedPrayers(locked);}
-	if(!"false".equals(setting("thrall"))){var key="kingdomDivided";
-		if(client.getGameState()==GameState.LOGGED_IN){boolean done=Quest.A_KINGDOM_DIVIDED.getState(client)==QuestState.FINISHED;
-			configManager.setRSProfileConfiguration(FightsConfig.GROUP,key,done);
-			account.thrall(done);
-		}else{var saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
-			account.thrall(!"false".equals(saved==null?configManager.getRSProfileConfiguration(BgsBridge.HOST,key):saved));}}
+	var key="kingdomDivided";
+	boolean completed;
+	if(client.getGameState()==GameState.LOGGED_IN){completed=Quest.A_KINGDOM_DIVIDED.getState(client)==QuestState.FINISHED;
+		configManager.setRSProfileConfiguration(FightsConfig.GROUP,key,completed);
+	}else{var saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
+		completed=!"false".equals(saved==null?configManager.getRSProfileConfiguration(BgsBridge.HOST,key):saved);}
+	account.kingdomLocked(!completed).thrall(completed&&!"false".equals(setting("thrall")));
 	// The prices also cost the plan's gear, whichever mode it was searched in.
 	return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers"))).excludedSpellbooks(BestGearSetupPlugin.names(setting("excludedSpellbooks"))).prices(prices(game)).build();}
 

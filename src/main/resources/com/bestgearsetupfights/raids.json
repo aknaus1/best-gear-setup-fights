@@ -45,7 +45,7 @@
 		{"label": "Melee hand", "target": "great olm (melee hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
 		{"label": "Mage hand", "target": "great olm (mage hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
 		{"label": "Head", "target": "great olm (head)", "split": true}]}]},
-"tombs of amascut": {"raid": "toa", "layout": {"order": true, "fixed": ["Wardens"], "together": [["Baboons", "Ba-Ba"]]}, "note": "Walk the Path uses average HP over possible level rolls. Optional targets assume two boulder breaks per knockback and eight swarm attacks per recharge, shared by the team. Akkha's opening health is split between prayers unless using Butterfly. Shadows are grouped before Last stand, which restores a fifth. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. Elidinis' Warden is planned as one shield break with ranged and one with magic, and timed core exposures with fivefold damage; the last Warden heals a fifth below 5%.",
+"tombs of amascut": {"raid": "toa", "layout": {"order": true, "fixed": ["Wardens"], "together": [["Baboons", "Ba-Ba"]]}, "note": "Walk the Path uses average HP over possible level rolls. Optional targets assume two boulder breaks per knockback and eight swarm attacks per recharge, shared by the team. Akkha's opening health is split between prayers unless using Butterfly. Shadows are grouped before Last stand, which restores a fifth. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. Elidinis' Warden is planned as one shield break with ranged and one with magic, and timed core exposures with fivefold damage; the last Warden heals a fifth at 5% and resets Defence to 180. Select P4 manually.",
 	"encounters": {
 		"baboon brawler (level 68)": "baboon brawler (level 56)",
 		"baboon thrower (level 68)": "baboon thrower (level 56)",
@@ -105,7 +105,8 @@
 		{"label": "P2 shield, ranged", "forms": [11754, 11757], "target": "elidinis' warden (phase 2)", "styles": ["ranged"], "split": true},
 		{"label": "P2 shield, magic", "forms": [11753, 11756], "target": "elidinis' warden (phase 2)", "styles": ["magic"], "split": true},
 		{"label": "P2 core", "forms": [11755, 11758, 11770, 11771], "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
-		{"label": "P3", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "count": 1.2, "bar": "p3 warden", "split": true}]}]},
+		{"label": "P3", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "share": 0.95, "bar": "p3 warden", "split": true},
+		{"label": "P4", "target": "tumeken's warden (phase 3)", "bar": "p4 warden", "split": true}]}]},
 "theatre of blood": {"raid": "tob", "note": "Normal mode. Maiden's nylocas (two per player at each of three spawns, at most ten) are timed individually, including with Freeze Nylocas. Chinning is not modelled. Bloat is damaged only while he is down, which isn't modelled. Each colour of wave nylocas is a third of the room's 252 small-nylocas worth of HP (big ones count as two), and each Vasilias form a third of its HP. Verzik's P1 uses the room's Dawnbringer only for special attacks. It takes no starting inventory slot. Verzik's nylocas aren't planned.",
 	"encounters": {
 		"the maiden of sugadinti (70% health)": "the maiden of sugadinti (normal)",

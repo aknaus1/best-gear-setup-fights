@@ -4,7 +4,6 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
-import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -16,7 +15,7 @@ import lombok.Setter;
  * Adapts the shared setup controls to a fight plan. Prices and ownership come from its account.
  * While hosted, changes to rules and supplies are sent to the host through its message protocol.
  */
-public class BestGearSetupPlugin implements SetupActions{
+public class BestGearSetupPlugin{
 /** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
 public interface Host{
 	/** Run a what-if calculation off the Swing thread. */
@@ -67,10 +66,6 @@ public OwnedItems getOwnedItems(){
 
 public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
-/** The bank follows the whole fight, which the plugin lays out when a plan is shown. */
-public void setBankHighlightedSetup(Setup setup,List<Potion> potions,List<Supplies.Supply> supplies){
-}
-
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){
 	if(raid)return List.of();
 	var owned=account.getHeld().getIds();
@@ -91,8 +86,6 @@ private int number(String key,int fallback){
 		String value=host.setting(key);
 		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}
 }
-
-public static int spellSprite(String name){return Runes.sprite(name);}
 
 public void setSpellRule(String name,SpellRule rule){
 	var changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
@@ -169,15 +162,9 @@ public void setExcluded(Collection<Integer> itemIds,boolean excluded){
 		ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));}
 }
 
-@Override
 public boolean isManual(int id){return getOwnedItems().isManual(id);}
 
 public void setManualOwned(int itemId,boolean owned){host.owned(itemId,owned);}
-
-public boolean fieldGuideActive(){return false;}
-
-public void lookUpInFieldGuide(int itemId){
-}
 
 /** Other currency required for an item sold only outside coin shops. */
 public String shopCurrency(Gear item){return account.getShops()==null?null:account.getShops().otherPrice(item);}

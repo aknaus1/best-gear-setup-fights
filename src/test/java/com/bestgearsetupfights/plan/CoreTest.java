@@ -145,6 +145,69 @@ public class CoreTest
 	}
 
 	@Test
+	public void lastStandCanSaveMoreThanTheBestOpenerUnlessTheKerisNeedsItsEnergy()
+	{
+		var akkha = new FightPlan.Model()
+		{
+			public boolean finale(){return true;}
+			public Set<Toa> toa(){return flags;}
+			public double dps(Outfit o, int phase, Specials drains){return 1;}
+			public List<Outfit> specs(Outfit o){return List.of(dagger, sword);}
+			public int energy(Outfit o){return o == sword ? 100 : 50;}
+			public Specials landed(Outfit o, Specials drains, double hit){return drains;}
+			public double regen(Outfit o){return 0;}
+			public double[] spec(Outfit o, int i, Specials drains)
+			{
+				// An opening hit saves 97 seconds. Two late hits save 124 together.
+				return new double[]{3, (i == 0) == (o == sword) ? (i == 0 ? 100 : 65) : 0, 1};
+			}
+		};
+		var hp = new double[]{100, 200};
+		var room = new FightPlan.Specs(hp, new String[2], hp, akkha, true, new int[]{1, 1});
+		var kit = new FightPlan.Plan(whip, List.of(), null, List.of(whip, whip), hp, List.of(), 100);
+		flags = Set.of(Toa.HEAL);
+		assertEquals(List.of(new FightPlan.Spec(dagger, 1, 2, false)), room.allocate(kit, akkha.specs(whip)));
+		flags = Set.of(Toa.HEAL, Toa.EXTRA);
+		assertTrue(room.allocate(kit, akkha.specs(whip)).isEmpty());
+	}
+
+	@Test
+	public void coreAloneChargesOnlyTheBreaksAfterTheFirstExposure()
+	{
+		var single = new FightPlan.Plan(whip, List.of(), null, List.of(whip), new double[1], List.of(), 100);
+		for (int hp : new int[]{300, 350})
+		{
+			var core = new Core(model, 0, hp);
+			core.prepare(single, List.of(), 0);
+			assertEquals(21 * 0.6 + (hp == 350 ? 20 + 2.4 : 0), core.time(whip, List.of(), null, null), 1e-6);
+		}
+	}
+
+	@Test
+	public void oneMissedTickReducesTheFirstWindowAndAppliesToTheSecond()
+	{
+		flags = Set.of(Toa.SLOW);
+		var core = new Core(model, 2, 500);
+		var notes = new ArrayList<String>();
+		core.time(whip, List.of(), notes, null);
+		assertTrue(notes.toString(), notes.get(0).contains("2 down, 5/5"));
+	}
+
+	@Test
+	public void deathChargeIsCreditedOnlyAfterTheFirstRetraction()
+	{
+		assertEquals(4, count(10, Toa.DEATH));
+		assertEquals(9, count(10, Toa.ADRENALINE, Toa.DEATH));
+		var noCharge = specs(10).rotate(plan(10).getUsed(), List.of(new FightPlan.Spec(dagger, 2, 6, false)), 60);
+		assertTrue("the first six specs cannot spend the future 15%", noCharge.getLeft() < 0);
+		var after = specs(10).rotate(plan(10).getUsed(), List.of(new FightPlan.Spec(dagger, 2, 7, false)), 75);
+		assertEquals(2.5, after.getLeft(), 1e-6);
+		var one = new Core(model, 2, 150);
+		one.time(whip, List.of(), null, new ArrayList<>());
+		assertFalse(Double.isFinite(one.retract));
+	}
+
+	@Test
 	public void futureShieldRegenerationCannotFundAnOpeningSpecial()
 	{
 		regen = 1;
