@@ -5,8 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Run tests in batches to keep raid and panel fixtures within the test worker's heap.
 - Match the shared engine's compact indentation in the affected planner, account and panel code.
-
 - Fall back to a bronze axe at Muttadiles when the chosen freeze cannot be used with the kit and settings.
 - Keep Archive shield breaks, sword and blade damage, censer hits and Tekton repairs in in-raid estimates.
 - Wait for a confirmed bank snapshot before ranking Tombs upgrades in hosted and standalone plans.
@@ -87,7 +87,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Wear ammunition on entry and load a compatible second stack into Dizana's quiver, even when only a special attack needs it. A third stack counts as a switch.
 - Count only carried gear against the switch slot limit.
-- Prefer Crumble Undead for Vorkath’s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
+- Prefer Crumble Undead for Vorkathâ€™s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
 - Add an optional Maiden freeze setup and separate controls for melee, ranged and magic Nylocas waves.
 - Standalone plans check which prayers your account has unlocked and keep saved unlocks until levels load.
 
