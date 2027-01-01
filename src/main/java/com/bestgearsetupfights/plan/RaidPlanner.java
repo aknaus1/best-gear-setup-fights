@@ -210,7 +210,7 @@ private void freeze(State state){
 			double seconds=time(0,o)[1];
 			if(seconds>=fastest) continue;
 			state.used[0][1]=o;
-			if(slots(state)<=limit && allowed(state)){
+			if(fits(state)){
 				fastest=seconds;
 				best=o;
 			}
@@ -242,7 +242,7 @@ private State dressed(State state){
 		var worn=switchTo(state.worn,setup,part,locked);
 		State next=worn==null ? null : new State(state,worn);
 		if(next!=null && (part==HELD ? slots(next)<=slots(state)
-			: slots(next)<=limit && allowed(next))){
+			: fits(next))){
 			state=next;
 		}
 	}
@@ -310,18 +310,17 @@ private State start(Outfit worn,List<Plan> plans){
 private State fit(State state){
 	State full=state;
 	var dropped=new ArrayList<Gear>();
-	for(int drops=pool(state).size(); drops>=0 && !cancelled.getAsBoolean()
-		&& (slots(state) > limit || !allowed(state)); drops--){
-		boolean over=slots(state) > limit;
+	for(int drops=slots(state); drops>=0 && !cancelled.getAsBoolean()
+		&& !fits(state); drops--){
+		int size=slots(state);
 		State next=null;
 		Gear drop=null;
 		double score=Double.POSITIVE_INFINITY;
-		var carried=pool(state);
-		for(Gear item : carried){
+		for(Gear item : pool(state)){
 			State without=without(state,item);
-			int freed=carried.size()-slots(without);
+			int freed=size-slots(without);
 			double lost=(without.total()-state.total())/Math.max(1,freed);
-			if((freed > 0 || !over) && lost < score){
+			if((freed>0 || size<=limit) && lost<score){
 				score=lost;
 				next=without;
 				drop=item;
@@ -331,7 +330,7 @@ private State fit(State state){
 		dropped.add(drop);
 		state=next;
 	}
-	return slots(state) > limit || !allowed(state)
+	return !fits(state)
 		? start(state.worn,Collections.nCopies(groups.size(),null)) : refill(full,dropped,state);
 }
 
@@ -345,7 +344,7 @@ private State refill(State full,List<Gear> dropped,State state){
 		for(Gear item : dropped){
 			State next=full;
 			for(Gear other : dropped){next=other==item ? next : without(next,other);}
-			if(next.total() < best.total()-1e-9 && slots(next)<=limit && allowed(next)){
+			if(next.total() < best.total()-1e-9 && fits(next)){
 				best=next;
 				back=item;
 			}
@@ -417,12 +416,11 @@ private static boolean paired(Slot slot){return slot==Slot.WEAPON || slot==Slot.
 	 */
 private State improve(State state){
 	// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
-	var sources=state.outfits();
-	var have=new HashSet<>(items(state.worn));
-	sources.forEach(o -> have.addAll(items(o)));
+	var have=kit(state);
 	// Only the target it is handed out for may use what the fight hands out.
 	have.removeIf(FightPlan::given);
 	String book=book(state);
+	var sources=state.outfits();
 	Gear stored=pocket(state.worn,sources);
 	groups.forEach(g -> sources.addAll(g.candidates));
 	for(int g=0;g<groups.size() && !cancelled.getAsBoolean();g++){
@@ -473,15 +471,17 @@ private State improve(State state){
 	return state;
 }
 
-/** Budget one attack across a wave colour or one tick across a Vasilias form, never per item. */
+/** Trim free baboon switches. Allow one attack per Nylo wave colour or one tick per Vasilias form. */
 private void trim(State state,int g,Outfit base){
 	var group=groups.get(g);
 	var used=state.used[g];
 	for(int t=0;t<used.length;t++){
-		String target=group.targets.get(t).getMonster();
-		boolean wave=FightSearch.wave(target);
-		if((!wave && !target.startsWith("nylocas vasilias ")) || time(g,used[t])[t]>=NEVER) continue;
-		double bound=time(g,used[t])[t]+0.6*(wave ? group.model.stats(used[t],t).getExpectedSpeedTicks() : 1);
+		var name=group.targets.get(t).getMonster();
+		double bound=time(g,used[t])[t];
+		if(bound>=NEVER) continue;
+		if(FightSearch.wave(name)) bound+=0.6*group.model.stats(used[t],t).getExpectedSpeedTicks();
+		else if(name.startsWith("nylocas vasilias ")) bound+=0.6;
+		else if(!EngineAccess.baboon(name)) continue;
 		while(!cancelled.getAsBoolean()){
 			Outfit best=null;
 			double least=bound;
@@ -576,7 +576,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			add.removeAll(available);
 			add.remove(ammo);
 			add.removeIf(FightPlan::given);
-			if(add.size()>free || !allowed(state,items(h).toArray(new Gear[0]))) continue;
+			if(add.size()>free || !allowed(state,List.of(h))) continue;
 			var one=specs.get(g).allocate(trial,List.of(h));
 			if(!one.isEmpty()){
 				mine.put(h.getWeapon(),h);
@@ -608,9 +608,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			Gear ammo=stored==null ? pocket(state.worn,taking) : null;
 			boolean load=ammo!=null && items.remove(ammo);
 			items.removeIf(FightPlan::given);
-			var loaded=new HashSet<Gear>();
-			taking.forEach(h -> loaded.addAll(items(h)));
-			if(items.size()>free || !allowed(state,loaded.toArray(new Gear[0]))) continue;
+			if(items.size()>free || !allowed(state,taking)) continue;
 			var plan=new ArrayList<List<Spec>>();
 			double sum=0;
 			for(int g=0;g<groups.size();g++){
@@ -717,11 +715,18 @@ private static Set<Gear> pool(State state){
 
 private static int slots(State state){return pool(state).size();}
 
-/** Whether the going-in and carried items, loaded ammunition and these extra items may be taken together. */
-private boolean allowed(State state,Gear... extra){
-	var all=new LinkedHashSet<>(Arrays.asList(extra));
+/** Every item including loaded ammunition. */
+private static Set<Gear> kit(State state){
+	var all=new LinkedHashSet<>(items(state.worn));
 	state.outfits().forEach(o -> all.addAll(items(o)));
-	all.addAll(items(state.worn));
+	return all;
+}
+
+private boolean fits(State state){return slots(state)<=limit && firstRoom.allowed.test(kit(state));}
+
+private boolean allowed(State state,List<Outfit> extra){
+	var all=kit(state);
+	extra.forEach(o -> all.addAll(items(o)));
 	return firstRoom.allowed.test(all);
 }
 

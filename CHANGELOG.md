@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
+- Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.
 - Skip low-value armour switches for each Vasilias form within a combined one-tick allowance per form.
 - Flag Theatre of Blood plans without a poison or venom option for Verzik's purple Nylocas.

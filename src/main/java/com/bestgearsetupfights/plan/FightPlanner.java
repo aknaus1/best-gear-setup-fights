@@ -113,7 +113,8 @@ public static class Result {
 			.filter(a -> a!=null && !carried.contains(a)).findFirst().orElse(null);
 	}
 
-	List<Result> parts(){
+	/** The planned rooms or, for a single fight, the fight itself. */
+	public List<Result> parts(){
 		return groups.isEmpty() ? List.of(this) : groups;
 	}
 
@@ -193,11 +194,9 @@ public static Result plan(Request request,BooleanSupplier cancelled){
 static final class Prepared {
 	final Request request;
 	final Fights.Group group;
-	final int index;
-	final int n;
-	final double[] work;
+	final int index,n;
+	final double[] work,cap;
 	final String[] bar;
-	final double[] cap;
 	final int[] maxSwitches;
 	/** Compact plan rows retain their catalog indices even when individual waves are skipped. */
 	final List<Integer> catalog=new ArrayList<>();
@@ -486,6 +485,15 @@ static final class EngineModel implements FightPlan.Model {
 	SpecialAttack special(Outfit held){
 		return specials.computeIfAbsent(held,h -> searched.stream().map(target -> target.engine.special(h))
 			.filter(Objects::nonNull).findFirst()).orElse(null);
+	}
+
+	@Override
+	public List<Outfit> variants(int i,Outfit used,Outfit held){
+		if(held.getStyle().isMelee() && targets.get(i).getMonster().endsWith("warden (core-ejected)")){
+			var core=FightPlan.switchTo(used,held,Set.of(Slot.WEAPON),limits.getLocks().keySet());
+			if(core!=null && special(core)!=null) return List.of(held,core);
+		}
+		return List.of(held);
 	}
 
 	@Override

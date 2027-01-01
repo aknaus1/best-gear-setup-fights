@@ -128,7 +128,7 @@ static Map<Overheads.Overhead,List<String>> overheads(Result plan,Account accoun
 
 /** The fight's gear to cost: what is worn going in with its loaded ammunition, and what is carried; each once. */
 static Collection<Gear> gear(Result plan){
-	Map<Integer,Gear> all=new LinkedHashMap<>();
+	var all=new LinkedHashMap<Integer,Gear>();
 	Outfit worn=plan.getWorn();
 	if(worn!=null){
 		for(Slot slot : Slot.values()){
@@ -142,15 +142,15 @@ static Collection<Gear> gear(Result plan){
 
 /** Darts are loaded before entry, including those for a carried switch or a special. */
 private static Map<Integer,Gear> loaded(Result plan){
-	Map<Integer,Gear> ammo=new LinkedHashMap<>();
+	var ammo=new LinkedHashMap<Integer,Gear>();
 	add(ammo,plan.quiverAmmo());
 	if(plan.getWorn()!=null)
 		add(ammo,plan.getWorn().getLoadedAmmo());
-	for(Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups()){
-		for(Row row : part.getRows())
+	for(Result part : plan.parts()){
+		for(var row : part.getRows())
 			if(row.getOutfit()!=null && Double.isFinite(row.getSeconds()))
 				add(ammo,row.getOutfit().getLoadedAmmo());
-		for(FightPlanner.SpecUse spec : part.getSpecs())
+		for(var spec : part.getSpecs())
 			add(ammo,spec.getHeld().getLoadedAmmo());
 	}
 	// A stack also thrown already has a gear cell and a price.
@@ -200,15 +200,12 @@ static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlan
 	EngineAccess engine=row.getSearched().getEngine();
 	Outfit worn=row.getOutfit();
 	Map<Style.Type,List<Setup>> byType=new LinkedHashMap<>();
-	Setup found=null;
 	for(Style.Type type : Style.Type.values()){
-		List<Setup> list=new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type,List.of()));
+		var list=new ArrayList<>(row.getSearched().tab(type).getTyped().getOrDefault(type,List.of()));
 		if(book!=null) list.removeIf(s -> s.getLoadout().getSpell()!=null
 			&& !book.equals(s.getLoadout().getSpell().getSpellbook()));
 		if(type==row.getTab()){
-			for(Setup s : list){
-				found=found==null && same(s.getLoadout(),worn) ? s : found;
-			}
+			var found=list.stream().filter(s -> same(s.getLoadout(),worn)).findFirst().orElse(null);
 			list.remove(found);
 			list.add(0,planned(engine,row,found,spec));
 		}
@@ -286,7 +283,7 @@ static String book(Result plan){
 /** Combat spells actually cast, in order of first use, with the targets for each. */
 static Map<Spell,Set<String>> spells(Result plan){
 	Map<Spell,Set<String>> casts=new LinkedHashMap<>();
-	for(Result part : plan.getGroups().isEmpty() ? List.of(plan) : plan.getGroups()){
+	for(Result part : plan.parts()){
 		for(Row row : rows(part)){
 			Spell spell=row.getOutfit().getSpell();
 			if(spell!=null){
@@ -301,7 +298,7 @@ static Map<Spell,Set<String>> spells(Result plan){
 
 /** Every target the plan attacks, a raid's rooms included. */
 static List<Row> rows(Result plan){
-	List<Row> rows=new ArrayList<>(plan.getRows());
+	var rows=new ArrayList<>(plan.getRows());
 	plan.getGroups().forEach(room -> rows.addAll(room.getRows()));
 	rows.removeIf(row -> row.getSearched()==null || row.getStats()==null || !Double.isFinite(row.getSeconds()));
 	return rows;
@@ -318,7 +315,7 @@ static Supply cure(BestGearSetupPlugin plugin,Result plan){
 	Monster hazard=new Monster();
 	for(Row row : rows(plan)){
 		EngineAccess engine=row.getSearched().getEngine();
-		String effect=queen ? "poison" : row.getMonster().startsWith("baboon ") ? "venom" : engine.getMonster().getPoisons();
+		String effect=queen ? "poison" : EngineAccess.baboon(row.getMonster()) ? "venom" : engine.getMonster().getPoisons();
 		if(effect==null)
 			continue;
 		hazard.setPoisons(effect);
@@ -344,12 +341,7 @@ static List<Supply> raidRestores(Result plan,Account account){
 }
 
 /** What a cell of the bank's inventory holds, as Best Gear Setup groups its alternatives. */
-static final int GEAR=0;
-static final int SPELL=1;
-static final int BOOST=2;
-static final int RESTORE=3;
-static final int ANTI=4;
-static final int FOOD=5;
+static final int GEAR=0,SPELL=1,BOOST=2,RESTORE=3,ANTI=4,FOOD=5;
 
 /**
 	 * The inventory the bank lays out beside the fight's gear, by cell: empty, or what it holds ({@link #GEAR} and the
@@ -426,9 +418,8 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 	}
 	// The runes go below the carried gear when they fit there, the supplies into the free cells from the top.
 	int below=0;
-	for(int i=0; i < cells.size(); i++){
-		below=cells.get(i).isEmpty() ? below : i+1;
-	}
+	for(int i=0;i<cells.size();i++)
+		if(!cells.get(i).isEmpty()) below=i+1;
 	boolean pouch=runes.stream().anyMatch(id -> id!=ItemID.BOOK_OF_THE_DEAD);
 	if(preparation!=null && pouch && plan.getSlots() < Packing.CELLS){
 		int packed=0;
@@ -472,7 +463,7 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 	// Raids show everything assumed up to resupply, even when the player needs to free slots.
 	// A boss trip shows only the bottles that fit, in inventory order.
 	if(bottles!=null && !plan.getFight().isRaid()){
-		Map<Integer,String> names=new HashMap<>(bottles);
+		var names=new HashMap<>(bottles);
 		bottles.clear();
 		for(List<Integer> cell : cells)
 			if(!cell.isEmpty() && names.containsKey(cell.get(1)))
@@ -482,13 +473,13 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 }
 
 private static List<Integer> spellCell(int rune){
-	List<Integer> cell=new ArrayList<>(List.of(SPELL,rune));
+	var cell=new ArrayList<>(List.of(SPELL,rune));
 	cell.addAll(Runes.substitutes(rune));
 	return List.copyOf(cell);
 }
 
 static List<Integer> bankCell(int kind,Collection<Integer> ids){
-	List<Integer> entry=new ArrayList<>(List.of(kind));
+	var entry=new ArrayList<>(List.of(kind));
 	entry.addAll(ids);
 	return List.copyOf(entry);
 }
