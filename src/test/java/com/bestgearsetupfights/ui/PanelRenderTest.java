@@ -37,17 +37,19 @@ public class PanelRenderTest
 		FightSearch search = Panels.search();
 		FightPlanner.Result zulrah = Panels.plan(search, data, "zulrah", bis);
 		FightPlanner.Result hydra = Panels.plan(search, data, "alchemical hydra", bis);
-		FightPlanner.Result tob = Panels.plan(search, data, "theatre of blood", bis);
-		FightChoices duties = FightChoices.NONE.withRole("North freeze").withFreeze(true).withWave(4, false)
-			.withTeam(3, java.util.List.of(2, 1, 0, 50));
+		var normal = FightChoices.NONE.raidPlan(Fights.get("theatre of blood"));
+		FightPlanner.Result tob = Panels.plan(search, data, "theatre of blood", bis, normal);
+		FightChoices duties = normal.preset("North freeze").withWave(4, false);
 		FightPlanner.Result freezer = Panels.plan(search, data, "theatre of blood", bis, duties);
-		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
-		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
-		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.complementOf(EnumSet.of(Toa.SOME, Toa.LESS, Toa.PARTNER, Toa.MEDIC, Toa.SAFE, Toa.UPGRADES)));
+		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis,
+			FightChoices.NONE.raidPlan(Fights.get("chambers of xeric")));
+		var paths = FightChoices.NONE.raidPlan(Fights.get("tombs of amascut"));
+		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis, paths);
+		FightChoices tactics = paths.withManual(true).option(Toa.WALK, true).option(Toa.ADRENALINE, true)
+			.option(Toa.DRAINING, true).option(Toa.HEAL, true);
 		FightPlanner.Result expert = Panels.plan(search, data, "tombs of amascut", bis, tactics);
 		String archive = "the fractured archive";
-		var options = FightChoices.NONE.cox("Censer", 1).cox("Ezekiel team", 1).cox("Ezekiel DWH", 1)
-			.cox("Books", 1).cox("Savings", 1).cox("Routes", 1).cox("Corpses", 1).cox("Swords", 1);
+		var options = FightChoices.NONE.withXarthFreezer(true).raidPlan(Fights.get(archive));
 		var planned = Panels.plan(search, data, archive, bis, options);
 		search.stop();
 
@@ -103,6 +105,7 @@ public class PanelRenderTest
 			tombs.setFight(expert.getFight(), -1);
 			tombs.showResult(expert, Panels.job(bis).toBuilder().choices(tactics).build());
 			tombs.show(-3, 0);
+			((javax.swing.JButton) PanelLayoutTest.named(tombs, "invocations")).doClick(0);
 			write(tombs, 196, new File(out, "hosted-toa-options.png"));
 			tombs.show(-1, 0);
 			write(tombs, 196, new File(out, "hosted-toa-kit.png"));

@@ -312,7 +312,7 @@ try{var best=solve(job,listener,stop);
   result.tips.addAll(0,lines);}
  var choices=best.getKey().in(job.fight);
  if(job.fight.is("toa")&&result.initial!=null){if(choices.toa.contains(Toa.DEATH)&&!result.has(Toa.DEATH))result.tips.add(Fights.tip("charge"));
-  if(choices.toa.contains(Toa.UPGRADES))try{upgrades(job,choices,result,listener,stop);}
+  if(choices.toa.contains(Toa.UPGRADES)&&job.account.mode==SearchMode.BUDGET&&job.account.bankKnown)try{upgrades(job,choices,result,listener,stop);}
   catch(Exception e){log.warn("Upgrade comparison failed",e);
    result.tips.add("Upgrade comparison unavailable.");}}
  if(!stopped(stop))listener.done(result,choices);}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
@@ -372,8 +372,6 @@ return null;}
 
 /** Re-plan each purchase on the same path order, with no other purchases. */
 private void upgrades(Job job,FightChoices layout,Result plan,Listener listener,BooleanSupplier stop)throws IOException{var tips=plan.tips;
-if(job.account.mode!=SearchMode.BUDGET||!job.account.bankKnown){tips.add(Fights.tip("budget"));
- return;}
 var choices=layout.withManual(true).option(Toa.VALUES,false);
 var account=job.account.toBuilder().mode(SearchMode.OWNED_ONLY).build();
 var trial=job.toBuilder().choices(choices);

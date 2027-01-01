@@ -143,7 +143,8 @@ public class BgsBridgeTest
 		form(8340, "Xarpus");
 		form(8370, "P1");
 		form(8372, "P2");
-		form(8385, "P2");
+		form(8385, "Red crabs");
+		form(8372, "P2");
 		form(8374, "P3");
 		form(8381, "P3");
 		assertEquals(List.of("theatre of blood"), plans);
@@ -201,7 +202,8 @@ public class BgsBridgeTest
 		form(11778, "Ba-Ba");
 		form(11697, "Ba-Ba");
 		form(11719, "Shield");
-		form(11723, "Shield");
+		form(11723, "Swarms");
+		form(11719, "Shield");
 		form(11726, "Arcane scarab");
 		form(11727, "Arcane scarab");
 		form(11729, "Arcane scarab");

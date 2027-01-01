@@ -64,7 +64,7 @@ public Set<Integer> skipped;
 @With public int teamBgs;
 Map<String,Integer> chambers;
 
-public int defaults(int max){return toa.contains(Toa.SAFE)||cox("Learner")==1?Math.min(2,max):max;}
+public int defaults(int max){return toa.contains(Toa.SAFE)||cox("Learner")==1||cox("Approach")==1?Math.min(2,max):max;}
 public int maximum(int max){return boss==null?defaults(max):boss;}
 public boolean teamAuto(){return Math.max(teamRalos,Math.max(teamMaul,teamBgs))<0;}
 @With public Set<Toa> toa;
@@ -76,7 +76,37 @@ public FightChoices cox(String key,int value){return withChambers(put(chambers,k
 
 public int scale(int players){return Math.min(100,players+cox("Extra players"));}
 
-public FightChoices preset(int n){return n==0?this:withBoss(n==1?2:n==2?4:8).cox("Supplies",n==1?2:n==2?0:1).cox("Vanguards",n==3?0:1).cox("Solo Olm",n==1?3:0).cox("Flames",n==1?1:0);}
+/**
+ * Translate profile choices to the current raid controls before planning or drawing pages.
+ * Old tactical overrides stay out of the plan. Keep the route and individual gear picks.
+ * Search trials use their own assumptions and must not pass through here again.
+ */
+public FightChoices raidPlan(Fight fight){
+	if(!fight.isRaid())return this;
+	var plan=withBoss(null).withChambers(Map.of()).withPlain(Set.of()).withRequiredSalts(Set.of())
+		.withTeam(Map.of()).withTeamMaul(-1).withTeamRalos(-1).withTeamBgs(-1);
+	switch(fight.raid){
+	case "cox":
+		int approach=Math.min(2,cox("Approach"));
+		boolean learner=approach==1;
+		return plan.cox("Approach",approach).cox("Extra players",cox("Extra players"))
+			.cox("No prep",Math.min(1,cox("No prep"))).cox("Team role",Math.min(3,cox("Team role")))
+			.cox("Supplies",learner?2:approach==2?1:0).cox("Vanguards",approach==2?0:1)
+			.cox("Solo Olm",learner?3:0).cox("Anvil",learner?1:0).cox("Flames",learner?1:0);
+	case "tob":
+		for(String key:List.of("Mode","Supplies","Dawn","Purple"))plan=plan.cox(key,cox(key));
+		plan=plan.withFreeze(role.endsWith("freeze")).cox("Reds",cox("Mode")==1?0:1);
+		if(!weapons.containsKey(1)&&cox("Crabs")==1)plan=plan.withStyle(1,null);
+		return role.equals("Range DPS")&&!plan.styles.containsKey(1)?plan.withStyle(1,Style.Type.RANGED):plan;
+	case "tfa":
+		return plan.cox("Learner",Math.min(1,cox("Learner"))).cox("Savings",1).cox("Corpses",xarthFreezer?1:0);
+	case "toa":
+		var flags=EnumSet.of(Toa.VALUES,Toa.RINGS,Toa.UPGRADES,Toa.BOULDERS,Toa.SWARM);
+		for(var option:toa)if(Toa.INVOCATIONS.contains(option)||Set.of(Toa.SAFE,Toa.ADRENALINE,Toa.HEAL,Toa.EXTRA,Toa.BUTTERFLY).contains(option))flags.add(option);
+		return plan.withDagonCaster(false).withXarthFreezer(false).withCrystals(false).withToa(Collections.unmodifiableSet(flags));
+	default:return this;
+	}
+}
 
 /** Save room positions only. Re-price both scouts against the next search's bank and options. */
 public FightChoices scout(Fight fight,String key,boolean save){var next=this;

@@ -9,21 +9,56 @@ import org.junit.Test;
 public class FightChoicesTest
 {
 	@Test
-	public void theatreSavedLimitsMatchAllMenuChoices()
+	public void theatreSavedLimitsMatchThePlan()
 	{
 		var limits = Fights.HELP.getAsJsonObject("theatreLimits");
-		Set<String> seen = new HashSet<>();
-		for (String page : List.of("theatre", "Nylocas", "Vasilias melee", "Xarpus", "P1", "P2"))
+		for (var option : Fights.HELP.getAsJsonArray("theatre"))
 		{
-			for (var option : Fights.HELP.getAsJsonArray(page))
-			{
-				var values = option.getAsJsonArray();
-				String key = values.get(0).getAsString();
-				assertTrue(seen.add(key));
-				assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
-			}
+			var values = option.getAsJsonArray();
+			String key = values.get(0).getAsString();
+			assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
 		}
-		assertEquals(limits.keySet(), seen);
+	}
+
+	@Test
+	public void retiredOverridesCannotChangeThePlan()
+	{
+		var archive = Fights.get("the fractured archive");
+		var tombs = Fights.get("tombs of amascut");
+		var theatre = Fights.get("theatre of blood");
+		var chambers = Fights.get("chambers of xeric");
+		var old = FightChoices.NONE.withBoss(9).withGroupMax(1, 1).withWeapon(3, Style.Type.RANGED, 9185)
+			.withTeamRalos(3).withTeamMaul(0).withTeamBgs(0).withRaidPotions(3, false);
+		var tfa = old.cox("Censer", 1).cox("Ezekiel team", 1).cox("Movement", 2).withXarthFreezer(true).raidPlan(archive);
+		assertTrue(tfa.teamAuto());
+		assertEquals(0, tfa.cox("Ezekiel team"));
+		assertEquals(0, tfa.cox("Movement"));
+		assertEquals(0, tfa.cox("Censer"));
+		assertEquals(1, tfa.cox("Corpses"));
+		assertEquals(1, tfa.cox("Savings"));
+		var toa = old.option(Toa.PARTNER, true).option(Toa.SLOW, true).option(Toa.DRAINING, true)
+			.requireSalts(tombs, 0, true).raidPlan(tombs);
+		assertTrue(toa.teamAuto());
+		assertTrue(toa.getRequiredSalts().isEmpty());
+		assertTrue(toa.raidPotions(tombs, 3));
+		assertEquals(EnumSet.of(Toa.DRAINING, Toa.BOULDERS, Toa.SWARM, Toa.RINGS, Toa.VALUES, Toa.UPGRADES), toa.getToa());
+		var tob = old.withTeam(0, List.of(1, 2, 0, 50)).withFreeze(true).cox("Crabs", 2).cox("Reds", 2).raidPlan(theatre);
+		assertTrue(tob.getTeam().isEmpty());
+		assertFalse(tob.isFreeze());
+		assertEquals(0, tob.cox("Crabs"));
+		assertEquals(1, tob.cox("Reds"));
+		var cox = old.cox("Custom team", 1).cox("Compare", 2).cox("Muttadiles", 1).cox("Rope", 1).raidPlan(chambers);
+		assertEquals(0, cox.cox("Custom team"));
+		assertEquals(0, cox.cox("Compare"));
+		assertEquals(0, cox.cox("Rope"));
+		assertEquals(0, cox.mutt(chambers));
+		for (var plan : List.of(tfa, toa, tob, cox))
+		{
+			assertNull(plan.getBoss());
+			assertEquals(old.getGroupMax(), plan.getGroupMax());
+			assertEquals(old.getWeapons(), plan.getWeapons());
+		}
+		assertSame(old, old.raidPlan(Fights.get("zulrah")));
 	}
 
 	@Test

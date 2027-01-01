@@ -108,6 +108,7 @@ boolean editing;
 final transient List<AbstractButton>buttons=new ArrayList<>();
 final transient List<JComponent>details=new ArrayList<>();
 boolean expanded;
+boolean invocationsOpen;
 /** What the page being built says first in its Search details. */
 final transient List<String>information=new ArrayList<>();
 final JPanel body=new JPanel();
@@ -187,11 +188,11 @@ private boolean challenge(){return fight.is("cox")&&(hosted?Boolean.parseBoolean
 
 /** The saved choices with the current Challenge Mode layout applied. */
 public FightChoices choices(){if(fight==null)return FightChoices.NONE;
-var c=FightChoices.parse(saved()).getOrDefault(fight.key,FightChoices.NONE).in(fight);
+var c=FightChoices.parse(saved()).getOrDefault(fight.key,FightChoices.NONE).in(fight).raidPlan(fight);
 return challenge()?allRooms(c,true):c;}
 
 private FightChoices effective(){var saved=choices();
-return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.choices.in(fight))?recommendation:saved;}
+return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.choices.in(fight).raidPlan(fight))?recommendation.raidPlan(fight):saved;}
 
 private String saved(){var saved=actions.choices();
 return saved!=null?saved:config.choices();}
@@ -216,6 +217,7 @@ render();}
 
 /** Drops the plan shown and what was under way for it. */
 private void reset(){pending=null;
+invocationsOpen=false;
 observed=-1;
 npc=null;
 current=null;
@@ -681,15 +683,19 @@ return pair;}
 
 /** The first page: the plan's time and switch slots, the gear to wear going in as a result, and what to carry. */
 private void goingIn(JPanel into,FightChoices choices){boolean raid=fight.isRaid();
-var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
-fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
-var max=captioned("Max switches",fightMax,"Max switches for this "+(raid?"raid":"fight")+tip("max"));
-var slots=raid?"raidSwitchSlots":"switchSlots";
-into.add(pair(max,captioned("Switch slots",spinner(slots,0,27,raid?config.raidSwitchSlots():config.switchSlots(),v->actions.save(slots,String.valueOf(v))),raid?tip("raidSlots"):tip("slots"))));
-if(fight.is("tob")){options(into,choices,"theatre");
- var role=combo("tobRole",FightChoices.ROLES,choices.role);
- role.addItemListener(e->{if(e.getStateChange()==java.awt.event.ItemEvent.SELECTED)choose(c->c.preset((String)e.getItem()),true);});
- into.add(captioned("Team role",role,tip("role")));}
+if(!raid){
+	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
+	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
+	var max=captioned("Max switches",fightMax,"Max switches for this fight"+tip("max"));
+	into.add(pair(max,captioned("Switch slots",spinner("switchSlots",0,27,config.switchSlots(),v->actions.save("switchSlots",String.valueOf(v))),tip("slots"))));
+}else if(fight.is("tob")){
+	if(hosted)into.add(heading("Raid plan"));
+	options(into,choices,"theatre");
+	var role=combo("tobRole",FightChoices.ROLES,choices.role);
+	role.setFocusable(true);
+	role.addItemListener(e->{if(e.getStateChange()==java.awt.event.ItemEvent.SELECTED)choose(c->c.preset((String)e.getItem()),true);});
+	into.add(captioned("Team role",role,tip("role")));
+}
 if(hosted&&!raid&&fight.isPartySized()){into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),tip("players")));}
 // A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 if(!raid&&!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
@@ -704,7 +710,8 @@ var plan=pack(choices,!hosted||actions.bankSections());
 Row against=plan.against;
 if(against==null)return;
 long unreachable=unreachable(result);
-if(unreachable==0)addDuration(into);
+if(unreachable==0){if(raid)into.add(left(small("Combat "+combatTime(result),Color.WHITE)));
+ else addDuration(into);}
 information.add("Combat: "+combatTime(result)+(unreachable>0?", leaving out "+unreachable+" target"+(unreachable>1?"s":"")+" nothing damages":""));
 if(job!=null){var mode=account.mode;
  information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
@@ -829,12 +836,23 @@ var out=choices.excluded;
 boolean paths=fight.is("toa");
 IntPredicate shown=g->ticked(g)||!out.contains(g);
 boolean auto=choices().automatic(fight);
-if(FightChoices.supportsAuto(fight)){into.add(tick("autoLayout","Auto",auto,tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
+if(hosted)into.add(heading("Raid plan"));
+if(FightChoices.supportsAuto(fight)){into.add(tick("autoLayout","Auto route",auto,tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
 boolean cm=challenge();
+if(fight.is("cox")){
+	into.add(tick("challengeMode","Challenge Mode",cm,tip("challenge"),actions::challengeMode));
+	options(into,choices,"chambers");
+}else if(paths)tombs(into,choices);
+else if(fight.is("tfa")){
+	options(into,choices,"archive");
+	into.add(tick("dagonCaster","Dagon'hai caster",choices.dagonCaster,tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
+	into.add(tick("xarthFreezer","Xarth freezer",choices.xarthFreezer,tip("xarth"),on->choose(c->c.withXarthFreezer(on),true)));
+	into.add(tick("crystals","Ocellus void bombs",choices.crystals,tip("bombs"),on->choose(c->c.withCrystals(on),true)));
+}
+into.add(heading("Route"));
 into.add(note(cm?tip("fixed"):auto?(result==null||!job.choices.in(fight).automatic(fight)?tip("fastest"):"Estimated combat time: "+combatTime(result)+".")+(paths?tip("dragAuto"):tip("manualBoss")):paths?tip("drag"):layout.removable?tip("scout"):tip("pairs")));
-if(fight.is("cox"))into.add(tick("challengeMode","Challenge Mode",cm,tip("challenge"),actions::challengeMode));
-into.add(spacer(4));
 if(paths)into.add(note(choices.toa.contains(Toa.WALK)?tip("paths"):tip("startingLevel")));
+into.add(spacer(4));
 if(!cm&&layout.removable)roomPicker(into,choices,order);
 var rows=new Rows(fight,laidOut!=null&&laidOut.fight==fight?laidOut.at:Map.of());
 laidOut=rows;
@@ -903,49 +921,54 @@ for(int g:order){var unit=layout.unit(g);
  rows.add(row,g,moves);}
 rows.at.keySet().retainAll(rows.rooms);
 into.add(rows);
-if(paths){for(var option:Toa.values()){if(option==Toa.SAFE||option==Toa.WALK||option==Toa.DEATH)into.add(heading(option==Toa.SAFE?"Planning":option==Toa.WALK?"Invocations":"Tactics"));
-  var label=Fights.HELP.getAsJsonObject("toa").getAsJsonArray(option.name());
-  into.add(tick("toa"+option,label.get(0).getAsString(),choices.toa.contains(option),label.get(1).getAsString(),on->choose(c->c.option(option,on),true)));}
- team(into,choices);}
-boolean tfa=fight.is("tfa");
-if(tfa)archive(into,choices);
-if(tfa||fight.is("cox")){into.add(heading("Raid plan"));
- options(into,choices,tfa?"archive":"chambers");
- if(!tfa&&!cm)for(var key:List.of("Scout A","Scout B"))into.add(layoutAction(key,(choices.cox(key+"Great Olm")>0?"Replace ":"Save ")+key,tip("saveScout"),c->c.scout(fight,key,true),false));}
 if(!auto&&!layout.removable&&!choices.route.isEmpty()){into.add(spacer(4));
  into.add(left(layoutAction("layoutReset","Reset layout",tip("restoreOrder"),c->c.withOrder(List.of()),false)));}}
 
 private void options(JPanel into,FightChoices choices,String section){for(var option:Fights.HELP.getAsJsonArray(section)){var parts=option.getAsJsonArray();
  var key=parts.get(0).getAsString();
- if(key.equals("Reds")&&choices.cox("Mode")==1)continue;
- if(fight.groups.stream().anyMatch(g->key.equals(g.label))&&!choices.includes(fight,key))continue;
- if(parts.size()==1&&choices.cox("Custom team")!=1)continue;
- String label=parts.size()==1?key:parts.get(1).getAsString(),tip=parts.size()==1?tip("drains"):parts.get(2).getAsString();
+ String label=parts.get(1).getAsString(),tip=parts.get(2).getAsString();
  if(parts.size()<=3){into.add(captioned(label,spinner(key,0,99,choices.cox(key),v->choose(c->c.cox(key,v),false)),tip));
   continue;}
  var values=new ArrayList<String>();
  for(int i=3;i<parts.size();i++)values.add(parts.get(i).getAsString());
  var box=combo(key,values,values.get(min(values.size()-1,choices.cox(key))));
  box.setFocusable(true);
- box.addActionListener(e->choose(c->key.equals("Preset")?c.preset(box.getSelectedIndex()):c.select(key,box.getSelectedIndex()),!fight.is("tfa")));
+ box.addActionListener(e->choose(c->c.cox(key,box.getSelectedIndex()),true));
  into.add(captioned(label,box,tip));}}
 
-private void archive(JPanel into,FightChoices choices){into.add(spacer(4));
-into.add(tick("dagonCaster","Dagon'hai caster",choices.dagonCaster,tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
-into.add(tick("xarthFreezer","Xarth freezer",choices.xarthFreezer,tip("xarth"),on->choose(c->c.withXarthFreezer(on),true)));
-into.add(tick("crystals","Ocellus void bombs",choices.crystals,tip("bombs"),on->choose(c->c.withCrystals(on),true)));
-team(into,choices);}
+private void tombs(JPanel into,FightChoices choices){
+	for(var option:List.of(Toa.SAFE,Toa.ADRENALINE,Toa.BUTTERFLY))toaOption(into,choices,option);
+	var heals=List.of("None","Wardens","Akkha + Wardens");
+	var keris=combo("keris",heals,heals.get(choices.toa.contains(Toa.EXTRA)?2:choices.toa.contains(Toa.HEAL)?1:0));
+	keris.setFocusable(true);
+	keris.addActionListener(e->choose(c->c.option(Toa.HEAL,keris.getSelectedIndex()>0).option(Toa.EXTRA,keris.getSelectedIndex()==2),true));
+	into.add(captioned("Sun keris heals",keris,"Reserve the keris, special energy and 50 Prayer per heal."));
 
-private void team(JPanel into,FightChoices choices){String tip=tip("openers");
-into.add(tick("teamSpecs","Assign team specials",!choices.teamAuto(),tip,on->choose(c->{int n=on?0:-1;
- return c.withTeamRalos(n).withTeamMaul(n).withTeamBgs(n);},true)));
-if(choices.teamAuto())return;
-int r=choices.teamRalos,m=choices.teamMaul,b=choices.teamBgs;
-int spare=max(0,7-r-m-b);
-into.add(note(tip("priority")));
-into.add(inline("Tonalztics",spinner("teamRalos",0,r+spare,r,v->choose(c->c.withTeamRalos(v),true)),tip));
-into.add(inline("Elder maul",spinner("teamMaul",0,m+spare,m,v->choose(c->c.withTeamMaul(v),true)),tip));
-into.add(inline("Bandos godsword",spinner("teamBgs",0,b+spare,b,v->choose(c->c.withTeamBgs(v),true)),tip));}
+	long count=choices.toa.stream().filter(Toa.INVOCATIONS::contains).count();
+	var toggle=new JButton("Invocations ("+count+")",Chevron.fold(invocationsOpen));
+	toggle.setName("invocations");
+	ghost(toggle);
+	toggle.setToolTipText("Set the total raid level separately in raid settings.");
+	var list=new JPanel();
+	clearColumn(list);
+	for(var option:Toa.INVOCATIONS)toaOption(list,choices,option);
+	list.setVisible(invocationsOpen);
+	toggle.addActionListener(e->{
+		invocationsOpen=!invocationsOpen;
+		toggle.setIcon(Chevron.fold(invocationsOpen));
+		list.setVisible(invocationsOpen);
+		revalidate();
+		repaint();
+	});
+	into.add(left(toggle));
+	into.add(list);
+}
+
+private void toaOption(JPanel into,FightChoices choices,Toa option){
+	var label=Fights.HELP.getAsJsonObject("toa").getAsJsonArray(option.name());
+	into.add(tick("toa"+option,label.get(0).getAsString(),choices.toa.contains(option),
+		label.get(1).getAsString(),on->choose(c->c.option(option,on),true)));
+}
 
 /** Keep buttons in catalog order so the next room stays put as the route grows. */
 private void roomPicker(JPanel into,FightChoices choices,List<Integer>order){var layout=fight.layout;
@@ -1176,25 +1199,11 @@ var checks=new ArrayList<JPanel>();
 JPanel roomRow=null;
 if(raid){int g=page.group;
  boolean wave=target.label.endsWith(" waves");
- if(included&&maiden)checks.add(tick("freeze","Freeze Nylocas",choices.freeze,tip("freeze"),on->choose(c->c.cox("Crabs",0).withFreeze(on).withStyle(index,null),true)));
  var inRow=tick("include"+g,wave?"Include room":"In the plan",included,"Plan "+group.label+tip("leave"),on->choose(c->c.withIncluded(g,on),true));
  inRow.getComponent(0).setVisible(ticked(g));
  if(ticked(g)){checks.add(inRow);
  }else{into.add(inRow);}
  if(included&&wave)checks.add(tick("wave"+index,target.label,!choices.skipped.contains(index),tip("wave"),on->choose(c->c.withWave(index,on),true)));
- boolean required=choices.requiredSalts.contains(fight.layout.unit(g).get(0));
- var potions=fight.is("cox")?"Overloads":fight.is("toa")?"Smelling salts":null;
- if(included&&potions!=null&&choices.handsOut(fight,g)){var boost=tick("raidPotions"+g,potions,choices.raidPotions(fight,g),"Plan "+group.label+" boosted by the raid's own "+potions.toLowerCase(Locale.ROOT)
-  +tip("bringBoost"),on->choose(c->(required&&!on?c.requireSalts(fight,g,false):c).withRaidPotions(g,on),true));
-  checks.add(boost);}
- if(choices.canRequireSalts(fight,g)){checks.add(tick("requireSalts"+g,"Require salts",required,tip("salts"),on->choose(c->c.requireSalts(fight,g,on),true)));}
- if(included&&fight.is("tfa")){String prefix=group.label+" ";
-  var help=tip("teamOverride");
-  boolean custom=choices.cox(prefix+"team")==1;
-  into.add(tick(prefix+"team","Room specials",custom,help,on->choose(c->c.cox(prefix+"team",on?1:0),true)));
-  if(custom){into.add(note(help));
-   for(String w:List.of("Ralos","Maul","DWH","BGS")){String k=prefix+w;
-    into.add(inline(w,spinner(k,0,7,choices.cox(k),v->choose(c->c.cox(k,v),false)),help));}}}
  var own=choices.groupMax.get(g);
  var roomMax=maxCombo("roomMax"+g,fallback,own);
  roomMax.addActionListener(e->choose(c->c.withGroupMax(g,picked(roomMax)),true));
@@ -1208,20 +1217,6 @@ for(int i=0;i<checks.size();i++){var check=checks.get(i);
  into.add(check);}
 if(!included){into.add(note(group.label+tip("omitted")));
  return;}
-if(local==null&&fight.is("tob")){if(Fights.HELP.has(target.label))options(into,choices,target.label);
- if(page.target==0&&FightChoices.TEAM_ROOMS.contains(group.label)){int g=page.group;
-  var hits=choices.team.get(g);
-  into.add(tick("teamSpecs","Team specials",hits!=null,tip("teamHits"),on->choose(c->c.withTeam(g,on?List.of(0,0,0,0):null),true)));
-  if(hits!=null){if(job!=null&&job.party<2)into.add(note(tip("solo")));
-   var labels=tip("teamLabels").split(",");
-   var boxes=new JPanel[4];
-   for(int i=0;i<4;i++){int k=i;
-    boxes[i]=captioned(labels[i],spinner("team"+i,0,i<2?8:999,hits.get(i),v->choose(c->{var next=new ArrayList<>(c.team.get(g));
-     next.set(k,v);
-     return c.withTeam(g,next);
-    },false)),"Teammates combined per room");}
-   into.add(pair(boxes[0],boxes[1]));
-   into.add(pair(boxes[2],boxes[3]));}}}
 if(choices.skipped.contains(index)){into.add(note(target.label+tip("skipped")));
  return;}
 var max=maxCombo("max"+index,inherited,choices.maxSwitches.get(index));
@@ -1452,7 +1447,7 @@ IntConsumer update=seconds->total.setText("Combat "+time(combat)+(seconds==0?" o
 update.accept(extra);
 into.add(inline("Downtime (sec)",spinner("downtime",0,9999,extra,seconds->{actions.save(key,String.valueOf(seconds));
  update.accept(seconds);
-}),"Extra seconds per "+(fight.isRaid()?"raid":"kill")+tip("delay")+("kalphite queen".equals(fight.key)?tip("transition"):" Default: 0.")));
+}),"Extra seconds per kill"+tip("delay")+("kalphite queen".equals(fight.key)?tip("transition"):" Default: 0.")));
 into.add(left(total));}
 
 static String time(double seconds){if(!Double.isFinite(seconds))return "no damage";
