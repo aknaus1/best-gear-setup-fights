@@ -50,32 +50,29 @@ static class Piece {
 
 /** The plan's carried items by inventory cell, {@link #CELLS} of them; null where a cell is left for supplies. */
 public static List<Gear> cells(FightPlanner.Result plan){
-	List<FightPlanner.Row> rows=new ArrayList<>(plan.getRows());
-	List<FightPlanner.SpecUse> specs=new ArrayList<>(plan.getSpecs());
+	var rows=new ArrayList<>(plan.getRows());
+	var specs=new ArrayList<>(plan.getSpecs());
 	for(var room : plan.getGroups()){
 		rows.addAll(room.getRows());
 		specs.addAll(room.getSpecs());
 	}
-	List<Piece> pieces=new ArrayList<>();
+	var pieces=new ArrayList<Piece>();
 	for(Gear item : plan.getCarried()){
 		int[] uses=new int[Combat.values().length];
-		for(var row : rows){
-			if(row.getStyle()!=null && wears(row.getOutfit(),item)){uses[row.getStyle().ordinal()]++;}
-		}
+		for(var row : rows)
+			if(row.getStyle()!=null && wears(row.getOutfit(),item)) uses[row.getStyle().ordinal()]++;
 		Combat group=null;
-		for(Combat combat : Combat.values()){
-			if(uses[combat.ordinal()] > (group==null ? 0 : uses[group.ordinal()])){group=combat;}
-		}
+		for(Combat combat : Combat.values())
+			if(uses[combat.ordinal()] > (group==null ? 0 : uses[group.ordinal()])) group=combat;
 		boolean special=group==null;
-		for(var spec : specs){
-			if(group==null && wears(spec.getHeld(),item)){group=EngineAccess.classOf(spec.getHeld());}
-		}
+		for(var spec : specs)
+			if(group==null && wears(spec.getHeld(),item)) group=EngineAccess.classOf(spec.getHeld());
 		pieces.add(new Piece(item,group,special,special ? 0 : uses[group.ordinal()],
 			group==Combat.MAGIC ? item.getMagicStr() : group==Combat.RANGED ? item.getRangedStr() : item.getMeleeStr(),
 			group==Combat.MAGIC ? item.getMagicBonus() : group==Combat.RANGED ? item.getRangedBonus()
 				: Math.max(item.getStabBonus(),Math.max(item.getSlashBonus(),item.getCrushBonus()))));
 	}
-	List<Gear> cells=new ArrayList<>();
+	var cells=new ArrayList<Gear>();
 	pack(pieces).forEach(piece -> cells.add(piece==null ? null : piece.item));
 	return cells;
 }
@@ -86,117 +83,110 @@ private static boolean wears(Outfit outfit,Gear item){
 
 /** The pieces by cell, {@link #CELLS} of them: the blocks, then the loose pieces in the free cells from the top. */
 static List<Piece> pack(List<Piece> pieces){
-	List<List<Piece>> groups=new ArrayList<>();
-	List<List<Piece>> cores=new ArrayList<>();
+	var blocks=new ArrayList<Block>();
 	var loose=pieces.stream().filter(p -> p.group==null).collect(Collectors.toList());
 	for(Combat group : Combat.values()){
 		var gear=pieces.stream().filter(p -> p.group==group).sorted(BY_USES.thenComparing(GEAR_ORDER))
 			.collect(Collectors.toList());
 		int frequent=gear.stream().filter(p -> !p.special).mapToInt(Piece::getUses).max().orElse(0);
-		Map<Slot,Piece> core=new LinkedHashMap<>();
-		List<Piece> extras=new ArrayList<>();
+		var seen=new HashSet<Slot>();
+		var ordered=new ArrayList<Piece>();
+		var extras=new ArrayList<Piece>();
 		for(Piece piece : gear){
-			boolean mainWeapon=piece.slot()==Slot.WEAPON && !core.containsKey(Slot.WEAPON);
-			if(piece.special || !mainWeapon && piece.uses*2 < frequent || core.putIfAbsent(piece.slot(),piece)!=null){
-				extras.add(piece);
-			}
+			if(!piece.special && (piece.slot()==Slot.WEAPON || piece.uses*2>=frequent) && seen.add(piece.slot()))
+				ordered.add(piece);
+			else extras.add(piece);
 		}
-		List<Piece> ordered=new ArrayList<>(core.values());
 		ordered.sort(GEAR_ORDER);
 		extras.sort(WEAPON_FIRST.thenComparing(GEAR_ORDER));
 		ordered.addAll(extras);
-		if(core.size() < 2){
-			loose.addAll(ordered);
-		} else {
-			groups.add(ordered);
-			cores.add(ordered.subList(0,core.size()));
-		}
+		if(seen.size()<2) loose.addAll(ordered);
+		else blocks.add(new Block(ordered,seen.size()));
 	}
 	// The largest switch leads, whatever its class.
-	List<Integer> order=new ArrayList<>();
-	for(int i=0;i<groups.size();i++){order.add(i);}
-	order.sort(Comparator.comparingInt((Integer i) -> -groups.get(i).size()).thenComparingInt(i -> -cores.get(i).size()));
-	var blocks=order.stream().map(groups::get).collect(Collectors.toList());
-	var blockCores=order.stream().map(cores::get).collect(Collectors.toList());
-	loose.sort(WEAPON_FIRST.thenComparingInt((Piece p) -> p.group==null ? Combat.values().length : p.group.ordinal())
+	blocks.sort(Comparator.comparingInt((Block b) -> -b.gear.size()).thenComparingInt(b -> -b.core));
+	loose.sort(WEAPON_FIRST.thenComparingInt(p -> p.group==null ? Combat.values().length : p.group.ordinal())
 		.thenComparing(GEAR_ORDER));
 	List<Piece> cells=new ArrayList<>(Collections.nCopies(CELLS,null));
-	if(!blocks.isEmpty()){
-		// When every piece fits one block, the classes share it, each one's pieces together and the loose after.
-		if(pieces.size()<=SHARED_BLOCK && (blocks.size() > 1 || !loose.isEmpty())){
-			var shared=blocks.stream().flatMap(List::stream).collect(Collectors.toList());
-			shared.addAll(loose);
-			loose.clear();
-			blocks=List.of(shared);
-			blockCores=blocks;
+	if(!blocks.isEmpty() && (pieces.size()<=SHARED_BLOCK || !place(blocks,cells,loose))){
+		// Small switches share a row pair with loose pieces. Oversized switches keep the same click order.
+		int i=0;
+		for(var block : blocks){
+			for(var piece : block.gear){
+				if(i==CELLS) return cells;
+				cells.set(rowCell(i++),piece);
+			}
 		}
-		var paths=paths(blocks,blockCores);
-		for(int b=0;paths!=null && b<blocks.size();b++){
-			var gear=blocks.get(b);
-			int size=Math.min(gear.size(),paths.get(b).size());
-			for(int i=0;i<size;i++){cells.set(paths.get(b).get(i),gear.get(i));}
-			loose.addAll(gear.subList(size,gear.size()));
+		if(pieces.size()<=SHARED_BLOCK){
+			for(var piece : loose) cells.set(rowCell(i++),piece);
+			return cells;
 		}
-		// Without disjoint blocks (three nine-piece switches), every piece keeps its place in the click order.
-		List<Piece> flat=paths!=null ? List.of() : blocks.stream().flatMap(List::stream).collect(Collectors.toList());
-		for(int i=0;i<Math.min(CELLS,flat.size());i++){cells.set(rowCell(i),flat.get(i));}
 	}
 	var rest=loose.iterator();
-	for(int cell=0;cell<CELLS && rest.hasNext();cell++){
-		if(cells.get(cell)==null){cells.set(cell,rest.next());}
-	}
+	for(int i=0;i<CELLS && rest.hasNext();i++)
+		if(cells.get(i)==null) cells.set(i,rest.next());
 	return cells;
 }
 
-/** Each block's cells: whole blocks in rows, their cores in rows, then the same in columns; null when none fit. */
-private static List<List<Integer>> paths(List<List<Piece>> blocks,List<List<Piece>> cores){
-	for(boolean columns : new boolean[]{false,true}){
-		for(var placed : List.of(blocks,cores)){
-			Found best=new Found();
-			find(placed,blocks,0,0,0,columns,new ArrayList<>(),best);
-			if(best.paths!=null){return best.paths;}
-		}
-	}
-	return null;
+@Value
+private static class Block {
+	List<Piece> gear;
+	int core;
 }
 
-private static final class Found {
-	private int score=Integer.MAX_VALUE;
-	private List<List<Integer>> paths;
+/** Try whole blocks before cores, paired rows before paired columns. */
+private static boolean place(List<Block> blocks,List<Piece> cells,List<Piece> loose){
+	if(blocks.stream().mapToInt(b -> b.gear.size()).sum()>CELLS) return false;
+	for(boolean columns : List.of(false,true)){
+		for(boolean core : List.of(false,true)){
+			int[] sizes=blocks.stream().mapToInt(b -> core ? b.core : b.gear.size()).toArray();
+			int[] starts=starts(sizes,columns);
+			if(starts==null) continue;
+			for(int b=0;b<sizes.length;b++){
+				var gear=blocks.get(b).gear;
+				for(int i=0;i<sizes[b];i++){
+					int at=starts[b]+i;
+					cells.set(columns ? columnCell(at%14,at/14) : rowCell(at),gear.get(i));
+				}
+				loose.addAll(gear.subList(sizes[b],gear.size()));
+			}
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
- * Every placing of the blocks along the click path, each after the one before: a block continues in the current
- * row or column pair when it fits there, else starts a later one. The fewest rows win, then the fewest cells.
+ * Left-align every block in its pair. In rows the earliest fit always wins. In columns try every split
+ * between the left and right pairs, preferring more blocks on the left when the heights tie.
  */
-private static void find(List<List<Piece>> placed,List<List<Piece>> blocks,int block,int occupied,int next,
-	boolean columns,List<List<Integer>> paths,Found best){
-	if(block==placed.size()){
-		int required=0;
-		for(int b=0;b<placed.size();b++){required+=Math.max(blocks.get(b).size(),paths.get(b).size());}
-		int score=(32-Integer.numberOfLeadingZeros(occupied)+3)/4*100+Integer.bitCount(occupied);
-		if(required<=CELLS && score < best.score){
-			best.score=score;
-			best.paths=new ArrayList<>(paths);
+private static int[] starts(int[] sizes,boolean columns){
+	int[] starts=new int[sizes.length];
+	int split=sizes.length;
+	if(columns){
+		int right=0,left=Arrays.stream(sizes).sum(),height=8;
+		for(int i=sizes.length;i>0;i--){
+			int rows=(Math.max(left,right)+1)/2;
+			if(rows<height){
+				height=rows;
+				split=i;
+			}
+			right+=sizes[i-1];
+			left-=sizes[i-1];
 		}
-		return;
+		if(height>7) return null;
 	}
-	int size=placed.get(block).size();
-	for(int start=next;start+size<=CELLS;start++){
-		// A block never spans two row pairs or column pairs; the seventh row holds only four cells.
-		int end=columns ? (start/14+1)*14 : start>=24 ? CELLS : (start/8+1)*8;
-		if(start+size > end){continue;}
-		List<Integer> path=new ArrayList<>();
-		int mask=0;
-		for(int i=start;i<start+size;i++){
-			int cell=columns ? columnCell(i % 14,i/14) : rowCell(i);
-			path.add(cell);
-			mask |=1 << cell;
+	int next=0;
+	for(int i=0;i<sizes.length;i++){
+		if(i==split) next=14;
+		if(!columns){
+			if(sizes[i]>8) return null;
+			if(next%8+sizes[i]>8) next+=8-next%8;
 		}
-		paths.add(path);
-		find(placed,blocks,block+1,occupied | mask,start+size,columns,paths,best);
-		paths.remove(paths.size()-1);
+		starts[i]=next;
+		next+=sizes[i];
 	}
+	return next<=CELLS ? starts : null;
 }
 
 /** Zero-based paired-row click path: cells 1, 5, 2, 6, 3, 7, 4, 8; then 9, 13, ... */

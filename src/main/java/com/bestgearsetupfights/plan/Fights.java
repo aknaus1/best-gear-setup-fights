@@ -34,8 +34,8 @@ public static class Fight {
 	/** Extra encounters can share a planned page or keep the current one without adding work to the plan. */
 	public String encounter(String name){
 		var raid=Catalog.RAID_DATA.getAsJsonObject(key);
-		var extra=raid==null ? null : raid.getAsJsonObject("encounters");
-		return extra!=null && extra.has(name) ? extra.get(name).getAsString() : name;
+		var extra=raid==null?null:raid.getAsJsonObject("encounters");
+		return extra!=null&&extra.has(name)?extra.get(name).getAsString():name;
 	}
 
 	/** The bundled monster fought last, which a raid is pictured by. */
@@ -46,8 +46,8 @@ public static class Fight {
 
 	/** Whether the fight's work depends on the party size. */
 	public boolean isPartySized(){
-		return raid!=null || groups.stream().flatMap(group -> group.targets.stream())
-			.anyMatch(target -> target.split || target.hp!=null && target.hp[1] > 0 || target.counts!=null);
+		return raid!=null||groups.stream().flatMap(group -> group.targets.stream())
+			.anyMatch(target -> target.split||target.hp!=null&&target.hp[1]>0||target.counts!=null);
 	}
 
 	public boolean isRaid(){return raid!=null;}
@@ -91,40 +91,38 @@ public static class Target {
 	Set<Integer> forms;
 
 	/** Times the target is fought per kill, for this party size. */
-	public double count(int party){return counts==null ? count : team(counts,Math.max(1,party));}
+	public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
 
 	/** Your damage to deal to it per kill, for this party size. */
 	public double work(int party,double hitpoints){
 		int players=Math.max(1,party);
-		double each=hp==null ? hitpoints : team(hp,players);
-		return work/count*count(players)*each/(split ? players : 1);
+		double each=hp==null?hitpoints:team(hp,players);
+		return work/count*count(players)*each/(split?players:1);
 	}
 
 	/** The most one special attack can deal to it per fight of it: its whole share, though a party splits it. */
 	public double cap(int party,double hitpoints){
-		return work(party,hitpoints)/count(party)*(split ? Math.max(1,party) : 1);
+		return work(party,hitpoints)/count(party)*(split?Math.max(1,party):1);
 	}
 
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
 
 	/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
-	public boolean isShared(){return work < count;}
+	public boolean isShared(){return work<count;}
 
 	/** Whether excluding melee leaves an alternative attack class. */
-	public boolean canPreventMelee(){
-		return allows(Combat.MELEE) && styles.size()!=1;
-	}
+	public boolean canPreventMelee(){return allows(Combat.MELEE)&&styles.size()!=1;}
 
 	/** Apply the player's restriction without changing the catalog or enabling a forbidden style. */
 	public Target withoutMelee(){
-		if(!canPreventMelee()){return this;}
-		var allowed=styles.isEmpty() ? EnumSet.allOf(Combat.class) : EnumSet.copyOf(styles);
+		if(!canPreventMelee()) return this;
+		var allowed=styles.isEmpty()?EnumSet.allOf(Combat.class):EnumSet.copyOf(styles);
 		allowed.remove(Combat.MELEE);
 		return withStyles(Set.copyOf(allowed));
 	}
 
-	public boolean allows(Combat style){return styles.isEmpty() || styles.contains(style);}
+	public boolean allows(Combat style){return styles.isEmpty()||styles.contains(style);}
 
 	public boolean allows(Style.Type type){return allows(EngineAccess.classOf(type));}
 }
@@ -132,7 +130,7 @@ public static class Target {
 /** min(cap, base + per × n), n = max(0, party − from), divided by step and rounded down when there is one. */
 static double team(double[] formula,int party){
 	double n=Math.max(0,party-formula[2]);
-	return Math.min(formula[3],formula[0]+formula[1]*(formula.length > 4 && formula[4] > 0 ? Math.floor(n/formula[4]) : n));
+	return Math.min(formula[3],formula[0]+formula[1]*(formula.length>4&&formula[4]>0?Math.floor(n/formula[4]):n));
 }
 
 /** Read on first use. */
@@ -147,10 +145,10 @@ private static final class Catalog {
 	static {
 		List<Fight> every=new ArrayList<>(FIGHTS.values());
 		every.addAll(RAIDS.values());
-		for(Fight fight : every){
+		for(Fight fight:every){
 			fight.groups.forEach(group -> group.targets.forEach(target -> {
 				Fight other=BY_MONSTER.put(target.monster,fight);
-				if(other!=null && other!=fight){
+				if(other!=null&&other!=fight){
 					throw new IllegalStateException(target.monster+" is in both "+other.key+" and "+fight.key);
 				}
 			}));
@@ -158,7 +156,7 @@ private static final class Catalog {
 		Set<String> shared=new HashSet<>();
 		BY_MONSTER.forEach((monster,fight) -> {
 			Fight other=BY_BASE.put(base(monster),fight);
-			if(other!=null && other!=fight){shared.add(base(monster));}
+			if(other!=null&&other!=fight) shared.add(base(monster));
 		});
 		BY_BASE.keySet().removeAll(shared);
 	}
@@ -172,13 +170,13 @@ public static Collection<Fight> raids(){return Catalog.RAIDS.values();}
 
 /** The boss fight or raid with this key, or null. */
 public static Fight get(String key){
-	String k=key==null ? null : key.toLowerCase(Locale.ROOT);
-	return k==null ? null : Catalog.FIGHTS.getOrDefault(k,Catalog.RAIDS.get(k));
+	String k=key==null?null:key.toLowerCase(Locale.ROOT);
+	return k==null?null:Catalog.FIGHTS.getOrDefault(k,Catalog.RAIDS.get(k));
 }
 
 /** The fight with this monster as a target, or null. */
 public static Fight of(String monster){
-	return monster==null ? null : Catalog.BY_MONSTER.get(monster.toLowerCase(Locale.ROOT));
+	return monster==null?null:Catalog.BY_MONSTER.get(monster.toLowerCase(Locale.ROOT));
 }
 
 /**
@@ -187,31 +185,31 @@ public static Fight of(String monster){
  * doesn't list still finds it). A raid's own monsters name none.
  */
 public static Fight forTarget(String name){
-	if(name==null){return null;}
+	if(name==null) return null;
 	String key=name.toLowerCase(Locale.ROOT);
 	Fight fight=Catalog.RAIDS.get(key);
 	if(fight==null){
 		fight=Catalog.BY_MONSTER.getOrDefault(key,Catalog.BY_BASE.get(base(key)));
-		fight=fight==null || fight.isRaid() ? null : fight;
+		fight=fight==null||fight.isRaid()?null:fight;
 	}
 	return fight;
 }
 
 private static String base(String monster){
 	int variant=monster.indexOf(" (");
-	return variant < 0 ? monster : monster.substring(0,variant);
+	return variant<0?monster:monster.substring(0,variant);
 }
 
 static Map<String,Fight> parse(JsonObject json){
 	Map<String,Fight> fights=new LinkedHashMap<>();
-	for(var entry : json.entrySet()){
+	for(var entry:json.entrySet()){
 		String key=entry.getKey();
-		if(key.startsWith("_")){continue;}
+		if(key.startsWith("_")) continue;
 		var body=entry.getValue().getAsJsonObject();
 		String name=Game.titleCase(key);
 		List<Group> groups=new ArrayList<>();
 		if(body.has("groups")){
-			for(JsonElement group : body.getAsJsonArray("groups")){
+			for(JsonElement group:body.getAsJsonArray("groups")){
 				var row=group.getAsJsonObject();
 				String label=row.get("label").getAsString();
 				groups.add(new Group(label,targets(key+": "+label,row.getAsJsonArray("phases")),
@@ -230,7 +228,7 @@ static Map<String,Fight> parse(JsonObject json){
 
 private static List<Target> targets(String fight,JsonArray rows){
 	List<Target> targets=new ArrayList<>();
-	for(JsonElement element : rows){
+	for(JsonElement element:rows){
 		var row=element.getAsJsonObject();
 		String monster=row.get("target").getAsString();
 		Set<Combat> styles=EnumSet.noneOf(Combat.class);
@@ -238,30 +236,30 @@ private static List<Target> targets(String fight,JsonArray rows){
 			row.getAsJsonArray("styles").forEach(style -> styles.add(Combat.valueOf(style.getAsString().toUpperCase(Locale.ROOT))));
 		}
 		Set<Integer> forms=new HashSet<>();
-		if(row.has("forms")){row.getAsJsonArray("forms").forEach(id -> forms.add(id.getAsInt()));}
+		if(row.has("forms")) row.getAsJsonArray("forms").forEach(id -> forms.add(id.getAsInt()));
 		double share=fraction(row.get("share"));
-		double[] counts=row.has("count") && row.get("count").isJsonObject() ? hp(row.get("count")) : null;
-		double count=counts!=null ? team(counts,1) : fraction(row.get("count"));
+		double[] counts=row.has("count")&&row.get("count").isJsonObject()?hp(row.get("count")):null;
+		double count=counts!=null?team(counts,1):fraction(row.get("count"));
 		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,
 			count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,
-			text(row,"bar",share < 1 ? fight : count > 1 ? null : monster+targets.size()),
+			text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),
 			hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));
 	}
 	return List.copyOf(targets);
 }
 
 private static String text(JsonObject row,String key,String fallback){
-	return row.has(key) ? row.get(key).getAsString() : fallback;
+	return row.has(key)?row.get(key).getAsString():fallback;
 }
 
 private static double number(JsonObject row,String key,double fallback){
-	return row.has(key) ? row.get(key).getAsDouble() : fallback;
+	return row.has(key)?row.get(key).getAsDouble():fallback;
 }
 
 /** A number, or a team formula {base, per, from, cap, step}; null when absent. */
 private static double[] hp(JsonElement value){
-	if(value==null || value.isJsonPrimitive()){
-		return value==null ? null : new double[]{value.getAsDouble(),0,1,Double.POSITIVE_INFINITY};
+	if(value==null||value.isJsonPrimitive()){
+		return value==null?null:new double[]{value.getAsDouble(),0,1,Double.POSITIVE_INFINITY};
 	}
 	var formula=value.getAsJsonObject();
 	return new double[]{formula.get("base").getAsDouble(),number(formula,"per",0),
@@ -272,8 +270,8 @@ private static double[] hp(JsonElement value){
 
 /** A number or "a/b"; 1 when absent. */
 static double fraction(JsonElement value){
-	if(value==null){return 1;}
+	if(value==null) return 1;
 	String[] parts=value.getAsString().split("/");
-	return Double.parseDouble(parts[0])/(parts.length > 1 ? Double.parseDouble(parts[1]) : 1);
+	return Double.parseDouble(parts[0])/(parts.length>1?Double.parseDouble(parts[1]):1);
 }
 }

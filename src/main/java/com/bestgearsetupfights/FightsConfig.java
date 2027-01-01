@@ -7,6 +7,7 @@ import net.runelite.client.config.*;
 @ConfigGroup(FightsConfig.GROUP)
 public interface FightsConfig extends Config {
 String GROUP="bestgearsetupfights";
+String HOSTED=" Hosted plans follow Best Gear Setup.";
 
 @ConfigItem(keyName="mode",name="Mode",position=0,
 	description="Use owned items, add a budget or search all gear.")
@@ -43,7 +44,7 @@ default int raidLevel(){return 300;}
 
 @Range(max=6)
 @ConfigItem(keyName="pathLevel",name="ToA path level",position=7,
-	description="First ToA path level. Each later path gains one level in Layout order.")
+	description="Starting path level. Add one per path in layout order.")
 default int pathLevel(){return 0;}
 
 @ConfigItem(keyName="challengeMode",name="CoX Challenge Mode",position=8,
@@ -51,7 +52,7 @@ default int pathLevel(){return 0;}
 default boolean challengeMode(){return false;}
 
 @ConfigItem(keyName="onTask",name="On a Slayer task",position=9,
-	description="Use Slayer helmet bonuses. Always on for task-only bosses. Hosted plans follow Best Gear Setup.")
+	description="Use Slayer helmet bonuses. Always on for task-only bosses."+HOSTED)
 default boolean onTask(){return false;}
 
 @ConfigItem(keyName="ancientMagicks",name="Ancient Magicks",position=10,
@@ -63,24 +64,24 @@ default boolean ancientMagicks(){return true;}
 default boolean arceuusSpells(){return true;}
 
 @ConfigItem(keyName="unlockedPrayers",name="Unlocked prayers",position=12,
-	description="Use unlocked prayers (all if unknown). Turn off to use only prayers available to everyone. Hosted plans follow Best Gear Setup.")
+	description="Use unlocked prayers (all if unknown). Disable for universal prayers only."+HOSTED)
 default boolean unlockedPrayers(){return true;}
 
 @Range(max=28)
 @ConfigItem(keyName="wildernessItems",name="Wilderness items risked",position=13,
-	description="Limit items worth 1m+ or unpriced. Use 0 for unlimited. Hosted plans follow Best Gear Setup.")
+	description="Limit items worth 1m+ or unpriced. Use 0 for unlimited."+HOSTED)
 default int wildernessItems(){return 0;}
 
 @ConfigItem(keyName="excludedSpellbooks",name="Excluded spellbooks",position=14,
-	description="Standalone exclusions. Remove a name to allow that book again.")
+	description="Standalone exclusions. Remove books to allow them.")
 default String excludedSpellbooks(){return "";}
 
 @ConfigItem(keyName="blockedSpells",name="Excluded spells",position=15,
-	description="Standalone exclusions. Remove a spell from this comma-separated list to allow it again.")
+	description="Standalone exclusions, comma-separated. Remove spells to allow them.")
 default String blockedSpells(){return "";}
 
 @ConfigItem(keyName="thrall",name="Thralls",position=16,
-	description="Compare thralls. Hosted plans follow Best Gear Setup.")
+	description="Compare thralls."+HOSTED)
 default boolean thrall(){return true;}
 
 @ConfigItem(keyName="fight",name="Fight",hidden=true,description="Selected fight")

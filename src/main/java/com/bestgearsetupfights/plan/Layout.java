@@ -12,8 +12,7 @@ import lombok.Value;
  */
 @Value
 public class Layout {
-public static final Layout NONE=new Layout(false,false,Collections.emptySet(),Collections.emptyList(),
-	Collections.emptyList());
+public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.of());
 
 boolean ordered;
 boolean removable;
@@ -25,7 +24,7 @@ List<List<Integer>> picks;
 public boolean isEditable(){return ordered || removable || !picks.isEmpty();}
 
 /** The rooms that move with this one, itself included, in catalog order. */
-public List<Integer> unit(int group){return within(together,group,Collections.singletonList(group));}
+public List<Integer> unit(int group){return within(together,group,List.of(group));}
 
 /** The rooms this one is picked from, or null when it is always fought. */
 public List<Integer> pick(int group){return within(picks,group,null);}
@@ -39,17 +38,15 @@ private static List<Integer> within(List<List<Integer>> lists,int group,List<Int
  * each beside the rooms it moves with.
  */
 public List<Integer> order(List<Integer> stored,int size){
-	List<Integer> moving=new ArrayList<>();
-	List<Integer> wanted=new ArrayList<>(ordered ? stored : Collections.emptyList());
-	for(int g=0;g<size;g++){wanted.add(g);}
+	var moving=new LinkedHashSet<Integer>();
+	var wanted=new ArrayList<>(ordered ? stored : List.<Integer>of());
+	for(int g=0;g<size;g++) wanted.add(g);
 	for(int g : wanted){
-		if(g>=0 && g < size && !fixed.contains(g)){
-			unit(g).stream().filter(member -> !moving.contains(member)).forEach(moving::add);
-		}
+		if(g>=0 && g<size && !fixed.contains(g)) moving.addAll(unit(g));
 	}
 	var next=moving.iterator();
-	List<Integer> order=new ArrayList<>();
-	for(int g=0;g<size;g++){order.add(fixed.contains(g) ? g : next.next());}
+	var order=new ArrayList<Integer>();
+	for(int g=0;g<size;g++) order.add(fixed.contains(g) ? g : next.next());
 	return order;
 }
 
@@ -58,38 +55,33 @@ public List<Integer> order(List<Integer> stored,int size){
  * when that one keeps its place or is no room. The same order when the room doesn't move.
  */
 public List<Integer> before(List<Integer> order,int group,int target){
-	var units=units(order);
+	var units=units(order,fixed);
 	var unit=unit(group);
-	if(!ordered || unit.equals(unit(target)) || !units.remove(unit)){return order;}
+	if(!ordered || unit.equals(unit(target)) || !units.remove(unit)) return order;
 	int at=units.indexOf(unit(target));
 	units.add(at < 0 ? units.size() : at,unit);
-	List<Integer> stored=new ArrayList<>();
+	var stored=new ArrayList<Integer>();
 	units.forEach(stored::addAll);
 	return order(stored,order.size());
 }
 
 /** Zero-based position among included rooms or paths. A shared path counts once even with its puzzle skipped. */
 public int place(List<Integer> order,int group,Set<Integer> excluded){
-	List<List<Integer>> met=new ArrayList<>();
-	for(int room : order){
-		var path=unit(room);
-		if(!excluded.contains(room) && !met.contains(path)){met.add(path);}
-	}
-	return met.indexOf(unit(group));
+	return units(order,excluded).indexOf(unit(group));
 }
 
-/** The rooms that may move, in order, those that move together as one. */
-private List<List<Integer>> units(List<Integer> order){
-	List<List<Integer>> units=new ArrayList<>();
+/** The included rooms in order, counting rooms that move together only once. */
+private List<List<Integer>> units(List<Integer> order,Set<Integer> skip){
+	var units=new ArrayList<List<Integer>>();
 	for(int g : order){
-		if(!fixed.contains(g) && !units.contains(unit(g))){units.add(unit(g));}
+		if(!skip.contains(g) && !units.contains(unit(g))) units.add(unit(g));
 	}
 	return units;
 }
 
 /** The rooms left out, with one room in of each the raid has a choice of: the first not left out, else its first. */
 public Set<Integer> excluded(Set<Integer> stored){
-	Set<Integer> out=new TreeSet<>(stored);
+	var out=new TreeSet<>(stored);
 	for(var pick : picks){
 		int in=pick.stream().filter(g -> !stored.contains(g)).findFirst().orElse(pick.get(0));
 		out.addAll(pick);
@@ -100,30 +92,29 @@ public Set<Integer> excluded(Set<Integer> stored){
 
 /** One stable key per path that still has a room in the plan. */
 List<Integer> includedPaths(List<Integer> order,Set<Integer> excluded){
-	List<Integer> paths=new ArrayList<>();
-	for(var path : units(order)){
-		if(!excluded.containsAll(path)){paths.add(path.get(0));}
+	var paths=new ArrayList<Integer>();
+	for(var path : units(order,fixed)){
+		if(!excluded.containsAll(path)) paths.add(path.get(0));
 	}
 	return paths;
 }
 
 /** All path permutations or combinations of boss picks, catalog first for ties. */
 List<FightChoices> alternatives(Fights.Fight fight,FightChoices base){
-	List<FightChoices> options=new ArrayList<>();
+	var options=new ArrayList<FightChoices>();
 	if(ordered){
-		permute(units(base.order(fight)),new ArrayList<>(),base,options);
-		if(!base.getRequiredSalts().isEmpty()){
+		permute(units(base.order(fight),fixed),new ArrayList<>(),base,options);
+		if(!base.getRequiredSalts().isEmpty())
 			options.removeIf(route -> base.getRequiredSalts().stream().anyMatch(g -> !route.handsOut(fight,g)));
-		}
 		return options;
 	}
 	options.add(base);
 	for(var pair : picks){
-		List<FightChoices> next=new ArrayList<>();
+		var next=new ArrayList<FightChoices>();
 		for(FightChoices option : options){
 			for(int chosen : pair){
 				FightChoices picked=option;
-				for(int room : pair){picked=picked.withIncluded(room,room==chosen);}
+				for(int room : pair) picked=picked.withIncluded(room,room==chosen);
 				next.add(picked);
 			}
 		}
@@ -138,9 +129,9 @@ private void permute(List<List<Integer>> paths,List<Integer> prefix,FightChoices
 		return;
 	}
 	for(var path : paths){
-		List<List<Integer>> rest=new ArrayList<>(paths);
+		var rest=new ArrayList<>(paths);
 		rest.remove(path);
-		List<Integer> next=new ArrayList<>(prefix);
+		var next=new ArrayList<>(prefix);
 		next.addAll(path);
 		permute(rest,next,base,options);
 	}
@@ -148,22 +139,17 @@ private void permute(List<List<Integer>> paths,List<Integer> prefix,FightChoices
 
 /** A raid's layout from raids.json, its rooms named by their groups' labels. */
 static Layout parse(String raid,JsonObject json,List<Fights.Group> groups){
-	if(json==null){return NONE;}
-	List<String> labels=new ArrayList<>();
+	if(json==null) return NONE;
+	var labels=new ArrayList<String>();
 	groups.forEach(group -> labels.add(group.getLabel()));
 	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),
 		json.has("fixed") ? new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)) : Collections.emptySet(),
 		lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
-	Set<Integer> listed=new HashSet<>();
-	for(var lists : Arrays.asList(layout.together,layout.picks)){
-		for(var list : lists){
-			for(int g : list){
-				if(!listed.add(g) || layout.fixed.contains(g)){
-					throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");
-				}
-			}
-		}
-	}
+	var listed=new HashSet<>(layout.fixed);
+	for(var lists : List.of(layout.together,layout.picks))
+		for(var list : lists)
+			for(int g : list)
+				if(!listed.add(g)) throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");
 	return layout;
 }
 
@@ -172,7 +158,7 @@ static boolean flag(JsonObject json,String name){
 }
 
 private static List<List<Integer>> lists(String raid,JsonObject json,String name,List<String> labels){
-	List<List<Integer>> lists=new ArrayList<>();
+	var lists=new ArrayList<List<Integer>>();
 	if(json.has(name)){
 		json.getAsJsonArray(name).forEach(list -> lists.add(rooms(raid,list.getAsJsonArray(),labels)));
 	}
@@ -181,12 +167,12 @@ private static List<List<Integer>> lists(String raid,JsonObject json,String name
 
 /** The named rooms, in catalog order. */
 private static List<Integer> rooms(String raid,JsonArray names,List<String> labels){
-	Set<Integer> rooms=new TreeSet<>();
+	var rooms=new TreeSet<Integer>();
 	for(JsonElement name : names){
 		int g=labels.indexOf(name.getAsString());
-		if(g < 0){throw new IllegalStateException(raid+" has no room "+name.getAsString());}
+		if(g < 0) throw new IllegalStateException(raid+" has no room "+name.getAsString());
 		rooms.add(g);
 	}
-	return Collections.unmodifiableList(new ArrayList<>(rooms));
+	return List.copyOf(rooms);
 }
 }
