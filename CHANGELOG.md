@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Sync secondary Salve and chinchompa damage rules, equipment messages and shared controls.
+- Update the mirror checks for the task bonus helper and shared theme imports.
+
 - Run tests in batches to keep raid and panel fixtures within the test worker's heap.
 - Match the shared engine's compact indentation in the affected planner, account and panel code.
 - Fall back to a bronze axe at Muttadiles when the chosen freeze cannot be used with the kit and settings.

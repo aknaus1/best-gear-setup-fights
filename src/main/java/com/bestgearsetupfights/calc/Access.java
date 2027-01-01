@@ -2,6 +2,7 @@ package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
 import java.util.*;
+import static com.bestgearsetupfights.calc.Mitigation.*;
 import java.util.function.*;
 import lombok.*;
 import static com.bestgearsetupfights.calc.Weapons.*;
@@ -120,18 +121,16 @@ if(disallowed!=null)return disallowed;
 String missing=levels.missingRequirements(item);
 if(missing!=null)return "it needs "+missing;
 if(obtainable(item))return null;
-if(settings.shopStock!=null&&!settings.shopStock.stocks(item))return "no shop stocks it (No GE)";
+if(settings.shopStock!=null&&!settings.shopStock.stocks(item))return note("no shop");
 // Only a missing price stops an upgrade of an owned earned base.
-String unpriced="it has no current Grand Exchange price";
+String unpriced=note("unpriced");
 if(settings.mode==SearchMode.UNLIMITED)
- return upgradable(item)&&!isKnown(price(item))?unpriced:"you don't own it and it can't be bought (Tradeable only)";
-if(DiaryRewards.isReward(item.getId()))
- return settings.mode==SearchMode.INVENTORY_ONLY?"this diary tier isn't in your inventory or equipment":"you don't own this diary tier";
+ return upgradable(item)&&!isKnown(price(item))?unpriced:note("tradeable only");
+if(DiaryRewards.isReward(item.getId()))return note(settings.mode==SearchMode.INVENTORY_ONLY?"diary absent":"diary missing");
 if(settings.mode.isHeldOnly()){boolean carried=settings.mode==SearchMode.INVENTORY_ONLY;
- return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.ammoCount+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only":carried?"it isn't in your inventory or equipment and the search uses carried items only"
-  :"you don't own it and the search uses owned items only";}
+ return owns(item)?"you have "+heldQuantity(item)+" of the "+settings.ammoCount+" requested (Ammo quantity) and the search uses "+(carried?"carried":"owned")+" items only":note(carried?"carried only":"owned only");}
 if(!purchasable(item))
- return upgradable(item)?unpriced:settings.shopStock!=null?"it must be earned and you don't own it":"it's untradeable and you don't own it";
+ return upgradable(item)?unpriced:settings.shopStock!=null?note("earned"):note("untradeable");
 long price=price(item);
 return!isKnown(price)?unpriced:"it costs "+Budget.format(price)+", over your "+Budget.format(settings.budget)+" budget";}
 

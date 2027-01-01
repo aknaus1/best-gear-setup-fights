@@ -79,7 +79,7 @@ var spec=special?SpecialAttack.of(kit,ctx):null;
 if(special&& spec==null)return Dps.ZERO;
 var b=Bonuses.of(kit);
 var cls=classOf(style);
-var r=cls==RANGED?ranged(kit,main,style,b,ctx,spec):cls==MAGIC?magic(kit,main,style,b,ctx,spec):melee(kit,main,style,b,ctx,spec);
+var r=cls==RANGED?ranged(kit,main,style,b,ctx,spec):cls==MAGIC?magic(kit,main,style,b,ctx,spec,false):melee(kit,main,style,b,ctx,spec);
 int d=r.maxHit, ticks=r.attackSpeedTicks;
 if(oneHit(m)&& d>0){int hp=ctx.getTargetHitpoints();
  int speed=ratWeapon(main)?1:ticks;
@@ -276,6 +276,7 @@ atk=applyBonus(atk,tier,ctx,23,20);
 // additive with the other ranged damage bonuses, after the twisted bow's scaling.
 if(atlatl)tier=targetBonus(l,m,ctx,false);
 boolean taskDamage=tier==TASK&&!atlatl;
+long unboosted=d;
 if(!taskDamage)d=applyBonus(d,tier,ctx,7,6);
 if(name.startsWith("twisted bow")){if(taskDamage){d=d*23/20;
   taskDamage=false;}
@@ -355,6 +356,9 @@ if(firesBolts(main)){var bolts=Bolts.calculate(l,ctx,rule,p,minimum,raw);
 var r=result(mean,(int)d,p,speed,detail);
 int area=ctx.aoeTargets;
 if(area>1&& r.dps>0){if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
+  // Chins share the primary accuracy roll, but only the first damage roll gets Salve or Avarice.
+  if(tier!=NONE&& tier!=TASK){var splash=bounds(m,atk,def,0,unboosted);
+   mean=p*average(rule,l,ctx,splash[0],splash[1]);}
   r=r.withAreaDamage(mean*(targets-1),0,targets);}else if(name.startsWith("venator bow")&&!name.contains("uncharged")){double bounce=p*average(rule,l,ctx,0,raw*2/3);
   int targets=min(3,area);
   r=r.withAreaDamage(2*bounce,targets==2?bounce:0,targets,targets==2?rule.maximum(raw*2/3):0);}}
@@ -362,7 +366,7 @@ return r;}
 
 // ---------------------------------------------------------------- magic
 
-private Dps magic(Outfit l,Gear main,Style style,Bonuses b,Context ctx,SpecialAttack spec){var m=ctx.monster;
+private Dps magic(Outfit l,Gear main,Style style,Bonuses b,Context ctx,SpecialAttack spec,boolean secondary){var m=ctx.monster;
 if(spec!=null&& style.isAutocast()&& SpecialDamage.builtInSpell(main)){
  // These staves' specials cast their own built-in spell, as a powered staff on its accurate stance.
  l=l.copy();
@@ -408,7 +412,7 @@ long atk=(long)level*(magicBonus+64), baseRoll=atk;
 int aim=standard&&(name.startsWith("smoke battlestaff")|| name.startsWith("mystic smoke staff"))?10:0;
 damagePercent+=aim;
 // Salve and avarice are additive percentages for Magic; the imbued helmet still multiplies afterwards.
-int tier=targetBonus(l,m,ctx,true);
+int tier=secondary?taskBonus(l,ctx,true):targetBonus(l,m,ctx,true);
 int additive=tier==AVARICE?20:tier==SALVE?15:tier==ENHANCED?20:0;
 aim+=additive;
 damagePercent+=additive;
@@ -465,7 +469,10 @@ if(name.startsWith("twinflame staff")&& standard&&(spell.endsWith(" bolt")|| spe
  shown+=rule.maximum(d*4/10);}
 var r=result(average,shown,p,speed,rule.detail);
 int targets=min(9,ctx.aoeTargets);
-if(style.isAutocast()&& ancient&& targets>1&& r.dps>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){r=r.withAreaDamage(average*(targets-1),0,targets);}
+if(!secondary&& style.isAutocast()&& ancient&& targets>1&& r.dps>0&&(spell.endsWith(" burst")|| spell.endsWith(" barrage"))){
+ // Re-roll without Salve, preserving the summed stats (including optimizer bounds) and rounding.
+ if(tier==SALVE|| tier==ENHANCED)average=magic(l,main,style,b,ctx,null,true).getAverageHit();
+ r=r.withAreaDamage(average*(targets-1),0,targets);}
 return r;}
 
 // ---------------------------------------------------------------- helpers
@@ -533,7 +540,9 @@ private int targetBonus(Outfit l,Monster m,Context ctx,boolean imbued){if(named(
 String salve=lower(l.get(NECK));
 salve=salve.startsWith("salve amulet")?salve.substring(12).replace(" ",""):null;
 if(m.hasAttribute("undead")&& salve!=null&&(!imbued|| salve.equals("(i)")|| salve.equals("(ei)")))return salve.equals("(e)")|| salve.equals("(ei)")?ENHANCED:SALVE;
-var head=l.get(HEAD);
+return taskBonus(l,ctx,imbued);}
+
+private int taskBonus(Outfit l,Context ctx,boolean imbued){var head=l.get(HEAD);
 return ctx.onTask&& isSlayerHelm(head)&&(!imbued|| lower(head).contains("(i)"))?TASK:NONE;}
 
 /** Scales a roll by a target bonus; the Slayer helmet's factor is the class's (7/6 melee, 23/20 imbued). */

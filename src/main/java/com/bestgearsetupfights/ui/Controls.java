@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.ui;
 
 import java.awt.*;
-import static com.bestgearsetupfights.ui.Theme.color;
 import java.awt.event.*;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
@@ -15,6 +14,7 @@ import static net.runelite.client.ui.FontManager.*;
 import net.runelite.client.ui.components.*;
 import static java.lang.Math.*;
 import static java.awt.Color.*;
+import static com.bestgearsetupfights.ui.Theme.*;
 import static net.runelite.client.ui.ColorScheme.*;
 
 /**
@@ -98,10 +98,10 @@ void ownColours(JComponent c){c.putClientProperty(ROLE,OWN);}
 private void skin(AbstractButton button,String kind){if(kind.equals("header")){flat(button,kind);
  button.setForeground(color("headerText"));
  return;}
-String painter=Theme.style(kind);
+String painter=style(kind);
 boolean primary=kind.equals("primary");
 if(button.getClientProperty(BASE_FONT)==null)button.putClientProperty(BASE_FONT,button.getFont());
-String font=Theme.style(primary?"primaryFont":"buttonFont");
+String font=style(primary?"primaryFont":"buttonFont");
 button.setFont(font.equals("default")?(Font)button.getClientProperty(BASE_FONT):plain(font.equals("bold")?getRunescapeBoldFont():font.equals("small")?getRunescapeSmallFont():getRunescapeFont()));
 applyPainter(button,primary,painter,"accent");}
 
@@ -230,7 +230,7 @@ String hex(Color color){return String.format("#%06X",color.getRGB()&0xFFFFFF);}
  * shades it from the top and rims it dark, adding {@code rim} as a coloured outline when it isn't the card rim.
  */
 void paintFrame(Graphics graphics,int w,int h,Color fill,Color rim){var g=(Graphics2D)graphics.create();
-String frame=Theme.style("frame");
+String frame=style("frame");
 if(frame.equals("flat")|| frame.equals("plank")){fill(g,w,h,fill);
  if(frame.equals("plank")&& textured()){fill(g,w,h,WOOD);
   g.setColor(new Color(0x16FFFFFF,true));
@@ -264,10 +264,10 @@ for(int y=margin;y<h-margin;y++){for(int x=margin;x<w-margin;x++){int n=(x*73856
 return image;}
 
 /** The theme's corner cut in pixels, for painted buttons and chamfered cards. */
-int corner(){return Integer.parseInt(Theme.style("corner"));}
+int corner(){return Integer.parseInt(style("corner"));}
 
 /** Whether the theme keeps grain, stars and wood textures. */
-boolean textured(){return Theme.style("texture").equals("on");}
+boolean textured(){return style("texture").equals("on");}
 
 /** A box drawn by {@link #paintFrame} in the theme's box fill with a coloured rim, padded 6px inside it. */
 JPanel framed(LayoutManager layout,int top,int bottom,Color rim){var box=new JPanel(layout){@Override protected void paintComponent(Graphics g){paintFrame(g,getWidth(),getHeight(),color("boxFill"),rim);}};
@@ -364,7 +364,7 @@ if(!button.isShowing()){hover=press=0;
 var model=button.getModel();
 boolean on=button.isEnabled();
 float hoverTo=on&& model.isRollover()?1:0, pressTo=on&& model.isArmed()&& model.isPressed()?1:0;
-boolean still=!Theme.style("motion").equals("on");
+boolean still=!style("motion").equals("on");
 hover=still?hoverTo:approach(hover,hoverTo,STEP/140f);
 press=still?pressTo:approach(press,pressTo,STEP/70f);
 if(still)sweep=-1;
