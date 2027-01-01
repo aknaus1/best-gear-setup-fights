@@ -46,10 +46,10 @@ void setCount(int count){this.count=count;
 	updateToggle();}
 
 /** Whether this card shows on the screen for this target. */
-boolean inView(){return getParent()!=null && getParent().isVisible();}
+boolean inView(){return getParent()!=null&& getParent().isVisible();}
 
 /** A standalone card marks changed settings. An editor can clear the mark as its changes are seen. */
-boolean unseen(){return count>0 && inView();}
+boolean unseen(){return count>0&& inView();}
 
 void setExpanded(boolean expanded){content.setVisible(expanded);
 	updateToggle();

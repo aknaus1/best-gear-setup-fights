@@ -23,7 +23,7 @@ public static ShopStock of(Map<Integer,Long> coins,Map<Integer,String> other){re
  * Null for its "stopped" message, another version or anything malformed. The maps come from another plugin, so
  * every entry is type-checked.
  */
-public static ShopStock fromFieldGuide(Map<String,Object> data){if(data==null ||!Integer.valueOf(1).equals(data.get("version"))|| data.containsKey("stopped")
+public static ShopStock fromFieldGuide(Map<String,Object> data){if(data==null||!Integer.valueOf(1).equals(data.get("version"))|| data.containsKey("stopped")
 		||!(data.get("coins")instanceof Map)||!(data.get("other")instanceof Map))return null;
 	Map<Integer,Long> coins=new HashMap<>();
 	for(var e:((Map<?,?>)data.get("coins")).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Integer))return null;
@@ -38,7 +38,7 @@ public boolean stocks(Gear item){return price(item)>=0;}
 /** Cheapest coin price; 0 when only other currencies buy it, -1 when no shop stocks it. */
 public long price(Gear item){long best=-1;
 	for(int id:item.allIds()){Long coin=coins.get(id);
-		if(coin!=null &&(best<0 || coin<best))best=coin;}
+		if(coin!=null&&(best<0|| coin<best))best=coin;}
 	return best>=0?best:otherPrice(item)!=null?0:-1;}
 
 /** What a stocked item no coin shop sells costs instead, e.g. "375 Tokkul"; null otherwise. */

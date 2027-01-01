@@ -12,14 +12,14 @@ public static final CombatModifiers NONE=CombatModifiers.builder().build();
 int currentHitpoints;
 /** Zero selects the monster's supplied maximum HP. */
 int monsterHitpoints;
-boolean wilderness, charge, markOfDarkness, sunfireRunes, kandarinDiary;
+public boolean wilderness, charge, markOfDarkness, sunfireRunes, kandarinDiary;
 /** Forinthry Surge raises the amulet of avarice bonus against revenants. */
-boolean forinthrySurge;
+public boolean forinthrySurge;
 /** Poison assumed on poisonable weapons and ammunition. */
 @Builder.Default
 WeaponPoison weaponPoison=WeaponPoison.NONE;
 /** Score each weapon's special attack instead of its ordinary attack. */
-boolean specialAttack;
+public boolean specialAttack;
 int soulreaperStacks;
 @Builder.Default
 int miningLevel=99;

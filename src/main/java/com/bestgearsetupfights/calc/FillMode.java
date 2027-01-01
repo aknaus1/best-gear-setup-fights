@@ -1,11 +1,10 @@
 package com.bestgearsetupfights.calc;
 
-import lombok.RequiredArgsConstructor;
 
 /**
  * What to put in slots that add no DPS.
  */
-@RequiredArgsConstructor
+@lombok.RequiredArgsConstructor
 public enum FillMode{
 
 NONE("Leave empty"),PRAYER("Prayer bonus"), DEFENCE("Defence");

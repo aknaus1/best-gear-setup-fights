@@ -12,7 +12,7 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
 wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out,
-along with display blocks unused by Fights (HOST_DISPLAY).
+along with display blocks unused by Fights (HOST_DISPLAY). Static-only helpers use Lombok's UtilityClass.
 The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
 """
 
@@ -28,7 +28,7 @@ UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/Equipmen
     "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
-# The result view and what it shows. Each client implements SetupActions for its own account and settings.
+# The result view and what it shows. Fights passes its own account and settings adapter directly.
 VIEW_FILES = ("ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
@@ -197,7 +197,160 @@ void refreshSupplies(){if(selected!=null)show(selected);}"""),
 # Leave a future source revision untouched on disk if two operators would fuse.
 QUOTED = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/'
 TOKEN = re.compile(QUOTED + r'|[\w$]+|>>>=|>>>|>>=|<<=|\.\.\.|::|->|\+\+|--|&&|\|\||<<|>>|[!<>=+*/%&|^-]=|\S', re.S)
-SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
+SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-]|&&|\|\|)|(?<=[:?(){}=!;+-]) +", re.S)
+
+
+# Each has a private, empty constructor and only static members. Keep the expected
+# declaration counts to flag host changes. No named static imports of these classes
+# (javac resolves those before Lombok runs). Leave nested declarations' bodies alone.
+UTILITY = {
+    "data/Immunities.java": 9, "data/ItemCosts.java": 10, "data/Names.java": 12,
+    "data/OwnershipRules.java": 14, "calc/AttackReach.java": 16, "calc/Calc.java": 29,
+    "calc/Dragonfire.java": 15, "calc/Effects.java": 24, "calc/Mitigation.java": 40,
+    "calc/Rules.java": 29, "calc/Scaling.java": 19, "calc/SlayerEquipment.java": 11,
+    "calc/SpellRules.java": 12, "calc/StatusEffects.java": 13, "calc/Weapons.java": 22,
+    "ui/Controls.java": 47, "ui/PanelParts.java": 16, "account/BoostAccess.java": 14,
+    "supplies/Runes.java": 21, "supplies/Supplies.java": 30,
+}
+
+
+def utility_class(name, text):
+    if name not in UTILITY:
+        return text
+    cls = pathlib.Path(name).stem
+    header = rf"(?m)^(public )?final class {cls} \{{$"
+    constructor = rf"(?m)^private {cls}\(\)\{{\}}\n"
+    member = r"(?m)^((?:public |private )?)static (?=[\w<])((?:final )?class )?"
+    # Check the first line of each outer declaration, including new members.
+    # The host indents continuations and nested bodies. Enums and interfaces
+    # are implicitly static. Keep static initializers and nested type modifiers.
+    allowed = re.compile(rf"^(?:(?:public |private )?(?:static |enum |interface )|private {cls}\(\)|@|\}})")
+    code = re.sub(QUOTED, lambda m: "" if m[0].startswith("/") else '""', text, flags=re.S)
+    depth = 0
+    start = True
+    for line in code.splitlines():
+        if not line.strip():
+            continue
+        if depth == 1 and start and not allowed.match(line):
+            sys.exit(f"{name}: review static helper declaration {line!r} before syncing")
+        depth += line.count("{") - line.count("}")
+        start = line.startswith("@") or line.rstrip().endswith((";", "}"))
+    text, headers = re.subn(header, rf"@lombok.experimental.UtilityClass\n\1class {cls} {{", text)
+    text, ctors = re.subn(constructor, "", text)
+    # Static imports of nested types must resolve before annotation processing.
+    text, members = re.subn(member, lambda m: m[0] if m[2] else m[1], text)
+    if depth or headers != 1 or ctors != 1 or members != UTILITY[name]:
+        sys.exit(f"{name}: review static helper declarations before syncing")
+    return text
+
+
+def compact_imports(name, text):
+    """Import repeated names directly. Qualify one-off types at their sole use."""
+    if name == "ui/Controls.java":
+        text = re.sub(QUOTED + r"|\bTheme\.color\(", lambda m: "color(" if m[0] == "Theme.color(" else m[0], text, flags=re.S)
+        text = text.replace("import java.awt.*;", "import java.awt.*;\nimport static com.bestgearsetup.ui.Theme.color;")
+    if name == "calc/Limits.java":
+        text = re.sub(r"(?m)^@Builder\.Default$", "@Default", text)
+        text = text.replace("import lombok.*;", "import lombok.*;\nimport lombok.Builder.Default;")
+    # Also count comments: keep imports needed for Javadoc references. Match only
+    # top-level types, never static or nested imports or already qualified uses.
+    for declaration in re.findall(r"(?m)^import (?:[a-z]\w*\.)+[A-Z]\w*;\n", text):
+        qualified = declaration[7:-2]
+        simple = qualified.rsplit(".", 1)[1]
+        if len(re.findall(rf"\b{simple}\b", text)) != 2:
+            continue
+        pattern = re.compile(QUOTED + rf"|(?<![.\w$]){simple}(?![\w$])", re.S)
+        replaced = pattern.sub(lambda m: qualified if m[0] == simple else m[0], text)
+        if replaced != text:
+            text = replaced.replace(declaration, "")
+    return text
+
+
+def infer_loop_types(text):
+    """Use Java 11's inferred type for enhanced loops over reference types.
+
+    Never change a primitive declaration: it may be unboxing or widening.
+    """
+    # Restrict inference to the reviewed element types. A new loop over
+    # Number or Integer, for example, could rely on conversion or overloading.
+    pattern = (QUOTED + r"|\bfor\((?:Attribute|Bound|Combat|Component|Entry|Exact|Found|Gear|"
+               r"Option|Outfit|Partial|Potion|Prayer|Rule|Setup|Shape|Slot|Spell|String|Type) (?=\w+ *:)")
+    return re.sub(pattern, lambda m: "for(var " if m[0].startswith("for(") else m[0], text, flags=re.S)
+
+
+# Only plain Lombok reads on final fields. @Value keeps the fields final and
+# still generates getters for callers outside the projection. The four @Getter
+# classes already declare these fields final. Do not expose mutable data beans.
+READ_FIELDS = {
+    "calc/Dps.java": "dps primaryDps averageHit expectedSpeedTicks attackSpeedTicks maxHitDetail targetsHit",
+    "calc/Levels.java": "attack strength defence ranged magic",
+    "calc/Limits.java": ("mode shopStock budget ammoCount locks maxTotalRisk maxExpensiveItems "
+                         "expensiveItemThreshold targetDistance spellbooks fillMode killSpecials drainSpecs "
+                         "calcMode specEnergy preventManualCast weaponHands tradeableOnly wildernessRiskLimited antifire"),
+    "calc/Lock.java": "kind itemId",
+    "calc/Setup.java": "dps loadout buyCost unpricedItems special filledSlots supportSpells",
+    "calc/SpecialPlan.java": "special unpricedItems extraCost offhand spec ordinary ammo",
+    "calc/Style.java": "type stance",
+    "SearchResults.java": "monster levels locks antifire prayers potions recalculators markOfDarkness",
+    "calc/CombatModifiers.java": "specialAttack kandarinDiary forinthrySurge markOfDarkness charge",
+    "calc/Context.java": "monster levels onTask attack strength ranged magic aoeTargets targetDistance modifiers healthStates",
+    "calc/SpecialAttack.java": "kind defence energy",
+    "calc/Antifire.java": "itemId extendedId",
+    "supplies/RuneUse.java": "attack support",
+}
+
+
+def expose_fields(name, text):
+    """Only project reviewed declarations, never a custom accessor or a writable field."""
+    if name not in READ_FIELDS:
+        return text
+    wanted = set(READ_FIELDS[name].split())
+    cls = pathlib.Path(name).stem
+    code = re.sub(QUOTED, "", text, flags=re.S)
+    header = re.search(rf"(?m)^@(Value|Getter)\b[^{{}};]*?public (?:final )?(?:class|enum) {cls} \{{$", code)
+    if not header or "@NonFinal" in code:
+        sys.exit(f"{name}: review Lombok field generation")
+    value = header[1] == "Value"
+    prefix = "" if value else "private final "
+    pattern = rf"(?m)^{prefix}([\w.]+(?:<[\w.,<> ]+>)? ((?:\w+, *)*\w+)(?:=.*)?;)$"
+
+    def expose(match):
+        names = {word.strip() for word in match[2].split(",")}
+        if not names & wanted:
+            return match[0]
+        wanted.difference_update(names)
+        return ("public " if value else "public final ") + match[1]
+
+    result = re.sub(pattern, expose, text)
+    if wanted:
+        sys.exit(f"{name}: review final fields {sorted(wanted)} before syncing")
+    return result
+
+
+BOOLEAN_FIELDS = set("tradeableOnly wildernessRiskLimited killSpecials preventManualCast onTask "
+                     "specialAttack kandarinDiary forinthrySurge markOfDarkness charge".split())
+GETTERS = {("is" if field in BOOLEAN_FIELDS else "get") + field[0].upper() + field[1:]: field
+           for fields in READ_FIELDS.values() for field in fields.split()}
+READ = re.compile(QUOTED + r"|\b(" + "|".join(GETTERS) + r")\s*\(\s*\)", re.S)
+
+
+def direct_reads(name, text):
+    """Keep Thrall's computed DPS. A new hand-written getter must stop the projection."""
+    count = 0
+
+    def read(match):
+        nonlocal count
+        if not match[1]:
+            return match[0]
+        before = match.string[max(0, match.start() - len("getThrall().")):match.start()]
+        if match[1] == "getDps" and (name == "calc/Thrall.java" or before.endswith(("thrall.", "getThrall()."))):
+            return match[0]
+        if not before.endswith("."):
+            sys.exit(f"{name}: review custom accessor {match[0]} before syncing")
+        count += 1
+        return GETTERS[match[1]]
+
+    return READ.sub(read, expose_fields(name, text)), count
 
 
 def joins(before, tail):
@@ -240,7 +393,8 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY):
+    field_reads = 0
+    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY, *UTILITY, *READ_FIELDS):
         if not (java / name).is_file():
             sys.exit(f"Missing source {name}: review sync omissions before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
@@ -255,8 +409,16 @@ def mirrored(source):
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         text = without_host_methods(name, text)
         text = plan_view(name, without_host_display(name, text))
+        projected, count = direct_reads(name, text)
+        field_reads += count
+        projected = infer_loop_types(compact_imports(name, utility_class(name, projected)))
+        if re.findall(QUOTED, text, re.S) != re.findall(QUOTED, projected, re.S):
+            sys.exit(f"{name}: compact declarations would change a comment or literal")
+        text = projected
         resources.update(RESOURCE_REF.findall(text))
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
+    if field_reads != 380:
+        sys.exit(f"Review the owners of the {field_reads} direct field reads before syncing")
     bundled = source / "src/main/resources/com/bestgearsetup"
     for folder in sorted(name for name in resources if name.endswith("/")):
         resources.remove(folder)

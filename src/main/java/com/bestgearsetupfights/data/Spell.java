@@ -1,12 +1,11 @@
 package com.bestgearsetupfights.data;
 
 import java.util.*;
-import lombok.Data;
 
 /**
  * A combat spell. {@code spellWeapons} lists the weapon ids that can autocast it.
  */
-@Data
+@lombok.Data
 public class Spell{
 
 private String name, spellbook;

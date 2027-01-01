@@ -12,11 +12,11 @@ import static java.lang.Math.*;
  * Chambers of Xeric scales levels and HP, Theatre of Blood scales HP, Tombs of Amascut scales HP
  * and multiplies the target's defence roll by its raid level, and The Fractured Archive scales boss HP.
  */
-public final class Scaling{
+@lombok.experimental.UtilityClass
+public class Scaling{
 
-private static final int COX_CM_PERCENT=50;
+private final int COX_CM_PERCENT=50;
 
-private Scaling(){}
 
 /** Party inputs. CoX uses the highest party combat and HP levels, normally the player's own. */
 @Value
@@ -37,7 +37,7 @@ public static class Settings{
 public enum Raid{
 	NONE, COX, TOB, TOB_ENTRY, TOA, TFA}
 
-public static Raid raid(Monster m){if(m.hasAttribute("xerician"))return Raid.COX;
+public Raid raid(Monster m){if(m.hasAttribute("xerician"))return Raid.COX;
 	if(m.hasAttribute("the fractured archive"))return tfaScaled(m)?Raid.TFA:Raid.NONE;
 	String name=m.getLowerName();
 	if(m.hasAttribute("theatre of blood")){
@@ -47,7 +47,7 @@ public static Raid raid(Monster m){if(m.hasAttribute("xerician"))return Raid.COX
 	return toaScaled(m)?Raid.TOA:Raid.NONE;}
 
 /** Returns a scaled copy; the cached API monster is never changed. */
-public static Monster apply(Monster base,Settings s){Monster m=base.copy();
+public Monster apply(Monster base,Settings s){Monster m=base.copy();
 	switch(raid(base)){case COX:cox(m,s);
 			break;
 		case TOB:
@@ -65,7 +65,7 @@ public static Monster apply(Monster base,Settings s){Monster m=base.copy();
 	return m;}
 
 /** Entry mode hitpoints in fortieths for one to five players (game values; the Wiki gives no table). */
-private static final int[] ENTRY_FORTIETHS={0,10,19,27,34,40};
+private final int[] ENTRY_FORTIETHS={0,10,19,27,34,40};
 
 // ------------------------------------------------------------------ The Fractured Archive
 
@@ -77,7 +77,7 @@ private static final int[] ENTRY_FORTIETHS={0,10,19,27,34,40};
  * nearest 10 (an add's hitpoints to the nearest 1). That multiplier is fitted to the bosses' Wiki team-size
  * tables, which no post states.
  */
-private static void tfa(Monster m,Settings s){int party=clamp(s.getPartySize(),2,8);
+private void tfa(Monster m,Settings s){int party=clamp(s.getPartySize(),2,8);
 	int permille=party==2?1000:1450+420*(party-3);
 	int step=m.hasAttribute("boss")?10:1;
 	m.setHitpoints((m.getHitpoints()*permille+500*step)/(1000*step)*step);}
@@ -86,7 +86,7 @@ private static void tfa(Monster m,Settings s){int party=clamp(s.getPartySize(),2
  * The Wiki says all of the raid's bosses scale, and Moia's page that her undead binders do. Ocellus's second
  * phase (the Blade) is left out: his page's team-size table covers his first phase and the remainder only.
  */
-static boolean tfaScaled(Monster m){String name=m.getLowerName();
+boolean tfaScaled(Monster m){String name=m.getLowerName();
 	return(m.hasAttribute("boss")|| named(m,"undead binder"))&&!name.equals("ocellus (phase 2)");}
 
 // ------------------------------------------------------------------ Tombs of Amascut
@@ -98,7 +98,7 @@ static boolean tfaScaled(Monster m){String name=m.getLowerName();
  * level) and the final rounding (to 5 above 100 hitpoints, to 10 above 300) are game values the Wiki pages
  * do not state.
  */
-private static void toa(Monster m,Settings s){boolean core=Rules.wardenCore(m);
+private void toa(Monster m,Settings s){boolean core=Rules.wardenCore(m);
 	int hp=core?4500:m.getHitpoints();
 	int raidLevel=clamp(s.getToaRaidLevel(),0,600);
 	int raidPercent=core?raidLevel/10:raidLevel*2/5;
@@ -115,22 +115,22 @@ private static void toa(Monster m,Settings s){boolean core=Rules.wardenCore(m);
 	m.setToaRaidLevel(overlord(m)?0:raidLevel);}
 
 /** The reference scales ToA bosses and their path minions, not puzzle-room NPCs such as baboons. */
-static boolean toaScaled(Monster m){String name=m.getLowerName();
+boolean toaScaled(Monster m){String name=m.getLowerName();
 	int id=m.getId();
-	if(!Rules.toa(m)&&!(id>=11719 && id<=11764 || id>=11778 && id<=11797))return false;
-	return toaPath(m)|| name.contains("warden")|| name.startsWith("obelisk")|| id>=11750 && id<=11764 &&!name.contains("baboon");}
+	if(!Rules.toa(m)&&!(id>=11719&& id<=11764|| id>=11778&& id<=11797))return false;
+	return toaPath(m)|| name.contains("warden")|| name.startsWith("obelisk")|| id>=11750&& id<=11764&&!name.contains("baboon");}
 
 /** Whether this ToA target is affected by path levels. */
-public static boolean toaPath(Monster m){String name=m.getLowerName();
+public boolean toaPath(Monster m){String name=m.getLowerName();
 	return name.startsWith("akkha")|| name.startsWith("ba-ba")|| name.startsWith("kephri")|| name.startsWith("zebak")|| overlord(m);}
 
-static boolean overlord(Monster m){String name=m.getLowerName();
+boolean overlord(Monster m){String name=m.getLowerName();
 	return name.startsWith("soldier scarab")|| name.startsWith("spitting scarab")|| name.startsWith("arcane scarab");}
 
 // ------------------------------------------------------------------ Theatre of Blood
 
 /** Entry-mode IDs from the reference calculator, used only when the name does not identify the mode. */
-private static final int[] TOB_ENTRY_IDS=ids("tob entry"), COX_MAGIC_DEFENCE=ids("cox magic defence");
+private final int[] TOB_ENTRY_IDS=ids("tob entry"), COX_MAGIC_DEFENCE=ids("cox magic defence");
 
 // ------------------------------------------------------------------ Chambers of Xeric
 
@@ -141,7 +141,7 @@ private static final int[] TOB_ENTRY_IDS=ids("tob entry"), COX_MAGIC_DEFENCE=ids
  * defence (Defence, plus Magic where it is defensive). A level of 1 never scales. Every step truncates.
  */
 
-private static void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDefensive(m);
+private void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDefensive(m);
 	int magic=m.getMagicLevel();
 	int offence=max(max(m.getAttackLevel(),m.getStrengthLevel()),max(m.getRangedLevel(),1));
 	int defence=max(1,m.getDefenceLevel());
@@ -193,25 +193,25 @@ private static void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDef
 		// members' worth for each extra phase (one per eight players). The mage hand's Magic is halved.
 		int members=min(party-1,50)-3*(min(party,50)/8);
 		m.setHitpoints(olmHand(m)?600+300*members:800+400*members);
-		if(m.getLowerName().contains("mage hand")||!m.getLowerName().startsWith("great olm")&&(m.getId()==7550 || m.getId()==7553))m.setMagicLevel(m.getMagicLevel()/2);}}
+		if(m.getLowerName().contains("mage hand")||!m.getLowerName().startsWith("great olm")&&(m.getId()==7550|| m.getId()==7553))m.setMagicLevel(m.getMagicLevel()/2);}}
 
 /** Targets whose Magic level counts as a defensive level. */
-private static boolean coxMagicIsDefensive(Monster m){String name=m.getLowerName();
+private boolean coxMagicIsDefensive(Monster m){String name=m.getLowerName();
 	return tekton(m)|| olmHand(m)|| in(COX_MAGIC_DEFENCE,m)|| name.startsWith("abyssal portal")|| name.startsWith("deathly ranger")|| named(m,"vespula")|| name.startsWith("vespine soldier");}
 
-private static boolean coxScaledAlone(Monster m){String name=m.getLowerName();
+private boolean coxScaledAlone(Monster m){String name=m.getLowerName();
 	int id=m.getId();
-	return id==7548 || id==7549 || id==7538 || id==7539|| name.startsWith("scavenger beast")|| name.startsWith("vespine soldier");}
+	return id==7548|| id==7549|| id==7538|| id==7539|| name.startsWith("scavenger beast")|| name.startsWith("vespine soldier");}
 
-private static boolean olm(Monster m){int id=m.getId();
-	return id>=7550 && id<=7555 || m.getLowerName().startsWith("great olm");}
+private boolean olm(Monster m){int id=m.getId();
+	return id>=7550&& id<=7555|| m.getLowerName().startsWith("great olm");}
 
-private static boolean olmHand(Monster m){String name=m.getLowerName();
+private boolean olmHand(Monster m){String name=m.getLowerName();
 	int id=m.getId();
-	return olm(m)&&(name.contains("hand")||!name.startsWith("great olm")&& id!=7551 && id!=7554);}
+	return olm(m)&&(name.contains("hand")||!name.startsWith("great olm")&& id!=7551&& id!=7554);}
 
 // ------------------------------------------------------------------ helpers
 
-private static int addPercent(int value,int percent){return value+value*percent/100;}
+private int addPercent(int value,int percent){return value+value*percent/100;}
 
-static int clamp(int value,int min,int max){return max(min,min(max,value));}}
+int clamp(int value,int min,int max){return max(min,min(max,value));}}

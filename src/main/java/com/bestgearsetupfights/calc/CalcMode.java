@@ -1,11 +1,10 @@
 package com.bestgearsetupfights.calc;
 
-import lombok.RequiredArgsConstructor;
 
 /**
  * What the optimiser maximises. DPS breaks ties for the other modes.
  */
-@RequiredArgsConstructor
+@lombok.RequiredArgsConstructor
 public enum CalcMode{
 
 DPS("DPS"),ACCURACY("Accuracy"),MAX_HIT("Max hit"), AVERAGE_HIT("Average hit");

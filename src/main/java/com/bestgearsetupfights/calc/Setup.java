@@ -2,24 +2,23 @@ package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
 import java.util.Set;
-import lombok.Value;
 
-@Value
+@lombok.Value
 public class Setup{
 
 Combat combatClass;
-Outfit loadout;
-Dps dps;
+public Outfit loadout;
+public Dps dps;
 /** GP needed to buy the items in this setup that the player does not own. */
-long buyCost;
+public long buyCost;
 /** Items to buy that have no current price; when positive, {@link #buyCost} is a lower bound. */
-int unpricedItems;
+public int unpricedItems;
 /** Slots filled for prayer / defence rather than DPS. */
-Set<Slot> filledSlots;
+public Set<Slot> filledSlots;
 /** Thrall, Mark of Darkness or Charge spells this setup's DPS assumes are cast. */
-Set<SupportSpell> supportSpells;
+public Set<SupportSpell> supportSpells;
 /** Special attack used during the kill and already counted in {@link #dps}; null when none helps. */
-SpecialPlan special;
+public SpecialPlan special;
 /** Thrall tier whose runes this setup requires; null when no thrall is assumed. */
 Thrall thrall;
 

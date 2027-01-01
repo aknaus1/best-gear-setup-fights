@@ -1,15 +1,13 @@
 package com.bestgearsetupfights.data;
 
 import java.util.*;
-import java.util.stream.Collectors;
-import lombok.Data;
 import net.runelite.api.gameval.ItemID;
 
 /**
  * A piece of equipment or a weapon from the bundled data. Weapons carry the extra
  * weapon-only fields (speed, styles, ammunition); armour leaves them at their defaults.
  */
-@Data
+@lombok.Data
 public class Gear implements Cloneable{
 
 /** Historical Leagues rewards, by name; Gson skips static fields. */
@@ -88,7 +86,8 @@ Set<Integer> allIds(){var ids=new LinkedHashSet<Integer>();
 	return ids;}
 
 /** Catalogue folding alone is not evidence that a cosmetic or earned upgrade is owned. */
-public List<Integer> getOwnershipVariants(){return getVariants().stream().filter(variant-> variant==id || OwnershipRules.equivalent(id,variant)&& ItemCosts.equivalent(id,variant)).collect(Collectors.toList());}
+public List<Integer> getOwnershipVariants(){return getVariants().stream().filter(variant-> variant==id|| OwnershipRules.equivalent(id,variant)
+		&& ItemCosts.equivalent(id,variant)).collect(java.util.stream.Collectors.toList());}
 
 public List<Integer> getAmmunition(){return ammunition==null?Collections.emptyList():ammunition;}
 
@@ -138,7 +137,7 @@ private boolean dmmEquipmentUncached(){
 
 /** Bounty Hunter variants, including the untagged blighted Vesta's longsword. */
 public boolean isBountyHunterEquipment(){String lower=lowerName();
-	return lower.contains("(bh)")|| lower.contains("(bounty hunter)")|| lower.equals("vesta's blighted longsword")|| id==ItemID.BH_VESTAS_LONGSWORD || id==ItemID.BH_VESTAS_LONGSWORD_INACTIVE;}
+	return lower.contains("(bh)")|| lower.contains("(bounty hunter)")|| lower.equals("vesta's blighted longsword")|| id==ItemID.BH_VESTAS_LONGSWORD|| id==ItemID.BH_VESTAS_LONGSWORD_INACTIVE;}
 
 /** Historical Leagues rewards; a separate DMM variant keeps its existing access category. */
 public boolean isLeagueEquipment(){return!isDmmEquipment()&& LEAGUE_EQUIPMENT.matches(lowerName());}

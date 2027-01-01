@@ -1,6 +1,5 @@
 package com.bestgearsetupfights.calc;
 
-import com.bestgearsetupfights.data.Slot;
 import java.util.*;
 
 /** Spells cast before or beside the attack whose effect a setup's DPS assumes. */
@@ -25,14 +24,14 @@ static Set<SupportSpell> assumed(Outfit kit,Context ctx){Set<SupportSpell> spell
  * non-Arceuus spell.
  */
 static boolean thrall(Outfit kit,Context ctx){var spell=kit.getSpell();
-	return ctx.getThrall()!=null &&(spell==null || "arceuus".equalsIgnoreCase(spell.getSpellbook()))&& ctx.thrallTarget();}
+	return ctx.getThrall()!=null&&(spell==null|| "arceuus".equalsIgnoreCase(spell.getSpellbook()))&& ctx.thrallTarget();}
 
-static boolean demonbane(Outfit kit,Context ctx){return Mitigation.spell(kit).contains("demonbane")&& ctx.getMonster().hasAttribute("demon");}
+static boolean demonbane(Outfit kit,Context ctx){return Mitigation.spell(kit).contains("demonbane")&& ctx.monster.hasAttribute("demon");}
 
-static boolean markOfDarkness(Outfit kit,Context ctx){return ctx.getModifiers().isMarkOfDarkness()&& demonbane(kit,ctx);}
+static boolean markOfDarkness(Outfit kit,Context ctx){return ctx.modifiers.markOfDarkness&& demonbane(kit,ctx);}
 
-static boolean charge(Outfit kit,Context ctx){if(!ctx.getModifiers().isCharge())return false;
+static boolean charge(Outfit kit,Context ctx){if(!ctx.modifiers.charge)return false;
 	String spell=Mitigation.spell(kit);
 	String god=spell.equals("saradomin strike")?"saradomin":spell.equals("claws of guthix")?"guthix":spell.equals("flames of zamorak")?"zamorak":"";
-	String cape=Mitigation.lower(kit.get(Slot.CAPE));
+	String cape=Mitigation.lower(kit.get(com.bestgearsetupfights.data.Slot.CAPE));
 	return!god.isEmpty()&& cape.matches("(imbued )?"+god+"( max)? cape");}}

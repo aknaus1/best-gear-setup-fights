@@ -10,6 +10,6 @@ public enum Antifire{
 NONE("None",-1,-1),REGULAR("Antifire",_4DOSE1ANTIDRAGON,_4DOSE2ANTIDRAGON),SUPER("Super antifire",_4DOSE3ANTIDRAGON,_4DOSE4ANTIDRAGON);
 
 private final String label;
-private final int itemId, extendedId;
+public final int itemId, extendedId;
 
 @Override public String toString(){return label;}}

@@ -2,10 +2,7 @@ package com.bestgearsetupfights.data;
 
 import com.google.gson.Gson;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.function.Function;
-import java.util.zip.GZIPInputStream;
 import lombok.*;
 
 /**
@@ -47,13 +44,13 @@ private static synchronized WikiData load(Gson gson)throws IOException{if(instan
  * Builds from a bundled gzipped snapshot read with the client's Gson; {@code what} names the snapshot in errors. A
  * missing snapshot, or one that can't be read or built from, is an IOException.
  */
-static <S, T> T read(Gson gson,String resource,Class<S> type,String what,Function<S,T> build)throws IOException{var in=WikiData.class.getResourceAsStream(resource);
+static <S, T> T read(Gson gson,String resource,Class<S> type,String what,java.util.function.Function<S,T> build)throws IOException{var in=WikiData.class.getResourceAsStream(resource);
 	if(in==null)throw new IOException("Bundled Wiki "+what+" data is missing");
-	try(Reader reader=new InputStreamReader(new GZIPInputStream(in),StandardCharsets.UTF_8)){return build.apply(gson.fromJson(reader,type));
+	try(Reader reader=new InputStreamReader(new java.util.zip.GZIPInputStream(in),java.nio.charset.StandardCharsets.UTF_8)){return build.apply(gson.fromJson(reader,type));
 	}catch(RuntimeException e){throw new IOException("Bundled Wiki "+what+" data is unreadable",e);}}
 
 /** The snapshot date (yyyy-mm-dd) of a retrieval time. */
-static String date(String retrievedUtc){return retrievedUtc!=null && retrievedUtc.length()>=10?retrievedUtc.substring(0,10):"unknown date";}
+static String date(String retrievedUtc){return retrievedUtc!=null&& retrievedUtc.length()>=10?retrievedUtc.substring(0,10):"unknown date";}
 
 /** The bundled equipment with the bundled Wiki monster list. */
 public Game gameData(Gson gson)throws IOException{return equipment.withMonsters(gson,Monsters.get(gson).getSummaries());}}
