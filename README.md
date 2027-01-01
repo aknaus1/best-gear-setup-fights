@@ -78,7 +78,9 @@ gear between rooms, so a raid plan is one inventory for the whole raid:
 Each page of a room has the room's own **Max switches**, above the target's Max switches, and in a raid whose rooms
 are always the same a tick to include it. A Chambers of Xeric room also has an **Overloads** tick and a Tombs of
 Amascut room a **Smelling salts** tick: untick it to plan that room with the potions you bring instead of the
-raid's own. The page stays where you left it when a setting changes the plan.
+raid's own. In Chambers, the planner assumes overloads after the first included Tekton, Vanguards,
+Vespula, Vasa or Muttadiles room and assumes you can prepare one before Olm. Untick **Overloads** if
+your share runs out or you skip prep without a drop. The page stays where you left it when a setting changes the plan.
 Changing into a room's setup isn't limited by Max switches; switching within the room is.
 
 In the Theatre of Blood, select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
@@ -241,9 +243,15 @@ ammunition. Raids are planned as before.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
   shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
+- At [Tekton](https://oldschool.runescape.wiki/w/Tekton) the first dragon warhammer or elder maul special
+  is guaranteed once across the party. Subsequent misses and missed godsword specials get no credit for
+  partial Defence reductions in the estimate. At [Olm](https://oldschool.runescape.wiki/w/Great_Olm) the
+  planner credits a melee-hand opener for one phase. Later hands start fresh, with no extra opening
+  specials assumed. The head can have its own drain. In-raid recalculation uses the current target's
+  tracked stats for the entire displayed row, even when that row represents multiple hands.
 - Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
   more during combat. The host's **Spec energy** setting applies only to non-raid fights.
-- On shared targets, the planner assumes each player attempts the same opening drains. Each attempt rolls
+- On shared targets, the planner assumes each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll
   independently against the starting defence. Successful drains stack according to the weapon and the target's
   defence floor. Each landed throw of charged Tonalztics of Ralos drains Defence. A successful first
   throw improves the second roll when it lowers Defence. The phase page lists your attacks in order

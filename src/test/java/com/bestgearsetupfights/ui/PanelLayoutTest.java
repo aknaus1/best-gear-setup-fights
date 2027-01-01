@@ -126,6 +126,32 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void overloadCheckboxFollowsTheScoutAndAllowsSkippingPrep() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var cox = Fights.get("chambers of xeric");
+			var choices = FightChoices.NONE.withOrder(List.of(6, 8, 7, 2)).in(cox);
+			var saved = new HashMap<String, String>();
+			saved.put("choices", FightChoices.format(Map.of(cox.getKey(), choices)));
+			var view = Panels.section(saved, data);
+			view.setFight(cox, -1);
+			view.show(8, 0);
+			// Guardians and Mystics provide no overload. Vasa drops one for the following Shamans.
+			assertNull(named(view, "raidPotions8"));
+			view.show(7, 0);
+			assertNull(named(view, "raidPotions7"));
+			view.show(2, 0);
+			assertTrue(((JCheckBox) named(view, "raidPotions2")).isSelected());
+			view.show(10, 0);
+			var prep = (JCheckBox) named(view, "raidPotions10");
+			assertTrue(prep.isSelected());
+			prep.doClick();
+			assertFalse(view.choices().raidPotions(cox, 10));
+		});
+	}
+
+	@Test
 	public void requireSaltsCanMoveAnOpeningPathInAuto() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->

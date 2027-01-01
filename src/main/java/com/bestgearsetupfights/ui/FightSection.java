@@ -344,30 +344,25 @@ private List<Potion> laterBoosts(List<Row> drunk){
 	return FightResult.prepots(later,account);
 }
 
+/** Pre-pot for every phase of the first playable room, including a puzzle on the same path. */
 private Row opening(List<Integer> order,List<Row> drunk){
-	boolean raid=fight.isRaid();
-	// The first target met: the gear going in is its setup. The potions drunk before are every phase's in a boss fight,
-	// and in a raid those of every target in the first room met, with any that moves with it (a Tombs of Amascut
-	// path's puzzle and boss).
-	Row against=null;
-	if(result!=null && result.getWorn()!=null){
-		List<Row> rows=FightResult.rows(result);
-		for(int g : order){
-			Fights.Group group=group(g);
-			against=against!=null ? against : rows.stream().filter(row -> result.getGroups().stream()
-				.anyMatch(r -> r.getGroup()==group && r.getRows().contains(row))).findFirst().orElse(null);
-		}
-		against=against!=null || rows.isEmpty() ? against : rows.get(0);
-		Row first=against;
-		List<Integer> unit=result.getGroups().stream().filter(r -> r.getRows().contains(first)).findFirst()
-			.map(r -> fight.getLayout().unit(fight.getGroups().indexOf(r.getGroup()))).orElse(List.of());
-		result.getGroups().stream().filter(r -> unit.contains(fight.getGroups().indexOf(r.getGroup())))
-			.forEach(r -> r.getRows().stream().filter(rows::contains).forEach(drunk::add));
-		if(!raid){
-			drunk.addAll(rows);
-		}
+	if(result==null || result.getWorn()==null) return null;
+	if(!fight.isRaid()){
+		drunk.addAll(FightResult.rows(result));
+		return drunk.isEmpty() ? null : drunk.get(0);
 	}
-	return against;
+	for(int g : order){
+		var room=planned(g);
+		if(room==null) continue;
+		var rows=FightResult.rows(room);
+		if(rows.isEmpty()) continue;
+		for(int member : fight.getLayout().unit(g)){
+			var part=planned(member);
+			if(part!=null) drunk.addAll(FightResult.rows(part));
+		}
+		return rows.get(0);
+	}
+	return null;
 }
 
 public void showLoading(){
@@ -571,7 +566,7 @@ private void build(){
 			details(column,result);
 		} else {
 			target(column,page,choices,fallback,null);
-			details(column,planned(page));
+			details(column,planned(page.group));
 		}
 		// At the top of the room the tallest page takes.
 		JPanel one=clearPanel(new BorderLayout());
@@ -801,8 +796,9 @@ private void recalculate(){
 				? " · Planned "+Game.titleCase(plannedBook) : "")));
 			pageLines.clear();
 			target(column,page,choices,choices.getBoss()==null ? config.maxSwitches() : choices.getBoss(),local);
-			for(var spec : planned(page).getSpecs()){
-				if(planned(page).getRows().get(spec.getRow())==original
+			var room=planned(page.group);
+			for(var spec : room.getSpecs()){
+				if(room.getRows().get(spec.getRow())==original
 					&& FightPlan.items(spec.getHeld()).stream().allMatch(i -> held.getIds().contains(i.getId())))
 					column.add(note("Planned special: "+spec.getUses()+" x "+spec.getSpecial()));
 			}
@@ -1560,8 +1556,8 @@ private static final class Grip implements Icon {
 }
 
 /** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
-private Result planned(Page page){
-	Fights.Group group=group(page.group);
+private Result planned(int g){
+	Fights.Group group=group(g);
 	return !fight.isRaid() ? result : result==null ? null : result.getGroups().stream()
 		.filter(r -> group.equals(r.getGroup())).findFirst().orElse(null);
 }
@@ -1573,7 +1569,7 @@ private boolean skipped(Page page,FightChoices choices){
 /** A page's target as planned, or null before a plan and for a room or wave left out. */
 private Row row(Page page,FightChoices choices){
 	boolean raid=fight.isRaid();
-	Result planned=page.group < 0 || skipped(page,choices) ? null : planned(page);
+	Result planned=page.group < 0 || skipped(page,choices) ? null : planned(page.group);
 	// Nylocas pages stay available to re-enable a wave. The plan contains only selected rows.
 	if(planned!=null && raid && planned.getRows().size()!=group(page.group).getTargets().size())
 		return planned.getRows().stream().filter(r -> r.getLabel().equals(page.phase.getLabel())).findFirst().orElse(null);
@@ -1590,7 +1586,7 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 	Fights.Target target=page.phase;
 	boolean raid=fight.isRaid();
 	boolean included=!raid || !choices.getExcluded().contains(page.group);
-	Result planned=included ? planned(page) : null;
+	Result planned=included ? planned(page.group) : null;
 	Row row=local==null ? row(page,choices) : current;
 	int index=page.index;
 	int inherited=fallback;
