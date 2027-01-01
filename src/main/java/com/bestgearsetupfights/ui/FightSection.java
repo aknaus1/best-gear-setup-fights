@@ -183,10 +183,9 @@ public void setFight(Fights.Fight shown,int room){if(shown==null||fight==null||!
 	focus=room;
 	render();}
 
-/** The choices saved for the shown fight. */
-private boolean challenge(){var setting=hosted?actions.setting("coxChallengeMode"):null;
-	return "cox".equals(fight.raid)&&(setting==null?config.challengeMode():Boolean.parseBoolean(setting));}
+private boolean challenge(){return "cox".equals(fight.raid)&&(hosted?Boolean.parseBoolean(actions.setting("coxChallengeMode")):config.challengeMode());}
 
+/** The saved choices with the current Challenge Mode layout applied. */
 public FightChoices choices(){if(fight==null)return FightChoices.NONE;
 	var c=FightChoices.parse(saved()).getOrDefault(fight.key,FightChoices.NONE).in(fight);
 	return challenge()?allRooms(c,true):c;}

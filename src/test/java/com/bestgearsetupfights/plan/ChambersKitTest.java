@@ -116,7 +116,7 @@ public class ChambersKitTest
 		assertTrue(kits.getTips().get(1).contains("vs current"));
 		assertTrue(kits.getTips().stream().anyMatch(t -> t.contains("5 min each")));
 		var extra = plan(c.cox("Compare", 2), false);
-		assertTrue(extra.getTips().get(0).startsWith("+1 brew"));
+		assertTrue(extra.getTips().get(0).startsWith("+1 potion slot"));
 		assertEquals(3, extra.getSupplies().get(0).getCount());
 	}
 
@@ -183,6 +183,7 @@ public class ChambersKitTest
 		assertEquals(0, raid.getSupplies().stream().filter(s -> s.getIds().contains(5340)).count());
 		assertTrue(tips, tips.contains("ranged defence"));
 		assertTrue(tips, tips.contains("save runes for Ice Barrage"));
+		assertTrue(raid.getNotes().stream().noneMatch(n -> n.contains("watering can")));
 		assertTrue(tips, tips.matches("(?s).*80 WC.*Ice Barrage.*Small [1-9][0-9]?%.*Large [1-9][0-9]?%.*"));
 		assertTrue(tips, tips.contains("8 guaranteed"));
 		assertTrue(tips, tips.contains("Withdraw"));
@@ -202,6 +203,7 @@ public class ChambersKitTest
 		assertEquals(1, raid.getSupplies().stream().filter(s -> s.getIds().contains(5340)).count());
 		assertTrue(tips, tips.matches("(?s).*99 WC.*ZGS spec.*Small [1-9][0-9]?%.*Large [1-9][0-9]?%.*"));
 		assertTrue(tips, tips.contains("Check remaining brews"));
+		assertTrue(raid.getNotes().stream().anyMatch(n -> n.contains("No full watering can")));
 		assertTrue(tips, tips.matches("(?is).*Store before Olm.*zamorak godsword.*"));
 		assertTrue(tips, tips.contains("8 guaranteed"));
 	}
@@ -212,7 +214,9 @@ public class ChambersKitTest
 		var choices = route("Great Olm");
 		for (int n = 1; n <= 3; n++)
 		{
-			var supplies = plan(choices.cox("Bottle", n), false).getSupplies();
+			var trial = plan(choices.cox("Bottle", n).cox("Compare", 2), false);
+			assertTrue(trial.getTips().get(0).startsWith("Without extra potion"));
+			var supplies = trial.getSupplies();
 			assertEquals(n == 1 ? 4 : 3, supplies.get(0).getCount());
 			assertEquals(n == 2 ? 2 : 1, supplies.get(1).getCount());
 			assertEquals(n == 3 ? 3 : 2, supplies.size());

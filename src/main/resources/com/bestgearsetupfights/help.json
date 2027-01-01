@@ -5,6 +5,8 @@
   "axe": "Ice Barrage unavailable. Use the bronze axe in Muttadiles.",
   "ropeLock": "Rope skip without Phoenix necklace due to neck lock or exclusion. Consider clearing.",
   "phoenix": "Check Phoenix necklace availability before skipping.",
+  "fill": "No full watering can found. Fill one before entry or arrange flame wall cover.",
+  "surge": "Fire Surge (Standard, runes packed, spell rules apply)",
   "can": "Filled watering can excluded. Arrange flame wall cover.",
   "pack": "Supplies alone exceed 28 slots. Reduce the supply preset.",
   "withdraw": "Withdraw 1 prayer enhance, 2–3 revitalisations and 6–7 Xeric's aids if space allows.",

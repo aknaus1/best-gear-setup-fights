@@ -288,11 +288,11 @@ private void run(int gen,Job job,Listener listener){BooleanSupplier stop=()->gen
 				trials.put("Extra supplies",c.cox("Supplies",2));
 				break;
 			case 2:boolean extra=c.cox("Bottle")==0;
-				trials.put(extra?"+1 brew, restore or stamina":"Without extra potion",c.cox("Bottle",extra?1:0));
+				trials.put(extra?"+1 potion slot":"Without extra potion",c.cox("Bottle",extra?1:0));
 				break;
 			case 3:if(!job.challengeMode)for(var key:List.of("Scout A","Scout B"))if(c.cox(key+"Great Olm")>0)trials.put(key,c.scout(job.fight,key,false));
 				break;
-			case 4:if(c.includes(job.fight,"Ice demon")){trials.put("Fire Surge (Standard, runes packed)",c.cox("Ice",1));
+			case 4:if(c.includes(job.fight,"Ice demon")){trials.put(Fights.tip("surge"),c.cox("Ice",1));
 					trials.put("Ranged",c.cox("Ice",2));}}
 		var result=best.getValue();
 		if(c.cox("Compare")>0){var lines=new ArrayList<String>();

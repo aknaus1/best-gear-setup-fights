@@ -73,16 +73,18 @@ static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.cho
 	if(c.mutt(fight)==1){if(!limits.spellbooks.contains("ancient")||!job.barrage())plan.notes.add(Fights.tip("axe"));
 		else plan.utilityRunes.addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
 	var tips=plan.tips;
+	var held=account.mode.isHeldOnly()?account.getHeld().ids:null;
 	if(c.cox("Rope")==1&&c.includes(fight,"Tightrope")){
 		if(limits.getExcluded().contains(11090)||account.locks.containsKey(Slot.NECK))plan.notes.add(Fights.tip("ropeLock"));
 		else{supplies.add(new Supply("Phoenix necklace",List.of(11090),1));
-			if(account.mode.isHeldOnly()&&!account.getHeld().ids.contains(11090))plan.notes.add(Fights.tip("phoenix"));
+			if(held!=null&&!held.contains(11090))plan.notes.add(Fights.tip("phoenix"));
 			rows.stream().filter(r->!FightPlan.given(r.outfit.getWeapon())).max(Comparator.comparingInt(r->defence(r.outfit)))
 				.ifPresent(r->tips.add(Fights.tip("skipGear",r.label,defence(r.outfit),defence(plan.worn))));}}
 	if(c.cox("Flames")==1&&c.includes(fight,"Great Olm")){String water=plan.utilityRunes.isEmpty()?rows.stream().map(r->r.outfit.getSpell()).filter(Objects::nonNull)
 			.filter(s->s.getLowerName().matches("(ice|water) .*")).map(Spell::toString).findFirst().orElse(null):"Ice Barrage";
 		if(water==null&&limits.getExcluded().contains(5340))plan.notes.add(Fights.tip("can"));
-		else{if(water==null)supplies.add(new Supply("Watering can(8)",List.of(5340),1));
+		else{if(water==null){supplies.add(new Supply("Watering can(8)",List.of(5340),1));
+				if(held!=null&&!held.contains(5340))plan.notes.add(Fights.tip("fill"));}
 			tips.add("Olm flame wall — "+(water==null?"bring a filled watering can":"save runes for "+water));}}
 	forecast(plan,job,rows);
 	var runes=new HashSet<>(plan.utilityRunes);

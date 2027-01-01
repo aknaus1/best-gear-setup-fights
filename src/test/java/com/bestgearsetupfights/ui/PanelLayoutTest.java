@@ -1135,8 +1135,7 @@ public class PanelLayoutTest
 			((JSpinner) named(view, "raidSwitchSlots")).setValue(22);
 			assertEquals("22", saved.get("raidSwitchSlots"));
 
-			theirs.put("coxChallengeMode", "true");
-			FightSection hosted = new FightSection(Panels.config(new HashMap<>()), Panels.items(data),
+			FightSection hosted = new FightSection(Panels.config(saved), Panels.items(data),
 				org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class), new FightSection.Actions()
 				{
 					@Override
@@ -1163,6 +1162,11 @@ public class PanelLayoutTest
 				});
 			hosted.setHosted(true);
 			hosted.setFight(Fights.get("chambers of xeric"), -1);
+			// No host override means normal scaling, even with standalone Challenge Mode enabled.
+			assertFalse(((AbstractButton) named(hosted, "challengeMode")).isSelected());
+			assertNotNull(named(hosted, "layoutClear"));
+			theirs.put("coxChallengeMode", "true");
+			hosted.render();
 			AbstractButton tick = (AbstractButton) named(hosted, "challengeMode");
 			assertTrue(tick.isSelected());
 			tick.doClick();

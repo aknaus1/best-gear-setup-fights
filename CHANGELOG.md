@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Keep hosted Challenge Mode in sync with raid scaling when no host override is saved. Flag a missing full watering can and clarify the extra potion and Fire Surge comparisons.
 - Plan scaled Chambers with a separate real party size, save two scouts and switch to the fixed Challenge Mode route without losing the normal scout.
 - Compare kits, extra potions and Ice demon strategies on the same account. Rank priced Budget switches by seconds saved per million GP.
 - Add Learner, Balanced and Speed settings, Vanguard damage control, Tightrope skips, meat tree estimates and dedicated Olm head switches.
