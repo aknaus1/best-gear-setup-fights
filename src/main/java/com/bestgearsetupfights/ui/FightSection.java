@@ -1266,7 +1266,7 @@ if(forced!=null){
 	into.add(spacer(4));}
 if(damaged){int place=local==null?planned.rows.indexOf(row):-1;
 	var specs=planned.specs.stream().filter(use->use.row==place).collect(Collectors.toList());
-	if(specs.size()>1||!specs.isEmpty()&&group.label.equals("Sotetseg"))into.add(note(specs.stream().map(s->s.uses+" x "+s.special).collect(Collectors.joining(", then "))));
+	if(specs.size()>1||!specs.isEmpty()&&group.label.equals("Sotetseg"))into.add(note(specs.stream().map(s->s.uses+" x "+s.special+(s.energy==null?"":" ("+s.energy+"%)")).collect(Collectors.joining(", then "))));
 	// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 	var display=view;
 	if(local!=null){display=new BestGearSetupPlugin(job.data,actions);

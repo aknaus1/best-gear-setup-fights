@@ -82,7 +82,7 @@ private long kept;
 	ShopStock shops;
 	boolean shopSettingKnown;
 	/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
-	boolean tradeableOnly;}
+	boolean tradeableOnly,bankKnown;}
 
 public Shared getAccount(){return hosted?account:null;}
 
@@ -200,4 +200,4 @@ static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=
 		@SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
 		if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
 			if(shops==null){return null;}}}
-	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));}catch(IllegalArgumentException e){return null;}}}
+	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")),Boolean.TRUE.equals(data.get("bankKnown")));}catch(IllegalArgumentException e){return null;}}}

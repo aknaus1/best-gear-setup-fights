@@ -424,7 +424,7 @@ Account account(Game game){var levels=levels();
 		// An older host cannot tell us what shops sell. Never assume GE purchases under No GE.
 		boolean missing=!shared.isShopSettingKnown()&&!shared.getMode().isHeldOnly()&&flag("noGe");
 		account.ammoCount(count).shopsUnavailable(missing).shops(missing?ShopStock.of(Map.of(),Map.of()):shared.getShops());
-		account.shared(true).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly())
+		account.shared(true).bankKnown(shared.isBankKnown()).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly())
 			.locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(),count))).held(OwnedItems.Snapshot.of(shared.getOwned()));
 		hostRules(account,unlocks,spells);
 	}else{if(loggedIn()&&client.getRealSkillLevel(HITPOINTS)>=10){Set<String>known=new TreeSet<>();

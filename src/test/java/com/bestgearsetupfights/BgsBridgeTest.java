@@ -707,7 +707,7 @@ public class BgsBridgeTest
 		assertEquals(50_000_000L, account.getBudget());
 		assertEquals(4151, account.getLocks().get(Slot.WEAPON).getItemId());
 		assertEquals(Set.of(11802), account.getExcluded());
-		assertTrue(account.isBankKnown());
+		assertFalse("this snapshot omits bank status", account.isBankKnown());
 		assertEquals("owned or not", Long.valueOf(1), account.getOwned().getQuantities().get(12954));
 		assertEquals("as held, for what a plan shows", Long.valueOf(Long.MAX_VALUE), account.getHeld().getQuantities().get(12954));
 		assertTrue(account.getOwned().getIds().contains(4151));
@@ -726,6 +726,25 @@ public class BgsBridgeTest
 		Object[] all = Arrays.copyOf(payload, payload.length + more.length);
 		System.arraycopy(more, 0, all, payload.length, more.length);
 		return all;
+	}
+
+	@Test
+	public void bankReadinessReplansEvenWhenQuantitiesStayTheSame() throws Exception
+	{
+		host();
+		planned();
+		assertFalse("an older host cannot confirm the bank", plugin.account(null).isBankKnown());
+		for (Object value : List.of(false, "true", 1, true, true))
+		{
+			receive("bestgearsetupfights", "account", with(snapshot(1), "bankKnown", value));
+			flush();
+			assertEquals(Boolean.TRUE.equals(value), plugin.account(null).isBankKnown());
+			assertEquals(Boolean.TRUE.equals(value) ? 2 : 1, plans.size());
+		}
+		receive("bestgearsetupfights", "account", snapshot(1));
+		flush();
+		assertFalse(plugin.account(null).isBankKnown());
+		assertEquals(3, plans.size());
 	}
 
 	/** Only a Boolean true turns Tradeable only on; any other value, or none from an older host, leaves it off. */
@@ -844,7 +863,7 @@ public class BgsBridgeTest
 		Outfit worn = new Outfit();
 		worn.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
 		FightPlanner.Result result = new FightPlanner.Result(plugin.section.getFight(), null, worn, List.of(), 5,
-			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null)),
+			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null, 0, 0)),
 			List.of(), 100, List.of(), List.of());
 		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result,
 			FightSearch.Job.builder().account(Account.builder().build()).build()));
@@ -1185,9 +1204,9 @@ public class BgsBridgeTest
 		magic.set(Slot.WEAPON, gear(22323, Slot.WEAPON));
 		FightPlanner.Result result = new FightPlanner.Result(
 			plugin.section.getFight(), null, worn, Arrays.asList(magic.getWeapon(), held.getWeapon()), 5,
-			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null),
-				new FightPlanner.Row("Magma", "zulrah (magma)", null, 1, magic, null, null, List.of(magic.getWeapon()), 1, null, null)),
-			List.of(new FightPlanner.SpecUse(held, "Special", 0, 1, false)), 100, List.of(), List.of());
+			List.of(new FightPlanner.Row("Zulrah", "Zulrah", null, 1, worn, null, null, List.of(), 1, null, null, 0, 0),
+				new FightPlanner.Row("Magma", "zulrah (magma)", null, 1, magic, null, null, List.of(magic.getWeapon()), 1, null, null, 0, 0)),
+			List.of(new FightPlanner.SpecUse(held, "Special", 0, 1, false, null)), 100, List.of(), List.of());
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(a -> new net.runelite.client.util.AsyncBufferedImage(
 			plugin.clientThread, 36, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB));
 		SwingUtilities.invokeAndWait(() -> plugin.section.showResult(result, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build()));
@@ -1321,8 +1340,8 @@ public class BgsBridgeTest
 		held.set(Slot.HEAD, gear(10828, Slot.HEAD));
 		Outfit regular = new Outfit();
 		regular.set(Slot.WEAPON, gear(12926, Slot.WEAPON));
-		var special = new FightPlanner.SpecUse(held, "Special", 0, 1, false);
-		var row = new FightPlanner.Row("Room", "", null, 1, regular, null, null, List.of(), 1, null, null);
+		var special = new FightPlanner.SpecUse(held, "Special", 0, 1, false, null);
+		var row = new FightPlanner.Row("Room", "", null, 1, regular, null, null, List.of(), 1, null, null, 0, 0);
 		var carried = List.of(held.getWeapon(), held.getLoadedAmmo(), gear(4151, Slot.WEAPON));
 		var first = new FightPlanner.Result(null, null, null, carried, 5, List.of(), List.of(special), 100, List.of(), List.of());
 		var second = new FightPlanner.Result(null, null, null, carried, 5, List.of(row), List.of(), 100, List.of(), List.of());

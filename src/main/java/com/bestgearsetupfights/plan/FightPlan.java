@@ -258,17 +258,21 @@ private final Map<List<Object>,double[]>thrown=new HashMap<>();
 private final Map<Outfit,double[]>memo=new HashMap<>();
 private Core core;
 int repair;
+/** Costs for the chosen rotation only. A dose can expire between core exposures. */
+final Map<Spec,String> costs=new HashMap<>();
 
-void prepare(Plan plan,List<Outfit>kit){int i=model.core();
+// The switch search may have used selection penalties. Reprice the final kit without them.
+void prepare(Plan plan,List<Outfit>kit){rates.clear();
+	memo.clear();
+	int i=model.core();
 	if(i<0)return;
 	core=new Core(model,i,work[i]);
-	core.prepare(plan,kit,limits[i]);
-	memo.clear();}
+	core.prepare(plan,kit,limits[i]);}
 
 void describe(Plan plan,List<String>notes){if(core!=null&&Double.isFinite(plan.seconds[core.index]))core.time(plan.used.get(core.index),plan.specs,notes,null);}
 
 /** Each phase's seconds in a setup worn throughout, without specials; memoised. */
-double[] alone(Outfit set){return memo.computeIfAbsent(set,o->rotate(Collections.nCopies(work.length,o),List.of(),100,true).seconds);}
+double[] alone(Outfit set){return memo.computeIfAbsent(set,o->rotate(Collections.nCopies(work.length,o),List.of(),100,true,null).seconds);}
 
 /**
  * A landed drain changes both the damage left to do and the rate at which it is dealt. Keep those outcomes
@@ -283,11 +287,12 @@ double[] seconds(List<Outfit>used,List<Spec>specs){return rotate(used,specs,100)
 private int parts(int i){return model.sote(i)?3:1;}
 
 /** Play each fresh pair of hands separately, pooling their times back onto the two displayed rows. */
-Rotation rotate(List<Outfit>used,List<Spec>specs,double energy){return rotate(used,specs,energy,false);}
+Rotation rotate(List<Outfit>used,List<Spec>specs,double energy){return rotate(used,specs,energy,false,null);}
 
 // Score each candidate independently. Only price extra shields and cross-phase credits
 // with a complete kit, or a bad grounded attack can cost a good flying weapon its spot.
-private Rotation rotate(List<Outfit>used,List<Spec>specs,double energy,boolean alone){double[] seconds=new double[work.length];
+// On the final raid pass, retain cross-phase damage before individual attacks and drains.
+Rotation rotate(List<Outfit>used,List<Spec>specs,double energy,boolean alone,double[] adjusted){double[] seconds=new double[work.length];
 	boolean guaranteed=false;
 	int ejected=model.core();
 	double entry=energy;
@@ -299,11 +304,12 @@ private Rotation rotate(List<Outfit>used,List<Spec>specs,double energy,boolean a
 	for(int j=0;j<work.length+extra;j++){int i=j<extra?j%2:j-extra;
 		int rounds=i<2?pairs:1;
 		for(int third=0;third<parts(i);third++){double hp=work[i]/rounds/parts(i),start=seconds[i],last=0,dawn=0;
-		boolean censer=i==2&&archive!=null&&archive.censer!=0;
+		boolean censer=(i==2||work.length==1)&&archive!=null&&archive.censer!=0;
 		// A charged sword hits Ezekiel for the damage needed to charge it.
 		if(!alone&&i==0&&archive!=null&&archive.swords>0&&rate(used.get(1),1,Specials.NONE)>0)hp-=archive.swords;
 		if(i==2&&archive!=null){energy=min(100,energy+archive.ancient);
 			if(!alone&&seconds[1]<NEVER)hp-=archive.credit;}
+		if(adjusted!=null&&(archive!=null||repair>0))adjusted[i]=hp;
 		if(i==ejected&&rate(used.get(i),i,Specials.NONE)>0){if(core==null)core=new Core(model,i,work[i]);
 			seconds[i]=core.time(used.get(i),specs,null,null);
 			continue;}
@@ -393,14 +399,16 @@ private Rotation rotate(List<Outfit>used,List<Spec>specs,double energy,boolean a
 			// Dodges can fund later damage specials, never an opening drain.
 			if(i==0&&seconds[i]<NEVER)energy+=archive.dodges;
 			if(!alone&&i==1&&archive.shield>0&&seconds[0]<NEVER&&seconds[1]>ArchiveTiming.WINDOW&&seconds[1]<NEVER){double rate=rate(used.get(0),0,Specials.NONE);
-				seconds[0]=rate<=0?NEVER:seconds[0]+(Math.ceil(seconds[1]/ArchiveTiming.WINDOW)-1)*archive.shield/rate;}}
+				double shields=(Math.ceil(seconds[1]/ArchiveTiming.WINDOW)-1)*archive.shield;
+				if(adjusted!=null)adjusted[0]+=shields;
+				seconds[0]=rate<=0?NEVER:seconds[0]+shields/rate;}}
 		// Only one long cooldown (e.g. a crystal halberd) can run into the walk per down.
 		if(finishers>0)seconds[i]+=cooldown*max(0,1-Math.ceil(seconds[i]/14.4)/finishers);
 		seconds[i]=max(seconds[i],dawn);
 		double regen=fullBar?model.regen(used.get(i)):0;
 		energy=min(100,energy+regen*real(seconds[i]-start));
 		if(last>0&&energy<last*regen)energy=Double.NEGATIVE_INFINITY;}}
-	if(!specs.isEmpty()&&(ejected>=0||!model.toa().isEmpty()))energy=balance(entry,used,specs,seconds);
+	if(!specs.isEmpty()&&(ejected>=0||!model.toa().isEmpty()))energy=balance(entry,used,specs,seconds,adjusted!=null);
 	return new Rotation(seconds,energy);}
 
 private double rate(Outfit set,int i,Specials status){return rates.computeIfAbsent(Arrays.asList(set,i,status),k->model.dps(set,i,status));}
@@ -413,8 +421,12 @@ double energy(Plan plan){if(fullBar)return plan.energy;
 
 private double[] attack(Outfit held,int phase,Specials status){return thrown.computeIfAbsent(Arrays.asList(held,phase,status),k->model.spec(held,phase,status));}
 
+private String price(int cost,int half,int uses){if(half==0)return ""+cost;
+	String reduced=cost/2+(cost%2==0?"":".5");
+	return half==uses?reduced:half+" x "+reduced+"%, "+(uses-half)+" x "+cost;}
+
 /** Drains are paid on entry. A damage spec can use energy regenerated before its attack starts. */
-private double balance(double left,List<Outfit>used,List<Spec>uses,double[] seconds){boolean drained=model.toa().contains(Toa.DRAINING);
+private double balance(double left,List<Outfit>used,List<Spec>uses,double[] seconds,boolean record){boolean drained=model.toa().contains(Toa.DRAINING);
 	int reserve=(model.wardens()||model.finale()&&model.toa().contains(Toa.EXTRA))&&model.toa().contains(Toa.HEAL)?(drained?100:75):0;
 	double adren=0;
 	boolean dose=model.toa().contains(Toa.ADRENALINE);
@@ -427,22 +439,28 @@ private double balance(double left,List<Outfit>used,List<Spec>uses,double[] seco
 			double last=0;
 			int n=0;
 			for(var spec:uses){if(spec.phase!=i)continue;
+				int half=0;
+				int cost=drained?100:model.energy(spec.held);
 				for(int u=0;u<spec.uses;u++){if(n>=bursts.size())return-1;
 					double at=bursts.get(n++);
 					double factor=dose&&at<150?0.5:1;
+					if(factor<1)half++;
 					if(at>=core.retract){left+=charge;
 						charge=0;}
-					left=min(100,left+(at-last)*regen)-factor*(drained?100:model.energy(spec.held));
+					left=min(100,left+(at-last)*regen)-factor*cost;
 					if(left<reserve*factor)return-1;
-					last=at;}}
+					last=at;}
+				if(record)costs.put(spec,price(cost,half,spec.uses));}
 			double elapsed=core.duration(real(seconds[i]));
 			left=min(100,left+(elapsed-last)*regen+charge);
 			adren=dose?150-elapsed:0;
 			continue;}
 		for(var spec:uses){if(spec.phase!=i)continue;
-			double cost=drained?100:model.energy(spec.held);
+			int cost=drained?100:model.energy(spec.held);
 			double interval=attack(spec.held,i,Specials.NONE)[0];
-			if(adren>0&&interval*(spec.uses-1)<adren&&left>=(spec.uses*cost+reserve)/2){left-=spec.uses*cost/2;
+			boolean half=adren>0&&interval*(spec.uses-1)<adren&&left>=(spec.uses*cost+reserve)/2.;
+			if(record)costs.put(spec,price(cost,half?spec.uses:0,spec.uses));
+			if(half){left-=spec.uses*cost/2.;
 				continue;}
 			if(cost+reserve>100)return-1;
 			left-=spec.uses*cost;

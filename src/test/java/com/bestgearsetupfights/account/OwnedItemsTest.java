@@ -209,7 +209,15 @@ public class OwnedItemsTest
 		assertFalse(owned.isBankKnown());
 		owned.onContainerChanged(InventoryID.INV, container(WHIP, 1));
 		assertFalse(owned.isBankKnown());
+		owned.settle();
+		owned.settle();
 		owned.onContainerChanged(InventoryID.BANK, container());
+		assertFalse(owned.isBankKnown());
+		assertFalse(owned.settle());
+		owned.setManual(DEFENDER, true);
+		assertFalse(owned.settle());
+		assertFalse(owned.isBankKnown());
+		assertTrue(owned.settle());
 		assertTrue(owned.isBankKnown());
 		owned.load();
 		assertTrue("saved for the profile", owned.isBankKnown());

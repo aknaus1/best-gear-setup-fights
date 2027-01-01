@@ -401,7 +401,7 @@ for(var item:new Gear[]{plan.weapon,plan.offhand,plan.ammo}){if(item==null)conti
 if(icons.getComponentCount()>0)box.add(icons,WEST);
 String uses=newWeapon?"switch":plan.offhand!=null?"add off-hand":"same weapon";
 var spec=plan.spec;
-var label=stat(tint("#FF9F40",escape(titleCase(special.name)))+" spec ("+special.energy+"%)"+"<br>~"+tenth(plan.specsPerKill)+" per kill, "+uses+"<br>Max "+spec.maxHit+(special.kind==SpecialAttack.Kind.ZORYA?" total":"")+", "+tenth(spec.accuracy*100)+"% acc");
+var label=stat(tint("#FF9F40",escape(titleCase(special.name)))+" spec ("+(plan.energy==null?special.energy:plan.energy)+"%)"+"<br>~"+tenth(plan.specsPerKill)+" per kill, "+uses+"<br>Max "+spec.maxHit+(special.kind==SpecialAttack.Kind.ZORYA?" total":"")+", "+tenth(spec.accuracy*100)+"% acc");
 // The label already shows energy, specs per kill, max hit and accuracy; the icons show the spec weapon.
 box.setToolTipText("Without specs: "+fmt(plan.ordinary.dps)+" DPS"+(newWeapon?"; switch weapons for it":""));
 box.add(label);

@@ -123,6 +123,27 @@ public class CoreTest
 		return plan;
 	}
 
+	private String price(double seconds, Toa... options)
+	{
+		flags = Set.of(options);
+		var specs = specs(seconds);
+		var plan = plain(seconds);
+		var uses = specs.allocate(plan, List.of(dagger));
+		assertTrue(specs.costs.isEmpty());
+		specs.rotate(plan.used, uses, 100, false, new double[3]);
+		return specs.costs.get(uses.get(0));
+	}
+
+	@Test
+	public void displayedCostMatchesEnergySpentAcrossExposures()
+	{
+		assertEquals("25", price(10));
+		assertEquals("100", price(10, Toa.DRAINING));
+		assertEquals("50", price(10, Toa.DRAINING, Toa.ADRENALINE));
+		assertEquals("12.5", price(10, Toa.ADRENALINE));
+		assertEquals("6 x 12.5%, 1 x 25", price(140, Toa.ADRENALINE));
+	}
+
 	private int count(double breakTime, Toa... options)
 	{
 		flags = Set.of(options);

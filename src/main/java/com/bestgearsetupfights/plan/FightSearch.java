@@ -45,7 +45,6 @@ private static final Map<String,Integer>CLUSTERS=Map.of("undead binder",2,"jelly
 	boolean challengeMode;
 	public boolean looseRunes;
 
-	public boolean barrage(){return choices.mutt(fight)==1&&account.levels.magic>=94&&!account.spells.getBlocked().contains("ice barrage");}
 	/** On a Slayer task, for fights that aren't fought only on one. */
 	public boolean onTask;
 	/** The spellbooks beyond the standard one, and whether the prayers a quest or scroll unlocks may be prayed. */
@@ -164,7 +163,7 @@ private final class Batch{
 	List<Route>routes(FightChoices choices)throws IOException{var layouts=choices.automatic(job.fight)?job.fight.layout.alternatives(job.fight,choices):List.of(choices);
 	var account=job.account;
 	var normal=limits(job);
-	if((choices.freeze&&!choices.excluded.contains(0)||job.barrage())&&normal.spellbooks.contains("ancient"))normal=normal.toBuilder().spellbooks(Set.of("ancient")).build();
+	if((choices.freeze&&!choices.excluded.contains(0)||choices.mutt(job.fight)==1)&&normal.spellbooks.contains("ancient"))normal=normal.toBuilder().spellbooks(Set.of("ancient")).build();
 	boolean summon=account.thrall&&normal.spellbooks.contains("arceuus")&&!normal.excluded.contains(ItemID.BOOK_OF_THE_DEAD)&&(normal.mode==SearchMode.UNLIMITED||account.owned.ids.contains(ItemID.BOOK_OF_THE_DEAD))&&Thrall.forLevel(account.levels.magic)!=null;
 	// A role uses one legal book throughout, even if no damage setup needs a spell.
 	var routes=new ArrayList<Route>();
@@ -268,6 +267,8 @@ var room=new Prepared(Request.builder().fight(job.fight).targets(rows).party(job
 var initial=new Outfit();
 for(var slot:Slot.values()){var item=entry==null?null:entry.get(slot);
 	if(item!=null&&job.account.owned.ids.contains(item.getId()))initial.set(slot,item);}
+if(original.work>0)room.work[0]=original.work;
+if(room.model.archive!=null&&phase.label.equals("P3"))room.model.archive.censer=choices.cox("Censer");
 room.model.specsOff=true;
 var times=new FightPlan.Specs(room.work,room.bar,room.cap,room.model,false,room.maxSwitches);
 var search=new FightPlan.Search(new ArrayList<>(room.candidates),times::alone,room.maxSwitches,limits.locks.keySet(),stop,null);
@@ -276,10 +277,10 @@ if(stopped(stop))return null;
 var chosen=plan.used.get(0);
 if(chosen.getStyle()==null&&!room.honoured.isEmpty())return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,book,stop);
 if(chosen.getStyle()==null)plan=null;
-else if(room.model.bloat(chosen,0)==0){room.model.specsOff=false;
-	if(room.model.core()==0){times.prepare(plan,new ArrayList<>(room.candidates));
-		plan.seconds[0]=times.seconds(plan.used,List.of())[0];}else plan.seconds[0]=room.work[0]/room.model.dps(chosen,0,Specials.NONE);}
-return room.result(plan).rows.get(0);}
+else{room.model.specsOff=false;
+	times.prepare(plan,new ArrayList<>(room.candidates));
+	plan.seconds[0]=times.seconds(plan.used,List.of())[0]+original.repair;}
+return room.result(plan,null,null).rows.get(0);}
 
 private void run(int gen,Job job,Listener listener){BooleanSupplier stop=()->gen!=generation.get();
 try{var best=solve(job,listener,stop);
@@ -349,7 +350,14 @@ private Map.Entry<FightChoices,Result>solve(Job job,Listener listener,BooleanSup
 			plans.merge(route.choices.withToa(baseChoices.toa),result,BinaryOperator.minBy(byStyle));}}
 	if(!stopped(stop)){var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE).thenComparingInt(e->e.getValue().getRole()!=null?0:ArchiveRole.room(job.fight,e.getKey())==null?1:2).thenComparing(Map.Entry.comparingByValue(baseChoices.weapons.isEmpty()?BY_TIME:byStyle));
 		var best=plans.entrySet().stream().min(order).orElse(null);
-		if(best!=null){var tips=best.getValue().tips;
+		if(best!=null){
+			// A packed caster can disappear when the kit shrinks. Release Ancients but retain the user's choice.
+			if(baseChoices.mutt(job.fight)==1&&best.getValue().utilityRunes.isEmpty()){
+				var axe=solve(job.toBuilder().choices(baseChoices.cox("Muttadiles",0)).build(),listener,stop);
+				if(axe==null)return null;
+				axe.getValue().notes.add(Fights.tip("barrageAxe"));
+				return Map.entry(best.getKey(),axe.getValue());}
+			var tips=best.getValue().tips;
 			if(books.containsKey(best.getKey())){tips.add("Spellbooks for this route");
 				tips.addAll(books.get(best.getKey()));}
 			if(plans.size()>1&&baseChoices.cox("Routes")>0){tips.add("Auto routes, best first");

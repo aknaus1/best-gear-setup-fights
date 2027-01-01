@@ -219,7 +219,7 @@ public class FightPlanSpecsTest
 		assertEquals(List.of(special), only.getCarried());
 		assertEquals(bolts, only.getFreeAmmo());
 		assertFalse(only.getSpecs().isEmpty());
-		FightPlanner.SpecUse use = new FightPlanner.SpecUse(only.getSpecs().get(0).getHeld(), "Spec", 0, 1, false);
+		FightPlanner.SpecUse use = new FightPlanner.SpecUse(only.getSpecs().get(0).getHeld(), "Spec", 0, 1, false, null);
 		FightPlanner.Result boss = new FightPlanner.Result(null, null, start, only.getCarried(),
 			1, List.of(), List.of(use), 100, List.of(), List.of());
 		assertEquals(bolts, boss.quiverAmmo());

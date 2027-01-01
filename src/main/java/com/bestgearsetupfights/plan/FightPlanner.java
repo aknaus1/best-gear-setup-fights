@@ -137,6 +137,9 @@ public double seconds;
 public Dps stats;
 /** The target's search, for showing its other setups; null when its group was left out. */
 @EqualsAndHashCode.Exclude @ToString.Exclude public Searched searched;
+/** Damage and fixed delay from the full room, when other phases affect this page. */
+public double work;
+public int repair;
 
 /** The items of its setup that this going-in setup doesn't wear. */
 public List<Gear>changedFrom(Outfit goingIn){return outfit==null?List.of():FightPlan.changed(goingIn,outfit);}}
@@ -149,13 +152,14 @@ public String special;
 public int row;
 public int uses;
 /** Its stat drain is planned on. */
-public boolean drain;}
+public boolean drain;
+public String energy;}
 
 /** The plan, or null when cancelled. Picks that can't be honoured are dropped, with a note why. */
 public Result plan(Request request,BooleanSupplier stop){if(request.fight.isRaid())return RaidPlanner.plan(request,stop);
 var group=new Prepared(request,request.group,stop);
 var plan=group.plan(request.switchSlots,new ArrayList<>(group.candidates),Integer.MAX_VALUE,false,stop);
-return stop.getAsBoolean()?null:group.result(plan);}
+return stop.getAsBoolean()?null:group.result(plan,null,null);}
 
 /** One group's targets ready to plan: their work, health bars, Max switches, candidates and engines. */
 static final class Prepared{
@@ -201,7 +205,6 @@ Prepared(Request request,int index,BooleanSupplier stop){this.request=request;
 		var choices=request.choices;
 		int scale=choices.scale(request.party);
 		work[i]=Maiden.TARGET.equals(target.monster)?3*hp*choices.assignments(request.party):target.work(scale,hp)*(target.split?(double)scale/max(1,request.party):1)*choices.weight(target.monster,request.party);
-		if(target.label.equals("Red crabs"))work[i]*=choices.cox("Reds");
 		if(i==0&&hits()!=null)work[i]=max(1,work[i]-(double)hits().get(3)/request.party);
 		// Weighted share, retaining both hands for the last phase and cross-cover.
 		int role=request.choices.cox("Team role");
@@ -210,6 +213,9 @@ Prepared(Request request,int index,BooleanSupplier stop){this.request=request;
 		var tactics=request.choices.toa;
 		var label=target.label;
 		bar[i]=target.bar;
+		if(label.equals("Red crabs")){int waves=choices.cox("Reds");
+			work[i]*=waves;
+			if(waves*target.count(scale)>1)bar[i]=null;}
 		if(tactics.contains(Toa.BUTTERFLY)&&label.equals("Praying melee"))work[i]*=3;
 		// Allow eight extra swarm shots for Medic! More Overlords adds two separate health bars.
 		if(tactics.contains(Toa.MEDIC)&&label.equals("Swarms"))work[i]*=1.5;
@@ -275,7 +281,7 @@ List<Integer> hits(){return request.party>1?request.choices.team.get(index):null
 String pickName(int i,Style.Type pick){return name(pick)+(request.choices.weapons.containsKey(catalog.get(i))?" (picked weapon)":"");}
 
 /** The group's rows from its plan, none set up when there is no plan. */
-Result result(FightPlan.Plan plan){var rows=new ArrayList<Row>();
+Result result(FightPlan.Plan plan,double[] adjusted,FightPlan.Specs timing){var rows=new ArrayList<Row>();
 	for(int i=0;i<n;i++){var target=targets.get(i);
 		var used=plan==null?null:plan.used.get(i);
 		double seconds=plan==null?Double.POSITIVE_INFINITY:plan.seconds[i];
@@ -285,9 +291,9 @@ Result result(FightPlan.Plan plan){var rows=new ArrayList<Row>();
 		if(model.crumble&&i==1&&damaged)seconds=work[i]/stats.primaryDps;
 		if(damaged&&target.monster.equals("glowing crystal (normal)")&&seconds>=40)notes.add(Fights.tip("crystals"));
 		if(!damaged)notes.add(target.label+": nothing allowed damages it.");
-		rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i)));}
+		rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i),adjusted==null?0:adjusted[i],i==1&&timing!=null?timing.repair:0));}
 	if(plan==null){return new Result(request.fight,group,null,List.of(),request.switchSlots,rows,List.of(),0,notes,List.of());}
-	var specs=plan.specs.stream().map(spec->new SpecUse(spec.held,model.special(spec.held).getName()+(model.sote(spec.phase)?" (P"+(spec.third+1)+")":""),spec.phase,spec.uses,spec.isDrain())).collect(toList());
+	var specs=plan.specs.stream().map(spec->new SpecUse(spec.held,model.special(spec.held).getName()+(model.sote(spec.phase)?" (P"+(spec.third+1)+")":""),spec.phase,spec.uses,spec.isDrain(),timing==null?null:timing.costs.get(spec))).collect(toList());
 	return new Result(request.fight,group,plan.initial,plan.carried,request.switchSlots,rows,specs,plan.energy,notes,List.of());}}
 
 /** One purchase per id, including darts used both as a thrown weapon and loaded ammunition. */
@@ -367,7 +373,7 @@ public int core(){if(wardens())for(int i=0;i<targets.size();i++)if(monster(i).en
 	return-1;}
 
 public Dps stats(Outfit o,int i){var e=engine(i);
-	return freeze(i)?Maiden.stats(o,e,choices()):cycle(o,i,e.stats(o));}
+	return Maiden.TARGET.equals(monster(i))?Maiden.stats(o,e,choices(),party()):cycle(o,i,e.stats(o));}
 
 // Solo 4:1 and 3:0 use all four-tick swings. A five-tick swing may lose time to movement.
 private Dps cycle(Outfit o,int i,Dps hit){if(hit.dps<=0)return hit;
@@ -421,10 +427,12 @@ public double dps(Outfit set,int i,Specials status){var engine=engine(i);
 	if(specsOff&&!raw&&FightSearch.wave(target)&&engine.protectedSetup(set)){var hit=engine.stats(set);
 		double hp=group.cap[i],rate=hit.primaryDps;
 		return rate/(1+rate*FightSearch.waveCost(hit,hp)/hp);}
-	// A setup borrowed from another room must still use a spell from the freezer search.
-	if(freeze(i))return searched.get(i).of(Style.Type.MAGIC).stream().anyMatch(s->s.loadout.getSpell()==set.getSpell())?Maiden.rate(set,engine,specsOff,choices()):0;
 	var c=choices();
-	if(specsOff&&Maiden.TARGET.equals(target)&&pick==Style.Type.RANGED&&weapon==null&&c.cox("Crabs")==1&&held!=null&&"chinchompa".equals(held.getSubcategory()))return engine.dps(set,status)*10;
+	if(Maiden.TARGET.equals(target)){
+		// A setup borrowed from another room must still use a spell from the freezer search.
+		if(c.freeze&&searched.get(i).of(Style.Type.MAGIC).stream().noneMatch(s->s.loadout.getSpell()==set.getSpell()))return 0;
+		if(specsOff&&pick==Style.Type.RANGED&&weapon==null&&c.cox("Crabs")==1&&held!=null&&"chinchompa".equals(held.getSubcategory()))return engine.dps(set,status)*10;
+		return Maiden.rate(set,engine,specsOff,c,party());}
 	if(target.equals("xarpus")&&c.cox("Xarpus")==2&&cls!=Combat.RANGED)return 0;
 	if(target.startsWith("vanguard")&&specsOff&&!raw&&c.cox("Vanguards")==1){double gap=group.cap[i]*(c.scale(party())<5?.4:1.0/3);
 		return engine.dps(set,status)*min(1,gap/2/max(1,engine.stats(set).getMaxHit()));}

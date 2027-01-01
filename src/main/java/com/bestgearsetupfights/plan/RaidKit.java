@@ -24,7 +24,7 @@ if(spec!=null){var held=spec.held;
 	var attack=engine.special(held);
 	var offhand=held.get(Slot.SHIELD);
 	var ammo=held.get(Slot.AMMO);
-	if(attack!=null)special=new SpecialPlan(held.getWeapon(),offhand!=worn.get(Slot.SHIELD)?offhand:null,ammo!=worn.get(Slot.AMMO)?ammo:null,held.getStyle(),held.getSpell(),held.getWeapon()!=worn.getWeapon()?held.getLoadedAmmo():null,attack,engine.specStats(held),row.stats,null,spec.uses,0,0);}
+	if(attack!=null)special=new SpecialPlan(held.getWeapon(),offhand!=worn.get(Slot.SHIELD)?offhand:null,ammo!=worn.get(Slot.AMMO)?ammo:null,held.getStyle(),held.getSpell(),held.getWeapon()!=worn.getWeapon()?held.getLoadedAmmo():null,attack,engine.specStats(held),row.stats,null,spec.uses,0,0,spec.energy);}
 // At the prices read for this plan: a kept search's own setups are costed at the prices of their search.
 long[] cost=engine.cost(worn);
 return new Setup(row.style,worn,row.stats,cost[0],(int)cost[1],found==null?EnumSet.noneOf(Slot.class):found.filledSlots,engine.support(worn),special,engine.thrall());}
@@ -113,8 +113,7 @@ else{boolean prep=c.cox("No prep")==0;
 	supplies.add(new Supply("Super restore",BoostAccess.doseIds(3024),restores+(bottle==2?1:0)));
 	int stamina=(job.party==1||c.cox("Team role")==3?prep?1:2:0)+(bottle==3?1:0);
 	if(stamina>0)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),stamina));
-	if(c.mutt(fight)==1){if(!limits.spellbooks.contains("ancient")||!job.barrage())plan.notes.add(tip("barrageAxe"));
-		else plan.utilityRunes.addAll(List.of(WATERRUNE,DEATHRUNE,BLOODRUNE));}
+	forecast(plan,job,rows);
 	var held=account.mode.isHeldOnly()?account.getHeld().ids:null;
 	if(c.cox("Rope")==1&&c.includes(fight,"Tightrope")){if(limits.excluded.contains(11090)||account.locks.containsKey(Slot.NECK))plan.notes.add(tip("ropeLock"));
 		else{supplies.add(new Supply("Phoenix necklace",List.of(11090),1));
@@ -124,8 +123,7 @@ else{boolean prep=c.cox("No prep")==0;
 		if(water==null&&limits.excluded.contains(5340))plan.notes.add(tip("can"));
 		else{if(water==null){supplies.add(new Supply("Watering can(8)",List.of(5340),1));
 				if(held!=null&&!held.contains(5340))plan.notes.add(tip("fill"));}
-			tips.add("Olm flame wall — "+(water==null?"bring a filled watering can":"save runes for "+water));}}
-	forecast(plan,job,rows);}
+			tips.add("Olm flame wall — "+(water==null?"bring a filled watering can":"save runes for "+water));}}}
 var order=c.order(fight);
 plan.groups.stream().filter(g->!rows(g).isEmpty()).min(Comparator.comparingInt(g->order.indexOf(fight.groups.indexOf(g.group)))).ifPresent(g->rows.removeAll(rows(g)));
 int room=Packing.CELLS-plan.getFree()-supplies.stream().mapToInt(Supply::getCount).sum()-spellSlots(plan,job)-prepots(rows,account).size()-(cure(account.excluded,plan)==null?0:1);
@@ -171,19 +169,18 @@ if(wc==0)wc=80;
 // Meat tree HP and damage range from the Wiki. Interpolate success between 1 and 99 WC.
 double time=2.4*max(100,5*wc*job.choices.scale(n))/n/max(1,wc/2-2)/(.2+.58*(wc-1)/98);
 String tip=tip("tree",round(time),wc,n);
-boolean ice=!plan.utilityRunes.isEmpty();
-if(ice||job.choices.mutt(job.fight)==2&&sword!=null){var spell=job.data.getSpells().stream().filter(s->s.getLowerName().equals("ice barrage")).findFirst().orElse(null);
+int choice=job.choices.mutt(job.fight);
+boolean ice=choice==1;
+var attacks=new ArrayList<Outfit>();
+if(ice||choice==2&&sword!=null)for(var base:rows){if(given(base.outfit.getWeapon()))continue;
+	var o=room.rows.get(0).engine().tree(base.outfit,ice?null:sword);
+	if(o!=null)attacks.add(o);}
+if(!attacks.isEmpty()){
+	if(ice)plan.utilityRunes.addAll(List.of(WATERRUNE,DEATHRUNE,BLOODRUNE));
 	tip+=ice?" Ice Barrage":" ZGS spec";
 	for(var r:rows(room)){var engine=r.engine();
 		double best=0;
-		for(var base:rows){var o=base.outfit.copy();
-			if(ice){o.setStyle(Style.MANUAL_CAST);
-				o.setSpell(spell);}
-			else{o.set(Slot.WEAPON,sword);
-				o.set(Slot.SHIELD,null);
-				o.setStyle(Style.parse("chop,slash,accurate"));
-				o.setSpell(null);}
-			best=max(best,(ice?engine.stats(o):engine.specStats(o)).accuracy);}
+		for(var o:attacks)best=max(best,(ice?engine.stats(o):engine.specStats(o)).accuracy);
 		tip+=" · "+r.label+" "+round(100*best)+"%";}
 	tip+=" per attempt in best planned gear.";}
 plan.tips.add(tip);}

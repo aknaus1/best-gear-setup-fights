@@ -29,7 +29,7 @@ private final net.runelite.client.game.ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @lombok.Value public static class Snapshot{
-	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
+	public static final Snapshot EMPTY=new Snapshot(Set.of(),Map.of());
 	public Set<Integer> ids;
 	public Map<Integer,Long> quantities;
 
@@ -51,7 +51,7 @@ private volatile boolean ready;
 @lombok.Setter private volatile boolean hosted;
 /** Containers saved since the last load. */
 private final Set<Integer> saved=new HashSet<>();
-/** Whether the profile's bank was ever read or saved. */
+/** Whether published ownership includes a settled or saved bank. */
 @lombok.Getter private volatile boolean bankKnown;
 /** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
 private volatile Set<Integer> readable;
@@ -112,28 +112,28 @@ public synchronized void load(){containers.clear();
 
 /** Publish the current totals without waiting for them to settle. */
 public synchronized void publish(){owned=Snapshot.of(combine(containers.keySet()));
-	carried=Snapshot.of(combine(Arrays.asList(InventoryID.INV,InventoryID.WORN)));
+	carried=Snapshot.of(combine(List.of(InventoryID.INV,InventoryID.WORN)));
 	pendingOwned=null;
 	pendingCarried=null;
-	moved=false;
+	moved=!bankKnown&&containers.containsKey(InventoryID.BANK);
 	unsettled=false;}
 
 /**
  * Client thread: take a container's new contents as a search sees them; saved at once if new, published by
  * {@link #settle()}. Before the catalogue loads all of it is kept and saved, so {@link #load()} reads it back.
  */
-public synchronized void onContainerChanged(int containerId,net.runelite.api.ItemContainer container){String key=KEYS.get(containerId);
+public synchronized void onContainerChanged(int id,net.runelite.api.ItemContainer container){String key=KEYS.get(id);
 	if(key==null){return;}
 	Map<Integer,Long> items=new HashMap<>();
 	for(net.runelite.api.Item item:container.getItems()){
 		// A bank placeholder has quantity 0 and its own id, which canonicalize would map to the real item.
 		if(item.getId()>0&&item.getQuantity()>0&&itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId()==-1){items.merge(itemManager.canonicalize(item.getId()),(long)item.getQuantity(),OwnedItems::add);}}
-	bankKnown |=containerId==InventoryID.BANK;
+	if(id==InventoryID.BANK&&!containers.containsKey(id))pendingOwned=null;
 	var seen=relevant(items);
-	boolean changed=!seen.equals(containers.put(containerId,seen));
+	boolean changed=!seen.equals(containers.put(id,seen));
 	// Saved whole and read through the catalogue, so gear a data update adds is found in it: when what a search sees
 	// changed, and on the first read since a load, whose save an older catalogue may have cut.
-	if(changed|| saved.add(containerId)){
+	if(changed|| saved.add(id)){
 		// Owned or not: a search reads no stacks.
 		items.replaceAll((id,n)->1L);
 		save(key,items);}
@@ -148,14 +148,17 @@ public synchronized boolean settle(){if(!ready||!moved&&!unsettled)return false;
 	unsettled=moved;
 	moved=false;
 	var total=combine(containers.keySet());
-	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
-	Snapshot ownedBefore=owned;
+	var held=combine(List.of(InventoryID.INV,InventoryID.WORN));
+	var before=owned;
+	boolean known=bankKnown;
 	Snapshot carriedBefore=carried;
-	if(total.equals(pendingOwned)&&!total.equals(owned.quantities))owned=Snapshot.of(total);
-	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities()))carried=Snapshot.of(held);
+	if(total.equals(pendingOwned)){
+		if(!total.equals(owned.quantities))owned=Snapshot.of(total);
+		bankKnown=containers.containsKey(InventoryID.BANK);}
+	if(held.equals(pendingCarried)&&!held.equals(carried.quantities))carried=Snapshot.of(held);
 	pendingOwned=total;
 	pendingCarried=held;
-	return ownedBefore!=owned||carriedBefore!=carried;}
+	return known!=bankKnown||before!=owned||carriedBefore!=carried;}
 
 /** A stack count that means "as many as needed", as Best Gear Setup's result view reads it. */
 public static final long UNLIMITED=Long.MAX_VALUE;
@@ -170,13 +173,13 @@ private static Map<Integer,String> placeNames(){Map<Integer,String> names=new Li
 	return names;}
 
 /** Whether the item is marked as owned by hand in this plugin; never while Best Gear Setup's marks are in use. */
-public synchronized boolean isManual(int itemId){return!hosted&&containers.getOrDefault(MARKED,Collections.emptyMap()).containsKey(itemId);}
+public synchronized boolean isManual(int itemId){return!hosted&&containers.getOrDefault(MARKED,Map.of()).containsKey(itemId);}
 
 /**
  * Client thread: mark an item as owned by hand, or take the mark back; owned from now on, in every mode but
  * carried only.
  */
-public synchronized void setManual(int itemId,boolean owned){Map<Integer,Long> marks=new HashMap<>(containers.getOrDefault(MARKED,Collections.emptyMap()));
+public synchronized void setManual(int itemId,boolean owned){Map<Integer,Long> marks=new HashMap<>(containers.getOrDefault(MARKED,Map.of()));
 	if(owned?marks.put(itemId,1L)==null:marks.remove(itemId)!=null){containers.put(MARKED,marks);
 		save(KEYS.get(MARKED),marks);
 		publish();}}
@@ -186,7 +189,7 @@ public synchronized boolean isWorn(int itemId,Collection<Integer> variants){retu
 
 /** The places the item, or one of these variants of it, is held. */
 public synchronized Set<String> locations(int itemId,Collection<Integer> variants){Set<String> out=new LinkedHashSet<>();
-	PLACES.forEach((container,name)->{var held=containers.getOrDefault(container,Collections.emptyMap());
+	PLACES.forEach((container,name)->{var held=containers.getOrDefault(container,Map.of());
 		if(held.containsKey(itemId)||variants.stream().anyMatch(held::containsKey))out.add(name);});
 	return out;}
 
@@ -194,7 +197,7 @@ public synchronized Set<String> locations(int itemId,Collection<Integer> variant
 public Snapshot capture(SearchMode mode){return mode==SearchMode.INVENTORY_ONLY?carried:owned;}
 
 private Map<Integer,Long> combine(Collection<Integer> ids){Map<Integer,Long> total=new HashMap<>();
-	for(int id:ids){containers.getOrDefault(id,Collections.emptyMap()).keySet().forEach(item->total.put(item,1L));}
+	for(int id:ids){containers.getOrDefault(id,Map.of()).keySet().forEach(item->total.put(item,1L));}
 	return total;}
 
 public static long add(long a,long b){long sum=a+b;

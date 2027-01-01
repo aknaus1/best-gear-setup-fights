@@ -563,9 +563,9 @@ if(verzik&&duty==1&&capacity>0&&!locked.contains(Slot.WEAPON)&&kit.stream().none
 			break;}
 		purple=w;
 		break;}}
-if(c.mutt(r.fight)==2){var sword=root.engine.data.findItem(11808);
+if(c.mutt(r.fight)==2)for(var g:groups)if(g.group.label.equals("Muttadiles")){var sword=g.engine.data.findItem(11808);
 	var items=kit(state);
-	if(items.contains(sword)||sword!=null&&root.engine.usable(sword)&&!locked.contains(Slot.WEAPON)&&!locked.contains(Slot.SHIELD)&&items.add(sword)&&root.allowed.test(items))zgs=sword;
+	if(sword!=null&&g.engine.tree(state.initial,sword)!=null&&(!items.add(sword)||root.allowed.test(items)))zgs=sword;
 	else notes.add(Fights.tip("axe"));}
 double energy=100;
 List<List<Spec>>uses=r.limits.killSpecials?specs(state,extra):Collections.nCopies(groups.size(),List.of());
@@ -576,15 +576,17 @@ for(int g:route()){var group=groups.get(g);
 	var plain=plain(state,g);
 	energy=enter(g,energy,plain);
 	if(energy<reserve(g))notes.add(Fights.tip("energy"));
-	var room=specs.get(g).rotate(plain.used,uses.get(g),energy-reserve(g));
+	var timing=specs.get(g);
+	double[] adjusted=new double[group.n];
+	var room=timing.rotate(plain.used,uses.get(g),energy-reserve(g),false,adjusted);
 	double[] seconds=room.seconds;
 	Arrays.setAll(seconds,t->seconds[t]<NEVER?seconds[t]:Double.POSITIVE_INFINITY);
 	var plan=new Plan(plain.initial,List.of(),plain.freeAmmo,plain.used,seconds,uses.get(g),energy);
-	specs.get(g).describe(plan,tips);
+	timing.describe(plan,tips);
 	if(group.model.archive!=null)group.model.archive.describe(seconds,r.party,tips);
 	energy=carry(g,room);
 	if(given(plain.initial.getWeapon())&&Double.isFinite(seconds[0]))group.notes.add(Fights.tip("pick"));
-	results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan));
+	results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan,adjusted,timing));
 	group.notes.forEach(note->notes.add(group.group.label+": "+note));}
 uses.forEach(room->room.forEach(s->kit.add(s.held)));
 if(verzik&&purple==null&&duty!=2&&kit.stream().noneMatch(engine::poisons))notes.add(Fights.tip(duty==1?"noPoison":"purple"));

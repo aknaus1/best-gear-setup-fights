@@ -52,7 +52,7 @@ public class FightInventoryTest
 	{
 		var fight = Fights.get("tombs of amascut");
 		var search = new FightPlanner.Searched(null, java.util.Map.of(), java.util.Map.of(), salted);
-		var row = new FightPlanner.Row("test", "test", null, 0, null, null, null, List.of(), seconds, Dps.ZERO, search);
+		var row = new FightPlanner.Row("test", "test", null, 0, null, null, null, List.of(), seconds, Dps.ZERO, search, 0, 0);
 		return new FightPlanner.Result(fight, fight.getGroups().get(group), null,
 			List.of(), 0, List.of(row), List.of(), 0, List.of(), List.of());
 	}

@@ -46,6 +46,8 @@ display inputs. Its Wilderness risk limits still apply. `plan_view` binds the sh
 in place of the host's `SetupActions` interface. The plan always supplies its own gear list, bank layout and
 phase time. The host's held comparison, custom button labels and item lookup callback aren't part of the fight
 view. What-if equipment swaps and shop prices remain available.
+The projected special attack panel accepts the costs paid by the chosen raid rotation. Without a planned
+cost, it uses the weapon's ordinary energy requirement.
 
 The monster summary keeps names and variant IDs.
 The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.

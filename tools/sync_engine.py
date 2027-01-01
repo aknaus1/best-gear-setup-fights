@@ -262,7 +262,12 @@ double fillMarginPercent;
 # the whole plan rather than the selected setup. The host's custom labels, extra
 # painters and Field Guide lookup callback aren't installed in Fights.
 VIEW_EDITS = {
+    # The selected plan can pay different costs for different uses of a single
+    # weapon. Ordinary optimizer results still display the weapon's base cost.
+    "calc/SpecialPlan.java": (("int unpricedItems;", "int unpricedItems;\npublic String energy;"),),
+    "calc/Optimizer.java": (("extra,unpriced),", "extra,unpriced,null),"),),
     "ui/SetupView.java": (
+        ("special.getEnergy()", "(plan.energy==null ? special.getEnergy() : plan.energy)"),
         ('" DPS"+tabDetail(this,found)', '" DPS with "+itemName(found.getLoadout().getWeapon())'),
         ("plugin!=null && plugin.isSunfireRunes()", "plugin.isSunfireRunes()"),
         ("if(plugin!=null)\n\t\taddTripLines", "addTripLines"),

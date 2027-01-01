@@ -6,14 +6,20 @@ import static org.junit.Assert.assertTrue;
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Limits;
+import com.bestgearsetupfights.calc.Lock;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.calc.Specials;
+import com.bestgearsetupfights.calc.SpellFilter;
+import com.bestgearsetupfights.calc.Style;
+import com.bestgearsetupfights.calc.WeaponHands;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.data.OwnershipRules;
+import com.bestgearsetupfights.data.Slot;
 import com.bestgearsetupfights.data.WikiData;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -59,11 +65,20 @@ public class ChambersKitTest
 
 	private static FightPlanner.Result plan(FightChoices choices, boolean specials, int players) throws Exception
 	{
+		return plan(choices, players, gear(specials));
+	}
+
+	private static Account gear(boolean specials)
+	{
 		var items = new HashMap<Integer, Long>();
 		for (int id : new int[]{11808, 1387, 13576, 22978, 12954, 10551, 9185, 9144, 2503, 12899, 4091, 4093, 1712, 6737})
 			items.put(id, 1L);
-		var account = Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(items))
+		return Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(items))
 			.filters(Limits.builder().killSpecials(specials).build()).build();
+	}
+
+	private static FightPlanner.Result plan(FightChoices choices, int players, Account account) throws Exception
+	{
 		var job = FightSearch.Job.builder().data(data).account(account).fight(COX).party(players)
 			.switchSlots(8).choices(choices).build();
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
@@ -190,6 +205,51 @@ public class ChambersKitTest
 		var clear = plan(choices.cox("Rope", 0), false);
 		assertTrue(clear.getGroups().stream().anyMatch(r -> r.getGroup().getLabel().equals("Tightrope")));
 		assertTrue(clear.getSupplies().stream().noneMatch(s -> s.getIds().contains(11090)));
+	}
+
+	@Test
+	public void treeCannotBypassHandsOrEnabledAttackTypes() throws Exception
+	{
+		var route = route("Muttadiles", "Great Olm");
+		for (var limits : List.of(Limits.builder().weaponHands(WeaponHands.ONE_HANDED).build(),
+			Limits.builder().styles(Set.of(Style.Type.MAGIC, Style.Type.RANGED)).build()))
+		{
+			var raid = plan(route, 3, gear(false).toBuilder().filters(limits).build());
+			assertTrue(raid.getNotes().stream().anyMatch(n -> n.contains("bronze axe")));
+			assertTrue(raid.getTips().stream().noneMatch(n -> n.contains("ZGS spec")));
+			assertTrue(raid.getSupplies().stream().noneMatch(s -> s.getIds().contains(11808)));
+			assertEquals(100, raid.getGroups().get(1).getEnergy(), 0);
+		}
+	}
+
+	@Test
+	public void barrageFallbackReleasesAncientsAndDoesNotPromiseDousing() throws Exception
+	{
+		var c = route("Ice demon", "Muttadiles", "Great Olm").cox("Muttadiles", 1).cox("Flames", 1);
+		var account = gear(false).toBuilder().filters(Limits.builder().preventManualCast(true).build()).build();
+		var raid = plan(c, 3, account);
+		var axe = plan(c.cox("Muttadiles", 0), 3, account);
+		assertTrue(raid.getUtilityRunes().isEmpty());
+		assertTrue(raid.getNotes().stream().anyMatch(n -> n.contains("bronze axe")));
+		assertTrue(raid.getTips().stream().noneMatch(n -> n.contains("Ice Barrage")));
+		assertTrue(raid.getSupplies().stream().anyMatch(s -> s.getIds().contains(5340)));
+		assertEquals(axe.getTotalSeconds(), raid.getTotalSeconds(), 0);
+	}
+
+	@Test
+	public void barrageUsesAPackedCompatibleStaffAndHonoursSpellFilter() throws Exception
+	{
+		var c = route("Muttadiles", "Great Olm").cox("Muttadiles", 1);
+		var account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4675, 1L, 4091, 1L)))
+			.filters(Limits.builder().preventManualCast(true).build()).build();
+		var raid = plan(c, 3, account);
+		assertEquals(3, raid.getUtilityRunes().size());
+		assertTrue(raid.getTips().stream().anyMatch(n -> n.contains("Ice Barrage")));
+		var forced = account.toBuilder().spells(SpellFilter.parse("", "ice burst")).build();
+		assertTrue(plan(c, 3, forced).getUtilityRunes().isEmpty());
+		var trident = account.toBuilder().owned(OwnedItems.Snapshot.of(Map.of(4675, 1L, 12899, 1L)))
+			.locks(Map.of(Slot.WEAPON, Lock.item(12899))).build();
+		assertTrue(plan(c, 3, trident).getUtilityRunes().isEmpty());
 	}
 
 	@Test

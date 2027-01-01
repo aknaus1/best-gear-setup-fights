@@ -279,6 +279,19 @@ public boolean usable(Gear item){return optimizer.getAccess().usable(item);}
 /** A carried sidearm must also satisfy the user's hands, styles and ammo settings. */
 public boolean sidearm(Gear item){return optimizer.getAccess().owns(item)&&optimizer.weaponLockReason(item)==null;}
 
+/** Muttadiles utility attack in a packed outfit, using only the search's legal stances and spells. */
+public Outfit tree(Outfit base,Gear sword){var w=sword==null?base.getWeapon():sword;
+	if(w==null||sword!=null&&(optimizer.weaponLockReason(w)!=null||limits.locks.containsKey(Slot.WEAPON)&&optimizer.getAccess().lockedItem(Slot.WEAPON)!=w))return null;
+	for(var option:optimizer.options(w,sword==null?Combat.MAGIC:Combat.MELEE,false)){
+		if(sword==null&&(option.getSpell()==null||!option.getSpell().getLowerName().equals("ice barrage")||getLevels().magic<option.getSpell().getLevel()))continue;
+		var o=base.copy();
+		if(sword!=null){o.set(Slot.WEAPON,w);
+			o.setLoadedAmmo(null);
+			o.set(Slot.SHIELD,null);}
+		option.apply(o);
+		return o;}
+	return null;}
+
 /** GP the item weighs against the Wilderness limit's total risk. */
 public long riskValue(Gear item){return optimizer.getAccess().riskValue(item);}
 

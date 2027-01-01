@@ -82,6 +82,7 @@ public class RaidPlannerTest
 			if (other.getRow() != 3)
 				assertTrue(other.getSpecial(), FightPlan.sameArmour(wardens.getWorn(), other.getHeld()));
 		assertEquals(1215, spec.getHeld().getWeapon().getId());
+		assertEquals("25", RaidKit.planned(core.engine(), core, null, spec).getSpecial().getEnergy());
 		assertNotEquals(wardens.getWorn().get(Slot.NECK), core.getOutfit().get(Slot.NECK));
 		assertEquals(19553, spec.getHeld().get(Slot.NECK).getId());
 		assertEquals(core.getOutfit().get(Slot.HANDS), spec.getHeld().get(Slot.HANDS));
@@ -100,6 +101,12 @@ public class RaidPlannerTest
 		var dagger = FightPlan.switchTo(wardens.getWorn(), spec.getHeld(), Set.of(Slot.WEAPON), Set.of());
 		assertEquals(List.of(dagger, spec.getHeld()), model.variants(3, core.getOutfit(), dagger));
 		assertEquals(List.of(dagger), model.variants(0, core.getOutfit(), dagger));
+
+		var modified = plan(job.choices(FightChoices.NONE.withManual(true)
+			.withToa(Set.of(Toa.DRAINING, Toa.ADRENALINE)))).getGroups().get(5);
+		var use = modified.getSpecs().stream().filter(s -> s.getRow() == 3).findFirst().orElseThrow();
+		var exposed = modified.getRows().get(3);
+		assertEquals("50", RaidKit.planned(exposed.engine(), exposed, null, use).getSpecial().getEnergy());
 	}
 
 	@Test
@@ -413,7 +420,7 @@ public class RaidPlannerTest
 		assertTrue(result.getSlots() <= 12);
 		var solo = plan(job.choices(choices.select("Crabs", 2))).getGroups().get(0).getRows().get(1);
 		assertEquals(5, solo.getStats().getTargetsHit());
-		var stacked = Maiden.stats(solo.getOutfit(), solo.getSearched().getEngine(), choices);
+		var stacked = Maiden.stats(solo.getOutfit(), solo.getSearched().getEngine(), choices.preset("North freeze"), 4);
 		double wave = 5 / stacked.getDps() + 3 / stacked.getPrimaryDps();
 		assertEquals(3 * solo.getSearched().getEngine().getTargetHitpoints() * wave, solo.getSeconds(), 1e-6);
 		job.choices(choices);

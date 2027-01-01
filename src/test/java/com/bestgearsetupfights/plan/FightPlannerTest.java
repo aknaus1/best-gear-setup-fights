@@ -149,7 +149,7 @@ public class FightPlannerTest
 
 	private static SpecialPlan special(Gear weapon)
 	{
-		return new SpecialPlan(weapon, null, null, null, null, null, null, null, null, null, 1, 0, 0);
+		return new SpecialPlan(weapon, null, null, null, null, null, null, null, null, null, 1, 0, 0, null);
 	}
 
 	private static FightPlanner.Searched searched(Outfit loadout, SpecialPlan special)

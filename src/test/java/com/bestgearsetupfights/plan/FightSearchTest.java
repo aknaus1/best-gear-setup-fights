@@ -992,6 +992,62 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void theatreSoloHardModeCoversTheStackAndThreeIsolatedCrabsPerWave() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323)
+			.toBuilder().filters(Limits.builder().killSpecials(false).build()).build();
+		var choices = FightChoices.NONE.cox("Mode", 2);
+		for (int g = 1; g < raid.getGroups().size(); g++) choices = choices.withIncluded(g, false);
+		for (String role : List.of("Range DPS", "North freeze"))
+		{
+			var duty = choices.preset(role);
+			var job = job(raid, gear).party(1).choices(duty).switchSlots(12).build();
+			var row = plan(job).getGroups().get(0).getRows().get(1);
+			var hit = row.engine().stats(row.getOutfit());
+			assertEquals(role, 7, hit.getTargetsHit());
+			double scale = row.getStats().getAccuracy() / hit.getAccuracy();
+			double wave = (7 / hit.getDps() + 3 / hit.getPrimaryDps()) / scale;
+			double hp = row.engine().getTargetHitpoints();
+			assertEquals(role, 3 * hp * wave, row.getSeconds(), 1e-6);
+			assertEquals(role, 30 * hp, row.getSeconds() * row.getStats().getDps(), 1e-6);
+			assertEquals(7, duty.select("Crabs", 1).assignments(1), 0);
+			assertEquals(5, duty.select("Crabs", 3).assignments(1), 0);
+			assertEquals(7, duty.assignments(3), 0);
+		}
+	}
+
+	@Test
+	public void theatreDrainsOnlyApplyToOneEnemyAtATime() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var gear = owning(4151, 12954, 9185, 9144, 11907, 11804);
+		var choices = FightChoices.NONE.cox("Mode", 2).cox("Reds", 2);
+		var job = job(raid, gear).party(1).choices(choices).build();
+		var result = plan(job);
+		var targets = new ArrayList<FightPlanner.Searched>();
+		for (var group : result.getGroups())
+			for (var row : group.getRows()) targets.add(row.getSearched());
+		var request = FightPlanner.Request.builder().fight(raid).limits(FightSearch.limits(job))
+			.choices(choices).targets(targets);
+		var nylo = new FightPlanner.Prepared(request.build(), 2, () -> false);
+		for (int i = 3; i < 6; i++) assertNull(nylo.bar[i]);
+		assertNotNull(nylo.bar[6]);
+		assertEquals(nylo.bar[6], nylo.bar[8]);
+		var verzik = new FightPlanner.Prepared(request.build(), 5, () -> false);
+		assertNull("two waves", verzik.bar[2]);
+		for (var group : result.getGroups())
+			for (var spec : group.getSpecs())
+			{
+				String name = group.getRows().get(spec.getRow()).getLabel();
+				if (name.startsWith("Prinkipas") || name.equals("Red crabs")) assertFalse(name, spec.isDrain());
+			}
+		request.choices(choices.cox("Reds", 1));
+		assertNotNull("one crab", new FightPlanner.Prepared(request.build(), 5, () -> false).bar[2]);
+		assertNull("two crabs", new FightPlanner.Prepared(request.party(2).build(), 5, () -> false).bar[2]);
+	}
+
+	@Test
 	public void theatreWholeKitReservesEachRolesShareOfTheWaves() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");

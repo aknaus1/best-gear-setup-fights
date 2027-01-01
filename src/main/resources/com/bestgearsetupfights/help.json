@@ -61,7 +61,7 @@
   "charge": "Death Charge unavailable or no faster.",
   "standard": "Crumble Undead needs the excluded Standard spellbook.",
   "blocked": "Crumble Undead is blocked in spell rules.",
-  "budget": "Open your bank and use Budget mode to rank purchases.",
+  "budget": "Open your bank and use Budget mode to rank purchases. Hosted plans need Best Gear Setup 1.1.8 or newer to confirm the bank.",
   "coverage": "Owned kit lacks coverage. Fill missing styles before comparing upgrades.",
   "alone": "No individual kit purchase saves time.",
   "purchases": "Kit upgrades vs owned, one at a time:",
