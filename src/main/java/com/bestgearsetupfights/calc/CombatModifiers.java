@@ -29,5 +29,4 @@ java.util.Set<String> unlocks=java.util.Set.of();
 
 int playerHp(Levels levels){return currentHitpoints<=0?levels.getHitpoints():Math.min(currentHitpoints,levels.getHitpoints());}
 
-int targetHp(com.bestgearsetupfights.data.Monster monster){return monsterHitpoints<=0?monster.getHitpoints():Math.min(monsterHitpoints,monster.getHitpoints());}
-}
+int targetHp(com.bestgearsetupfights.data.Monster monster){return monsterHitpoints<=0?monster.getHitpoints():Math.min(monsterHitpoints,monster.getHitpoints());}}

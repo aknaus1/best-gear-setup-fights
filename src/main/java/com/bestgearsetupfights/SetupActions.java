@@ -39,5 +39,4 @@ void setPrayerExcluded(String name,boolean excluded);
 void setManualOwned(int itemId,boolean owned);
 boolean fieldGuideActive();
 void lookUpInFieldGuide(int itemId);
-void setConfig(String key,Object value);
-}
+void setConfig(String key,Object value);}

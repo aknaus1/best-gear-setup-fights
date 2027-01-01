@@ -12,5 +12,4 @@ TARGET("Target's attacks"),STAB("Stab"),SLASH("Slash"),CRUSH("Crush"),MELEE("All
 
 private final String displayName;
 
-@Override public String toString(){return displayName;}
-}
+@Override public String toString(){return displayName;}}

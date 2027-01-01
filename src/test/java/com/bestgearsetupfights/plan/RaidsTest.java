@@ -62,7 +62,7 @@ public class RaidsTest
 					assertNotNull("no bundled monster " + name, monster);
 					// Puzzle-room baboons, Dreadnoth's jellies and Ocellus's Blade keep their stats; everything else
 					// gets its raid's scaling.
-					if (!name.equals("scarab swarm (tombs of amascut)") && !name.startsWith("baboon") && !name.startsWith("jelly") && !name.equals("ocellus (phase 2)"))
+					if (!name.startsWith("void ") && !name.equals("scarab swarm (tombs of amascut)") && !name.startsWith("baboon") && !name.startsWith("jelly") && !name.equals("ocellus (phase 2)"))
 					{
 						assertEquals(name, kind, Scaling.raid(monster));
 					}

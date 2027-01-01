@@ -13,5 +13,4 @@ private EncounterPhases(){}
  * when the player is his target a magic setup always faces +60; -30 applies only when a partner tanks
  * with Melee while the player casts.
  */
-public static void applyStats(Monster monster){if(Rules.yamaTankDependent(monster))monster.setDefMagic(monster.getPhase()==Phase.YAMA_MELEE_TANK?-30:60);}
-}
+public static void applyStats(Monster monster){if(Rules.yamaTankDependent(monster))monster.setDefMagic(monster.getPhase()==Phase.YAMA_MELEE_TANK?-30:60);}}

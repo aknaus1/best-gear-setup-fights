@@ -22,24 +22,19 @@ private final Map<String,Monster> byName;
 /** The snapshot as written by the tool. */
 private static final class Snapshot{
 	private String retrievedUtc;
-	private List<Entry> monsters;
-}
+	private List<Entry> monsters;}
 
 /** A monster record, which also lists every NPC id of the variant. */
-private static final class Entry extends Monster{private List<Integer> ids;}
+private static final class Entry extends Monster{
+	private List<Integer> ids;}
 
-public static Monsters get(Gson gson)throws IOException{
-	var loaded=instance;
-	return loaded==null?load(gson):loaded;
-}
+public static Monsters get(Gson gson)throws IOException{var loaded=instance;
+	return loaded==null?load(gson):loaded;}
 
-private static synchronized Monsters load(Gson gson)throws IOException{
-	if(instance!=null)return instance;
-	instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Snapshot.class,"monster",root->{
-		var summaries=new ArrayList<Summary>();
+private static synchronized Monsters load(Gson gson)throws IOException{if(instance!=null)return instance;
+	instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Snapshot.class,"monster",root->{var summaries=new ArrayList<Summary>();
 		var byName=new HashMap<String,Monster>();
-		for(Entry monster:root.monsters){
-			var summary=new Summary();
+		for(Entry monster:root.monsters){var summary=new Summary();
 			summary.setId(monster.getId());
 			summary.setName(monster.getName());
 			summary.setCombatLevel(monster.getCombatLevel());
@@ -49,15 +44,11 @@ private static synchronized Monsters load(Gson gson)throws IOException{
 			if(monster.getAttributes()!=null)monster.getAttributes().forEach(a-> attributes.add(a.getName()));
 			summary.setAttributes(attributes);
 			summaries.add(summary);
-			byName.put(monster.getName(),monster);
-		}
+			byName.put(monster.getName(),monster);}
 		return new Monsters(Collections.unmodifiableList(summaries),byName,WikiData.date(root.retrievedUtc));
 	});
-	return instance;
-}
+	return instance;}
 
 /** A copy of the variant's stats, or null when the name is not in the snapshot. */
-public Monster monster(String name){
-	Monster m=byName.get(name);
-	return m==null?null:m.copy();
-}}
+public Monster monster(String name){Monster m=byName.get(name);
+	return m==null?null:m.copy();}}

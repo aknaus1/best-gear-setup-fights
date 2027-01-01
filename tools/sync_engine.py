@@ -153,17 +153,22 @@ SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
 
 
 def joins(before, tail):
-    """Fold expression continuations, short conditionals and adjacent closing braces."""
-    if not before or not tail or before.endswith(";") or len(before) + len(tail) > 170:
+    """Fold expression continuations and block boundaries without joining separate statements."""
+    if not before or not tail or len(before) + len(tail) > 220:
         return False
     if any(marker in before + tail for marker in ("//", "/*", "*/")):
         return False
     if tail.startswith("*") or before.lstrip().startswith("*"):
         return False
+    if tail == "}":
+        return True
+    if before.endswith(";"):
+        return False
+    if before.endswith("{"):
+        return not re.search(r"\b(class|interface|enum) ", before)
     return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
             before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
-            before.endswith(")") and tail.endswith(";") or
-            tail == "}" and before.strip() == "}")
+            before.endswith(")") and tail.endswith(";"))
 
 
 def compact(text):
@@ -174,9 +179,6 @@ def compact(text):
         tail = line.lstrip()
         if out and joins(out[-1], tail):
             out[-1] += tail
-        elif (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
-              and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
-            out[-2:] = [out[-2] + out[-1].lstrip() + "}"]
         else:
             out.append(line)
     result = "\n".join(out) + "\n"

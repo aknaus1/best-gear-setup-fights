@@ -27,8 +27,7 @@ public enum Type{
 	GHOSTLY("ghostly",Combat.MAGIC),SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
 
 	private final String label;
-	private final Combat combatClass;
-}
+	private final Combat combatClass;}
 
 /** Flat DPS added to a setup. */
 // A thrall attacks every 2.4 seconds.
@@ -38,23 +37,18 @@ public double getDps(){return maxHit/2.0/2.4;}
 public String displayName(Type type){return type==null?displayName:displayName.replace(" thrall"," "+type.getLabel()+" thrall");}
 
 /** The strongest thrall this base Magic level can cast, or null below the lesser thrall's level. */
-public static Thrall forLevel(int magic){
-	Thrall best=null;
+public static Thrall forLevel(int magic){Thrall best=null;
 	for(var thrall:TIERS)if(magic>=thrall.magicLevel)best=thrall;
-	return best;
-}
+	return best;}
 
 /**
  * The thrall type assumed against this target: the first type, magic first, whose combat class can damage it in
  * its selected phase. Null when the target is immune to thralls, thralls can't be resurrected for the fight, or
  * no type's class can damage it.
  */
-public static Type eligibleType(Monster monster){
-	if(immune(monster))return null;
+public static Type eligibleType(Monster monster){if(immune(monster))return null;
 	for(Type type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
-	return null;
-}
+	return null;}
 
 /** Whether thralls can't be resurrected for this fight, or the target is immune to them. */
-public static boolean immune(Monster monster){return monster.isImmuneThrall()|| RESTRICTED_FIGHTS.matches(monster.getLowerName());}
-}
+public static boolean immune(Monster monster){return monster.isImmuneThrall()|| RESTRICTED_FIGHTS.matches(monster.getLowerName());}}

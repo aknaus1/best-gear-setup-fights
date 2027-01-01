@@ -28,49 +28,37 @@ private ItemCosts(){}
  * Coins needed to repair the item after an unprotected PvP death, or 0 if it doesn't break. Variants share
  * their base item's catalogue name, so a trimmed dragon defender pays the fee as well as losing its kit.
  */
-public static long pvpRepairCost(Gear item){
-	String name=item.getName()==null?"":item.getName().toLowerCase(Locale.ROOT);
+public static long pvpRepairCost(Gear item){String name=item.getName()==null?"":item.getName().toLowerCase(Locale.ROOT);
 	if(name.startsWith("decorative armour"))return 5_000;
-	return REPAIR_COSTS.getOrDefault(name,0);
-}
+	return REPAIR_COSTS.getOrDefault(name,0);}
 
 /** Component quantities, including consumed upgrades absent from RuneLite's resale mappings. */
-public static Map<Integer,Long> components(int itemId){
-	Map<Integer,Long> components=new HashMap<>();
+public static Map<Integer,Long> components(int itemId){Map<Integer,Long> components=new HashMap<>();
 	// The acquisition base: cosmetic variants sold separately can share a RuneLite family without sharing one.
 	int base=OwnershipRules.identity(itemId), family=map(itemId);
 	var mappings=mappings(itemId,base);
-	if(mappings==null){
-		components.put(base,1L);
-	}else{
-		for(var mapping:mappings){
+	if(mappings==null){components.put(base,1L);
+	}else{for(var mapping:mappings){
 			// Reward currencies have a cash-out value, but cannot be bought to acquire gear.
 			int id=mapping.getTradeableItem();
-			if(id!=GRACE && id!=MOTHERLODE_NUGGET)components.merge(id,mapping.getQuantity(),Long::sum);
-		}}
+			if(id!=GRACE && id!=MOTHERLODE_NUGGET)components.merge(id,mapping.getQuantity(),Long::sum);}}
 
-	if(family==map(BLOOD_AMULET)){
-		components.put(ENCHANTED_ONYX_AMULET,1L);
+	if(family==map(BLOOD_AMULET)){components.put(ENCHANTED_ONYX_AMULET,1L);
 		components.put(BLOOD_SHARD,1L);
-	}else if(family==map(INFERNAL_DEFENDER)|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){
-		components.remove(base);
+	}else if(family==map(INFERNAL_DEFENDER)|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){components.remove(base);
 		components.put(INFERNAL_DEFENDER_HILT,1L);
-	}else if(family==map(ABYSSAL_TENTACLE)){
-		components.put(ABYSSAL_WHIP,1L);
+	}else if(family==map(ABYSSAL_TENTACLE)){components.put(ABYSSAL_WHIP,1L);
 	}else if(family==map(ECHO_BOOTS)){components.put(ECHO_CRYSTAL,1L);}
-	return Collections.unmodifiableMap(components);
-}
+	return Collections.unmodifiableMap(components);}
 
 /**
  * RuneLite's tradable-component mappings for the item or its variation base; null if it has none. A trouver-locked
  * item maps to the parchment (and its coin refund) only, which would make an earned item such as the infernal
  * cape (l) buyable for the parchment's price: it counts as its unlocked item instead.
  */
-private static Collection<ItemMapping> mappings(int itemId,int base){
-	var mappings=ItemMapping.map(itemId);
+private static Collection<ItemMapping> mappings(int itemId,int base){var mappings=ItemMapping.map(itemId);
 	mappings=mappings==null && base!=itemId?ItemMapping.map(base):mappings;
-	return mappings==null || mappings.stream().anyMatch(m-> m.getTradeableItem()==TROUVER_PARCHMENT)?null:mappings;
-}
+	return mappings==null || mappings.stream().anyMatch(m-> m.getTradeableItem()==TROUVER_PARCHMENT)?null:mappings;}
 
 /** Price of an item that cannot be bought without a component that has no current quote. */
 public static final long UNKNOWN=-1;
@@ -83,19 +71,15 @@ public static final long UNKNOWN=-1;
  *
  * @param tradeable whether the game cache marks an item id as tradeable
  */
-public static long price(Gear item,IntToLongFunction quote,IntPredicate tradeable){
-	int base=OwnershipRules.identity(item.getId());
+public static long price(Gear item,IntToLongFunction quote,IntPredicate tradeable){int base=OwnershipRules.identity(item.getId());
 	boolean unmapped=mappings(item.getId(),base)==null;
 	int glove=base-HUNDRED_GAUNTLETS_LEVEL_1;
 	long total=glove>=0 && glove<GLOVE_PRICES.length?GLOVE_PRICES[glove]:0;
-	for(var component:components(item.getId()).entrySet()){
-		int id=component.getKey();
+	for(var component:components(item.getId()).entrySet()){int id=component.getKey();
 		long price=quote.applyAsLong(id);
 		if(price>0)total+=price*component.getValue();
-		else if(!unmapped || id!=base || item.isTradeable()|| tradeable.test(id))return UNKNOWN;
-	}
-	return total;
-}
+		else if(!unmapped || id!=base || item.isTradeable()|| tradeable.test(id))return UNKNOWN;}
+	return total;}
 
 public static boolean isKnown(long price){return price>=0;}
 
@@ -105,13 +89,10 @@ public static boolean isKnown(long price){return price>=0;}
  * demonic weapons; imbued rings) or it consumes a tradable upgrade. Earned-only untradeables
  * such as fire capes have neither.
  */
-public static boolean hasTradableComponents(int itemId){
-	int base=OwnershipRules.identity(itemId);
+public static boolean hasTradableComponents(int itemId){int base=OwnershipRules.identity(itemId);
 	boolean mapped=mappings(itemId,base)!=null;
 	for(int id:components(itemId).keySet())if(mapped || id!=base)return true;
-	return false;
-}
+	return false;}
 
 /** Variants with additional paid components must not be granted merely by owning the base. */
-public static boolean equivalent(int first,int second){return components(first).equals(components(second));}
-}
+public static boolean equivalent(int first,int second){return components(first).equals(components(second));}}

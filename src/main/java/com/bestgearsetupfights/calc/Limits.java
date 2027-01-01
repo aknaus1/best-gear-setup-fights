@@ -96,5 +96,4 @@ boolean karuulmDungeon;
 @Builder.Default
 Map<Slot,Lock> locks=Collections.emptyMap();
 @Builder.Default
-Set<Integer> excluded=Collections.emptySet();
-}
+Set<Integer> excluded=Collections.emptySet();}

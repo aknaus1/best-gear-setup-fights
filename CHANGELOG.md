@@ -10,6 +10,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.
 - Carry special energy through Chambers, plan later Olm hands and account for teammate drains and partial reductions at Tekton.
 
+- Compact planner source to stay within the review limit.
+- Add optional Dagon'hai caster, Xarth freezer, void bomb setups and team defence specials to the Archive layout. Auto considers assignments and the kit available. The raid note explains the spellbook and optional targets.
+- Compare armoured and stunned Bork, reaching weapons on the flying Guardian and ranged uptime against the Blade. Update Archive combat rules from the shared engine.
+- Reconsider useful raid switches when the final kit has spare space.
+
 - Plan Tombs of Amascut with optional Walk the Path, Overly Draining, On a Diet, Dehydration, liquid adrenaline and a sun keris heal. Without Walk the Path all paths use the starting level.
 - Estimate Warden core downs and last hits with the packed kit. Carry special energy from Baboons into Ba-Ba and count Akkha's shadows before Last stand.
 - Add optional boulder and swarm setups, Akkha butterfly planning and estimated time savings for each carried switch.

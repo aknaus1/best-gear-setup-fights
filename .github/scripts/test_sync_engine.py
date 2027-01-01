@@ -18,6 +18,12 @@ class SyncEngineTest(unittest.TestCase):
     def test_split_expression_and_short_method(self):
         self.assertEqual("int sum(){return a+b;}\n", compact("int sum(){\n\treturn a\n\t\t+ b;\n}\n"))
 
+    def test_braces_fold_around_but_never_join_statements(self):
+        body = "class Plan {\nvoid run(){\n\tif(ready){\n\t\tone();\n\t\ttwo();\n\t}\n\tdone();\n}\n}\n"
+        self.assertEqual("class Plan{\nvoid run(){if(ready){one();\n\t\ttwo();}\n\tdone();}}\n", compact(body))
+        self.assertEqual("void run(){\n\t// keep me\n\tdone();}\n",
+                         compact("void run(){\n\t// keep me\n\tdone();\n}\n"))
+
     def test_operator_fusion_aborts_sync(self):
         with self.assertRaisesRegex(SystemExit, "change Java tokens"):
             compact("int sum = a + +b;\n")
