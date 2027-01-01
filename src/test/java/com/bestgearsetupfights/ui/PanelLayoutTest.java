@@ -1071,6 +1071,66 @@ public class PanelLayoutTest
 		});
 	}
 
+	/** Exercise loading and repainting, including all three alternate rooms. A blank item icon would also be non-null. */
+	@Test
+	public void archiveLayoutShowsTheSelectedBossPortrait() throws Exception
+	{
+		FightSection[] section = new FightSection[1];
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Map<String, String> saved = new HashMap<>();
+			SpriteManager sprites = mock(SpriteManager.class);
+			doAnswer(call ->
+			{
+				int id = call.getArgument(0);
+				BufferedImage image = new BufferedImage(25, 25, BufferedImage.TYPE_INT_ARGB);
+				int[] pixels = new int[625];
+				Arrays.fill(pixels, 0xff000000 | id);
+				image.setRGB(0, 0, 25, 25, pixels, 0, 25);
+				call.<Consumer<BufferedImage>>getArgument(2).accept(image);
+				return null;
+			}).when(sprites).getSpriteAsync(org.mockito.ArgumentMatchers.anyInt(), eq(0),
+				org.mockito.ArgumentMatchers.<Consumer<BufferedImage>>any());
+			var view = section[0] = new FightSection(Panels.config(saved), Panels.items(data), sprites, Panels.saving(saved));
+			view.setFight(Fights.get("the fractured archive"), -1);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = section[0];
+			assertPortrait((JLabel) named(view, "layoutName0"), 8361);
+			assertPortrait((JLabel) named(view, "layoutName7"), 8575);
+			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
+			for (int row : List.of(1, 3, 5))
+			{
+				var pick = (JComboBox<?>) named(view, "pick" + row);
+				assertPortrait((JLabel) pick.getParent().getComponent(0), row == 1 ? 8365 : row == 3 ? 8366 : 8364);
+			}
+		});
+		// Each choice replaces the dropdowns. Make the next selection on the rebuilt page.
+		for (int row : List.of(1, 3, 5))
+			SwingUtilities.invokeAndWait(() -> ((JComboBox<?>) named(section[0], "pick" + row)).setSelectedIndex(1));
+		// The selection rebuilds the rows, then the asynchronous sprite callbacks run on Swing.
+		SwingUtilities.invokeAndWait(() -> section[0].setHosted(true));
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = section[0];
+			for (int row : List.of(1, 3, 5))
+			{
+				var pick = (JComboBox<?>) named(view, "pick" + row);
+				assertPortrait((JLabel) pick.getParent().getComponent(0), row == 1 ? 8367 : row == 3 ? 8362 : 8363);
+			}
+			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH));
+		});
+	}
+
+	private static void assertPortrait(JLabel label, int id)
+	{
+		var icon = (ImageIcon) label.getIcon();
+		assertEquals(18, icon.getIconWidth());
+		assertEquals(18, icon.getIconHeight());
+		assertEquals(0xff000000 | id, ((BufferedImage) icon.getImage()).getRGB(9, 9));
+	}
+
 	/** The Tombs of Amascut's paths move with their level shown, and The Fractured Archive's bosses are picked of each pair. */
 	@Test
 	public void pathsAreOrderedAndBossesPicked() throws Exception

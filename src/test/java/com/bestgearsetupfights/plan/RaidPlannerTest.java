@@ -717,7 +717,7 @@ public class RaidPlannerTest
 		List<FightPlanner.Searched> searched = new ArrayList<>();
 		for (Fights.Target target : Fights.get("kalphite queen").getGroups().get(0).getTargets())
 		{
-			groups.add(new Fights.Group(target.getLabel(), Collections.singletonList(target), 0));
+			groups.add(new Fights.Group(target.getLabel(), Collections.singletonList(target), 0, 0));
 			Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
 			monster.setPhase(target.getPhase());
 			Context ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);

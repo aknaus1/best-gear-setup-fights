@@ -110,7 +110,8 @@ public class LayoutTest
 		{
 			for (Fights.Group room : raid.getGroups())
 			{
-				assertEquals(room.getLabel(), !room.getLabel().equals("Baboons"), room.getIcon() > 0);
+				assertEquals(room.getLabel(), raid != TFA && !room.getLabel().equals("Baboons"), room.getIcon() > 0);
+				assertEquals(room.getLabel(), raid == TFA, room.getSprite() > 0);
 			}
 		}
 		assertEquals(0, Fights.get("zulrah").getGroups().get(0).getIcon());

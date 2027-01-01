@@ -15,7 +15,7 @@ import org.junit.Test;
 public class RaidsTest
 {
 	private static final Set<String> RAID_FIELDS = new HashSet<>(Arrays.asList("raid", "groups", "note", "layout", "encounters"));
-	private static final Set<String> GROUP_FIELDS = new HashSet<>(Arrays.asList("label", "icon", "phases"));
+	private static final Set<String> GROUP_FIELDS = new HashSet<>(Arrays.asList("label", "icon", "sprite", "phases"));
 	private static final Set<String> PHASE_FIELDS = new HashSet<>(Arrays.asList("target", "label", "share", "count", "phase",
 		"styles", "hp", "split", "bar", "forms"));
 	private static JsonObject raids;
@@ -52,6 +52,7 @@ public class RaidsTest
 			{
 				JsonObject group = g.getAsJsonObject();
 				assertTrue(group.toString(), GROUP_FIELDS.containsAll(group.keySet()));
+				assertFalse("Choose an item or a sprite for " + group, group.has("icon") && group.has("sprite"));
 				for (JsonElement p : group.getAsJsonArray("phases"))
 				{
 					JsonObject phase = p.getAsJsonObject();
