@@ -86,12 +86,58 @@ public class RaidPlannerTest
 
 		// Even if the dagger is a candidate elsewhere, only the exposed core can add its melee outfit.
 		var targets = new ArrayList<FightPlanner.Searched>();
-		raid.getGroups().forEach(room -> room.getRows().forEach(row -> targets.add(row.getSearched())));
+		for (var room : raid.getGroups())
+		{
+			var rows = room.getRows().iterator();
+			for (var target : room.getGroup().getTargets())
+				targets.add(FightChoices.NONE.omit(target) ? null : rows.next().getSearched());
+		}
 		var request = FightPlanner.Request.builder().fight(TOA).targets(targets).limits(FightSearch.limits(job.build())).build();
 		var model = new FightPlanner.Prepared(request, 5, () -> false).model;
 		var dagger = FightPlan.switchTo(wardens.getWorn(), spec.getHeld(), Set.of(Slot.WEAPON), Set.of());
 		assertEquals(List.of(dagger, spec.getHeld()), model.variants(3, core.getOutfit(), dagger));
 		assertEquals(List.of(dagger), model.variants(0, core.getOutfit(), dagger));
+	}
+
+	@Test
+	public void toaOptionsSurviveLayoutAndUseRealGear() throws Exception
+	{
+		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
+		var saved = Map.of(TOA.getKey(), options);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		assertEquals(options, options.in(TOA));
+		assertEquals(25, FightSearch.boulder(1, 0));
+		assertEquals(27, FightSearch.boulder(1, 3));
+		assertEquals(31, FightSearch.boulder(1, 6));
+		assertEquals(106, FightSearch.boulder(8, 4));
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291})
+			gear.put(id, 1L);
+		var owned = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		var job = FightSearch.Job.builder().fight(TOA).account(owned).raidLevel(400)
+			.pathLevel(2).switchSlots(16).choices(options);
+		var raid = plan(job);
+		check(raid, 16, Map.of());
+		assertEquals(raid.getSlots(), raid.getSavings().size());
+		assertTrue(raid.getTips().toString(), raid.getTips().stream().anyMatch(s -> s.contains("Core")));
+		assertTrue(raid.getToa().contains(Toa.HEAL));
+		var rocks = raid.getGroups().get(1).getRows().get(1);
+		assertEquals(27, rocks.getSearched().getEngine().getTargetHitpoints());
+		assertTrue(rocks.getStats().getMaxHit() >= 27);
+		var swarms = raid.getGroups().get(2).getRows().get(5);
+		assertEquals("Swarms", swarms.getLabel());
+		assertEquals(2, swarms.getStats().getAttackSpeedTicks());
+		var akkha = raid.getGroups().get(3).getRows();
+		assertEquals(3, akkha.size());
+		assertEquals("Shadows", akkha.get(1).getLabel());
+		assertEquals("Last stand", akkha.get(2).getLabel());
+		assertEquals(Combat.MELEE, akkha.get(2).getStyle());
+		var normal = plan(job.choices(FightChoices.NONE.withManual(true)));
+		assertTrue(normal.getSavings().isEmpty());
+		assertEquals(1, normal.getGroups().get(1).getRows().size());
+		assertEquals(5, normal.getGroups().get(2).getRows().size());
+		assertEquals(5, normal.getGroups().get(3).getRows().size());
 	}
 
 	@BeforeClass
@@ -247,7 +293,10 @@ public class RaidPlannerTest
 		for (FightPlanner.Result group : raid.getGroups())
 		{
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
-			assertEquals(group.getGroup().getLabel(), 100, group.getEnergy(), 0);
+			if ("Ba-Ba".equals(group.getGroup().getLabel()))
+				assertTrue(group.getEnergy() >= 0 && group.getEnergy() <= 100);
+			else
+				assertEquals(group.getGroup().getLabel(), 100, group.getEnergy(), 0);
 			loaded(group.getWorn());
 			Optional.ofNullable(group.getWorn().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			assertTrue(group.getGroup().getLabel() + " base from the raid's items", have.containsAll(brought(group.getWorn())));
@@ -711,6 +760,12 @@ public class RaidPlannerTest
 			assertEquals(name, 5, regular.getSlots());
 			assertTrue(name, regular.getGroups().stream().allMatch(g -> g.getSpecs().isEmpty()));
 			check(specs, 5, Map.of());
+			if ("toa".equals(fight.getRaid()))
+			{
+				var puzzle = specs.getGroups().get(0);
+				assertFalse(puzzle.getSpecs().isEmpty());
+				assertTrue(specs.getGroups().get(1).getEnergy() < 100);
+			}
 			assertTrue(name, specs.specItems().contains(21003) || specs.specItems().contains(13652));
 			assertTrue(name, specs.getTotalSeconds() < regular.getTotalSeconds());
 			if ("tfa".equals(fight.getRaid()))

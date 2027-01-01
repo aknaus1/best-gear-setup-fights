@@ -85,6 +85,8 @@ public static class Request {
 
 /** A planned group, ready to show. */
 @Value
+@RequiredArgsConstructor
+@AllArgsConstructor
 public static class Result {
 	Fights.Fight fight;
 	Fights.Group group;
@@ -104,6 +106,9 @@ public static class Result {
 	List<String> notes;
 	/** A raid's groups, each with its base setup as the worn one; empty for a boss fight. */
 	List<Result> groups;
+	@With @lombok.experimental.NonFinal Set<Toa> toa=Set.of();
+	List<String> tips=new ArrayList<>();
+	Map<Integer,String> savings=new HashMap<>();
 
 	/** Extra stack loaded into Dizana's quiver before entry. */
 	public Gear quiverAmmo(){
@@ -130,6 +135,7 @@ public static class Result {
 				if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
 			}
 		}
+		if(toa.contains(Toa.HEAL)) special.add(net.runelite.api.gameval.ItemID.KERIS_PARTISAN_SUN);
 		special.removeAll(regular);
 		return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());
 	}
@@ -223,7 +229,7 @@ static final class Prepared {
 		var searched=new ArrayList<Searched>();
 		for(var target : group.getTargets()){
 			int slot=before++;
-			if(!request.choices.getSkipped().contains(slot)){
+			if(!request.choices.getSkipped().contains(slot) && !request.choices.omit(target)){
 				catalog.add(slot);
 				targets.add(request.choices.getNoMelee().contains(slot) ? target.withoutMelee() : target);
 				searched.add(request.targets.get(slot));
@@ -240,6 +246,8 @@ static final class Prepared {
 			Searched one=searched.get(i);
 			int hp=one.engine.getTargetHitpoints();
 			work[i]=target.work(request.party,hp);
+			if(request.choices.getToa().contains(Toa.BUTTERFLY) && target.getLabel().equals("Praying melee"))
+				work[i]*=3;
 			bar[i]=target.getBar();
 			cap[i]=target.cap(request.party,hp);
 			maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid() ? index :-1);
@@ -267,6 +275,7 @@ static final class Prepared {
 		allowed=limits.getMode()!=SearchMode.BUDGET && !limits.isWildernessRiskLimited() ? FightPlan.ANY
 			: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(toList()));
 		model=new EngineModel(targets,searched,this,limits,specials(searched),cancelled);
+		model.options=request.choices.getToa();
 	}
 
 	/**
@@ -416,7 +425,19 @@ static final class EngineModel implements FightPlan.Model {
 		return group.request.choices.isFreeze() && Maiden.TARGET.equals(targets.get(i).getMonster());
 	}
 
-	Dps stats(Outfit o,int i){
+	Set<Toa> options;
+
+	public Set<Slot> locked(){return limits.getLocks().keySet();}
+	public Set<Toa> toa(){return options;}
+	public boolean wardens(){return group.group.getLabel().equals("Wardens");}
+	public boolean shield(int i){return targets.get(i).getMonster().endsWith("warden (phase 2)");}
+	public int core(){
+		if(wardens()) for(int i=0;i<targets.size();i++)
+			if(targets.get(i).getMonster().endsWith("warden (core-ejected)")) return i;
+		return -1;
+	}
+
+	public Dps stats(Outfit o,int i){
 		EngineAccess e=searched.get(i).engine;
 		return freeze(i) ? Maiden.stats(o,e) : e.stats(o);
 	}
@@ -453,7 +474,7 @@ static final class EngineModel implements FightPlan.Model {
 
 	@Override
 	public double[] spec(Outfit held,int i,Specials drains){
-		if(crumble && i==1 || freeze(i)) return new double[3];
+		if(crumble && i==1 || freeze(i) || searched.get(i).engine.utility()) return new double[3];
 		return allows(held,i) ? searched.get(i).engine.spec(held,drains) : new double[3];
 	}
 
