@@ -69,27 +69,27 @@ private long kept;
 
 /** Best Gear Setup's owned items and search settings. */
 @Value public static class Shared{
-	/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
-	@With Map<Integer,Long>owned;
-	SearchMode mode;
-	long budget;
-	String locks;
-	Set<Integer>excluded;
-	/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
-	String target;
-	/** Whether its Slayer task setting puts that monster on task. */
-	boolean onTask;
-	ShopStock shops;
-	boolean shopSettingKnown;
-	/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
-	boolean tradeableOnly,bankKnown;}
+/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
+@With Map<Integer,Long>owned;
+SearchMode mode;
+long budget;
+String locks;
+Set<Integer>excluded;
+/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
+String target;
+/** Whether its Slayer task setting puts that monster on task. */
+boolean onTask;
+ShopStock shops;
+boolean shopSettingKnown;
+/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
+boolean tradeableOnly,bankKnown;}
 
 public Shared getAccount(){return hosted?account:null;}
 
 /** Offer the content and ask for the account snapshot; no one answers while Best Gear Setup is off. */
 public void offer(){offered=true;
-	post("extension","title",TITLE,"component",content.get(),"settings",settings.get(),"targets",targets,"icons",icons);
-	eventBus.post(new PluginMessage(HOST,"account",Map.of("version",1,"reply",ID)));}
+post("extension","title",TITLE,"component",content.get(),"settings",settings.get(),"targets",targets,"icons",icons);
+eventBus.post(new PluginMessage(HOST,"account",Map.of("version",1,"reply",ID)));}
 
 /** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
 public void entry(String label){if(label==null){send("offer");}else{send("offer","entry",label);}}
@@ -117,22 +117,22 @@ public void chooseLock(String slot){send("chooseLock","slot",slot);}
  * on the Swing thread now or once it is drawn, and never for a monster the game has no model of.
  */
 public boolean picture(String monster,Consumer<java.awt.Image>to){send("icon","monster",monster,"to",to);
-	return hosted;}
+return hosted;}
 
 private void send(String name,Object... more){if(hosted)post(name,more);}
 
 private void post(String name,Object... more){Map<String,Object>data=new HashMap<>(Map.of("version",1,"id",ID));
-	for(int i=0;i<more.length;i+=2)data.put((String)more[i],more[i+1]);
-	eventBus.post(new PluginMessage(HOST,name,Map.copyOf(data)));}
+for(int i=0;i<more.length;i+=2)data.put((String)more[i],more[i+1]);
+eventBus.post(new PluginMessage(HOST,name,Map.copyOf(data)));}
 
 /** On shutdown: Best Gear Setup drops the content if it shows it. */
 public void withdraw(){post("extension","title",TITLE);
-	drop();}
+drop();}
 
 /** Forgets the snapshot, and any of the offer handed back that is still being read. */
 private synchronized void drop(){offered=hosted=selected=false;
-	account=null;
-	kept=arrivals.get();}
+account=null;
+kept=arrivals.get();}
 
 /**
  * Keeps a snapshot at once, as the host's "selected" can follow in the same Swing event, unless a later one is kept
@@ -140,46 +140,46 @@ private synchronized void drop(){offered=hosted=selected=false;
  * its own messages.
  */
 synchronized void keep(long arrival,Shared shared){if(shared!=null&&offered&&arrival>kept){kept=arrival;
-		account=shared;
-		SwingUtilities.invokeLater(this::follow);}}
+ account=shared;
+ SwingUtilities.invokeLater(this::follow);}}
 
 /** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
 public void restyle(){send("restyle");}
 
 @net.runelite.client.eventbus.Subscribe public void onPluginMessage(PluginMessage message){var name=message.getName();
-	var data=message.getData();
-	if(data==null)return;
-	if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
-	if(!ID.equals(message.getNamespace()))return;
-	if(!Integer.valueOf(1).equals(data.get("version")))return;
-	if("hosted".equals(name)){swing(()->{
-			// A late answer to an offer already withdrawn or handed back is ignored.
-			if(offered){bankSections=Boolean.TRUE.equals(data.get("bankSections"));
-				hosted=true;
-				// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
-				followed=account;
-				onHosted.run();}
-		});}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
-			drop();
-			if(was)onUnhosted.run();
-		});}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
-		swing(()->{if(hosted&&selected!=now){selected=now;
-				onSelected.run();}
-		});}
-	// The host falls back to a monster search as soon as this Swing-thread message returns.
-	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){((AtomicBoolean)data.get("handled")).set(true);}else if("account".equals(name)){
-		// Counted before it is read, so one read more slowly can't replace a later one.
-		keep(arrivals.incrementAndGet(),parse(data));}}
+var data=message.getData();
+if(data==null)return;
+if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
+if(!ID.equals(message.getNamespace()))return;
+if(!Integer.valueOf(1).equals(data.get("version")))return;
+if("hosted".equals(name)){swing(()->{
+  // A late answer to an offer already withdrawn or handed back is ignored.
+  if(offered){bankSections=Boolean.TRUE.equals(data.get("bankSections"));
+   hosted=true;
+   // What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
+   followed=account;
+   onHosted.run();}
+  });}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
+  drop();
+  if(was)onUnhosted.run();
+  });}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
+ swing(()->{if(hosted&&selected!=now){selected=now;
+   onSelected.run();}
+  });}
+// The host falls back to a monster search as soon as this Swing-thread message returns.
+else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){((AtomicBoolean)data.get("handled")).set(true);}else if("account".equals(name)){
+ // Counted before it is read, so one read more slowly can't replace a later one.
+ keep(arrivals.incrementAndGet(),parse(data));}}
 
 /**
  * Swing thread: follow the latest snapshot while hosted. Compared as a search sees them, so a stack that changes
  * nothing it reads (food, coins) plans nothing again, nor does a snapshot already followed, however late it is.
  */
 private void follow(){var now=account;
-	if(!hosted||now==null)return;
-	var last=followed;
-	followed=now;
-	onAccount.accept(last==null||!seen(now).equals(seen(last)));}
+if(!hosted||now==null)return;
+var last=followed;
+followed=now;
+onAccount.accept(last==null||!seen(now).equals(seen(last)));}
 
 private Shared seen(Shared shared){return shared.withOwned(relevant.apply(shared.getOwned()));}
 
@@ -187,17 +187,17 @@ private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread())
 
 /** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
 static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=data.get("mode"),budget=data.get("budget"),locks=data.get("locks"),excluded=data.get("excluded"),target=data.get("target");
-	if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection)){return null;}
-	Map<Integer,Long>items=new HashMap<>();
-	for(var e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
-		items.put((Integer)e.getKey(),(Long)e.getValue());}
-	Set<Integer>ids=new HashSet<>();
-	for(Object id:(Collection<?>)excluded){if(!(id instanceof Integer))return null;
-		ids.add((Integer)id);}
-	var stock=data.get("shops");
-	ShopStock shops=null;
-	if(data.containsKey("shops")){if(!(stock instanceof Map)){return null;}
-		@SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
-		if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
-			if(shops==null){return null;}}}
-	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")),Boolean.TRUE.equals(data.get("bankKnown")));}catch(IllegalArgumentException e){return null;}}}
+if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection)){return null;}
+Map<Integer,Long>items=new HashMap<>();
+for(var e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
+ items.put((Integer)e.getKey(),(Long)e.getValue());}
+Set<Integer>ids=new HashSet<>();
+for(Object id:(Collection<?>)excluded){if(!(id instanceof Integer))return null;
+ ids.add((Integer)id);}
+var stock=data.get("shops");
+ShopStock shops=null;
+if(data.containsKey("shops")){if(!(stock instanceof Map)){return null;}
+ @SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
+ if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
+  if(shops==null){return null;}}}
+try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")),Boolean.TRUE.equals(data.get("bankKnown")));}catch(IllegalArgumentException e){return null;}}}

@@ -38,7 +38,7 @@ public Searched tab(Style.Type type){return alternative!=null&&!typed.containsKe
 
 /** Its setups attacking with this tab. */
 List<Setup>of(Style.Type type){var found=typed.get(type);
-	return found!=null?found:setups.getOrDefault(EngineAccess.classOf(type),List.of()).stream().filter(s->EngineAccess.tabType(s.loadout)==type).collect(toList());}}
+ return found!=null?found:setups.getOrDefault(EngineAccess.classOf(type),List.of()).stream().filter(s->EngineAccess.tabType(s.loadout)==type).collect(toList());}}
 
 @Value @Builder(toBuilder=true)public static class Request{
 public Fights.Fight fight;
@@ -62,7 +62,7 @@ public Limits limits;
 
 /** Its own override, else its group's, else the boss's or raid's, else the default. */
 int maxSwitches(int target,int group){var shared=choices.groupMax.getOrDefault(group,choices.boss);
-	return max(0,choices.maxSwitches.getOrDefault(target,shared==null?maxSwitches:shared));}}
+ return max(0,choices.maxSwitches.getOrDefault(target,shared==null?maxSwitches:shared));}}
 
 /** A planned group, ready to show. */
 @Value @RequiredArgsConstructor @AllArgsConstructor public static class Result{
@@ -103,13 +103,13 @@ public List<Result>parts(){return groups.isEmpty()?List.of(this):groups;}
 
 /** Carried items used only for special attacks, excluding ordinary gear from every room. */
 public List<Integer>specItems(){var special=new HashSet<Integer>();
-	var regular=new HashSet<Integer>();
-	for(var part:parts()){for(var spec:part.specs)FightPlan.items(spec.held).forEach(item->special.add(item.getId()));
-		for(var row:part.rows){if(row.outfit!=null)FightPlan.items(row.outfit).forEach(item->regular.add(item.getId()));}}
-	if(role!=null)FightPlan.items(role.outfit).forEach(item->regular.add(item.getId()));
-	if(toa.contains(Toa.HEAL))special.add(net.runelite.api.gameval.ItemID.KERIS_PARTISAN_SUN);
-	special.removeAll(regular);
-	return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());}
+ var regular=new HashSet<Integer>();
+ for(var part:parts()){for(var spec:part.specs)FightPlan.items(spec.held).forEach(item->special.add(item.getId()));
+  for(var row:part.rows){if(row.outfit!=null)FightPlan.items(row.outfit).forEach(item->regular.add(item.getId()));}}
+ if(role!=null)FightPlan.items(role.outfit).forEach(item->regular.add(item.getId()));
+ if(toa.contains(Toa.HEAL))special.add(net.runelite.api.gameval.ItemID.KERIS_PARTISAN_SUN);
+ special.removeAll(regular);
+ return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());}
 
 /** Seconds over the targets something damages. */
 public double getTotalSeconds(){return rows.stream().mapToDouble(Row::getSeconds).filter(Double::isFinite).sum()+groups.stream().mapToDouble(Result::getTotalSeconds).sum();}}
@@ -180,72 +180,72 @@ final EngineAccess engine;
 final EngineModel model;
 
 Prepared(Request request,int index,BooleanSupplier stop){this.request=request;
-	this.index=index;
-	var groups=request.fight.groups;
-	group=groups.get(index);
-	int before=0;
-	int total=0;
-	for(int g=0;g<groups.size();g++){if(g==index)before=total;
-		total+=groups.get(g).targets.size();}
-	if(request.targets.size()!=total)throw new IllegalArgumentException(total+" targets searched as "+request.targets.size());
-	var searched=new ArrayList<Searched>();
-	for(var target:group.targets){int slot=before++;
-		if(!request.choices.skipped.contains(slot)&&!request.choices.omit(target)){catalog.add(slot);
-			targets.add(request.choices.noMelee.contains(slot)?target.withoutMelee():target);
-			searched.add(request.targets.get(slot));}}
-	n=targets.size();
-	var limits=request.limits;
-	work=new double[n];
-	bar=new String[n];
-	cap=new double[n];
-	maxSwitches=new int[n];
-	for(int i=0;i<n;i++){var target=targets.get(i);
-		var one=searched.get(i);
-		int hp=one.engine.getTargetHitpoints();
-		var choices=request.choices;
-		int scale=choices.scale(request.party);
-		work[i]=Maiden.TARGET.equals(target.monster)?3*hp*choices.assignments(request.party):target.work(scale,hp)*(target.split?(double)scale/max(1,request.party):1)*choices.weight(target.monster,request.party);
-		if(i==0&&hits()!=null)work[i]=max(1,work[i]-(double)hits().get(3)/request.party);
-		// Weighted share, retaining both hands for the last phase and cross-cover.
-		int role=request.choices.cox("Team role");
-		if(request.party>1&&role!=0&&target.monster.endsWith(" hand)")&&group.label.equals("Great Olm")){boolean mage=target.monster.contains("mage");
-			work[i]*=role==3?(mage?1.25:.75):mage==(role==1)?1.5:.5;}
-		var tactics=request.choices.toa;
-		var label=target.label;
-		bar[i]=target.bar;
-		if(label.equals("Red crabs")){int waves=choices.cox("Reds");
-			work[i]*=waves;
-			if(waves*target.count(scale)>1)bar[i]=null;}
-		if(tactics.contains(Toa.BUTTERFLY)&&label.equals("Praying melee"))work[i]*=3;
-		// Allow eight extra swarm shots for Medic! More Overlords adds two separate health bars.
-		if(tactics.contains(Toa.MEDIC)&&label.equals("Swarms"))work[i]*=1.5;
-		if(tactics.contains(Toa.OVERLORDS)&&(label.equals("Soldier scarab")||label.equals("Spitting scarab"))){work[i]*=2;
-			bar[i]=null;}
-		cap[i]=target.cap(scale,hp);
-		maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid()?index:-1);
-		if(target.monster.equals("great olm (head)")&&choices.cox("Head")==1&&!choices.maxSwitches.containsKey(catalog.get(i)))maxSwitches[i]=8;
-		one.setups.forEach((cls,setups)->{if(target.allows(cls))setups.forEach(setup->candidates.add(setup.loadout));});
-		var pick=request.choices.styles.get(catalog.get(i));
-		if(pick==null)continue;
-		var picked=one.of(pick);
-		if(!target.allows(pick)){notes.add(Fights.tip("wrongStyle",target.label,name(pick)));
-		}else if(picked.isEmpty()){notes.add(Fights.tip("notFound",target.label,pickName(i,pick)));
-		}else{honoured.put(i,pick);
-			picked.forEach(setup->candidates.add(setup.loadout));}}
-	engine=searched.get(0).engine;
-	Predicate<Collection<Gear>>mode=items->(limits.mode!=SearchMode.BUDGET||purchaseCost(items,engine::itemCost)<=limits.budget)&&(!limits.wildernessRiskLimited||items.stream().filter(engine::expensive).map(Gear::getId).distinct()
-		.count()<=max(0,limits.maxExpensiveItems)&&lost(items,engine::riskValue,limits)<=limits.maxTotalRisk);
-	// What the fight hands out costs and risks nothing.
-	allowed=limits.mode!=SearchMode.BUDGET&&!limits.wildernessRiskLimited?FightPlan.ANY:items->mode.test(items.stream().filter(item->!FightPlan.given(item)).collect(toList()));
-	model=new EngineModel(targets,searched,this,limits,specials(searched),stop);
-	var c=request.choices;
-	if(request.fight.is("tfa")){model.delay=max(c.cox("Movement"),c.cox("Learner"));
-		String key=group.label+" ";
-		boolean custom=c.cox(key+"team")==1;
-		if(!c.teamAuto()||custom)model.assign(c,custom?key:null);
-		model.archive=new ArchiveTiming(group.label,c,work);}
-	else if(request.fight.is("toa")&&!c.teamAuto())model.assign(c,null);
-	model.options=request.choices.toa;}
+ this.index=index;
+ var groups=request.fight.groups;
+ group=groups.get(index);
+ int before=0;
+ int total=0;
+ for(int g=0;g<groups.size();g++){if(g==index)before=total;
+  total+=groups.get(g).targets.size();}
+ if(request.targets.size()!=total)throw new IllegalArgumentException(total+" targets searched as "+request.targets.size());
+ var searched=new ArrayList<Searched>();
+ for(var target:group.targets){int slot=before++;
+  if(!request.choices.skipped.contains(slot)&&!request.choices.omit(target)){catalog.add(slot);
+   targets.add(request.choices.noMelee.contains(slot)?target.withoutMelee():target);
+   searched.add(request.targets.get(slot));}}
+ n=targets.size();
+ var limits=request.limits;
+ work=new double[n];
+ bar=new String[n];
+ cap=new double[n];
+ maxSwitches=new int[n];
+ for(int i=0;i<n;i++){var target=targets.get(i);
+  var one=searched.get(i);
+  int hp=one.engine.getTargetHitpoints();
+  var choices=request.choices;
+  int scale=choices.scale(request.party);
+  work[i]=Maiden.TARGET.equals(target.monster)?3*hp*choices.assignments(request.party):target.work(scale,hp)*(target.split?(double)scale/max(1,request.party):1)*choices.weight(target.monster,request.party);
+  if(i==0&&hits()!=null)work[i]=max(1,work[i]-(double)hits().get(3)/request.party);
+  // Weighted share, retaining both hands for the last phase and cross-cover.
+  int role=request.choices.cox("Team role");
+  if(request.party>1&&role!=0&&target.monster.endsWith(" hand)")&&group.label.equals("Great Olm")){boolean mage=target.monster.contains("mage");
+   work[i]*=role==3?(mage?1.25:.75):mage==(role==1)?1.5:.5;}
+  var tactics=request.choices.toa;
+  var label=target.label;
+  bar[i]=target.bar;
+  if(label.equals("Red crabs")){int waves=choices.cox("Reds");
+   work[i]*=waves;
+   if(waves*target.count(scale)>1)bar[i]=null;}
+  if(tactics.contains(Toa.BUTTERFLY)&&label.equals("Praying melee"))work[i]*=3;
+  // Allow eight extra swarm shots for Medic! More Overlords adds two separate health bars.
+  if(tactics.contains(Toa.MEDIC)&&label.equals("Swarms"))work[i]*=1.5;
+  if(tactics.contains(Toa.OVERLORDS)&&(label.equals("Soldier scarab")||label.equals("Spitting scarab"))){work[i]*=2;
+   bar[i]=null;}
+  cap[i]=target.cap(scale,hp);
+  maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid()?index:-1);
+  if(target.monster.equals("great olm (head)")&&choices.cox("Head")==1&&!choices.maxSwitches.containsKey(catalog.get(i)))maxSwitches[i]=8;
+  one.setups.forEach((cls,setups)->{if(target.allows(cls))setups.forEach(setup->candidates.add(setup.loadout));});
+  var pick=request.choices.styles.get(catalog.get(i));
+  if(pick==null)continue;
+  var picked=one.of(pick);
+  if(!target.allows(pick)){notes.add(Fights.tip("wrongStyle",target.label,name(pick)));
+  }else if(picked.isEmpty()){notes.add(Fights.tip("notFound",target.label,pickName(i,pick)));
+  }else{honoured.put(i,pick);
+   picked.forEach(setup->candidates.add(setup.loadout));}}
+ engine=searched.get(0).engine;
+ Predicate<Collection<Gear>>mode=items->(limits.mode!=SearchMode.BUDGET||purchaseCost(items,engine::itemCost)<=limits.budget)&&(!limits.wildernessRiskLimited||items.stream().filter(engine::expensive).map(Gear::getId).distinct()
+ .count()<=max(0,limits.maxExpensiveItems)&&lost(items,engine::riskValue,limits)<=limits.maxTotalRisk);
+ // What the fight hands out costs and risks nothing.
+ allowed=limits.mode!=SearchMode.BUDGET&&!limits.wildernessRiskLimited?FightPlan.ANY:items->mode.test(items.stream().filter(item->!FightPlan.given(item)).collect(toList()));
+ model=new EngineModel(targets,searched,this,limits,specials(searched),stop);
+ var c=request.choices;
+ if(request.fight.is("tfa")){model.delay=max(c.cox("Movement"),c.cox("Learner"));
+  String key=group.label+" ";
+  boolean custom=c.cox(key+"team")==1;
+  if(!c.teamAuto()||custom)model.assign(c,custom?key:null);
+  model.archive=new ArchiveTiming(group.label,c,work);}
+ else if(request.fight.is("toa")&&!c.teamAuto())model.assign(c,null);
+ model.options=request.choices.toa;}
 
 /**
  * The group's plan, within at most this many switches per target too; a pick whose target then deals no damage
@@ -253,28 +253,28 @@ Prepared(Request request,int index,BooleanSupplier stop){this.request=request;
  * good, with a note; a trial (a raid's tighter or one-spellbook try) keeps every pick afterwards.
  */
 FightPlan.Plan plan(int slots,List<Outfit>pool,int most,boolean trial,BooleanSupplier stop){int[] max=Arrays.stream(maxSwitches).map(m->min(m,most)).toArray();
-	var picks=new HashMap<>(honoured);
-	boolean checkCasts="vorkath".equals(request.fight.key);
-	boolean preferCrumble=false;
-	try{while(true){
-			// A ranged weapon pick may be dropped later. Add casts once Auto or Magic applies.
-			if(checkCasts&&honoured.getOrDefault(1,Style.Type.MAGIC)==Style.Type.MAGIC){checkCasts=false;
-				preferCrumble=request.targets.get(1).engine.addCasts(pool,stop);
-				model.crumble=preferCrumble;}
-			var plan=FightPlan.plan(pool,work,bar,cap,model,request.limits.specEnergy==SpecEnergy.FULL_BAR,slots,max,request.limits.locks.keySet(),allowed,stop,!request.fight.isRaid());
-			// Allow the ordinary fallback before giving up any target or explicit pick.
-			if(model.crumble&&(plan==null||!Arrays.stream(plan.seconds).allMatch(Double::isFinite))){model.crumble=false;
-				continue;}
-			// None, and no pick to blame: nothing allowed damages any target, as the rows say.
-			if(stop.getAsBoolean()||plan==null&&(honoured.isEmpty()||pool.stream().noneMatch(set->allowed.test(FightPlan.items(set))))){return null;}
-			var unfit=honoured.keySet().stream().sorted().filter(i->plan==null||Double.isInfinite(plan.seconds[i])).collect(toList());
-			if(unfit.isEmpty())return plan;
-			// Retry the preferred spell when a failed weapon pick returns to Auto.
-			model.crumble=preferCrumble;
-			for(int i:unfit){var pick=honoured.remove(i);
-				if(!trial){notes.add(Fights.tip(request.choices.weapons.containsKey(catalog.get(i))?"noWeapon":plan==null?"noDamage":"noSlots",
-					targets.get(i).label,pickName(i,pick),slots,maxSwitches[i]));}}}
-	}finally{if(trial)honoured.putAll(picks);}}
+ var picks=new HashMap<>(honoured);
+ boolean checkCasts="vorkath".equals(request.fight.key);
+ boolean preferCrumble=false;
+ try{while(true){
+   // A ranged weapon pick may be dropped later. Add casts once Auto or Magic applies.
+   if(checkCasts&&honoured.getOrDefault(1,Style.Type.MAGIC)==Style.Type.MAGIC){checkCasts=false;
+    preferCrumble=request.targets.get(1).engine.addCasts(pool,stop);
+    model.crumble=preferCrumble;}
+   var plan=FightPlan.plan(pool,work,bar,cap,model,request.limits.specEnergy==SpecEnergy.FULL_BAR,slots,max,request.limits.locks.keySet(),allowed,stop,!request.fight.isRaid());
+   // Allow the ordinary fallback before giving up any target or explicit pick.
+   if(model.crumble&&(plan==null||!Arrays.stream(plan.seconds).allMatch(Double::isFinite))){model.crumble=false;
+    continue;}
+   // None, and no pick to blame: nothing allowed damages any target, as the rows say.
+   if(stop.getAsBoolean()||plan==null&&(honoured.isEmpty()||pool.stream().noneMatch(set->allowed.test(FightPlan.items(set))))){return null;}
+   var unfit=honoured.keySet().stream().sorted().filter(i->plan==null||Double.isInfinite(plan.seconds[i])).collect(toList());
+   if(unfit.isEmpty())return plan;
+   // Retry the preferred spell when a failed weapon pick returns to Auto.
+   model.crumble=preferCrumble;
+   for(int i:unfit){var pick=honoured.remove(i);
+    if(!trial){notes.add(Fights.tip(request.choices.weapons.containsKey(catalog.get(i))?"noWeapon":plan==null?"noDamage":"noSlots",
+     targets.get(i).label,pickName(i,pick),slots,maxSwitches[i]));}}}
+ }finally{if(trial)honoured.putAll(picks);}}
 
 List<Integer> hits(){return request.party>1?request.choices.team.get(index):null;}
 
@@ -282,19 +282,19 @@ String pickName(int i,Style.Type pick){return name(pick)+(request.choices.weapon
 
 /** The group's rows from its plan, none set up when there is no plan. */
 Result result(FightPlan.Plan plan,double[] adjusted,FightPlan.Specs timing){var rows=new ArrayList<Row>();
-	for(int i=0;i<n;i++){var target=targets.get(i);
-		var used=plan==null?null:plan.used.get(i);
-		double seconds=plan==null?Double.POSITIVE_INFINITY:plan.seconds[i];
-		boolean damaged=Double.isFinite(seconds);
-		var stats=damaged?model.stats(used,i):null;
-		// Include the actual miss chance after selecting a reliable Crumble Undead outfit.
-		if(model.crumble&&i==1&&damaged)seconds=work[i]/stats.primaryDps;
-		if(damaged&&target.monster.equals("glowing crystal (normal)")&&seconds>=40)notes.add(Fights.tip("crystals"));
-		if(!damaged)notes.add(target.label+": nothing allowed damages it.");
-		rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i),adjusted==null?0:adjusted[i],i==1&&timing!=null?timing.repair:0));}
-	if(plan==null){return new Result(request.fight,group,null,List.of(),request.switchSlots,rows,List.of(),0,notes,List.of());}
-	var specs=plan.specs.stream().map(spec->new SpecUse(spec.held,model.special(spec.held).getName()+(model.sote(spec.phase)?" (P"+(spec.third+1)+")":""),spec.phase,spec.uses,spec.isDrain(),timing==null?null:timing.costs.get(spec))).collect(toList());
-	return new Result(request.fight,group,plan.initial,plan.carried,request.switchSlots,rows,specs,plan.energy,notes,List.of());}}
+ for(int i=0;i<n;i++){var target=targets.get(i);
+  var used=plan==null?null:plan.used.get(i);
+  double seconds=plan==null?Double.POSITIVE_INFINITY:plan.seconds[i];
+  boolean damaged=Double.isFinite(seconds);
+  var stats=damaged?model.stats(used,i):null;
+  // Include the actual miss chance after selecting a reliable Crumble Undead outfit.
+  if(model.crumble&&i==1&&damaged)seconds=work[i]/stats.primaryDps;
+  if(damaged&&target.monster.equals("glowing crystal (normal)")&&seconds>=40)notes.add(Fights.tip("crystals"));
+  if(!damaged)notes.add(target.label+": nothing allowed damages it.");
+  rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i),adjusted==null?0:adjusted[i],i==1&&timing!=null?timing.repair:0));}
+ if(plan==null){return new Result(request.fight,group,null,List.of(),request.switchSlots,rows,List.of(),0,notes,List.of());}
+ var specs=plan.specs.stream().map(spec->new SpecUse(spec.held,model.special(spec.held).getName()+(model.sote(spec.phase)?" (P"+(spec.third+1)+")":""),spec.phase,spec.uses,spec.isDrain(),timing==null?null:timing.costs.get(spec))).collect(toList());
+ return new Result(request.fight,group,plan.initial,plan.carried,request.switchSlots,rows,specs,plan.energy,notes,List.of());}}
 
 /** One purchase per id, including darts used both as a thrown weapon and loaded ammunition. */
 long purchaseCost(Collection<Gear>items,ToLongFunction<Gear>cost){var seen=new HashSet<Integer>();
@@ -356,9 +356,9 @@ private final Map<Outfit,Integer> speeds=new HashMap<>();
 public int bloat(Outfit o,int i){return o.getStyle()!=null&&monster(i).equals("pestilent bloat (normal)")?speeds.computeIfAbsent(o,k->stats(k,i).attackSpeedTicks):0;}
 
 public Specials team(int i,int third){var hits=group.hits();
-	if(hits==null||i!=0||limits.drainSpecs!=DrainSpecs.EXPECTED)return Specials.NONE;
-	int n=sote(i)?3:1,offset=n-third-1;
-	return Specials.builder().elderMaul((hits.get(0)+offset)/n).dragonWarhammer((hits.get(1)+offset)/n).bandosGodswordDamage((hits.get(2)+offset)/n).build();}
+ if(hits==null||i!=0||limits.drainSpecs!=DrainSpecs.EXPECTED)return Specials.NONE;
+ int n=sote(i)?3:1,offset=n-third-1;
+ return Specials.builder().elderMaul((hits.get(0)+offset)/n).dragonWarhammer((hits.get(1)+offset)/n).bandosGodswordDamage((hits.get(2)+offset)/n).build();}
 
 boolean freeze(int i){return choices().freeze&&Maiden.TARGET.equals(monster(i));}
 
@@ -370,110 +370,110 @@ public boolean wardens(){return group!=null&&group.group.label.equals("Wardens")
 public boolean finale(){return wardens()||group!=null&&group.group.label.equals("Akkha");}
 public boolean shield(int i){return monster(i).endsWith("warden (phase 2)");}
 public int core(){if(wardens())for(int i=0;i<targets.size();i++)if(monster(i).endsWith("warden (core-ejected)"))return i;
-	return-1;}
+ return-1;}
 
 public Dps stats(Outfit o,int i){var e=engine(i);
-	return Maiden.TARGET.equals(monster(i))?Maiden.stats(o,e,choices(),party()):cycle(o,i,e.stats(o));}
+ return Maiden.TARGET.equals(monster(i))?Maiden.stats(o,e,choices(),party()):cycle(o,i,e.stats(o));}
 
 // Solo 4:1 and 3:0 use all four-tick swings. A five-tick swing may lose time to movement.
 private Dps cycle(Outfit o,int i,Dps hit){if(hit.dps<=0)return hit;
-	var target=monster(i);
-	var c=choices();
-	double ticks=hit.expectedSpeedTicks;
-	if(moving(i))ticks+=delay;
-	else if(toa().contains(Toa.SLOW))ticks++;
-	else if(party()==1&&target.startsWith("great olm")){if(hit.attackSpeedTicks==5)ticks=cycleTicks(target,1,c);
-		if(c.cox("Solo Olm")==3)ticks++;}
-	else if(group.request.fight.is("tob")&&hit.attackSpeedTicks>0)ticks=theatreTicks(target,c,hit.attackSpeedTicks,o.getStyle().isMelee(),ticks);
-	if(ticks==hit.expectedSpeedTicks)return hit;
-	var engine=engine(i);
-	double pet=engine.support(o).contains(SupportSpell.THRALL)?engine.thrall().getDps():0;
-	return hit.withExtraDps(-pet).withExpectedSpeed(ticks).withExtraDps(pet);}
+ var target=monster(i);
+ var c=choices();
+ double ticks=hit.expectedSpeedTicks;
+ if(moving(i))ticks+=delay;
+ else if(toa().contains(Toa.SLOW))ticks++;
+ else if(party()==1&&target.startsWith("great olm")){if(hit.attackSpeedTicks==5)ticks=cycleTicks(target,1,c);
+  if(c.cox("Solo Olm")==3)ticks++;}
+ else if(group.request.fight.is("tob")&&hit.attackSpeedTicks>0)ticks=theatreTicks(target,c,hit.attackSpeedTicks,o.getStyle().isMelee(),ticks);
+ if(ticks==hit.expectedSpeedTicks)return hit;
+ var engine=engine(i);
+ double pet=engine.support(o).contains(SupportSpell.THRALL)?engine.thrall().getDps():0;
+ return hit.withExtraDps(-pet).withExpectedSpeed(ticks).withExtraDps(pet);}
 
 static double theatreTicks(String name,FightChoices choices,int speed,boolean melee,double expected){
-	// Average attack starts in each ten-tick form over possible cooldown offsets at a switch.
-	if(name.startsWith("nylocas vasilias ")){int attacks=0,delay=choices.cox("Delay");
-		for(int offset=0;offset<speed;offset++)attacks+=1+(9-max(delay,offset))/speed;
-		return expected+(10.0*speed/attacks-speed);}
-	// Screech covers the last quarter. Two eight-tick turns fit four whip or eight pipe
-	// attacks, but a safe five-tick rotation alternates one and two hits.
-	if(speed!=5)return expected;
-	if(name.equals("xarpus"))return expected+(choices.cox("Xarpus")==1?0:melee?1.0/3:1.0/12);
-	if(melee&&name.equals("verzik vitur (phase 2)"))return expected+(choices.cox("Verzik")==1?1.0/3:3);
-	return expected;}
+ // Average attack starts in each ten-tick form over possible cooldown offsets at a switch.
+ if(name.startsWith("nylocas vasilias ")){int attacks=0,delay=choices.cox("Delay");
+  for(int offset=0;offset<speed;offset++)attacks+=1+(9-max(delay,offset))/speed;
+  return expected+(10.0*speed/attacks-speed);}
+ // Screech covers the last quarter. Two eight-tick turns fit four whip or eight pipe
+ // attacks, but a safe five-tick rotation alternates one and two hits.
+ if(speed!=5)return expected;
+ if(name.equals("xarpus"))return expected+(choices.cox("Xarpus")==1?0:melee?1.0/3:1.0/12);
+ if(melee&&name.equals("verzik vitur (phase 2)"))return expected+(choices.cox("Verzik")==1?1.0/3:3);
+ return expected;}
 
 static double cycleTicks(String name,int party,FightChoices choices){if(party!=1||choices.cox("Solo Olm")==2)return 5;
-	if(name.equals("great olm (melee hand)"))return 16.0/3;
-	return name.equals("great olm (mage hand)")&&choices.cox("Solo Olm")!=1?6:5;}
+ if(name.equals("great olm (melee hand)"))return 16.0/3;
+ return name.equals("great olm (mage hand)")&&choices.cox("Solo Olm")!=1?6:5;}
 
 private boolean allows(Outfit set,int i){var cls=EngineAccess.classOf(set);
-	int ice=choices().cox("Ice");
-	if(ice>0&&monster(i).startsWith("ice demon"))return ice==2?cls==Combat.RANGED:cls==Combat.MAGIC&&set.getSpell()!=null&&set.getSpell().getLowerName().equals("fire surge");
-	return cls!=null&&targets.get(i).allows(cls);}
+ int ice=choices().cox("Ice");
+ if(ice>0&&monster(i).startsWith("ice demon"))return ice==2?cls==Combat.RANGED:cls==Combat.MAGIC&&set.getSpell()!=null&&set.getSpell().getLowerName().equals("fire surge");
+ return cls!=null&&targets.get(i).allows(cls);}
 
 public double dps(Outfit set,int i,Specials status){var engine=engine(i);
-	var held=set.getWeapon();
-	var target=monster(i);
-	var cls=EngineAccess.classOf(set);
-	if(crumble&&i==1&&!engine.crumble(set)||!ArchiveAdds.allows(engine.monster.getId(),held,set.getSpell(),cls))return 0;
-	var tab=EngineAccess.tabType(set);
-	var pick=group.honoured.get(i);
-	var weapon=pick==null?null:choices().weapons.get(group.catalog.get(i));
-	if(!allows(set,i)||pick!=null&&pick!=tab||weapon!=null&&weapon!=(held==null?0:held.getId()))return 0;
-	if(specsOff&&pick==null&&"ocellus (phase 2)".equals(target)&&cls!=Combat.RANGED&&!searched.get(i).setups.getOrDefault(Combat.RANGED,List.of()).isEmpty())return engine.dps(set,status)/100;
-	// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
-	if(!crumble&&engine.crumble(set))return engine.stats(set).primaryDps;
-	// Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
-	if(specsOff&&!raw&&FightSearch.wave(target)&&engine.protectedSetup(set)){var hit=engine.stats(set);
-		double hp=group.cap[i],rate=hit.primaryDps;
-		return rate/(1+rate*FightSearch.waveCost(hit,hp)/hp);}
-	var c=choices();
-	if(Maiden.TARGET.equals(target)){
-		// A setup borrowed from another room must still use a spell from the freezer search.
-		if(c.freeze&&searched.get(i).of(Style.Type.MAGIC).stream().noneMatch(s->s.loadout.getSpell()==set.getSpell()))return 0;
-		if(specsOff&&pick==Style.Type.RANGED&&weapon==null&&c.cox("Crabs")==1&&held!=null&&"chinchompa".equals(held.getSubcategory()))return engine.dps(set,status)*10;
-		return Maiden.rate(set,engine,specsOff,c,party());}
-	if(target.equals("xarpus")&&c.cox("Xarpus")==2&&cls!=Combat.RANGED)return 0;
-	if(target.startsWith("vanguard")&&specsOff&&!raw&&c.cox("Vanguards")==1){double gap=group.cap[i]*(c.scale(party())<5?.4:1.0/3);
-		return engine.dps(set,status)*min(1,gap/2/max(1,engine.stats(set).getMaxHit()));}
-	if(moving(i)||target.startsWith("nylocas vasilias ")||target.equals("xarpus")||target.equals("verzik vitur (phase 2)")||target.startsWith("great olm")&&party()==1)return engine.protectedSetup(set)?cycle(set,i,engine.stats(set,status)).dps:0;
-	// One timer pauses between crystals, so compare their combined active time. Price overruns only during switch selection.
-	if(specsOff&&target.equals("glowing crystal (normal)")){double rate=engine.dps(set,status);
-		double time=group.work[i]/rate;
-		return group.work[i]/(time+max(0,time-40));}
-	if(status.isAny())return timed(set,i,status);
-	return group.request.rates.computeIfAbsent(engine,k->new HashMap<>()).computeIfAbsent(set,o->timed(o,i,status));}
+ var held=set.getWeapon();
+ var target=monster(i);
+ var cls=EngineAccess.classOf(set);
+ if(crumble&&i==1&&!engine.crumble(set)||!ArchiveAdds.allows(engine.monster.getId(),held,set.getSpell(),cls))return 0;
+ var tab=EngineAccess.tabType(set);
+ var pick=group.honoured.get(i);
+ var weapon=pick==null?null:choices().weapons.get(group.catalog.get(i));
+ if(!allows(set,i)||pick!=null&&pick!=tab||weapon!=null&&weapon!=(held==null?0:held.getId()))return 0;
+ if(specsOff&&pick==null&&"ocellus (phase 2)".equals(target)&&cls!=Combat.RANGED&&!searched.get(i).setups.getOrDefault(Combat.RANGED,List.of()).isEmpty())return engine.dps(set,status)/100;
+ // After a failed pick, compare a remaining Crumble cast using its actual hit chance.
+ if(!crumble&&engine.crumble(set))return engine.stats(set).primaryDps;
+ // Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
+ if(specsOff&&!raw&&FightSearch.wave(target)&&engine.protectedSetup(set)){var hit=engine.stats(set);
+  double hp=group.cap[i],rate=hit.primaryDps;
+  return rate/(1+rate*FightSearch.waveCost(hit,hp)/hp);}
+ var c=choices();
+ if(Maiden.TARGET.equals(target)){
+  // A setup borrowed from another room must still use a spell from the freezer search.
+  if(c.freeze&&searched.get(i).of(Style.Type.MAGIC).stream().noneMatch(s->s.loadout.getSpell()==set.getSpell()))return 0;
+  if(specsOff&&pick==Style.Type.RANGED&&weapon==null&&c.cox("Crabs")==1&&held!=null&&"chinchompa".equals(held.getSubcategory()))return engine.dps(set,status)*10;
+  return Maiden.rate(set,engine,specsOff,c,party());}
+ if(target.equals("xarpus")&&c.cox("Xarpus")==2&&cls!=Combat.RANGED)return 0;
+ if(target.startsWith("vanguard")&&specsOff&&!raw&&c.cox("Vanguards")==1){double gap=group.cap[i]*(c.scale(party())<5?.4:1.0/3);
+  return engine.dps(set,status)*min(1,gap/2/max(1,engine.stats(set).getMaxHit()));}
+ if(moving(i)||target.startsWith("nylocas vasilias ")||target.equals("xarpus")||target.equals("verzik vitur (phase 2)")||target.startsWith("great olm")&&party()==1)return engine.protectedSetup(set)?cycle(set,i,engine.stats(set,status)).dps:0;
+ // One timer pauses between crystals, so compare their combined active time. Price overruns only during switch selection.
+ if(specsOff&&target.equals("glowing crystal (normal)")){double rate=engine.dps(set,status);
+  double time=group.work[i]/rate;
+  return group.work[i]/(time+max(0,time-40));}
+ if(status.isAny())return timed(set,i,status);
+ return group.request.rates.computeIfAbsent(engine,k->new HashMap<>()).computeIfAbsent(set,o->timed(o,i,status));}
 
 private double timed(Outfit o,int i,Specials status){var e=engine(i);
-	if(!toa().contains(Toa.SLOW))return e.dps(o,status);
-	// Keep whole attacks against puzzle enemies and swarms.
-	if(e.utility()||EngineAccess.baboon(targets.get(i).monster)){double speed=e.stats(o).expectedSpeedTicks;
-		return e.dps(o,status)*speed/(1+speed);}
-	return e.protectedSetup(o)?cycle(o,i,e.stats(o,status)).dps:0;}
+ if(!toa().contains(Toa.SLOW))return e.dps(o,status);
+ // Keep whole attacks against puzzle enemies and swarms.
+ if(e.utility()||EngineAccess.baboon(targets.get(i).monster)){double speed=e.stats(o).expectedSpeedTicks;
+  return e.dps(o,status)*speed/(1+speed);}
+ return e.protectedSetup(o)?cycle(o,i,e.stats(o,status)).dps:0;}
 
 public double[] spec(Outfit held,int i,Specials status){if(crumble&&i==1||freeze(i)||engine(i).utility()||engine(i).monster.getId()==16687||!allows(held,i))return new double[3];
-	var hit=engine(i).spec(held,status);
-	if(hit[0]>0&&toa().contains(Toa.SLOW))hit[0]+=.6;
-	return hit;}
+ var hit=engine(i).spec(held,status);
+ if(hit[0]>0&&toa().contains(Toa.SLOW))hit[0]+=.6;
+ return hit;}
 
 /**
  * The specials the searches planned, then every spec weapon the account may use in each class a target allows.
  * Locked slots keep the worn items, so a locked weapon slot switches to no spec weapon.
  */
 public List<Outfit>specs(Outfit initial){if(!limits.killSpecials||specsOff)return List.of();
-	var held=planned.stream().map(special->EngineAccess.specOutfit(initial,special)).filter(Objects::nonNull).collect(toList());
-	for(int i=0;i<targets.size()&&!stop.getAsBoolean();i++){for(var cls:Combat.values()){if(targets.get(i).allows(cls))held.addAll(engine(i).specOutfits(initial,cls,stop));}}
-	var locked=limits.locks.keySet();
-	// At Tekton even guaranteed misses can still drain.
-	return held.stream().distinct().filter(h->limits.styles.contains(EngineAccess.tabType(h))).filter(h->locked.stream().allMatch(slot->Objects.equals(h.get(slot),initial.get(slot))))
-		.filter(h->special(h)!=null&&(!worst()||special(h).getDrain()==SpecialAttack.Drain.NONE||guaranteed(h,0)||tekton()&&special(h).getDrain()==SpecialAttack.Drain.BANDOS_GODSWORD)).collect(toList());}
+ var held=planned.stream().map(special->EngineAccess.specOutfit(initial,special)).filter(Objects::nonNull).collect(toList());
+ for(int i=0;i<targets.size()&&!stop.getAsBoolean();i++){for(var cls:Combat.values()){if(targets.get(i).allows(cls))held.addAll(engine(i).specOutfits(initial,cls,stop));}}
+ var locked=limits.locks.keySet();
+ // At Tekton even guaranteed misses can still drain.
+ return held.stream().distinct().filter(h->limits.styles.contains(EngineAccess.tabType(h))).filter(h->locked.stream().allMatch(slot->Objects.equals(h.get(slot),initial.get(slot))))
+ .filter(h->special(h)!=null&&(!worst()||special(h).getDrain()==SpecialAttack.Drain.NONE||guaranteed(h,0)||tekton()&&special(h).getDrain()==SpecialAttack.Drain.BANDOS_GODSWORD)).collect(toList());}
 
 /** The spec weapon's special, from the first target it can be used on; null if none. */
 SpecialAttack special(Outfit held){return specials.computeIfAbsent(held,h->searched.stream().map(target->target.engine.special(h)).filter(Objects::nonNull).findFirst()).orElse(null);}
 
 public List<Outfit>variants(int i,Outfit used,Outfit held){if(held.getStyle().isMelee()&&monster(i).endsWith("warden (core-ejected)")){var core=FightPlan.switchTo(used,held,Set.of(Slot.WEAPON),limits.locks.keySet());
-		if(core!=null&&special(core)!=null)return List.of(held,core);}
-	return List.of(held);}
+  if(core!=null&&special(core)!=null)return List.of(held,core);}
+ return List.of(held);}
 
 public int energy(Outfit held){return special(held).energy;}
 
@@ -481,10 +481,10 @@ public double dawn(int uses,double interval,double regen){return dawn(choices().
 
 // Earliest finish with two specials each on the first pass, then one per pass. Auto assumes first.
 static double dawn(int order,int party,int uses,double interval,double regen){if(order==6||order>party)return Double.POSITIVE_INFINITY;
-		int ahead=max(0,order-1);
-		if(uses<=2)return interval*(2*ahead+uses);
-		double charged=Math.ceil((35*uses-100)/10.0)*10/regen;
-		return max(charged,(uses-1)*party*interval)+(ahead+1)*interval;}
+ int ahead=max(0,order-1);
+ if(uses<=2)return interval*(2*ahead+uses);
+ double charged=Math.ceil((35*uses-100)/10.0)*10/regen;
+ return max(charged,(uses-1)*party*interval)+(ahead+1)*interval;}
 
 public boolean worst(){return limits.drainSpecs==DrainSpecs.ALL_MISS;}
 
@@ -501,50 +501,50 @@ public List<FightPlan.Spec>team(){return team==null?List.of():team;}
 /** Each teammate opens at the first legal phase per health bar. Estimate rolls at the player's levels with
  * the charged weapon alone, independently of the player's locks, ownership, inventory and personal specials. */
 void assign(FightChoices c,String key){team=new ArrayList<>();
-	if(!limits.killSpecials||limits.drainSpecs!=DrainSpecs.EXPECTED)return;
-	int left=min(8,party())-1;
-	int[] counts=key==null?new int[]{c.teamRalos,c.teamMaul,0,c.teamBgs}:new int[]{c.cox(key+"Ralos"),c.cox(key+"Maul"),c.cox(key+"DWH"),c.cox(key+"BGS")};
-	int[] ids={28922,21003,13576,11804};
-	if(Arrays.stream(counts).sum()>left)group.notes.add(Fights.tip("extra"));
-	var landed=new HashMap<String,Specials>();
-	for(int k=0;k<ids.length;k++){int n=min(counts[k],left);
-		if(n<=0)continue;
-		left-=n;
-		var held=new Outfit();
-		held.set(Slot.WEAPON,group.engine.data.findItem(ids[k]));
-		held.setStyle(Style.parse(held.getWeapon().getStyles().get(0)));
-		var seen=new HashSet<String>();
-		for(int i=0;i<group.n;i++)if(!targets.get(i).label.startsWith("P2 ")&&!targets.get(i).label.endsWith(" scarab")&&group.bar[i]!=null&&targets.get(i).split&&allows(held,i)&&!targets.get(i).crystal()&&seen.add(group.bar[i])){team.add(new FightPlan.Spec(held,i,n,true));
-				String bar=group.bar[i];
-				var m=engine(i).monster;
-				var d=landed.getOrDefault(bar,Specials.NONE);
-				for(int a=0;a<n;a++){var before=d.apply(m);
-					if(before.getDefenceLevel()==before.getDefenceFloor()){if(!group.notes.contains(WARNING))group.notes.add(WARNING);
-						break;}
-					d=landed(held,d,30);
-					if(k==0)d=landed(held,d,0);}
-				landed.put(bar,d);}}}
+ if(!limits.killSpecials||limits.drainSpecs!=DrainSpecs.EXPECTED)return;
+ int left=min(8,party())-1;
+ int[] counts=key==null?new int[]{c.teamRalos,c.teamMaul,0,c.teamBgs}:new int[]{c.cox(key+"Ralos"),c.cox(key+"Maul"),c.cox(key+"DWH"),c.cox(key+"BGS")};
+ int[] ids={28922,21003,13576,11804};
+ if(Arrays.stream(counts).sum()>left)group.notes.add(Fights.tip("extra"));
+ var landed=new HashMap<String,Specials>();
+ for(int k=0;k<ids.length;k++){int n=min(counts[k],left);
+  if(n<=0)continue;
+  left-=n;
+  var held=new Outfit();
+  held.set(Slot.WEAPON,group.engine.data.findItem(ids[k]));
+  held.setStyle(Style.parse(held.getWeapon().getStyles().get(0)));
+  var seen=new HashSet<String>();
+  for(int i=0;i<group.n;i++)if(!targets.get(i).label.startsWith("P2 ")&&!targets.get(i).label.endsWith(" scarab")&&group.bar[i]!=null&&targets.get(i).split&&allows(held,i)&&!targets.get(i).crystal()&&seen.add(group.bar[i])){team.add(new FightPlan.Spec(held,i,n,true));
+   String bar=group.bar[i];
+   var m=engine(i).monster;
+   var d=landed.getOrDefault(bar,Specials.NONE);
+   for(int a=0;a<n;a++){var before=d.apply(m);
+    if(before.getDefenceLevel()==before.getDefenceFloor()){if(!group.notes.contains(WARNING))group.notes.add(WARNING);
+     break;}
+    d=landed(held,d,30);
+    if(k==0)d=landed(held,d,0);}
+   landed.put(bar,d);}}}
 
 private static final String WARNING=Fights.tip("redundant");
 
 public int hands(){return monster(0).equals("great olm (melee hand)")?(int)targets.get(0).count(choices().scale(party())):1;}
 
 public Specials team(int i){if(i!=0||!custom()||limits.drainSpecs!=DrainSpecs.EXPECTED||hands()==1&&!tekton())return Specials.NONE;
-	var c=choices();
-	int others=max(0,party()-1),mauls=min(c.cox("Mauls"),others);
-	int hammers=min(c.cox("Hammers"),others-mauls);
-	return Specials.builder().elderMaul(mauls).dragonWarhammer(hammers).bandosGodswordDamage(30*min(c.cox("BGS"),others-mauls-hammers)).build();}
+ var c=choices();
+ int others=max(0,party()-1),mauls=min(c.cox("Mauls"),others);
+ int hammers=min(c.cox("Hammers"),others-mauls);
+ return Specials.builder().elderMaul(mauls).dragonWarhammer(hammers).bandosGodswordDamage(30*min(c.cox("BGS"),others-mauls-hammers)).build();}
 
 public Specials missed(Outfit held,int i,Specials status,int misses){if(!tekton())return status;
-	boolean hammer=guaranteed(held,i);
-	if(!hammer&&special(held).getDrain()!=SpecialAttack.Drain.BANDOS_GODSWORD)return status;
-	int def=status.apply(engine(i).monster).getDefenceLevel(),left=def;
-	while(misses-->0)left-=hammer?left/20:10;
-	return status.withBandosGodswordDamage(status.getBandosGodswordDamage()+def-max(0,left));}
+ boolean hammer=guaranteed(held,i);
+ if(!hammer&&special(held).getDrain()!=SpecialAttack.Drain.BANDOS_GODSWORD)return status;
+ int def=status.apply(engine(i).monster).getDefenceLevel(),left=def;
+ while(misses-->0)left-=hammer?left/20:10;
+ return status.withBandosGodswordDamage(status.getBandosGodswordDamage()+def-max(0,left));}
 
 public boolean guaranteed(Outfit held,int i){if(!tekton())return false;
-	var name=special(held).getName();
-	return name.equals("Dragon warhammer")||name.equals("Elder maul");}
+ var name=special(held).getName();
+ return name.equals("Dragon warhammer")||name.equals("Elder maul");}
 
 public Specials landed(Outfit held,Specials status,double damage){return limits.drainSpecs==DrainSpecs.DAMAGE_ONLY?status:status.landed(special(held).getDrain(),(int)Math.round(damage));}
 

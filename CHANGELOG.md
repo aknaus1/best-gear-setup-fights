@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Match the shared engine's compact indentation in the affected planner, account and panel code.
+
 - Fall back to a bronze axe at Muttadiles when the chosen freeze cannot be used with the kit and settings.
 - Keep Archive shield breaks, sword and blade damage, censer hits and Tekton repairs in in-raid estimates.
 - Wait for a confirmed bank snapshot before ranking Tombs upgrades in hosted and standalone plans.
