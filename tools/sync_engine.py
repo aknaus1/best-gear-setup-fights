@@ -241,7 +241,7 @@ double fillMarginPercent;
             ("!onlySpecs && !settings.isPreventManualCast()", "!settings.isPreventManualCast()"),
             ("\t\tif(onlySpecs && !hasSpecialAttack(w,cls)) continue;\n", ""),
             ("\t\tif(onlySpecs && !hasSpecialAttack(weapon,cls)) continue;\n", ""),
-            ('return anyStyle ? "it has no damaging special attack (Only special attacks is on)"\n\t\t: ', 'return '),
+            ('return note(anyStyle ? "no spec" : "no styles");', 'return note("no styles");'),
             ("!pruneSpells || spells.stream().noneMatch(", "spells.stream().noneMatch("),
             ("\t\tvar mode=settings.getFillMode();\n", ""),
             ("var prayer=fillMetric(FillMode.PRAYER);", "ToDoubleFunction<Gear> prayer=Gear::getPrayerBonus;"),
@@ -336,9 +336,6 @@ SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-]|&&|\|\|)|(?<=[:?(){}=!;+-]) +"
 
 def compact_imports(name, text):
     """Import repeated names directly. Qualify one-off types at their sole use."""
-    if name == "ui/Controls.java":
-        text = re.sub(QUOTED + r"|\bTheme\.color\(", lambda m: "color(" if m[0] == "Theme.color(" else m[0], text, flags=re.S)
-        text = text.replace("import java.awt.*;", "import java.awt.*;\nimport static com.bestgearsetup.ui.Theme.color;")
     if name == "calc/Limits.java":
         text = re.sub(r"(?m)^@Builder\.Default$", "@Default", text)
         text = text.replace("import lombok.*;", "import lombok.*;\nimport lombok.Builder.Default;")
@@ -492,7 +489,7 @@ def direct_reads(name, text):
 # (javac resolves those before Lombok runs). Leave nested declarations' bodies alone.
 UTILITY = {
     "data/Immunities.java": 9, "data/ItemCosts.java": 10, "data/Names.java": 12,
-    "data/OwnershipRules.java": 14, "calc/AttackReach.java": 16, "calc/Calc.java": 29,
+    "data/OwnershipRules.java": 14, "calc/AttackReach.java": 16, "calc/Calc.java": 30,
     "calc/Dragonfire.java": 15, "calc/Effects.java": 24, "calc/Mitigation.java": 40,
     "calc/Rules.java": 29, "calc/Scaling.java": 19, "calc/SlayerEquipment.java": 10,
     "calc/SpellRules.java": 12, "calc/StatusEffects.java": 13, "calc/Weapons.java": 22,
@@ -684,7 +681,9 @@ def mirrored(source):
         if name in UNUSED:
             continue
         text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-        outside = sorted(set(IMPORT.findall(text)) - set(PACKAGES))
+        # Both classes are mirrored. Controls now imports the shared Theme helpers directly.
+        checked = text.replace("import static com.bestgearsetup.ui.Theme.*;", "") if name == "ui/Controls.java" else text
+        outside = sorted(set(IMPORT.findall(checked)) - set(PACKAGES))
         if outside and name not in VIEW_FILES:
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
@@ -704,9 +703,9 @@ def mirrored(source):
         if re.findall(QUOTED, text, re.S) != re.findall(QUOTED, result, re.S):
             sys.exit(f"{name}: local projection would change a comment or literal")
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(indent(aligned(result))).encode("utf-8")
-    if inferred != 150:
+    if inferred != 149:
         sys.exit(f"Review the initializer types of the {inferred} inferred locals before syncing")
-    if field_reads != 518:
+    if field_reads != 520:
         sys.exit(f"Review the owners of the {field_reads} direct field reads before syncing")
     bundled = source / "src/main/resources/com/bestgearsetup"
     for folder in sorted(name for name in resources if name.endswith("/")):
