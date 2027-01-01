@@ -517,7 +517,9 @@ public class RaidPlannerTest
 		}
 		FightPlanner.Result verzik = raid.getGroups().get(raid.getGroups().size() - 1);
 		assertTrue(Double.isFinite(verzik.getRows().get(0).getSeconds()));
-		assertTrue(verzik.getSpecs().stream().anyMatch(spec -> spec.getRow() == 0 && spec.getSpecial().equals("Dawnbringer")));
+		var staff = verzik.getSpecs().stream().filter(spec -> spec.getRow() == 0 && spec.getSpecial().equals("Dawnbringer"))
+			.findFirst().orElseThrow().getHeld();
+		assertEquals(35, verzik.getRows().get(0).getSearched().getEngine().special(staff).getEnergy());
 
 		Account noSpecs = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build()).build();
 		FightPlanner.Result plain = plan(FightSearch.Job.builder().fight(TOB).account(noSpecs).party(4));

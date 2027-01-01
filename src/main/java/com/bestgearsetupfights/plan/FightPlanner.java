@@ -434,9 +434,7 @@ public List<Outfit>variants(int i,Outfit used,Outfit held){if(held.getStyle().is
 		if(core!=null&&special(core)!=null)return List.of(held,core);}
 	return List.of(held);}
 
-public int energy(Outfit held){var attack=special(held);
-	// Pulsate costs 35% even though the shared catalog still lists 30%.
-	return attack.getKind()==SpecialAttack.Kind.DAWNBRINGER?35:attack.getEnergy();}
+public int energy(Outfit held){return special(held).getEnergy();}
 
 public double dawn(int uses,double interval,double regen){return dawn(choices().setting("Dawn"),group.request.party,uses,interval,regen);}
 

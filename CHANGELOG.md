@@ -7,6 +7,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Add Entry and Hard Mode Theatre plans with mode-specific targets, health and supplies.
 - Compare attack cycles at Xarpus and Verzik, Vasilias switch delays and Dawnbringer rotations.
+- Use the corrected 35% energy cost for Dawnbringer in planning and on the gear panel.
 - Plan Maiden duties, Verzik red crabs and a poison switch for the assigned purple crab.
 - Reserve inventory for Theatre supplies, equipment changes and room pickups, with both chest stops.
 - Share raid controls and supply calculations and simplify access to final plan fields to stay within the source limit.
