@@ -78,7 +78,7 @@ public class PanelRenderTest
 			FightSection maiden = Panels.section(settings, data);
 			maiden.setHosted(true);
 			maiden.setFight(Fights.get("theatre of blood"), 0);
-			maiden.showResult(freezer, Panels.job(bis));
+			maiden.showResult(freezer, Panels.job(bis).toBuilder().party(4).choices(duties).build());
 			maiden.show(-1, 0);
 			write(maiden, 196, new File(out, "hosted-role.png"));
 			maiden.show(3, 0);
