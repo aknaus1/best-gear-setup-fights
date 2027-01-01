@@ -95,6 +95,7 @@ return args.length==0?text:String.format(Locale.ROOT,text,args);}
 	/** The most one special attack can deal to it per fight of it: its whole share, though a party splits it. */
 	public double cap(int party,double hitpoints){return work(party,hitpoints)/count(party)*(split?max(1,party):1);}
 
+	/** Warden enrage starts at 5% HP plus a 20% heal. Bolt effects also use this remaining HP. */
 	Monster scale(Monster base,Scaling.Settings scaling){var m=Scaling.apply(base,scaling);
 	if("p4 warden".equals(bar)){m.setDefenceLevel(180);
 		m.setHitpoints(m.getHitpoints()/4);}
@@ -103,7 +104,6 @@ return args.length==0?text:String.format(Locale.ROOT,text,args);}
 	/** Ignore tracked drains from the previous phase on a reused NPC. */
 	public boolean reset(){return finalQuadrant()||"p4 warden".equals(bar);}
 
-	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
 

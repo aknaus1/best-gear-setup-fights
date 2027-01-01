@@ -56,7 +56,7 @@ for(Row row:rows(plan)){var engine=row.engine();
 		cure=bottle;}}
 return cure;}
 
-/** Reserve inventory before accepting a Chambers kit. All inputs are the search snapshot. */
+/** Reserve spell slots, including Death Charge runes when the Tombs plan uses it. */
 public static int tombs(Result plan,FightSearch.Job job){if(plan.has(Toa.DEATH))plan.utilityRunes.addAll(List.of(ItemID.DEATHRUNE,ItemID.BLOODRUNE,ItemID.SOULRUNE));
 return Packing.CELLS-spellSlots(plan,job);}
 
@@ -69,6 +69,7 @@ for(var room:groups){if(!room.group.label.equals("Wardens"))continue;
 	room.notes.add(tip("keris"));}
 return null;}
 
+/** Reserve inventory before accepting a Chambers kit. All inputs are the search snapshot. */
 static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.choices;
 var fight=plan.fight;
 var account=job.account;
