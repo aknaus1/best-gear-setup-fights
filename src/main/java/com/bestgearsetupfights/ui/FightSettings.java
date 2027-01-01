@@ -34,7 +34,7 @@ public FightSettings(FightsConfig config,FightSection.Actions actions,boolean ow
 		add("partySize","Party size",1,100,config::partySize,1,
 			"Players in scaling fights and raids");
 		add("raidLevel","ToA raid level",0,600,config::raidLevel,300,"Scales boss hitpoints and Defence");
-		add("pathLevel","ToA path level",0,6,config::pathLevel,0,"First path level in layout order");
+		add("pathLevel","ToA path level",0,6,config::pathLevel,0,"Starting level before Walk the Path");
 		var challenge=new JCheckBox("CoX Challenge Mode",config.challengeMode());
 		reloaders.add(()->challenge.setSelected(config.challengeMode()));
 		changed.add(challenge::isSelected);

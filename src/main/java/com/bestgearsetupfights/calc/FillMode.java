@@ -6,10 +6,9 @@ import lombok.RequiredArgsConstructor;
  * What to put in slots that add no DPS.
  */
 @RequiredArgsConstructor
-public enum FillMode {
+public enum FillMode{
 
-NONE("Leave empty"),
-PRAYER("Prayer bonus"), DEFENCE("Defence");
+NONE("Leave empty"),PRAYER("Prayer bonus"), DEFENCE("Defence");
 
 private final String displayName;
 

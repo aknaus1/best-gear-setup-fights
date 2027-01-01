@@ -11,7 +11,7 @@ import lombok.Value;
  * Everything the results view shows for one search.
  */
 @Value
-public class SearchResults {
+public class SearchResults{
 
 /** The target after any pre-fight stat drains. */
 Monster monster;
@@ -57,8 +57,8 @@ ToLongFunction<Setup> deathRisk;
 
 /** The target's overhead advice for a setup of this class without excluded prayers, or null when it has none. */
 public Overheads.Advice overhead(Combat cls){
-	Overheads.Advice advice=monster==null ? null : Overheads.recommend(monster,cls);
-	return advice==null ? null : advice.without(excludedPrayers);
+	Overheads.Advice advice=monster==null?null:Overheads.recommend(monster,cls);
+	return advice==null?null:advice.without(excludedPrayers);
 }
 
 public boolean isEmpty(){return byType.isEmpty();}

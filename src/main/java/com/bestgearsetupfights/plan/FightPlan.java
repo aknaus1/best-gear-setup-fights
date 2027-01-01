@@ -81,7 +81,7 @@ public static class Plan {
 @Value
 @AllArgsConstructor
 public static class Spec {
-	@With Outfit held;
+	Outfit held;
 	int phase;
 	int uses;
 	/** Its stat drain is counted: on this phase and the later ones on the same health bar. */
@@ -105,6 +105,14 @@ public interface Model {
 
 	/** Alternative special attack outfits from gear already packed for this phase. */
 	default List<Outfit> variants(int phase,Outfit used,Outfit held){return List.of(held);}
+
+	/** ToA settings and compact core index. No exposure windows outside Wardens. */
+	default Set<Toa> toa(){return Set.of();}
+	default Set<Slot> locked(){return Set.of();}
+	default boolean shield(int i){return false;}
+	default boolean wardens(){return false;}
+	default int core(){return -1;}
+	default Dps stats(Outfit o,int i){return Dps.ZERO;}
 
 	/** Percent of energy one special attack costs. */
 	int energy(Outfit held);
@@ -277,6 +285,21 @@ static final class Specs {
 	private final Map<List<Object>,Double> rates=new HashMap<>();
 	private final Map<List<Object>,double[]> thrown=new HashMap<>();
 	private final Map<Outfit,double[]> memo=new HashMap<>();
+	private Core core;
+	double start=100;
+
+	void prepare(Plan plan,List<Outfit> kit){
+		int i=model.core();
+		if(i<0) return;
+		core=new Core(model,i,work[i]);
+		core.prepare(plan,kit,maxSwitches[i]);
+		memo.clear();
+	}
+
+	void describe(Plan plan,List<String> notes){
+		if(core!=null && Double.isFinite(plan.seconds[core.index]))
+			core.time(plan.used.get(core.index),plan.specs,notes,null);
+	}
 
 	/** Each phase's seconds in a setup worn throughout, without specials; memoised. */
 	double[] alone(Outfit outfit){
@@ -296,8 +319,14 @@ static final class Specs {
 	private double[] seconds(List<Outfit> used,List<Spec> specs,double[] thirds){
 		double[] seconds=new double[work.length];
 		boolean guaranteed=false;
+		int ejected=model.core();
 		var bars=new HashMap<String,Map<Outcome,Double>>();
 		for(int i=0;i<work.length;i++) for(int third=0;third<parts(i);third++){
+			if(i==ejected && rate(used.get(i),i,Specials.NONE)>0){
+				if(core==null) core=new Core(model,i,work[i]);
+				seconds[i]=core.time(used.get(i),specs,null,null);
+				continue;
+			}
 			double hp=work[i]/parts(i),start=seconds[i];
 			Specials team=model.team(i,third);
 			var states=bars.getOrDefault(bar[i],team.isAny() ? Map.of(new Outcome(team,0),1.0) : FRESH);
@@ -396,7 +425,8 @@ static final class Specs {
 
 	/** Percent of energy the plan starts with: a full bar, or only what regenerates over its phases' setups. */
 	double energy(Plan plan){
-		double energy=fullBar ? 100 : 0;
+		if(fullBar) return start;
+		double energy=0;
 		for(int i=0;i<work.length;i++){energy+=model.regen(plan.used.get(i))*real(plan.seconds[i]);}
 		return Math.min(100,energy);
 	}
@@ -406,20 +436,60 @@ static final class Specs {
 	}
 
 	/** Drains are paid on entry. A damage spec can use energy regenerated before its attack starts. */
-	private boolean affordable(Plan plan,List<Spec> uses,double[] seconds,double[] thirds){
+	double remaining(Plan plan,List<Spec> uses){
+		double[] thirds=new double[3];
+		return balance(plan,uses,seconds(plan.used,uses,thirds),thirds);
+	}
+
+	private double balance(Plan plan,List<Spec> uses,double[] seconds,double[] thirds){
 		double left=energy(plan);
+		boolean drained=model.toa().contains(Toa.DRAINING);
+		int reserve=model.wardens() && model.toa().contains(Toa.HEAL) ? (drained ? 100 : 75) : 0;
+		double adren=0;
+		boolean dose=model.toa().contains(Toa.ADRENALINE);
 		for(int i=0;i<work.length;i++) for(int third=0;third<parts(i);third++){
 			double time=real(model.sote(i) ? thirds[third] : seconds[i]);
 			double regen=fullBar ? model.regen(plan.used.get(i)) : 0;
+			if(i==model.core() && core!=null){
+				// The second shield break happens between exposures, not before the first special.
+				var bursts=new ArrayList<Double>();
+				core.time(plan.used.get(i),uses,null,bursts);
+				double last=0;
+				int n=0;
+				for(Spec spec : uses){
+					if(spec.phase!=i) continue;
+					for(int u=0;u<spec.uses;u++){
+						if(n>=bursts.size()) return -1;
+						double at=bursts.get(n++);
+						double factor=dose && at<150 ? 0.5 : 1;
+						left=Math.min(100,left+(at-last)*regen)-factor*(drained ? 100 : model.energy(spec.held));
+						if(left<reserve*factor) return -1;
+						last=at;
+					}
+				}
+				double elapsed=core.duration(time);
+				left=Math.min(100,left+(elapsed-last)*regen);
+				adren=dose ? 150-elapsed : 0;
+				continue;
+			}
 			for(Spec spec : uses){
 				if(spec.phase!=i || spec.third!=third) continue;
-				left-=spec.uses*model.energy(spec.held);
-				if(left<0 && (spec.drain || left+regen*(time-attack(spec.held,i,Specials.NONE)[0])<0))
-					return false;
+				double cost=drained ? 100 : model.energy(spec.held);
+				double interval=attack(spec.held,i,Specials.NONE)[0];
+				if(adren>0 && interval*(spec.uses-1)<adren && left>=(spec.uses*cost+reserve)/2){
+					left-=spec.uses*cost/2;
+					continue;
+				}
+				if(cost+reserve>100) return -1;
+				left-=spec.uses*cost;
+				if(left<reserve && (spec.drain || left+regen*(time-interval)<reserve))
+					return -1;
 			}
-			left=Math.min(100,left+regen*time);
+			adren-=time;
+			if(i+1!=model.core() || i==0 || !model.shield(i) || !model.shield(i-1))
+				left=Math.min(100,left+regen*time);
 		}
-		return true;
+		return left;
 	}
 
 	/** Add the most useful affordable attack each time, always scoring drains before damage on a target. */
@@ -447,7 +517,7 @@ static final class Specs {
 						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparingInt(Spec::getThird).thenComparing(s -> !s.drain));
 						double[] seconds=seconds(plan.used,tried,thirds);
 						double sum=Arrays.stream(seconds).sum();
-						if(sum<total-1e-9 && affordable(plan,tried,seconds,thirds)){
+						if(sum<total-1e-9 && balance(plan,tried,seconds,thirds)>=0){
 							total=sum;
 							best=tried;
 						}

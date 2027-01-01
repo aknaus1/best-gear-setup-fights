@@ -44,7 +44,7 @@ default int raidLevel(){return 300;}
 
 @Range(max=6)
 @ConfigItem(keyName="pathLevel",name="ToA path level",position=7,
-	description="Starting path level. Add one per path in layout order.")
+	description="Starting level of all paths, before any Walk the Path rolls.")
 default int pathLevel(){return 0;}
 
 @ConfigItem(keyName="challengeMode",name="CoX Challenge Mode",position=8,

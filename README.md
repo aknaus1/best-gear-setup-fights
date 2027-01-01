@@ -110,7 +110,7 @@ stat losses. These estimates apply to group plans and never add to observed drai
   with five scythe or six whip attacks. Each down allows one slow finisher such as a crystal halberd.
   Combat time uses 24 active ticks per down, prorated by damage, and excludes walking.
 - Hover over carried gear on **Going in** to see the estimated combat time saved by that switch.
-  This compares dropping one item from the kit while keeping usable planned specials. It flags missing
+  This compares dropping one item from the kit and reassigns specials among the remaining planned weapons. It flags missing
   coverage. Lower **Switch slots** to replan the whole inventory with more room for supplies.
 
 Select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
@@ -147,8 +147,8 @@ A raid with rooms to choose opens on a **Layout** page before the others, each r
 - **Tombs of Amascut**: Auto compares up to 24 path orders. Tick **Require salts** on a path's page to place
   it after the first two included paths. Baboons and Ba-Ba share one choice. With all four paths included,
   you can reserve two. Unticking **Smelling salts** releases that path's reservation. Manual order takes
-  precedence over reservations. The first path uses **ToA path level** and each later path gains a level,
-  up to 6. The Wardens stay last.
+  precedence over reservations. All paths start at **ToA path level**. Enable **Walk the Path** for level ranges
+  and average HP over the six possible sequences of random level increases. The Wardens stay last.
 - **The Fractured Archive**: Auto compares all eight combinations of one boss from each pair.
   The planner compares area damage for pairs of Moia's binders and groups of three Dreadnoth
   jellies. It estimates three jellies per player for each of six slams, plus the seven half-health
@@ -167,6 +167,34 @@ the suggested layout. Tick it again to compare layouts on each plan.
 The result's pages follow the layout, and a room that isn't in it has no page and nothing carried for it.
 **Reset layout** brings back every room in the usual order.
 
+### Tombs of Amascut
+
+Choose your [invocations and tactics](https://oldschool.runescape.wiki/w/Tombs_of_Amascut/Strategies)
+on **Layout**. All boxes below are optional. Set your total raid level separately.
+
+- **Overly Draining** makes specials cost 100% energy. **Adrenaline at core** assumes one dose of
+  [liquid adrenaline](https://oldschool.runescape.wiki/w/Liquid_adrenaline) at the first ejection.
+  Specials cost half for 150 seconds, including eligible P3 openers.
+- **On a Diet** removes solid food and **Dehydration** removes healing potions. Together they leave
+  spare food slots empty. **Reserve sun keris heal** packs the [yellow keris](https://oldschool.runescape.wiki/w/Keris_partisan_of_the_sun)
+  and budgets 50 Prayer and the special energy for one heal at Wardens. Check warnings for missing gear or slots.
+- **Plan Ba-Ba boulders** checks your ranged max against [cracked boulder HP](https://oldschool.runescape.wiki/w/Boulder_(Tombs_of_Amascut))
+  at your team size and highest possible path level. **Clear Kephri swarms** compares fast ranged setups.
+  The estimates use four boulders and sixteen swarms shared across the team. They exclude movement, grouping,
+  shield recovery and boulder skips.
+- **Butterfly Akkha** assumes you maintain the opening melee prayer phase until Last stand.
+  Choose ranged or magic on **Praying melee** to compare your weapons. Both strategies count four
+  shadows before Last stand. They do not predict prayer changes or missed ticks.
+- **Show switch savings** estimates the extra combat time if you drop each carried item separately.
+  Hover over a carried item on **Going in** or open **Search details**. The planner uses replacements
+  from the existing kit and reconsiders remaining specials. Estimates overlap and cannot be added together.
+
+**Going in** estimates [core exposures](https://oldschool.runescape.wiki/w/Core) and attacks per exposure.
+It assumes equal damage shares and 21, 29 or 37 ticks according to remaining HP. Specials come first.
+A stronger final swing can use another regular melee weapon in the kit within your switch limit.
+The initial gear comparison allows 20 seconds per extra shield break. The final estimate uses the average
+of the planned shield times. These are pre-raid estimates and assume no lost ticks or Death Charge.
+
 ## Settings
 
 - **Fight** and its **Max switches**: the boss and how many items its phases may switch, overriding the default.
@@ -178,7 +206,7 @@ The result's pages follow the layout, and a room that isn't in it has no page an
 - **Switch slots** (default 8): the inventory slots the whole fight's switch gear may take.
 - **Raid switch slots** (default 20): the inventory slots a raid's carried items may take, for every room together.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
-- **ToA raid level** (default 300) and **ToA path level** (default 0, the first path's), and **CoX Challenge Mode**, which scale those
+- **ToA raid level** (default 300) and **ToA path level** (default 0, before Walk the Path), and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
 - **On a Slayer task** (default off, on the plan's first page): plan a boss fight with the slayer helmet's task bonus; raids never use it. Alchemical Hydra, Araxxor and the
   Abyssal Sire can only be fought on task, so they are always planned with it. In Best Gear Setup's panel there is
@@ -264,11 +292,11 @@ ammunition. Raids are planned as before.
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raids are planned as the party sharing each room's work (your time is the room's hitpoints over the party size), from
   each target's Wiki stats and scaling. Approximated or left out: Bloat walking time; Vasa with two
-  crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of her health per prayer and
-  four shadows, her last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
+  crystals; Olm's hand phases, mystics and shamans by party size; Akkha as an even third of his health per prayer by default and
+  four shadows, his last stand restoring a fifth; one ranged and one magic Warden shield break, the core and a fifth
   healed in P3; Maiden's crab stacks and Nylocas wave duties estimated by role.
   CoX scavengers and puzzles other than tightrope, Vespula herself, Verzik's nylocas, ToB Entry and Hard
-  Mode, and ToA invocations other than raid and path level aren't planned.
+  Mode, and ToA invocations outside the options above aren't planned.
 - Verzik's first phase uses the room's Dawnbringer only for special attacks. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
   in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
@@ -279,7 +307,7 @@ ammunition. Raids are planned as before.
   planner credits a melee-hand opener for one phase. Later hands start fresh, with no extra opening
   specials assumed. The head can have its own drain. In-raid recalculation uses the current target's
   tracked stats for the entire displayed row, even when that row represents multiple hands.
-- Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
+- Each raid room starts with 100% special attack energy except Ba-Ba, who starts with what remains after Baboons. Phases in the same room share that energy and regenerate
   more during combat. The host's **Spec energy** setting applies only to non-raid fights.
 - On shared targets, the planner assumes each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll
   independently against the starting defence. Successful drains stack according to the weapon and the target's

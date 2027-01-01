@@ -9,7 +9,7 @@ import lombok.*;
  * (autocast) or darts loaded into a blowpipe. Mutable for the optimiser's hot loop; use
  * {@link #copy()} before storing.
  */
-public class Outfit {
+public class Outfit{
 
 private static final int SLOT_COUNT=Slot.values().length;
 private final Gear[] items=new Gear[SLOT_COUNT];
@@ -40,16 +40,14 @@ public Outfit copy(){
 }
 
 @Override public boolean equals(Object o){
-	if(!(o instanceof Outfit)) return false;
-	Outfit other=(Outfit) o;
-	return Arrays.equals(items,other.items) && java.util.Objects.equals(style,other.style)
-		&& spell==other.spell && loadedAmmo==other.loadedAmmo;
+	if(!(o instanceof Outfit))return false;
+	Outfit other=(Outfit)o;
+	return Arrays.equals(items,other.items)&& java.util.Objects.equals(style,other.style)&& spell==other.spell && loadedAmmo==other.loadedAmmo;
 }
 
 @Override public int hashCode(){
 	// Item ids distinguish catalogue gear without hashing every bonus and variant. Equals still checks the full items.
 	int hash=1;
-	for(Gear item : items) hash=31*hash+(item==null ? 0 : item.getId());
+	for(Gear item:items)hash=31*hash+(item==null?0:item.getId());
 	return hash;
-}
-}
+}}

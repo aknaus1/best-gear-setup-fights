@@ -577,7 +577,8 @@ public class FightSearchTest
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
 		Account enabled = owning(4151, 12954, 9185, 9144, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
-		FightSearch.Job both = job(toa, enabled).raidLevel(300).party(4).build();
+		var walk = FightChoices.NONE.option(Toa.WALK, true);
+		FightSearch.Job both = job(toa, enabled).choices(walk).raidLevel(300).party(4).build();
 		FightPlanner.Result first = plan(both);
 		assertEquals(48, lastLayout);
 		assertEquals("52 distinct searches per spellbook across 24 routes", 104, searches.get());
@@ -587,7 +588,7 @@ public class FightSearchTest
 		assertEquals(winner, selected);
 
 		Account arceuus = enabled.toBuilder().excludedSpellbooks(Set.of("standard", "ancient")).build();
-		FightPlanner.Result only = plan(job(toa, arceuus).raidLevel(300).party(4).build());
+		FightPlanner.Result only = plan(job(toa, arceuus).choices(walk).raidLevel(300).party(4).build());
 		assertEquals(24, lastLayout);
 		only.getGroups().forEach(group -> group.getRows().forEach(row -> assertNull(row.getSearched().getAlternative())));
 		assertEquals("warm routes reuse both books", 104, searches.get());
@@ -637,9 +638,9 @@ public class FightSearchTest
 		assertEquals(first.getTotalSeconds(), moved.getTotalSeconds(), 1e-8);
 	}
 
-	/** Each Tombs of Amascut path after the first is searched a path level higher, in the order the paths are taken. */
+	/** Only Walk the Path levels later rooms, using the distribution of the random rolls. */
 	@Test
-	public void laterPathsAreSearchedALevelHigher() throws Exception
+	public void laterPathsUseExpectedHealthWithWalkThePath() throws Exception
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
 		Fights.Fight paths = new Fights.Fight("paths", "Paths", null, Arrays.asList(toa.getGroups().get(LayoutTest.room(toa, "Zebak")),
@@ -647,18 +648,22 @@ public class FightSearchTest
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
 		assertEquals(Arrays.asList(2, 6, 6, 3), Arrays.asList(FightSearch.pathLevel(2, 0), FightSearch.pathLevel(5, 1),
 			FightSearch.pathLevel(4, 3), FightSearch.pathLevel(-1, 3)));
-		FightChoices reversed = FightChoices.NONE.withOrder(Arrays.asList(1, 0)).withManual(true);
+		var walk = FightChoices.NONE.option(Toa.WALK, true).withManual(true);
+		FightChoices reversed = walk.withOrder(Arrays.asList(1, 0));
 
-		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).pathLevel(1).build());
+		plan(job(paths, FEW).choices(walk).party(1).raidLevel(300).pathLevel(1).build());
 		int zebakFirst = health("zebak");
 		int baBaSecond = health("ba-ba");
 		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).choices(reversed).build());
 		int zebakSecond = health("zebak");
 		assertTrue(zebakSecond + " after " + zebakFirst, zebakSecond > zebakFirst);
 		assertTrue(health("ba-ba") + " before " + baBaSecond, health("ba-ba") < baBaSecond);
-		// The second path at level 1 is the first at level 2.
+		// The second path gains one level in four of six outcomes.
 		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).pathLevel(2).build());
-		assertEquals(zebakSecond, health("zebak"));
+		assertEquals(zebakSecond, Math.round((zebakFirst + 2 * health("zebak")) / 3f));
+		search.clear();
+		plan(job(paths, FEW).choices(reversed.option(Toa.WALK, false)).party(1).raidLevel(300).pathLevel(1).build());
+		assertEquals(zebakFirst, health("zebak"));
 	}
 
 	/**
@@ -842,7 +847,7 @@ public class FightSearchTest
 			var plan = plan(job(raid, gear).choices(choices).party(4).switchSlots(12).build());
 			assertEquals(6, plan.getGroups().size());
 			assertTrue(plan.getSlots() <= 12);
-			assertEquals(new java.util.HashSet<>(plan.getCarried()), plan.getSavings().keySet());
+			assertEquals(plan.getCarried().stream().map(item -> item.getId()).collect(java.util.stream.Collectors.toSet()), plan.getSavings().keySet());
 			for (var wave : plan.getGroups().get(2).getRows().subList(0, 3))
 			{
 				double work = 21 * choices.weight(wave.getMonster(), 4) * wave.getSearched().getEngine().getTargetHitpoints();

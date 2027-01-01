@@ -30,7 +30,7 @@ import lombok.*;
 public class FightChoices {
 public static final List<String> ROLES=List.of("Balanced","Melee DPS","Range DPS","North freeze","South freeze");
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,ROLES.get(0),Map.of());
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,ROLES.get(0),Map.of(),Set.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -61,6 +61,7 @@ Set<Integer> skipped;
 @With String role;
 /** Expected teammate contributions by room: landed mauls, hammers, BGS damage, extra damage. */
 @With Map<Integer,List<Integer>> team;
+@With Set<Toa> toa;
 
 /** Apply the role's Maiden defaults once. Later edits on the crab page take precedence. */
 public FightChoices preset(String name){
@@ -79,6 +80,19 @@ double weight(String monster,int party){
 /** The ranged player and north freezer attack the stack after the three isolated crabs. */
 int stack(int party){
 	return role.startsWith("Range")||role.startsWith("North")?Math.max(1,2*Math.min(5,party)-3):1;
+}
+
+public FightChoices option(Toa option,boolean on){return withToa(toggle(toa,option,on));}
+
+/** Keep catalog indices stable while planning only the chosen tactics. */
+public boolean omit(Fights.Target t){
+	switch(t.getLabel()){
+		case "Boulders": return !toa.contains(Toa.BOULDERS);
+		case "Swarms": return !toa.contains(Toa.SWARM);
+		case "Praying ranged":
+		case "Praying magic": return toa.contains(Toa.BUTTERFLY) && t.getMonster().equals("akkha");
+		default: return false;
+	}
 }
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
@@ -103,8 +117,8 @@ public FightChoices withMaxSwitches(int target,Integer max){return withMaxSwitch
 
 public FightChoices withGroupMax(int group,Integer max){return withGroupMax(put(groupMax,group,max));}
 
-private static Set<Integer> toggle(Set<Integer> set,int key,boolean add){
-	Set<Integer> next=new TreeSet<>(set);
+private static <T> Set<T> toggle(Set<T> set,T key,boolean add){
+	Set<T> next=new TreeSet<>(set);
 	if(add) next.add(key);
 	else next.remove(key);
 	return Collections.unmodifiableSet(next);
@@ -156,7 +170,7 @@ public boolean canRequireSalts(Fight fight,int group){
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}
 
 public FightChoices withOrder(List<Integer> groups){
-	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,role,team);
+	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,role,team,toa);
 }
 
 /**
@@ -273,7 +287,11 @@ public static Map<String,FightChoices> parse(String text){
 			if("manual".equals(parts[4])) choices=choices.withManual(true);
 			else if(raid!=null&&"tob".equals(raid.getRaid())&&ROLES.contains(parts[4])) choices=choices.withRole(parts[4]);
 		}
-		if(!choices.equals(NONE)) all.put(key,choices);
+		if(parts.length>5 && raid!=null && "toa".equals(raid.getRaid())){
+			var selected=Arrays.asList(parts[5].split(","));
+			for(var option:Toa.values()) if(selected.contains(option.name())) choices=choices.option(option,true);
+		}
+		if(!choices.equals(NONE)){all.put(key,choices);}
 	}
 	return all;
 }
@@ -311,6 +329,7 @@ public static String format(Map<String,FightChoices> all){
 		StringJoiner order=new StringJoiner(",");
 		choices.order.stream().filter(g -> g>=0&&g<groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
 		String mode=choices.manual?"manual":choices.role.equals("Balanced")?"":choices.role;
+		if(!choices.toa.isEmpty()) mode+="|"+String.join(",",choices.toa.stream().map(Enum::name).toArray(String[]::new));
 		if(groups.length()+targets.length()+order.length()+mode.length()>0){
 			entry.append('|').append(groups).append('|').append(targets);
 			if(order.length()+mode.length()>0) entry.append('|').append(order);

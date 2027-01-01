@@ -133,13 +133,6 @@ static Collection<Gear> gear(Result plan){
 	return all.values();
 }
 
-static String carriedTip(Result plan,Gear item){
-	Double saved=plan.getSavings().get(item);
-	String detail=saved==null ? "" : saved.isInfinite() ? "<br>No fallback for a planned target"
-		: "<br>Estimated combat time saved: "+FightSection.time(saved)+"<br>Compared with dropping this item";
-	return "<html>"+Game.titleCase(item.getName())+detail+"<br><i>Right-click: options</i></html>";
-}
-
 /** Darts are loaded before entry, including those for a carried switch or a special. */
 private static Map<Integer,Gear> loaded(Result plan){
 	var ammo=new LinkedHashMap<Integer,Gear>();
@@ -438,7 +431,7 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 		}
 	}
 	if(plugin!=null && plan.getFight().isRaid() && plugin.fillFood() && free > 0){
-		for(Supply food : RaidFood.forSlots(free,account,rows(plan),restores))
+		for(Supply food : RaidFood.forSlots(free,account,rows(plan),restores,plan.getToa()))
 			at=fill(cells,at,food.getCount(),bankCell(FOOD,food.getIds()));
 	}
 	while(!cells.isEmpty() && cells.get(cells.size()-1).isEmpty()) cells.remove(cells.size()-1);

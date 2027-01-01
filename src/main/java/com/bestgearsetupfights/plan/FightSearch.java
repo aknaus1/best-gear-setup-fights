@@ -167,6 +167,7 @@ private static class Evaluation {
 	Monster base;
 	Fights.Target target;
 	Scaling.Settings settings;
+	int earlier;
 	Set<Combat> styles;
 	Account account;
 	Limits limits;
@@ -224,10 +225,10 @@ private final class Batch {
 		var order=choices.order(job.fight);
 		for(int g=0;g<job.fight.getGroups().size();g++){
 			boolean handed=choices.raidPotions(job.fight,g);
-			boolean in=job.fight.isRaid()?!choices.getExcluded().contains(g):g==0;
-			int paths="toa".equals(job.fight.getRaid())&&in?job.fight.getLayout().place(order,g,choices.getExcluded()):0;
-			for(Fights.Target target:job.fight.getGroups().get(g).getTargets()){
-				keys.add(in&&!choices.getSkipped().contains(keys.size())?lookup(target,paths,handed,account,limits):null);
+			boolean in=job.fight.isRaid() ? !choices.getExcluded().contains(g) : g==0;
+			int paths="toa".equals(job.fight.getRaid()) && in ? job.fight.getLayout().place(order,g,choices.getExcluded()) : 0;
+			for(Fights.Target target : job.fight.getGroups().get(g).getTargets()){
+				keys.add(in && !choices.omit(target) && !choices.getSkipped().contains(keys.size()) ? lookup(target,paths,handed,account,limits) : null);
 			}
 		}
 		return new Route(choices,limits,Collections.unmodifiableList(keys),alternative);
@@ -242,13 +243,13 @@ private final class Batch {
 			monster=base(target);
 			bases.put(name,monster);
 		}
-		Set<Combat> allowed=styles.computeIfAbsent(target,t -> classes(job.fight,t));
+		boolean rocks=target.getLabel().equals("Boulders");
+		if(!job.choices.getToa().contains(Toa.WALK) || !Scaling.toaPath(monster)) paths=0;
+		Set<Combat> allowed=rocks ? Set.of(Combat.RANGED) : styles.computeIfAbsent(target,t -> classes(job.fight,t));
 		// Scaling and phase changes leave the raid classification intact. Potions can still boost unscaled targets.
-		Scaling.Settings own=paths==0||!Scaling.toaPath(monster)?scaling
-			: scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,paths)).build();
-		List<Object> key=Arrays.asList(job.data,name,target.getPhase(),target.finalQuadrant(),allowed,freeze,cluster(job,name),
-			Scaling.raid(monster)==Scaling.Raid.NONE?0:own,account.getLevels(),
-			limits,account.getModifiers(),account.getOwned(),priced(limits)?account.getPrices():null,account.getExcludedPrayers(),
+		List<Object> key=Arrays.asList(job.data,name,paths,rocks,target.getPhase(),target.finalQuadrant(),allowed,freeze,cluster(job,name),
+			Scaling.raid(monster)==Scaling.Raid.NONE ? 0 : scaling,account.getLevels(),
+			limits,account.getModifiers(),account.getOwned(),priced(limits) ? account.getPrices() : null,account.getExcludedPrayers(),
 			account.getLockedPrayers(),onTask,job.unlockedPrayers,handed,account.isThrall());
 		// Touch every occurrence for LRU order, but queue each miss only on its first appearance.
 		Searched cached;
@@ -257,7 +258,7 @@ private final class Batch {
 			cached.getEngine().prices(account.getPrices());
 			found.put(key,cached);
 		} else if(!pending.containsKey(key)){
-			pending.put(key,new Evaluation(monster,target,own,freeze?Set.of(Combat.MAGIC):allowed,account,limits,handed));
+			pending.put(key,new Evaluation(monster,target,scaling,paths,freeze ? Set.of(Combat.MAGIC) : allowed,account,limits,handed));
 		}
 		return key;
 	}
@@ -270,6 +271,20 @@ private final class Batch {
 			double step=completed;
 			listener.searching(++completed,pending.size());
 			Monster monster=scaled(task.base,task.target,task.settings);
+			if(task.target.getLabel().equals("Boulders")){
+				// Only the raid attributes are shared with Ba-Ba. No boss defence, magic or ruby HP.
+				monster=new Monster();
+				monster.setName("Cracked boulder");
+				monster.setAttributes(task.base.getAttributes());
+				monster.setMagicLevel(1);
+				monster.setImmuneThrall(true);
+				monster.setHitpoints(boulder(job.party,pathLevel(job.pathLevel,task.earlier)));
+			} else if(task.earlier>0){
+				int hp=0;
+				for(int extra:ROLLS[task.earlier])
+					hp+=Scaling.apply(task.base,scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,extra)).build()).getHitpoints();
+				monster.setHitpoints(Math.round(hp/6f));
+			}
 			Searched searched=engine.search(job.data,monster,task.styles,task.account,task.limits,
 				onTask,job.unlockedPrayers,task.potions,cluster(job,task.target.getMonster()),cancelled,f -> {
 					if(!cancelled.getAsBoolean()) listener.progress((step+f)/steps);
@@ -428,8 +443,13 @@ public static Limits limits(Job job){
 	Account account=job.account;
 	var books=new HashSet<>(SPELLBOOKS);
 	books.removeAll(account.getExcludedSpellbooks());
-	books.removeAll(Arrays.asList(job.ancientMagicks?"":"ancient",job.arceuusSpells?"":"arceuus"));
-	boolean risked=job.fight!=null&&job.fight.isWilderness()&&(job.wildernessLimited||job.wildernessItems>0);
+	books.removeAll(Arrays.asList(job.ancientMagicks ? "" : "ancient",job.arceuusSpells ? "" : "arceuus"));
+	boolean risked=job.fight!=null && job.fight.isWilderness() && (job.wildernessLimited || job.wildernessItems > 0);
+	var excluded=account.getExcluded();
+	if(job.choices.getToa().contains(Toa.DIET)){
+		excluded=new HashSet<>(excluded);
+		excluded.add(ItemID.WILD_PIE);
+	}
 	return account.getFilters().toBuilder().mode(account.getMode()).budget(account.getBudget()).spellbooks(books)
 		.specEnergy(job.fight!=null&&job.fight.isRaid()?SpecEnergy.FULL_BAR:account.getFilters().getSpecEnergy())
 		.antifire(BoostAccess.antifire(account.getMode(),account.getOwned().getIds(),account.getExcluded()))
@@ -438,7 +458,7 @@ public static Limits limits(Job job){
 		.wildernessRiskLimited(risked).maxExpensiveItems(risked?job.wildernessItems:3)
 		.expensiveItemThreshold(risked?job.wildernessThreshold:1_000_000).maxTotalRisk(risked?job.wildernessMaxRisk:0)
 		.ammoCount(account.getAmmoCount()).shopStock(account.getShops()).locks(account.getLocks())
-		.excluded(account.getExcluded()).spellFilter(account.getSpells()).build();
+		.excluded(excluded).spellFilter(account.getSpells()).build();
 }
 
 /** Whether a search reads prices: for a budget, or for which items a Wilderness limit counts as expensive. */
@@ -446,7 +466,16 @@ public static boolean priced(Limits limits){
 	return limits.getMode()==SearchMode.BUDGET||limits.isWildernessRiskLimited();
 }
 
-/** The level of a Tombs of Amascut path with this many completed before it: one more for each, up to 6. */
+// Walk the Path picks two of three, then one of two, then the remaining path.
+private static final int[][] ROLLS={{},{0,0,1,1,1,1},{0,1,1,1,2,2},{1,2,2,2,3,3}};
+
+/** Wiki Boulder (Tombs of Amascut), including rounding at each team size. */
+static int boulder(int party,int level){
+	int base=new int[]{25,36,47,55,62,70,77,85}[Math.max(1,Math.min(8,party))-1];
+	return base*(level>=4 ? 125 : level>=2 ? 110 : 100)/100;
+}
+
+/** Highest possible level after this many completed paths. */
 public static int pathLevel(int first,int earlier){return Math.min(6,Math.max(0,first)+earlier);}
 
 private Monster base(Fights.Target target) throws java.io.IOException {
@@ -527,11 +556,11 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat> styles,Account
 		}
 	}
 	// Keep the normal choices for pins and tight kits. Add fast weapons after the class DPS cut.
-	boolean baboon=EngineAccess.baboon(monster.getLowerName());
-	if(wave(monster.getLowerName())||baboon){
+	boolean baboon=EngineAccess.baboon(monster.getLowerName()) || engine.utility();
+	if(wave(monster.getLowerName()) || baboon){
 		typed.forEach((type,list) -> {
-			if(baboon&&!engine.maxes(type)) return;
-			for(int ticks=baboon&&type==Style.Type.RANGED?2:3;ticks<=4;ticks++){
+			if(baboon && !engine.utility() && !engine.maxes(type)) return;
+			for(int ticks=baboon && type==Style.Type.RANGED ? 2 : 3;ticks<=4;ticks++){
 				if(cancelled.getAsBoolean()) return;
 				for(Setup fast:engine.wave(type,ticks,cancelled)){
 					for(var pool:List.of(list,setups.get(EngineAccess.classOf(type))))
