@@ -319,6 +319,8 @@ public class RaidPlannerTest
 		assertTrue(raid.getSlots() + " slots", raid.getSlots() <= slots);
 		assertEquals(slots, raid.getSlotLimit());
 		assertEquals(raid.getCarried().size(), raid.getSlots());
+		assertEquals(Set.of("tob", "cox").contains(raid.getFight().getRaid()) || raid.getToa().contains(Toa.VALUES)
+			? raid.getCarried().stream().map(Gear::getId).collect(java.util.stream.Collectors.toSet()) : Set.of(), raid.getSavings().keySet());
 		assertTrue("nothing handed out is brought", have.stream().noneMatch(FightPlan::given));
 		assertEquals("carried once each", new HashSet<>(raid.getCarried()).size(), raid.getCarried().size());
 		List<Gear> cells = new ArrayList<>(Packing.cells(raid));
@@ -894,6 +896,39 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void carriedSavingsUseActualCombatTimeAndFlagLostCoverage() throws Exception
+	{
+		FightChoices choices = FightChoices.NONE;
+		for (int g = 0; g < TOB.getGroups().size(); g++)
+			if (g != 2) choices = choices.withIncluded(g, false);
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{4151, 12954, 868, 11907, 10551, 21021, 12002, 19553})
+			gear.put(id, 1L);
+		var account = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
+			.owned(OwnedItems.Snapshot.of(gear)).build();
+		var raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(4)
+			.switchSlots(10).maxSwitches(6).choices(choices));
+		check(raid, 10, Map.of(2, 6));
+		// Removing the only ranged weapon loses both ranged targets. Armour is a finite trade-off.
+		assertEquals("No replacement in this kit", raid.getSavings().get(868));
+		var body = raid.getCarried().stream().filter(g -> g.getSlot() == Slot.BODY).findFirst().orElseThrow();
+		var room = raid.getGroups().get(0);
+		double saved = 0;
+		for (int i = 0; i < room.getRows().size(); i++)
+		{
+			var row = room.getRows().get(i);
+			if (!body.equals(row.getOutfit().get(Slot.BODY))) continue;
+			var fallback = row.getOutfit().copy();
+			fallback.set(Slot.BODY, raid.getWorn().get(Slot.BODY));
+			var engine = row.getSearched().getEngine();
+			double work = room.getGroup().getTargets().get(i).work(4, engine.getTargetHitpoints());
+			saved += work / engine.stats(fallback).getPrimaryDps() - row.getSeconds();
+		}
+		assertTrue(saved > 0);
+		assertEquals(String.format(java.util.Locale.ROOT, "Saves about %.1f s", saved), raid.getSavings().get(body.getId()));
+	}
+
+	@Test
 	public void wavesSkipLowValueSwapsAndRespectZeroEvenWithSpareSlots() throws Exception
 	{
 		Map<Integer, Long> gear = new HashMap<>();
@@ -1037,6 +1072,8 @@ public class RaidPlannerTest
 		assertTrue(regular.specItems().isEmpty());
 		assertEquals(7, specs.getSlots());
 		assertTrue(specs.specItems().contains(13576));
+		String hammer = specs.getSavings().get(13576);
+		assertTrue("A spec-only weapon saves combat time", hammer.startsWith("Saves about ") && !hammer.equals("Saves about 0.0 s"));
 		var waves = specs.getGroups().get(2).getRows();
 		assertTrue(waves.get(2).getSwitchedIn().size() <= 2);
 		assertEquals(3, waves.get(2).getStats().getAttackSpeedTicks());
@@ -1244,7 +1281,7 @@ public class RaidPlannerTest
 			for (Fights.Target target : group.getTargets())
 			{
 				Monster monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
-				searched.add(FightSearch.searchTarget(data, monster, target.getStyles(), account, limits, false, true, true, () -> false, f -> { }));
+				searched.add(FightSearch.searchTarget(data, monster, target.getStyles(), account, limits, false, true, true, 1, () -> false, f -> { }));
 			}
 		}
 		return FightPlanner.Request.builder().fight(TOB).targets(searched).limits(limits).build();

@@ -73,12 +73,17 @@ public static class Plan{
 
 /** A special attack used in a phase: the worn setup holding the spec weapon, and how often. */
 @Value
+@AllArgsConstructor
 public static class Spec{
 	Outfit held;
 	int phase;
 	int uses;
 	/** Its stat drain is counted: on this phase and the later ones on the same health bar. */
-	boolean drain;}
+	boolean drain;
+	/** Zero-based Sotetseg third, or zero in other rooms. */
+	int third;
+
+	public Spec(Outfit held,int phase,int uses,boolean drain){this(held,phase,uses,drain,0);}}
 
 /** The fight's damage numbers, each asked once per distinct input. */
 public interface Model{
@@ -108,6 +113,14 @@ public interface Model{
 
 	/** Players using the same opener on this target, whose HP is already split between them. */
 	default int players(int phase){return 1;}
+
+	default boolean sote(int phase){return false;}
+
+	/** Attack speed in ticks at Bloat, zero elsewhere. */
+	default int bloat(Outfit outfit,int phase){return 0;}
+
+	/** Expected teammate drains for one Theatre phase or maze interval. */
+	default Specials team(int phase,int third){return Specials.NONE;}
 
 	/** Repetitions of the first two targets (Olm's hands) before completing this room. */
 	default int hands(){return 1;}
@@ -268,6 +281,8 @@ static final class Specs{
 		double[] seconds;
 		double left;}
 
+	private int parts(int i){return model.sote(i)?3:1;}
+
 	/** Play each fresh pair of hands separately, pooling their times back onto the two displayed rows. */
 	Rotation rotate(List<Outfit>used,List<Spec>specs,double energy){double[] seconds=new double[work.length];
 		boolean guaranteed=false;
@@ -279,17 +294,23 @@ static final class Specs{
 		int extra=2*(pairs-1);
 		for(int j=0;j<work.length+extra;j++){int i=j<extra?j%2:j-extra;
 			int rounds=i<2?pairs:1;
-			double hp=work[i]/rounds,start=seconds[i],last=0;
+			for(int third=0;third<parts(i);third++){
+			double hp=work[i]/rounds/parts(i),start=seconds[i],last=0;
 			if(i==ejected&&rate(used.get(i),i,Specials.NONE)>0){if(core==null)core=new Core(model,i,work[i]);
 				seconds[i]=core.time(used.get(i),specs,null,null);
 				continue;}
 			var states=bars.getOrDefault(bar[i],FRESH);
-			var team=model.team(i);
+			var team=model.team(i,third);
+			if(!team.isAny())team=model.team(i);
 			if(team.isAny()&&states==FRESH){states=Map.of(new Outcome(team,0),1.0);
 				guaranteed|=team.getDragonWarhammer()+team.getElderMaul()>0;}
+			// An on-time Bloat down fits starts at ticks 0 through 20 (five scythe or six whip
+			// attacks). Compare their damage over the same 24 active ticks, excluding the walk.
+			int ticks=model.bloat(used.get(i),i),finishers=0;
+			double slot=ticks>0?14.4/(1+20/ticks):0,cooldown=0;
 			for(int s=-allies.size();s<specs.size();s++){boolean ally=s<0;
 				var spec=ally?allies.get(s+allies.size()):specs.get(s);
-				if(spec.phase!=i)continue;
+				if(spec.phase!=i||spec.third!=third)continue;
 				// Spread uses over the hands, leaving any remainder for later hands to allow regeneration.
 				int count=ally?1:rounds==1?spec.uses:(spec.uses+j/2)/rounds;
 				if(count==0)continue;
@@ -297,6 +318,8 @@ static final class Specs{
 				if(energy<0){if(spec.drain)energy=Double.NEGATIVE_INFINITY;
 					last=attack(spec.held,i,Specials.NONE)[0];}
 				for(int use=0;use<count;use++){
+					boolean finish=slot>0&&!spec.drain&&attack(spec.held,i,Specials.NONE)[0]>slot;
+					if(finish)finishers++;
 					// Tekton guarantees one hammer or maul across the team and both stances.
 					boolean first=!guaranteed&&model.guaranteed(spec.held,i);
 					guaranteed|=first;
@@ -306,8 +329,10 @@ static final class Specs{
 						if(before.damage>=hp){next.merge(before,chance,Double::sum);
 							continue;}
 						double[] hit=attack(spec.held,i,before.drains);
-						if(!ally)seconds[i]+=chance*hit[0];
-						double independent=hit.length>3?hit[3]:0;
+						double cost=finish?slot:hit[0];
+						if(!ally)seconds[i]+=chance*cost;
+						cooldown+=chance*(hit[0]-cost);
+						double independent=hit.length>3&&hit[0]>0?hit[3]*cost/hit[0]:0;
 						double p=Math.max(0,Math.min(1,hit[2]));
 						double both=hit.length>4?Math.min(p,hit[4]):0;
 						double landed=p>0?Math.min(cap[i],hit[1]/(p+both)):0;
@@ -331,19 +356,22 @@ static final class Specs{
 								var after=spec.drain&&k<n&&hit[0]>0?model.missed(spec.held,i,drains,n-k):drains;
 								next.merge(new Outcome(after,before.damage+damage),weight,Double::sum);}}}
 					states=next;}}
-			if(states!=FRESH&&bar[i]!=null){var carried=new LinkedHashMap<Outcome,Double>();
+			if(states!=FRESH&&bar[i]!=null&&!model.sote(i)){var carried=new LinkedHashMap<Outcome,Double>();
 				states.forEach((outcome,chance)->carried.merge(new Outcome(outcome.drains,0),chance,Double::sum));
 				bars.put(bar[i],carried);}
 			for(var state:states.entrySet()){var outcome=state.getKey();
 				double left=hp-outcome.damage;
 				if(left<=0)continue;
 				double rate=rate(used.get(i),i,outcome.drains);
+				if(slot>0)rate*=ticks*.6/slot;
 				if(rate<=0){seconds[i]=NEVER;
 					break;}
 				seconds[i]+=state.getValue()*Math.min(NEVER,left/rate);}
+			// Only one long cooldown (e.g. a crystal halberd) can run into the walk per down.
+			if(finishers>0)seconds[i]+=cooldown*Math.max(0,1-Math.ceil(seconds[i]/14.4)/finishers);
 			double regen=fullBar?model.regen(used.get(i)):0;
 			energy=Math.min(100,energy+regen*real(seconds[i]-start));
-			if(last>0&&energy<last*regen)energy=Double.NEGATIVE_INFINITY;}
+			if(last>0&&energy<last*regen)energy=Double.NEGATIVE_INFINITY;}}
 		if(!specs.isEmpty()&&(ejected>=0||!model.toa().isEmpty()))energy=balance(entry,used,specs,seconds);
 		return new Rotation(seconds,energy);}
 
@@ -407,16 +435,17 @@ static final class Specs{
 		double total=plan.getTotal();
 		while(true){var current=best;
 			for(var base:held)
-				for(int i=start;i<work.length;i++)for(var weapon:model.variants(i,plan.used.get(i),base)){if(plan.switches(weapon).size()>maxSwitches[i])continue;
+				for(int i=start;i<work.length;i++)for(int third=0;third<parts(i);third++)
+					for(var weapon:model.variants(i,plan.used.get(i),base)){if(plan.switches(weapon).size()>maxSwitches[i])continue;
 						var tried=new ArrayList<>(current);
 						int uses=1;
-						for(Spec spec:current){if(spec.phase==i&&spec.held.equals(weapon)){tried.remove(spec);
+						for(Spec spec:current){if(spec.phase==i&&spec.third==third&&spec.held.equals(weapon)){tried.remove(spec);
 								uses+=spec.uses;}}
 						int rounds=i<2?model.hands():1;
 						boolean drain=(bar[i]!=null||rounds>1)&&model.landed(weapon,Specials.NONE,1).isAny();
 						if(drain&&uses*model.energy(weapon)>100*rounds)continue;
-						tried.add(new Spec(weapon,i,uses,drain));
-						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparing(s->!s.drain));
+						tried.add(new Spec(weapon,i,uses,drain,third));
+						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparingInt(Spec::getThird).thenComparing(s->!s.drain));
 						var attempt=rotate(plan.used,tried,energy(plan));
 						double sum=Arrays.stream(attempt.seconds).sum();
 						if(sum<total-1e-9&&attempt.left>=0){total=sum;

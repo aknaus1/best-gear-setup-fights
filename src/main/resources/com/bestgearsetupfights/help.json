@@ -1,4 +1,13 @@
 {
+  "paths": "Path ranges show possible levels. Times use average HP.",
+  "dagon": "Bring four elements and +75 Magic attack on Standard, without thralls",
+  "xarth": "Bring a guaranteed corpse freeze with minimal gear changes",
+  "bombs": "Plan one Rift, Siphon and Augmenter per team",
+  "openers": "One opener per teammate per boss health bar. Off assumes teammates use your drain.",
+  "priority": "Teammates only, one opener each. Limited to party size, in this order.",
+  "teamHits": "Teammates' landed hits instead of matching openers. Extra damage above normal attacks.",
+  "role": "Sets crab duties and wave priorities",
+  "solo": "Team specials require 2+ players.",
   "het99": "Dragon tier can clear in one cycle without the extra hit. ",
   "het85": "One solo cycle possible. Dragon max 19, rune max 17. ",
   "het82": "Dragon spec can boost to 85, costing energy before Akkha. ",

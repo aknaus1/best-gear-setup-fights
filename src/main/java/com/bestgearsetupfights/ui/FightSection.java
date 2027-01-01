@@ -700,6 +700,9 @@ private void goingIn(JPanel into,FightChoices choices){boolean raid=fight.isRaid
 	JPanel max=captioned("Max switches",fightMax,"Max switches for this "+(raid?"raid":"fight")+"; Default is the Max switches setting");
 	var slots=raid?"raidSwitchSlots":"switchSlots";
 	into.add(pair(max,captioned("Switch slots",spinner(slots,0,27,raid?config.raidSwitchSlots():config.switchSlots(),v->actions.save(slots,String.valueOf(v))),raid?tip("raidSlots"):tip("slots"))));
+	if("tob".equals(fight.raid)){var role=combo("tobRole",FightChoices.ROLES,choices.getRole());
+		role.addItemListener(e->{if(e.getStateChange()==java.awt.event.ItemEvent.SELECTED)choose(c->c.preset((String)e.getItem()),true);});
+		into.add(captioned("Team role",role,tip("role")));}
 	if(hosted&&!raid&&fight.isPartySized()){into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),tip("players")));}
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!raid&&!fight.isTask()&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task")));
@@ -848,7 +851,7 @@ private void layout(JPanel into,FightChoices choices){var layout=fight.layout;
 	if("cox".equals(fight.raid)){var theirs=hosted?actions.setting("coxChallengeMode"):null;
 		into.add(tick("challengeMode","Challenge Mode",theirs==null?config.challengeMode():Boolean.parseBoolean(theirs),tip("challenge"),actions::challengeMode));}
 	into.add(spacer(4));
-	if(paths){into.add(note(choices.getToa().contains(Toa.WALK)?"Path ranges show possible levels. Times use average HP.":"All paths use the starting level."));}
+	if(paths){into.add(note(choices.getToa().contains(Toa.WALK)?tip("paths"):"All paths use the starting level."));}
 	if(layout.isRemovable())roomPicker(into,choices,order);
 	Rows rows=new Rows(fight,laidOut!=null&&laidOut.fight==fight?laidOut.at:Map.of());
 	laidOut=rows;
@@ -938,18 +941,18 @@ private void layout(JPanel into,FightChoices choices){var layout=fight.layout;
 		into.add(left(layoutAction("layoutReset","Reset layout","Restore the usual order",c->c.withOrder(List.of()),false)));}}
 
 private void archive(JPanel into,FightChoices choices){into.add(spacer(4));
-	into.add(tick("dagonCaster","Dagon'hai caster",choices.isDagonCaster(),"Bring four elements and +75 Magic attack on Standard, without thralls",on->choose(c->c.withDagonCaster(on),true)));
-	into.add(tick("xarthFreezer","Xarth freezer",choices.isXarthFreezer(),"Bring a guaranteed corpse freeze with minimal gear changes",on->choose(c->c.withXarthFreezer(on),true)));
-	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),"Plan one Rift, Siphon and Augmenter per team",on->choose(c->c.withCrystals(on),true)));
+	into.add(tick("dagonCaster","Dagon'hai caster",choices.isDagonCaster(),tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
+	into.add(tick("xarthFreezer","Xarth freezer",choices.isXarthFreezer(),tip("xarth"),on->choose(c->c.withXarthFreezer(on),true)));
+	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),tip("bombs"),on->choose(c->c.withCrystals(on),true)));
 	team(into,choices);}
 
-private void team(JPanel into,FightChoices choices){String tip="One opener per teammate per boss health bar. Off assumes teammates use your drain.";
+private void team(JPanel into,FightChoices choices){String tip=tip("openers");
 	into.add(tick("teamSpecs","Assign team specials",!choices.teamAuto(),tip,on->choose(c->{int n=on?0:-1;
 		return c.withTeamRalos(n).withTeamMaul(n).withTeamBgs(n);},true)));
 	if(choices.teamAuto())return;
 	int r=choices.getTeamRalos(),m=choices.getTeamMaul(),b=choices.getTeamBgs();
 	int spare=Math.max(0,7-r-m-b);
-	into.add(note("Teammates only, one opener each. Limited to party size, in this order."));
+	into.add(note(tip("priority")));
 	into.add(inline("Tonalztics",spinner("teamRalos",0,r+spare,r,v->choose(c->c.withTeamRalos(v),true)),tip));
 	into.add(inline("Elder maul",spinner("teamMaul",0,m+spare,m,v->choose(c->c.withTeamMaul(v),true)),tip));
 	into.add(inline("Bandos godsword",spinner("teamBgs",0,b+spare,b,v->choose(c->c.withTeamBgs(v),true)),tip));}
@@ -1226,6 +1229,24 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 		into.add(check);}
 	if(!included){into.add(note(group.label+" is left out, so nothing is carried for it."));
 		return;}
+	if(local==null&&"tob".equals(fight.raid)&&page.target==0&&FightChoices.TEAM_ROOMS.contains(group.label)){int g=page.group;
+		var hits=choices.getTeam().get(g);
+		into.add(tick("teamSpecs","Team specials",hits!=null,
+			tip("teamHits"),
+			on->choose(c->c.withTeam(g,on?List.of(0,0,0,0):null),true)));
+		if(hits!=null){
+			if(job!=null&&job.getParty()<2)into.add(note(tip("solo")));
+			var labels=List.of("Maul hits","DWH hits","BGS dmg","Extra dmg");
+			var boxes=new JPanel[4];
+			for(int i=0;i<4;i++){int k=i;
+				boxes[i]=captioned(labels.get(i),spinner("team"+i,0,i<2?8:999,hits.get(i),v->choose(c->{
+					var next=new ArrayList<>(c.getTeam().get(g));
+					next.set(k,v);
+					return c.withTeam(g,next);
+				},false)),"Teammates combined per room");
+			}
+			into.add(pair(boxes[0],boxes[1]));
+			into.add(pair(boxes[2],boxes[3]));}}
 	if(choices.getSkipped().contains(index)){into.add(note(target.label+" skipped. Vasilias stays in the plan."));
 		return;}
 	var max=maxCombo("max"+index,inherited,choices.getMaxSwitches().get(index));
@@ -1270,7 +1291,7 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 		into.add(spacer(4));}
 	if(damaged){int place=local==null?planned.rows.indexOf(row):-1;
 		var specs=planned.getSpecs().stream().filter(use->use.getRow()==place).collect(Collectors.toList());
-		if(specs.size()>1)into.add(note(specs.stream().map(s->s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
+		if(specs.size()>1||!specs.isEmpty()&&group.label.equals("Sotetseg"))into.add(note(specs.stream().map(s->s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
 		// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 		var display=view;
 		if(local!=null){display=new BestGearSetupPlugin(job.getData(),actions);

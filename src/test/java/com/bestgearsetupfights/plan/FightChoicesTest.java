@@ -296,4 +296,33 @@ public class FightChoicesTest
 		assertTrue(FightChoices.NONE.teamAuto());
 		assertFalse(options.teamAuto());
 	}
+
+	@Test
+	public void theatreRolesAndTeamHitsSurviveOtherRaidsSettings()
+	{
+		var archive = FightChoices.NONE.withXarthFreezer(true).withManual(true)
+			.withTeamRalos(1).withTeamMaul(0).withTeamBgs(2).in(Fights.get("the fractured archive"));
+		var tombs = FightChoices.NONE.option(Toa.HEAL, true).option(Toa.WALK, true);
+		var theatre = FightChoices.NONE.preset("North freeze").withGroupMax(0, 3)
+			.withTeam(0, List.of(2, 1, 75, 10)).withTeam(3, List.of(0, 0, 0, 0));
+		var chambers = FightChoices.NONE.withManual(true).cox("Team role", 3).cox("Custom team", 1).cox("Hammers", 2);
+		var saved = Map.of("theatre of blood", theatre, "tombs of amascut", tombs,
+			"the fractured archive", archive, "chambers of xeric", chambers);
+		String text = FightChoices.format(saved);
+		assertTrue(text, text.contains("maiden=3f/2/1/75/10"));
+		assertEquals(saved, FightChoices.parse(text));
+	}
+
+	@Test
+	public void teamHitsAreLimitedToRoomsWithTeamControls()
+	{
+		String raid = "theatre of blood";
+		var choices = FightChoices.parse(raid + ":|maiden=/0/0/0/0,bloat=/1/1/1/1,nylocas=2/2/2/2/2,"
+			+ "sotetseg=/3/3/3/3,xarpus=/4/4/4/4,verzik=x/5/5/5/5|").get(raid);
+		var rooms = FightChoices.groupKeys(Fights.get(raid));
+		assertEquals(Set.of(rooms.indexOf("maiden"), rooms.indexOf("bloat"), rooms.indexOf("sotetseg"),
+			rooms.indexOf("xarpus")), choices.getTeam().keySet());
+		assertEquals(Map.of(rooms.indexOf("nylocas"), 2), choices.getGroupMax());
+		assertEquals(Set.of(rooms.indexOf("verzik")), choices.getExcluded());
+	}
 }
