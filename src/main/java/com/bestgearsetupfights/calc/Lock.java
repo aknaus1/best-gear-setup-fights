@@ -8,8 +8,7 @@ import lombok.Value;
  * A user constraint on one equipment slot: a specific item, always empty, or always filled with
  * the fill-mode item (prayer / defence) even when that costs DPS.
  */
-@Value
-public class Lock{
+@Value public class Lock{
 
 public enum Kind{
 	ITEM, EMPTY, FILL}

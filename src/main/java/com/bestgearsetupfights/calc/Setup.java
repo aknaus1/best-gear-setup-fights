@@ -4,8 +4,7 @@ import com.bestgearsetupfights.data.*;
 import java.util.Set;
 import lombok.Value;
 
-@Value
-public class Setup{
+@Value public class Setup{
 
 Combat combatClass;
 Outfit loadout;

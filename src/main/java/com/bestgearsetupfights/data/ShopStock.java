@@ -8,9 +8,7 @@ import lombok.*;
  * they qualify for (shop and row requirements met, diary and quest discounts applied), or the other currency it is
  * sold for when no open coin shop has it. An item counts as stocked when its own id or a catalogued variant is.
  */
-@EqualsAndHashCode
-@RequiredArgsConstructor(access=AccessLevel.PRIVATE)
-public final class ShopStock{
+@EqualsAndHashCode @RequiredArgsConstructor(access=AccessLevel.PRIVATE) public final class ShopStock{
 
 private final Map<Integer,Long> coins;
 /** "375 Tokkul" by item id, for items no coin shop stocks. */
@@ -23,8 +21,7 @@ public static ShopStock of(Map<Integer,Long> coins,Map<Integer,String> other){re
  * Null for its "stopped" message, another version or anything malformed. The maps come from another plugin, so
  * every entry is type-checked.
  */
-public static ShopStock fromFieldGuide(Map<String,Object> data){if(data==null ||!Integer.valueOf(1).equals(data.get("version"))|| data.containsKey("stopped")
-		||!(data.get("coins")instanceof Map)||!(data.get("other")instanceof Map))return null;
+public static ShopStock fromFieldGuide(Map<String,Object> data){if(data==null ||!Integer.valueOf(1).equals(data.get("version"))|| data.containsKey("stopped")||!(data.get("coins")instanceof Map)||!(data.get("other")instanceof Map))return null;
 	Map<Integer,Long> coins=new HashMap<>();
 	for(var e:((Map<?,?>)data.get("coins")).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Integer))return null;
 		coins.put((Integer)e.getKey(),(long)(Integer)e.getValue());}

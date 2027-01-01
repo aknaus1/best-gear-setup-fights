@@ -34,8 +34,6 @@ static final int PRIMARY_HEIGHT=30;
 
 /** The control style to reapply on theme changes. */
 private static final String KIND="bestgearsetup.kind", ROLE="bestgearsetup.role";
-/** The theme key naming a button's words; see {@link #label}. */
-private static final String LABEL="bestgearsetup.label";
 /** The Swing colours the panel is built with, in the order of the theme colours that replace them. */
 private static final List<Color> BUILT=Arrays.asList(DARK_GRAY_COLOR,WELL,WHITE,LIGHT_GRAY_COLOR);
 private static final String[] ROLES={"panel","well","text","muted"};
@@ -79,10 +77,7 @@ static void restyle(Container root){restyle(root,false);}
 private static void restyle(Container root,boolean child){root.invalidate();
 	if(root instanceof JComponent){var c=(JComponent)root;
 		Object kind=c.getClientProperty(KIND);
-		if(child && c instanceof AbstractButton){String key=(String)c.getClientProperty(LABEL);
-			if(key!=null)((AbstractButton)c).setText(Theme.text(key));}
 		if(kind==null)recolour(c);
-		else if(child && kind instanceof ExtraStyle)((ExtraStyle)kind).apply(true);
 		else if(child && kind instanceof String)apply(c,(String)kind,true);}
 	for(Component part:root.getComponents())if(part instanceof Container)restyle((Container)part,true);}
 
@@ -161,8 +156,7 @@ static void field(JComponent field){boolean fresh=field.getClientProperty(KIND)=
 			@Override public void mouseExited(MouseEvent e){hover(null);}
 
 			private void hover(Boolean on){field.putClientProperty(HOVERED,on);
-				skinInput(field,"field");}
-		});}
+				skinInput(field,"field");}});}
 	if(field instanceof JTextField)field.putClientProperty("JTextField.padding",new Insets(2,6,2,6));}
 
 /** Share a field's hover listener with all its parts. */
@@ -175,10 +169,6 @@ static void checkBox(AbstractButton box){themed(box,"check");}
 /** Remember the control's style so theme changes can reapply it. */
 static void themed(JComponent c,String kind){c.putClientProperty(KIND,kind);
 	apply(c,kind,false);}
-
-/** Panel-specific styles stay with their controls and follow the same theme refresh as shared styles. */
-interface ExtraStyle{
-	void apply(boolean refresh);}
 
 private static void apply(JComponent c,String kind,boolean refresh){switch(kind){case "field":case "search":skinInput(c,kind);break;
 		case "check":case "ghost":flat(c,kind);break;
@@ -218,8 +208,7 @@ static void search(IconTextField search,int width,String placeholder,Runnable on
 
 		@Override public void removeUpdate(DocumentEvent e){onChange.run();}
 
-		@Override public void changedUpdate(DocumentEvent e){onChange.run();}
-	});
+		@Override public void changedUpdate(DocumentEvent e){onChange.run();}});
 	themed(search,"search");
 	search.setHoverBackgroundColor(DARK_GRAY_HOVER_COLOR);
 	var input=textFieldIn(search);
@@ -227,8 +216,7 @@ static void search(IconTextField search,int width,String placeholder,Runnable on
 	placeholder(input,placeholder);
 	input.addFocusListener(new FocusAdapter(){@Override public void focusGained(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(Theme.color("focus")));}
 
-		@Override public void focusLost(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(Theme.color("wellOutline")));}
-	});}
+		@Override public void focusLost(FocusEvent e){search.setBorder(BorderFactory.createLineBorder(Theme.color("wellOutline")));}});}
 
 private static JTextField textFieldIn(Container container){for(Component child:container.getComponents()){if(child instanceof JTextField)return(JTextField)child;
 		if(child instanceof Container){var found=textFieldIn((Container)child);
@@ -286,8 +274,7 @@ static int corner(){return Integer.parseInt(Theme.style("corner"));}
 static boolean textured(){return Theme.style("texture").equals("on");}
 
 /** A box drawn by {@link #paintFrame} in the theme's box fill with a coloured rim, padded 6px inside it. */
-static JPanel framed(LayoutManager layout,int top,int bottom,Color rim){var box=new JPanel(layout){@Override protected void paintComponent(Graphics g){paintFrame(g,getWidth(),getHeight(),Theme.color("boxFill"),rim);}
-	};
+static JPanel framed(LayoutManager layout,int top,int bottom,Color rim){var box=new JPanel(layout){@Override protected void paintComponent(Graphics g){paintFrame(g,getWidth(),getHeight(),Theme.color("boxFill"),rim);}};
 	box.setOpaque(false);
 	box.setBorder(new EmptyBorder(top+1,7,bottom+1,7));
 	return box;}
@@ -580,8 +567,7 @@ private static final class Pad extends AbstractBorder{
 static BasicStroke roundStroke(float width){return new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);}
 
 /** A small chevron or close cross, drawn because the RuneScape font has no arrow glyphs and a thin ×. */
-@RequiredArgsConstructor
-static final class Chevron implements Icon{
+@RequiredArgsConstructor static final class Chevron implements Icon{
 	static final int LEFT=0, RIGHT=1, DOWN=2, CLOSE=3;
 
 	private static final BasicStroke CROSS=roundStroke(2f), ARROW=roundStroke(1.5f);

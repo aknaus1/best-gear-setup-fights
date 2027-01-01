@@ -132,7 +132,7 @@ private Result plan(){
 	for(var plans:options){for(Outfit worn:goingIn(plans)){var state=improve(fit(start(worn,plans)));
 			if(cancelled.getAsBoolean())return null;
 			if(best==null||state.total()<best.total()-1e-9||state.total()<best.total()+1e-9&&slots(state)<slots(best)){best=state;}}}
-	if("tfa".equals(firstRoom.request.getFight().getRaid()))best=refine(best);
+	if(firstRoom.request.getFight().is("tfa"))best=refine(best);
 	best=dressed(honour(best));
 	if(firstRoom.n>1&&firstRoom.model.freeze(1))freeze(best);
 	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
@@ -198,8 +198,7 @@ private static List<Outfit>goingIn(List<Plan>plans){var bases=plans.stream().fil
 			var entry=o.copy();
 			entry.set(Slot.WEAPON,null);
 			entry.setStyle(null);
-			return entry;
-		}).distinct().collect(toList());
+			return entry;}).distinct().collect(toList());
 	var shared=new HashMap<Outfit,Integer>();
 	for(Outfit base:bases){var items=new HashSet<>(worn(base));
 		shared.put(base,plans.stream().filter(Objects::nonNull).mapToInt(p->(int)worn(p.getWorn()).stream().filter(items::contains).count()).sum());}
@@ -400,9 +399,7 @@ private State honour(State state){var book=book(state);
 		// Only setups of another spellbook attack with the pick: the raid's one spellbook rules it out.
 		var spells=groups.stream().flatMap(o->o.candidates.stream()).filter(o->EngineAccess.tabType(o)==pick).map(Outfit::getSpell).collect(toList());
 		String other=book==null||spells.isEmpty()||spells.stream().anyMatch(s->s==null||book.equals(s.getSpellbook()))?null:spells.get(0).getSpellbook();
-		group.notes.add(group.targets.get(t).getLabel()+": "+(other!=null?group.pickName(t,pick)+" needs the "+other+" spellbook, but the raid casts from the "+book+" one"
-			:"no "+group.pickName(t,pick)+" setup fits the raid's carried items")+", so it is planned on Auto.");
-	});
+		group.notes.add(group.targets.get(t).getLabel()+": "+(other!=null?group.pickName(t,pick)+" needs the "+other+" spellbook, but the raid casts from the "+book+" one":"no "+group.pickName(t,pick)+" setup fits the raid's carried items")+", so it is planned on Auto.");});
 	forget();
 	for(int g=0;g<groups.size();g++)state.totals[g]=total(g,state.used[g]);
 	return state;}
@@ -417,8 +414,7 @@ private List<Integer>route(){var route=new ArrayList<Integer>();
 
 private int reserve(int g){return zgs!=null&&groups.get(g).group.getLabel().equals("Muttadiles")?50:0;}
 
-private double carry(int g,Specs.Rotation room){return "cox".equals(firstRoom.request.getFight().getRaid())||groups.get(g).group.getLabel().equals("Baboons")
-		&&g+1<groups.size()&&groups.get(g+1).group.getLabel().equals("Ba-Ba")?Math.max(0,room.getLeft()):100;}
+private double carry(int g,Specs.Rotation room){return firstRoom.request.getFight().is("cox")||groups.get(g).group.getLabel().equals("Baboons")&&g+1<groups.size()&&groups.get(g+1).group.getLabel().equals("Ba-Ba")?Math.max(0,room.getLeft()):100;}
 
 /** Up to two player-supplied spec weapons for the whole raid, each in the slots its items need, while one saves a second. */
 private List<List<Spec>>specs(State state,Set<Gear>extra){var route=route();
@@ -452,8 +448,7 @@ private List<List<Spec>>specs(State state,Set<Gear>extra){var route=route();
 			if(!one.isEmpty()){mine.put(h.getWeapon(),h);
 				saved.put(h.getWeapon(),state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum());}}
 		held.add(mine);
-		for(boolean drain:new boolean[]{true,false}){mine.keySet().stream().filter(w->group.model.landed(mine.get(w),Specials.NONE,1).isAny()==drain)
-				.sorted(Comparator.comparing(saved::get).reversed()).limit(SPECS_KEPT).forEach(weapons::add);}}
+		for(boolean drain:new boolean[]{true,false}){mine.keySet().stream().filter(w->group.model.landed(mine.get(w),Specials.NONE,1).isAny()==drain).sorted(Comparator.comparing(saved::get).reversed()).limit(SPECS_KEPT).forEach(weapons::add);}}
 	var chosen=new ArrayList<Gear>();
 	double total=state.total();
 	while(!cancelled.getAsBoolean()){Gear add=null;
@@ -514,6 +509,7 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 		Arrays.setAll(seconds,t->seconds[t]<NEVER?seconds[t]:Double.POSITIVE_INFINITY);
 		var plan=new Plan(plain.getWorn(),List.of(),plain.getFreeAmmo(),plain.getUsed(),seconds,uses.get(g),energy);
 		specs.get(g).describe(plan,tips);
+		if(group.model.archive!=null)group.model.archive.describe(seconds,r.getParty(),tips);
 		energy=carry(g,room);
 		if(given(plain.getWorn().getWeapon())&&Double.isFinite(seconds[0]))group.notes.add("Pick up the iron pickaxe in this room.");
 		results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan));
@@ -528,7 +524,7 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 	if(zgs!=null&&!carried.contains(zgs)&&!zgs.equals(state.worn.getWeapon()))result.getSupplies().add(new Supply("Zamorak godsword",List.of(11808),1));
 	if(sun!=null)tips.add("Sun keris heal reserved at Wardens, including 50 Prayer.");
 	result.getTips().addAll(tips);
-	if(Set.of("cox","tob").contains(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
+	if(r.getChoices().cox("Savings")>0||Set.of("cox","tob").contains(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
 	return result;}
 
 /** Drop one item at a time. Retain the other switches and reconsider the remaining special weapons. */
@@ -537,32 +533,26 @@ private void savings(Result result,State state,List<List<Spec>>uses){for(var ite
 		var less=without(state,item);
 		double delta=0;
 		double energy=100;
-		boolean chambers="cox".equals(result.getFight().getRaid());
+		boolean chambers=result.getFight().is("cox");
 		for(int g:route()){var room=specs.get(g);
 			if(groups.get(g).model.core()>=0)room.prepare(plain(less,g),less.outfits());
 			var plan=plain(less,g);
 			List<Spec> kept;
 			if(chambers)kept=uses.get(g).stream().filter(s->!items(s.getHeld()).contains(item)).collect(toList());
-			else{
-				var held=new ArrayList<Outfit>();
-				for(var spec:uses.get(g)){
-					var outfit=spec.getHeld();
+			else{var held=new ArrayList<Outfit>();
+				for(var spec:uses.get(g)){var outfit=spec.getHeld();
 					Slot slot=slotOf(outfit,item);
-					if(slot!=null){
-						if(slot==Slot.WEAPON || slot==Slot.AMMO && Weapons.firesAmmoSlot(outfit.getWeapon())) continue;
+					if(slot!=null){if(slot==Slot.WEAPON || slot==Slot.AMMO && Weapons.firesAmmoSlot(outfit.getWeapon()))continue;
 						outfit=outfit.copy();
-						outfit.set(slot,less.bases[g].get(slot));
-					}
-					if(!held.contains(outfit)) held.add(outfit);
-				}
+						outfit.set(slot,less.bases[g].get(slot));}
+					if(!held.contains(outfit))held.add(outfit);}
 				kept=room.allocate(plan.withEnergy(energy),held);}
 			var rotation=room.rotate(plan.getUsed(),kept,energy);
 			energy=carry(g,rotation);
 			var times=rotation.getSeconds();
 			var rows=result.getGroups().get(g).getRows();
 			for(int i=0;i<times.length;i++)if(Double.isFinite(rows.get(i).getSeconds()))delta+=times[i]-rows.get(i).getSeconds();}
-		result.getSavings().put(item.getId(),item==sun?"Reserved for healing":delta>=NEVER/2?"No replacement in this kit":String.format(Locale.ROOT,chambers?"%.1fs saved":"Saves about %.1f s",Math.max(0,delta)));
-	}}
+		result.getSavings().put(item.getId(),item==sun?"Reserved for healing":delta>=NEVER/2?"No replacement in this kit":String.format(Locale.ROOT,chambers?"%.1fs saved":"Saves about %.1f s",Math.max(0,delta)));}}
 
 private static boolean needsSlot(Outfit worn,Gear stored,Outfit o){return stored!=null&&stored.equals(o.get(Slot.AMMO))&&Weapons.firesAmmoSlot(o.getWeapon())&&pouch(worn,o)==null;}
 
@@ -584,7 +574,9 @@ private Plan plain(State state,int g){var used=Arrays.asList(state.used[g]);
 /** Each target's seconds in a setup worn throughout, from FightPlan's phase times. */
 private double[] time(int g,Outfit outfit){return specs.get(g).alone(outfit);}
 
-private double total(int g,Outfit[] used){double total=0;
+private double total(int g,Outfit[] used){var a=groups.get(g).model.archive;
+	if(a!=null&&(a.shield>0||a.credit>0||a.swords>0))return Arrays.stream(specs.get(g).seconds(Arrays.asList(used),List.of())).sum();
+	double total=0;
 	for(int t=0;t<used.length;t++)total+=time(g,used[t])[t];
 	return total;}
 

@@ -284,7 +284,9 @@ public class FightChoicesTest
 	public void archiveOptionsRoundTripIndependentlyOfRoute()
 	{
 		String key = "the fractured archive";
-		var options = FightChoices.NONE.withDagonCaster(true).withXarthFreezer(true).withCrystals(true)
+		var options = FightChoices.NONE.cox("Bork and the Smorks team", 1).cox("Bork and the Smorks DWH", 2)
+			.cox("Dagon'hai Maul", 1).cox("Dodges", 12).cox("Censer", 2).cox("Jellies", 8)
+			.withDagonCaster(true).withXarthFreezer(true).withCrystals(true)
 			.withTeamRalos(1).withTeamMaul(2).withTeamBgs(0);
 		for (var chosen : java.util.List.of(options, options.withManual(true), options.in(Fights.get(key))))
 		{

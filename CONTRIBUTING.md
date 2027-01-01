@@ -43,7 +43,16 @@ which rewrites the package names, records the source commit in `ENGINE_VERSION` 
 bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
 left out to save size, so take a class off the list if new code needs it. `HOST_ONLY` omits unused methods.
 `HOST_DISPLAY` omits host-only fields and the God Wars and death-risk display blocks. Fights supplies neither
-of those display inputs. Its Wilderness risk limits still apply. Sync stops if an expected declaration is missing,
+of those display inputs. Its Wilderness risk limits still apply. The monster summary keeps names and variant IDs.
+The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.
+`planner_settings` keeps enum names in order without labels for host-only selectors. Fights always uses the host's
+default fill mode and defence focus. The projection retains target defence and prayer tie-breaks and explicit
+Fill locks. Searches start with normal attacks and compare special attacks separately. Fights has no
+Forinthry Surge, Kourend Elite diary or optional Karuulm location setting. If any of these or the fill
+settings are added, restore those options in the sync first. The bundled `host-raid-keys.json` lists
+the host settings that invalidate a hosted plan, alongside the style settings handled by prefix.
+
+Sync stops if an expected declaration is missing,
 ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
 the Java tests after syncing. The generator compacts Java spacing and checks that the sequence
 of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine

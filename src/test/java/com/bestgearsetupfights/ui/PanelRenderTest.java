@@ -45,6 +45,10 @@ public class PanelRenderTest
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
 		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
 		FightPlanner.Result expert = Panels.plan(search, data, "tombs of amascut", bis, tactics);
+		String archive = "the fractured archive";
+		var options = FightChoices.NONE.cox("Censer", 1).cox("Ezekiel team", 1).cox("Ezekiel DWH", 1)
+			.cox("Books", 1).cox("Savings", 1).cox("Routes", 1).cox("Corpses", 1).cox("Swords", 1);
+		var planned = Panels.plan(search, data, archive, bis, options);
 		search.stop();
 
 		SwingUtilities.invokeAndWait(() ->
@@ -100,6 +104,13 @@ public class PanelRenderTest
 			write(tombs, 196, new File(out, "hosted-toa-kit.png"));
 			tombs.show(1, 1);
 			write(tombs, 196, new File(out, "hosted-toa-boulders.png"));
+			settings.put("choices", FightChoices.format(Map.of(archive, options)));
+			var tfa = Panels.section(settings, data);
+			tfa.setHosted(true);
+			tfa.setFight(planned.getFight(), -1);
+			tfa.showResult(planned, Panels.job(bis).toBuilder().choices(options).build());
+			tfa.show(-1, 0);
+			write(tfa, 196, new File(out, "hosted-archive-kit.png"));
 			FightSection hosted = Panels.section(new HashMap<>(), data);
 			hosted.setHosted(true);
 			Object[][] shots = {{"zulrah", zulrah, -1}, {"alchemical hydra", hydra, -1}, {"theatre of blood", tob, 3},

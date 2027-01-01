@@ -43,8 +43,7 @@ static final int ALTERNATIVES=3;
 private Supplies(){}
 
 /** One kind of carried supply: its bank ids (its own first, then alternatives) and how many to bring. */
-@Value
-public static class Supply{
+@Value public static class Supply{
 	String name;
 	List<Integer> ids;
 	int count;}
