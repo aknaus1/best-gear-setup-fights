@@ -106,7 +106,7 @@ public static class Target {
 	}
 
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
-	boolean finalQuadrant(){return "ocellus p4".equals(bar);}
+	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
 
 	/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
 	public boolean isShared(){return work < count;}
