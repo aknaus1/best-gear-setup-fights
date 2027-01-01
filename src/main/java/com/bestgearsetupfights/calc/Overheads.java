@@ -3,7 +3,6 @@ package com.bestgearsetupfights.calc;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
-import java.util.stream.Collectors;
 import lombok.*;
 
 /**
@@ -42,7 +41,7 @@ private Overheads(){}
 	public boolean isSwitching(){return switches.size()>1;}
 
 	/** Short form for the result view, such as "Protect from Magic" or "Switch: Magic / Missiles". */
-	public String summary(){if(isSwitching())return "Switch: "+switches.stream().map(Overhead::getShortName).collect(Collectors.joining(" / "));
+	public String summary(){if(isSwitching())return "Switch: "+switches.stream().map(Overhead::getShortName).collect(java.util.stream.Collectors.joining(" / "));
 		return prayer!=null?prayer.toString():excluded.isEmpty()?"None needed":"No overhead";}
 
 	/** This advice without the overheads named in {@code names} (lower-case prayer names). */
@@ -57,7 +56,7 @@ public static Advice recommend(Monster monster,Combat cls){String n=monster.getL
 		if(!names(rule,n))continue;
 		// A rule without a note lists a form that has no advice.
 		if(!rule.has("note"))return null;
-		JsonObject chosen=cls==Combat.MELEE && rule.has("melee")?rule.getAsJsonObject("melee"):rule;
+		JsonObject chosen=cls==Combat.MELEE&& rule.has("melee")?rule.getAsJsonObject("melee"):rule;
 		List<Overhead> prayers=new ArrayList<>();
 		if(chosen.has("prayers"))chosen.getAsJsonArray("prayers").forEach(p-> prayers.add(Overhead.valueOf(p.getAsString())));
 		return new Advice(prayers.isEmpty()?null:prayers.get(0),Collections.unmodifiableList(prayers),chosen.get("note").getAsString(),Collections.emptyList());}

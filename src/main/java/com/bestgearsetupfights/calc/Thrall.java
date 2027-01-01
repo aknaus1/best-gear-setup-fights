@@ -45,7 +45,7 @@ public static Thrall forLevel(int magic){Thrall best=null;
  * no type's class can damage it.
  */
 public static Type eligibleType(Monster monster){if(immune(monster))return null;
-	for(Type type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
+	for(var type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
 	return null;}
 
 /** Whether thralls can't be resurrected for this fight, or the target is immune to them. */

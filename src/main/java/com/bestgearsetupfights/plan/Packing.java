@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.calc.EngineAccess;
-import com.bestgearsetupfights.calc.Outfit;
+import static com.bestgearsetupfights.data.Slot.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import static java.util.stream.Collectors.toList;
@@ -19,11 +18,11 @@ public final class Packing{
 public static final int CELLS=28;
 private static final int PAIR=8;
 /** The order of pieces equal in damage and accuracy. */
-private static final List<Slot>SLOTS=List.of(Slot.WEAPON,Slot.CAPE,Slot.HEAD,Slot.BODY,Slot.LEGS,Slot.NECK,Slot.HANDS,Slot.FEET,Slot.RING,Slot.AMMO,Slot.SHIELD);
+private static final List<Slot>SLOTS=List.of(WEAPON,CAPE,HEAD,BODY,LEGS,NECK,HANDS,FEET,RING,AMMO,SHIELD);
 private static final Comparator<Piece>BY_USES=Comparator.comparingInt(Piece::getUses).reversed();
-private static final Comparator<Piece>WEAPON_FIRST=Comparator.comparingInt((Piece p)->p.slot()==Slot.WEAPON?0:1).thenComparing(BY_USES);
+private static final Comparator<Piece>WEAPON_FIRST=Comparator.comparingInt((Piece p)->p.slot()==WEAPON?0:1).thenComparing(BY_USES);
 private static final Comparator<Piece>GEAR_ORDER=Comparator.comparingInt((Piece p)->
-		p.slot()==Slot.WEAPON?0:p.slot()==Slot.CAPE?1:p.slot()==Slot.SHIELD?3:2).thenComparing(Comparator.comparingDouble(Piece::getDamage).reversed()).thenComparing(Comparator.comparingInt(Piece::getAccuracy).reversed())
+		p.slot()==WEAPON?0:p.slot()==CAPE?1:p.slot()==SHIELD?3:2).thenComparing(Comparator.comparingDouble(Piece::getDamage).reversed()).thenComparing(Comparator.comparingInt(Piece::getAccuracy).reversed())
 	.thenComparingInt(p->SLOTS.indexOf(p.slot())).thenComparing(p->p.item.getName(),String.CASE_INSENSITIVE_ORDER).thenComparingInt(p->p.item.getId());
 
 private Packing(){}
@@ -43,30 +42,30 @@ private Packing(){}
 /** The plan's carried items by inventory cell, {@link #CELLS} of them; null where a cell is left for supplies. */
 public static List<Gear>cells(FightPlanner.Result plan){var rows=new ArrayList<FightPlanner.Row>();
 	var specs=new ArrayList<FightPlanner.SpecUse>();
-	for(var room:plan.parts()){rows.addAll(room.getRows());
-		specs.addAll(room.getSpecs());}
+	for(var room:plan.parts()){rows.addAll(room.rows);
+		specs.addAll(room.specs);}
 	List<Piece>pieces=new ArrayList<>();
-	for(Gear item:plan.getCarried()){int[] uses=new int[Combat.values().length];
-		if(plan.getRole()!=null&&wears(plan.getRole().getOutfit(),item))uses[Combat.MAGIC.ordinal()]++;
-		for(var row:rows){if(row.getStyle()!=null&&wears(row.getOutfit(),item)){uses[row.getStyle().ordinal()]++;}}
+	for(var item:plan.carried){int[] uses=new int[Combat.values().length];
+		if(plan.getRole()!=null&&wears(plan.getRole().outfit,item))uses[Combat.MAGIC.ordinal()]++;
+		for(var row:rows){if(row.style!=null&&wears(row.outfit,item)){uses[row.style.ordinal()]++;}}
 		Combat group=null;
-		for(Combat combat:Combat.values()){if(uses[combat.ordinal()]>(group==null?0:uses[group.ordinal()])){group=combat;}}
+		for(var combat:Combat.values()){if(uses[combat.ordinal()]>(group==null?0:uses[group.ordinal()])){group=combat;}}
 		boolean special=group==null;
-		for(var spec:specs){if(group==null&&wears(spec.getHeld(),item)){group=EngineAccess.classOf(spec.getHeld());}}
+		for(var spec:specs){if(group==null&&wears(spec.held,item)){group=com.bestgearsetupfights.calc.EngineAccess.classOf(spec.held);}}
 		pieces.add(new Piece(item,group,special,special?0:uses[group.ordinal()],group==Combat.MAGIC?item.getMagicStr():group==Combat.RANGED?item.getRangedStr():item.getMeleeStr(),
 			group==Combat.MAGIC?item.getMagicBonus():group==Combat.RANGED?item.getRangedBonus():Math.max(item.getStabBonus(),Math.max(item.getSlashBonus(),item.getCrushBonus()))));}
 	return pack(pieces).stream().map(p->p==null?null:p.item).collect(toList());}
 
-private static boolean wears(Outfit outfit,Gear item){return outfit!=null&&(item.equals(outfit.getLoadedAmmo())||item.getSlot()!=null&&item.equals(outfit.get(item.getSlot())));}
+private static boolean wears(com.bestgearsetupfights.calc.Outfit outfit,Gear item){return outfit!=null&&(item.equals(outfit.getLoadedAmmo())||item.getSlot()!=null&&item.equals(outfit.get(item.getSlot())));}
 
 /** The pieces by cell, {@link #CELLS} of them: the blocks, then the loose pieces in the free cells from the top. */
 static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
 	var loose=pieces.stream().filter(p->p.group==null).collect(toList());
-	for(Combat group:Combat.values()){var gear=pieces.stream().filter(p->p.group==group).sorted(BY_USES.thenComparing(GEAR_ORDER)).collect(toList());
+	for(var group:Combat.values()){var gear=pieces.stream().filter(p->p.group==group).sorted(BY_USES.thenComparing(GEAR_ORDER)).collect(toList());
 		int frequent=gear.stream().filter(p->!p.special).mapToInt(Piece::getUses).max().orElse(0);
 		Map<Slot,Piece>core=new LinkedHashMap<>();
 		List<Piece>extras=new ArrayList<>();
-		for(Piece piece:gear){boolean mainWeapon=piece.slot()==Slot.WEAPON&&!core.containsKey(Slot.WEAPON);
+		for(Piece piece:gear){boolean mainWeapon=piece.slot()==WEAPON&&!core.containsKey(WEAPON);
 			if(piece.special||!mainWeapon&&piece.uses*2<frequent||core.putIfAbsent(piece.slot(),piece)!=null){extras.add(piece);}}
 		List<Piece>ordered=new ArrayList<>(core.values());
 		ordered.sort(GEAR_ORDER);

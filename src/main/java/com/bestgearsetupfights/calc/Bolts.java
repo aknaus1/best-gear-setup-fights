@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
-import lombok.Value;
 
 /** Sustained damaging enchanted-bolt effects, including miss procs and per-hit encounter caps. */
 final class Bolts{
@@ -10,19 +9,19 @@ private Bolts(){}
 
 static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accuracy,long min,long max){String ammo=Mitigation.lower(l.get(Slot.AMMO));
 	if(!ammo.endsWith("(e)"))return null;
-	Monster monster=ctx.getMonster();
+	Monster monster=ctx.monster;
 	boolean zaryte=Mitigation.lower(l.getWeapon()).startsWith("zaryte crossbow");
 	// The Zaryte crossbow special guarantees the effect on every accurate hit; misses keep the usual chance.
-	boolean guaranteed=zaryte && ctx.getModifiers().isSpecialAttack();
-	double diary=ctx.getModifiers().isKandarinDiary()?1.1:1;
+	boolean guaranteed=zaryte&& ctx.modifiers.specialAttack;
+	double diary=ctx.modifiers.kandarinDiary?1.1:1;
 	double normal=Effects.average(rule,l,ctx,min,max);
 	int normalMax=Effects.maximum(rule,l,ctx,max);
 	double chance, effectHit;
 	// Expected effect damage when it procs on a miss; negative when misses cannot proc.
 	double effectMiss;
 	boolean missBecomesAccurate=false;
-	int effectMax, hp=ctx.getModifiers().targetHp(monster);
-	if(ammo.startsWith("ruby ")&& ctx.getModifiers().playerHp(ctx.getLevels())>=10){
+	int effectMax, hp=ctx.modifiers.targetHp(monster);
+	if(ammo.startsWith("ruby ")&& ctx.modifiers.playerHp(ctx.levels)>=10){
 		// The Gemstone Crab has no killable health pool, but Blood Forfeit treats it as 300 HP.
 		int rubyHp=Mitigation.gemstoneCrab(monster)?300:hp;
 		if(rubyHp<=0)return null;
@@ -48,14 +47,14 @@ static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accurac
 	}else{int bonus;
 		boolean missProc;
 		if(ammo.startsWith("opal ")){chance=0.05*diary;
-			bonus=ctx.getRanged()/(zaryte?9:10);
+			bonus=ctx.ranged/(zaryte?9:10);
 			missProc=true;
 		}else if(ammo.startsWith("pearl ")){chance=0.06*diary;
 			int divisor=monster.hasAttribute("fiery")?15:20;
-			bonus=ctx.getRanged()/(zaryte?divisor-2:divisor);
+			bonus=ctx.ranged/(zaryte?divisor-2:divisor);
 			missProc=true;
 		}else if(ammo.startsWith("dragonstone ")&&!monster.hasAttribute("dragon")&&!monster.hasAttribute("fiery")&&!monster.hasAttribute("dragonfire immune")){chance=0.06*diary;
-			bonus=ctx.getRanged()*2/(zaryte?9:10);
+			bonus=ctx.ranged*2/(zaryte?9:10);
 			missProc=false;
 		}else{return null;}
 		effectHit=HitDamage.average(rule,min,max,h-> Effects.damage(l,ctx,h)+bonus);
@@ -67,7 +66,7 @@ static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accurac
 	double accurate=missBecomesAccurate?accuracy+(1-accuracy)*chance:accuracy;
 	return new Result(average,Math.max(normalMax,effectMax),accurate,String.format(java.util.Locale.ROOT,"%s: %s proc%s",ammo,guaranteed?"guaranteed on hit":String.format(java.util.Locale.ROOT,"%.1f%%",chance*100),hp>0?"; target HP "+hp:""));}
 
-@Value static class Result{
+@lombok.Value static class Result{
 	double average;
 	int maximum;
 	double accuracy;

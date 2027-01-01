@@ -17,10 +17,10 @@ public static long parse(String text){if(text==null)return-1;
 	if(s.isEmpty())return-1;
 	long multiplier=1;
 	char last=s.charAt(s.length()-1);
-	if(last=='k' || last=='m' || last=='b'){multiplier=last=='k'?THOUSAND:last=='m'?MILLION:BILLION;
+	if(last=='k'|| last=='m'|| last=='b'){multiplier=last=='k'?THOUSAND:last=='m'?MILLION:BILLION;
 		s=s.substring(0,s.length()-1);}
 	try{double value=Double.parseDouble(s);
-		if(value<0 ||!Double.isFinite(value))return-1;
+		if(value<0||!Double.isFinite(value))return-1;
 		return(long)Math.floor(value*multiplier);
 	}catch(NumberFormatException e){return-1;}}
 

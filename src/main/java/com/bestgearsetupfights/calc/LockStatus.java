@@ -2,10 +2,9 @@ package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
 import java.util.*;
-import lombok.Value;
 
 /** How one slot lock affected a search, in plain words, for the results view. */
-@Value public class LockStatus{
+@lombok.Value public class LockStatus{
 
 Slot slot;
 Lock lock;
@@ -24,10 +23,10 @@ public static List<LockStatus> check(Game data,Optimizer optimizer,Map<Slot,Lock
 	return out;}
 
 private static LockStatus check(Game data,Optimizer optimizer,Slot slot,Lock lock){String slotName=slot.getDisplayName().toLowerCase(Locale.ROOT);
-	Gear locked=lock.getKind()==Lock.Kind.ITEM?data.getItem(slot,lock.getItemId()):null;
+	Gear locked=lock.kind==Lock.Kind.ITEM?data.getItem(slot,lock.itemId):null;
 	String unprotected=optimizer.getAccess().protectionLockReason(slot,locked);
 	if(unprotected!=null)return new LockStatus(slot,lock,locked,unprotected,"No setup can be found while this lock is set.");
-	switch(lock.getKind()){case EMPTY:return new LockStatus(slot,lock,null,null,slot==Slot.AMMO?"Weapons firing ammunition are excluded.":null);
+	switch(lock.kind){case EMPTY:return new LockStatus(slot,lock,null,null,slot==Slot.AMMO?"Weapons firing ammunition are excluded.":null);
 		case FILL:return new LockStatus(slot,lock,null,null,slot==Slot.SHIELD?"Best defence or prayer item; no two-handed weapons.":"Always filled with the best defence or prayer item.");
 		default:break;}
 	Gear item=locked;

@@ -2,7 +2,6 @@ package com.bestgearsetupfights.plan;
 
 import com.google.gson.*;
 import java.util.*;
-import lombok.Value;
 
 /**
  * How a raid's rooms may be laid out, from its {@code layout} in raids.json: {@code order} lets its rooms be
@@ -10,14 +9,14 @@ import lombok.Value;
  * {@code together} lists rooms that move as one (a path's puzzle and boss), and {@code pick} lists rooms of which one
  * is fought. Rooms are group indices; an order names every group once.
  */
-@Value public class Layout{
+@lombok.Value public class Layout{
 public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.of());
 
-boolean ordered;
-boolean removable;
-Set<Integer>fixed;
+public boolean ordered;
+public boolean removable;
+public Set<Integer>fixed;
 List<List<Integer>>together;
-List<List<Integer>>picks;
+public List<List<Integer>>picks;
 
 /** Whether the layout leaves anything to choose. */
 public boolean isEditable(){return ordered||removable||!picks.isEmpty();}
@@ -79,7 +78,7 @@ List<Integer>includedPaths(List<Integer>order,Set<Integer>excluded){List<Integer
 /** All path permutations or combinations of boss picks, catalog first for ties. */
 List<FightChoices>alternatives(Fights.Fight fight,FightChoices base){List<FightChoices>options=new ArrayList<>();
 	if(ordered){permute(units(base.order(fight)),new ArrayList<>(),base,options);
-		if(!base.getRequiredSalts().isEmpty())options.removeIf(route->base.getRequiredSalts().stream().anyMatch(g->!route.handsOut(fight,g)));
+		if(!base.requiredSalts.isEmpty())options.removeIf(route->base.requiredSalts.stream().anyMatch(g->!route.handsOut(fight,g)));
 		return options;}
 	options.add(base);
 	for(var pair:picks){List<FightChoices>next=new ArrayList<>();
@@ -100,8 +99,8 @@ private void permute(List<List<Integer>>paths,List<Integer>prefix,FightChoices b
 /** A raid's layout from raids.json, its rooms named by their groups' labels. */
 static Layout parse(String raid,JsonObject json,List<Fights.Group>groups){if(json==null)return NONE;
 	List<String>labels=new ArrayList<>();
-	groups.forEach(group->labels.add(group.getLabel()));
-	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
+	groups.forEach(group->labels.add(group.label));
+	var layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
 	Set<Integer>listed=new HashSet<>();
 	for(var lists:List.of(layout.together,layout.picks)){for(var list:lists){for(int g:list){if(!listed.add(g)||layout.fixed.contains(g))throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");}}}
 	return layout;}

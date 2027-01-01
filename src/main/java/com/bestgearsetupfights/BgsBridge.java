@@ -2,15 +2,12 @@ package com.bestgearsetupfights;
 
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.ShopStock;
-import java.awt.Image;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import lombok.*;
-import net.runelite.client.eventbus.EventBus;
-import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
 
 /**
@@ -32,7 +29,7 @@ static final String ID=FightsConfig.GROUP;
 static final String HOST="bestgearsetup";
 static final String TITLE="Fight plan";
 
-private final EventBus eventBus;
+private final net.runelite.client.eventbus.EventBus eventBus;
 private final Supplier<JComponent>content;
 private final Supplier<JComponent>settings;
 /** The names Best Gear Setup's search lists as items of this plugin's own: the raids. */
@@ -121,7 +118,7 @@ public void chooseLock(String slot){send("chooseLock","slot",slot);}
  * While hosted (else false): ask Best Gear Setup for the picture of the bundled monster of this name, handed over
  * on the Swing thread now or once it is drawn, and never for a monster the game has no model of.
  */
-public boolean picture(String monster,Consumer<Image>to){send("icon","monster",monster,"to",to);
+public boolean picture(String monster,Consumer<java.awt.Image>to){send("icon","monster",monster,"to",to);
 	return hosted;}
 
 private void send(String name,Object... more){if(hosted)post(name,more);}
@@ -151,7 +148,7 @@ synchronized void keep(long arrival,Shared shared){if(shared!=null&&offered&&arr
 /** Swing thread, after the content changed its components: Best Gear Setup themes them too while it hosts them. */
 public void restyle(){send("restyle");}
 
-@Subscribe public void onPluginMessage(PluginMessage message){var name=message.getName();
+@net.runelite.client.eventbus.Subscribe public void onPluginMessage(PluginMessage message){var name=message.getName();
 	var data=message.getData();
 	if(data==null)return;
 	if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
@@ -169,7 +166,8 @@ public void restyle(){send("restyle");}
 			if(was)onUnhosted.run();});
 	}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
 		swing(()->{if(hosted&&selected!=now){selected=now;
-				onSelected.run();}});}
+				onSelected.run();}
+		});}
 	// The host falls back to a monster search as soon as this Swing-thread message returns.
 	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){
 		((AtomicBoolean)data.get("handled")).set(true);

@@ -69,13 +69,13 @@ public enum Drain{
 	EYE_OF_AYAK,}
 
 private final String name;
-private final int energy;
-private final Kind kind;
+public final int energy;
+public final Kind kind;
 private final int hits, accuracyNumerator, accuracyDenominator;
 /** Maximum-hit multipliers applied in order, each truncated: numerator, denominator pairs. */
 private final int[] damage;
 /** Defence rolled against: stab, slash, crush, ranged or magic; null keeps the active style. */
-private final String defence;
+public final String defence;
 /** Always accurate. */
 private final boolean guaranteed;
 /** Minimum hit as a percentage of the unscaled maximum (Statius's warhammer: 25-125%). */
@@ -100,17 +100,17 @@ long scaleAccuracy(long roll){return roll*accuracyNumerator/accuracyDenominator;
 
 /** Spec for the loadout's weapon and attack class, or null when it has no damaging special attack. */
 public static SpecialAttack of(Outfit l,Context ctx){Gear weapon=l.getWeapon();
-	if(weapon==null || l.getStyle()==null)return null;
+	if(weapon==null|| l.getStyle()==null)return null;
 	String n=Mitigation.lower(weapon);
-	var type=l.getStyle().getType();
+	var type=l.getStyle().type;
 	boolean melee=l.getStyle().isMelee(), ranged=type==Style.Type.RANGED;
-	if(ranged && n.startsWith("scorching bow")&&!ctx.getMonster().hasAttribute("demon")){
+	if(ranged&& n.startsWith("scorching bow")&&!ctx.monster.hasAttribute("demon")){
 		// Scorching shackles fail against non-demons.
 		return null;}
-	if(melee && n.startsWith("soulreaper axe")){int stacks=Math.max(0,Math.min(5,ctx.getModifiers().getSoulreaperStacks()));
+	if(melee&& n.startsWith("soulreaper axe")){int stacks=Math.max(0,Math.min(5,ctx.modifiers.getSoulreaperStacks()));
 		// Uses the current stacks; with none it is not a damaging spec.
 		return stacks==0?null:new SpecialAttack("Soulreaper axe",0,Kind.SOULREAPER,1,100+12*stacks,100,new int[0],null,false,0,0,Drain.NONE);}
-	for(Entry entry:melee?MELEE:ranged?RANGED:MAGIC)if(entry.match.matches(n)&&(!entry.bloodMoon || Effects.bloodMoon(l)))return entry.spec;
+	for(var entry:melee?MELEE:ranged?RANGED:MAGIC)if(entry.match.matches(n)&&(!entry.bloodMoon|| Effects.bloodMoon(l)))return entry.spec;
 	return null;}
 
 /** One special-attacks.json row: the weapons it applies to and their special. */

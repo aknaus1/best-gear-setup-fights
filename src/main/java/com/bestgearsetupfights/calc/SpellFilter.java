@@ -1,6 +1,5 @@
 package com.bestgearsetupfights.calc;
 
-import com.bestgearsetupfights.data.Spell;
 import java.util.*;
 import lombok.*;
 
@@ -24,7 +23,7 @@ public static SpellFilter parse(String blockedCsv,String forcedCsv){return of(sp
 
 public static String format(Collection<String> names){return names==null?"":String.join(",",names);}
 
-public boolean allows(Spell spell){if(spell==null)return true;
+public boolean allows(com.bestgearsetupfights.data.Spell spell){if(spell==null)return true;
 	String name=spell.getLowerName();
 	return!blocked.contains(name)&&(forced.isEmpty()|| forced.contains(name));}
 
@@ -32,7 +31,7 @@ public SpellFilter withRule(String name,SpellRule rule){name=normalize(name);
 	if(name.isEmpty())return this;
 	Objects.requireNonNull(rule,"rule");
 	boolean block=rule==SpellRule.BLOCK, force=rule==SpellRule.FORCE;
-	if(blocked.contains(name)==block && forced.contains(name)==force)return this;
+	if(blocked.contains(name)==block&& forced.contains(name)==force)return this;
 	var nextBlocked=new LinkedHashSet<>(blocked);
 	var nextForced=new LinkedHashSet<>(forced);
 	if(block)nextBlocked.add(name);
@@ -45,7 +44,7 @@ public SpellFilter withRule(String name,SpellRule rule){name=normalize(name);
 
 private static Set<String> names(Collection<String> source){Set<String> normalized=new LinkedHashSet<>();
 	if(source==null)return normalized;
-	for(String name:source){String value=normalize(name);
+	for(var name:source){String value=normalize(name);
 		if(!value.isEmpty())normalized.add(value);}
 	return normalized;}
 

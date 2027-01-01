@@ -29,7 +29,7 @@ public static Monsters get(Gson gson)throws IOException{var loaded=instance;
 private static synchronized Monsters load(Gson gson)throws IOException{if(instance!=null)return instance;
 	instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Snapshot.class,"monster",root->{var summaries=new ArrayList<Summary>();
 		var byName=new HashMap<String,Monster>();
-		for(Entry monster:root.monsters){var summary=new Summary();
+		for(var monster:root.monsters){var summary=new Summary();
 			summary.setId(monster.getId());
 			summary.setName(monster.getName());
 			summary.setIds(monster.ids);

@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
-import java.util.Arrays;
 import lombok.*;
 
 /**
@@ -36,10 +35,10 @@ public Outfit copy(){Outfit l=new Outfit();
 
 @Override public boolean equals(Object o){if(!(o instanceof Outfit))return false;
 	Outfit other=(Outfit)o;
-	return Arrays.equals(items,other.items)&& java.util.Objects.equals(style,other.style)&& spell==other.spell && loadedAmmo==other.loadedAmmo;}
+	return java.util.Arrays.equals(items,other.items)&& java.util.Objects.equals(style,other.style)&& spell==other.spell&& loadedAmmo==other.loadedAmmo;}
 
 @Override public int hashCode(){
 	// Item ids distinguish catalogue gear without hashing every bonus and variant. Equals still checks the full items.
 	int hash=1;
-	for(Gear item:items)hash=31*hash+(item==null?0:item.getId());
+	for(var item:items)hash=31*hash+(item==null?0:item.getId());
 	return hash;}}

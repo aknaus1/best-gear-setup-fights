@@ -14,14 +14,13 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.PluginPanel;
 
 /**
  * This plugin's own side panel, for when Best Gear Setup isn't showing the fight plan: what Best Gear Setup otherwise
  * supplies (the fight, the mode and budget, the party and raid settings and a button to plan) above the same plan
  * section, built from the same controls. Swing thread only.
  */
-public class FightsPanel extends PluginPanel{
+public class FightsPanel extends net.runelite.client.ui.PluginPanel{
 private final transient FightsConfig config;
 private final transient FightSection section;
 private final transient List<Fights.Fight> fights=new ArrayList<>(Fights.all());
@@ -38,18 +37,18 @@ private boolean syncing;
 public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions actions){this.config=config;
 	this.section=section;
 	fights.addAll(Fights.raids());
-	JPanel content=new JPanel();
+	var content=new JPanel();
 	column(content);
 
-	JLabel title=new JLabel("Best Gear Setup: Fights");
+	var title=new JLabel("Best Gear Setup: Fights");
 	title.setFont(FontManager.getRunescapeBoldFont());
 	title.setForeground(ColorScheme.BRAND_ORANGE);
 	title.setBorder(new EmptyBorder(0,0,4,0));
 	content.add(left(title));
 
 	List<String> names=new ArrayList<>();
-	fights.forEach(fight-> names.add(fight.getName()));
-	picker=combo("fight",names,fight().getName());
+	fights.forEach(fight-> names.add(fight.name));
+	picker=combo("fight",names,fight().name);
 	// The raids follow the boss fights, below a line.
 	int firstRaid=Fights.all().size();
 	ListCellRenderer<?super String> plain=picker.getRenderer();
@@ -60,7 +59,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		line.add(c);
 		return line;});
 	picker.addActionListener(e->{if(!syncing){Fights.Fight picked=fights.get(Math.max(0,picker.getSelectedIndex()));
-			actions.save("fight",picked.getKey());
+			actions.save("fight",picked.key);
 			section.setFight(picked,-1);
 			label(picked);}});
 	content.add(captioned("Fight",picker,"The boss fight or raid to plan"));
@@ -79,8 +78,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		if(!syncing&&!text.equals(config.budget())){actions.save("budget",text);
 			section.replan();}};
 	budget.addActionListener(e-> commit.run());
-	budget.addFocusListener(new FocusAdapter(){@Override
-		public void focusLost(FocusEvent e){commit.run();}});
+	budget.addFocusListener(new FocusAdapter(){@Override public void focusLost(FocusEvent e){commit.run();}});
 	budgetRow=captioned("Budget",budget,"GP for purchases, e.g. 750k or 1.2b");
 	content.add(budgetRow);
 	content.add(spacer(4));
@@ -106,20 +104,19 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	tip.setName("recommendation");
 	JLabel kicker=small("COMPANION PLUGIN",Theme.color("accent"));
 	Controls.ownColours(kicker);
-	JLabel name=new JLabel("Best Gear Setup");
+	var name=new JLabel("Best Gear Setup");
 	name.setFont(FontManager.getRunescapeBoldFont());
 	name.setForeground(Color.WHITE);
 	name.setBorder(new EmptyBorder(3,0,0,0));
 	tip.add(clear(kicker));
 	tip.add(clear(name));
 	tip.add(clear(text(Sidebar.tip("search"),ColorScheme.LIGHT_GRAY_COLOR)));
-	for(String point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){JLabel line=small(point,Color.WHITE);
+	for(var point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){JLabel line=small(point,Color.WHITE);
 		line.setIcon(new Tick());
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
 		tip.add(clear(line));}
-	JPanel where=new JPanel(new BorderLayout()){@Override
-		protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
+	var where=new JPanel(new BorderLayout()){@Override protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
 			g.fillRect(0,0,getWidth(),getHeight());
 			g.setColor(Theme.color("accent"));
 			g.fillRect(0,0,2,getHeight());}};
@@ -183,11 +180,11 @@ private static final class Tick implements Icon{
 public static BufferedImage icon(){return icon(1,ColorScheme.BRAND_ORANGE);}
 
 /** The same picture, {@code scale} times the size, its shield in this colour. */
-static BufferedImage icon(int scale,Color fill){BufferedImage icon=new BufferedImage(16*scale,16*scale,BufferedImage.TYPE_INT_ARGB);
+static BufferedImage icon(int scale,Color fill){var icon=new BufferedImage(16*scale,16*scale,BufferedImage.TYPE_INT_ARGB);
 	Graphics2D g=icon.createGraphics();
 	g.scale(scale,scale);
 	g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-	Polygon shield=new Polygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
+	var shield=new Polygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
 	g.setColor(fill);
 	g.fillPolygon(shield);
 	g.setColor(ColorScheme.DARKER_GRAY_COLOR);

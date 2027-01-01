@@ -13,11 +13,11 @@ final class SpecialDamage{
 
 private SpecialDamage(){}
 
-static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long min,long max,long attack,long defence,int speed){Monster m=ctx.getMonster();
+static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long min,long max,long attack,long defence,int speed){Monster m=ctx.monster;
 	double average=single(rule,l,ctx,acc,min,max);
 	int shown=maximum(rule,l,ctx,max);
 	double accuracy=acc, interval=speed;
-	switch(s.getKind()){case MULTI:average*=s.getHits();
+	switch(s.kind){case MULTI:average*=s.getHits();
 			shown*=s.getHits();
 			break;
 		case ABYSSAL_DAGGER:
@@ -25,7 +25,7 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 			average=acc*2*average(rule,l,ctx,min,max)+(1-acc)*rule.missDamage();
 			shown*=2;
 			break;
-		case DRAGON_CLAWS:case BURNING_CLAWS:{boolean dragon=s.getKind()==SpecialAttack.Kind.DRAGON_CLAWS;
+		case DRAGON_CLAWS:case BURNING_CLAWS:{boolean dragon=s.kind==SpecialAttack.Kind.DRAGON_CLAWS;
 			var claws=claws(rule,acc,max,dragon);
 			average=claws[0];
 			shown=(int)claws[1];
@@ -71,12 +71,12 @@ static Dps melee(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long 
 	if(s.getName().equals("Arkan blade"))average+=10*acc*StatusEffects.burnFactor(l,ctx,Immunities.BURN_STRONG);
 	return finish(s,average,shown,accuracy,speed,interval,rule,null);}
 
-static Dps ranged(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long min,long max,long attack,int defBonus,int speed){Monster m=ctx.getMonster();
+static Dps ranged(SpecialAttack s,Outfit l,Context ctx,Rule rule,double acc,long min,long max,long attack,int defBonus,int speed){Monster m=ctx.monster;
 	double average;
 	int shown;
 	double accuracy=acc;
 	String extra=null;
-	switch(s.getKind()){case DARK_BOW:{
+	switch(s.kind){case DARK_BOW:{
 			// Each arrow deals at least the minimum even on a miss, and at most 48.
 			double hit=acc*HitDamage.averageTransformed(rule,min,max,h-> max(min,min(48,damage(l,ctx,h))))+(1-acc)*rule.meanInaccurate(min);
 			average=2*hit;

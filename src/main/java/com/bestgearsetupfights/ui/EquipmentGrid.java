@@ -6,12 +6,10 @@ import com.bestgearsetupfights.data.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.*;
-import java.util.function.Consumer;
 import javax.swing.*;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.api.gameval.SpriteID.Wornicons;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.util.AsyncBufferedImage;
 import static com.bestgearsetupfights.ui.PanelParts.*;
 import static com.bestgearsetupfights.data.Slot.*;
 
@@ -51,18 +49,18 @@ private static final Slot[] LAYOUT={null,HEAD,null,CAPE,NECK,AMMO,WEAPON,BODY,SH
  * @param locks  how each locked slot affected the search that found this setup
  * @param onPick told the slot the player left-clicks
  */
-EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin,ItemManager itemManager,SpriteCache sprites,int quantity,Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
+EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin,ItemManager itemManager,SpriteCache sprites,int quantity,java.util.function.Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
 	setOpaque(false);
 	this.plugin=plugin;
 	this.sprites=sprites;
-	Outfit l=result.getLoadout();
-	var filled=result.getFilledSlots();
+	Outfit l=result.loadout;
+	var filled=result.filledSlots;
 	var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}};
 	for(int cell=0;cell<LAYOUT.length;cell++){Slot slot=LAYOUT[cell];
 		if(slot==null){add(clearPanel(null));
 			continue;}
 		Gear item=l.get(slot);
-		boolean darts=slot==AMMO && item==null && l.getLoadedAmmo()!=null;
+		boolean darts=slot==AMMO&& item==null&& l.getLoadedAmmo()!=null;
 		var box=new SlotBox(slot,darts?l.getLoadedAmmo():item,darts,filled.contains(slot),locks.get(slot),itemManager,quantity);
 		box.addMouseListener(pick);
 		add(box);}
@@ -83,7 +81,7 @@ private final class SlotBox extends JComponent{
 	private final Gear item;
 	private final boolean filled, wearable;
 	private final LockStatus lock;
-	private final AsyncBufferedImage icon;
+	private final net.runelite.client.util.AsyncBufferedImage icon;
 	private final Color marker;
 	/** The item tooltip's lines, most important first; the location and worn status are added when it is shown. */
 	private final String[] details;
@@ -93,12 +91,12 @@ private final class SlotBox extends JComponent{
 		this.item=item;
 		this.filled=filled;
 		this.lock=lock;
-		wearable=item!=null &&!darts;// Loaded darts are not worn.
+		wearable=item!=null&&!darts;// Loaded darts are not worn.
 		setPreferredSize(new Dimension(SLOT_SIZE,SLOT_SIZE));
 		hand(this);
-		boolean locked=lock!=null, blocked=locked && lock.isBlocking();
+		boolean locked=lock!=null, blocked=locked&& lock.isBlocking();
 		// A blocked item is shown faded in its empty slot and still offers Unlock.
-		Gear shown=item==null && blocked?lock.getItem():item;
+		Gear shown=item==null&& blocked?lock.getItem():item;
 		icon=shown==null?null:itemManager.getImage(shown.getId());
 		if(icon!=null)icon.onLoaded(refresh);
 		setComponentPopupMenu(ItemMenus.create(shown,darts?null:slot,locked,plugin));
@@ -113,19 +111,19 @@ private final class SlotBox extends JComponent{
 		details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
 		setToolTipText(tooltip(null));}
 
-	private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo && quantity>0;
-		long held=counted && owned?plugin.heldQuantity(item):0, cost=plugin.price(item);
+	private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo&& quantity>0;
+		long held=counted&& owned?plugin.heldQuantity(item):0, cost=plugin.price(item);
 		boolean known=ItemCosts.isKnown(cost);
 		if(owned){long missing=quantity-held;
-			if(counted && missing>0)return "Owned "+held+"; buy "+missing+(known?": "+gp(cost*missing):"");
-			return counted && held!=Long.MAX_VALUE?"Owned: "+held:"Owned";}
+			if(counted&& missing>0)return "Owned "+held+"; buy "+missing+(known?": "+gp(cost*missing):"");
+			return counted&& held!=Long.MAX_VALUE?"Owned: "+held:"Owned";}
 		String each=ammo?" each":"";
 		if(plugin.shopPriced(item)){String currency=plugin.shopCurrency(item);
 			return "Shop: "+escape(currency==null?gp(cost)+each:currency);}
-		if(!item.isTradeable())return "Untradeable"+(known && cost>0?"; parts "+gp(cost):"");
+		if(!item.isTradeable())return "Untradeable"+(known&& cost>0?"; parts "+gp(cost):"");
 		return "Buy: "+(known?gp(cost)+each:"no current price");}
 
-	private boolean worn(){return wearable && plugin.wears(item);}
+	private boolean worn(){return wearable&& plugin.wears(item);}
 
 	@Override public String getToolTipText(MouseEvent event){if(details==null)return super.getToolTipText(event);
 		// Read when shown, so a deposit or a Dude, Where's My Stuff? update is reflected without a new search.
@@ -137,7 +135,7 @@ private final class SlotBox extends JComponent{
 	 */
 	private String tooltip(Set<String> locations){var lines=details.clone();
 		if(worn())lines[2]="Equipped";
-		if(locations!=null &&!locations.isEmpty()){String where="Location: "+escape(String.join(", ",locations));
+		if(locations!=null&&!locations.isEmpty()){String where="Location: "+escape(String.join(", ",locations));
 			int room=TIP_WORDS-words(lines[0]);
 			if(words(where)>room){int more=locations.size()-1;
 				where="Location: "+escape(locations.iterator().next())+(more>0?" +"+more:"");
@@ -157,11 +155,11 @@ private final class SlotBox extends JComponent{
 
 	private boolean excludedVariant(){Game data=plugin.getGameData();
 		var excluded=plugin.getExcluded();
-		return data!=null &&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
+		return data!=null&&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
 
-	private String lockDescription(){switch(lock.getLock().getKind()){case EMPTY:return "Locked empty";
+	private String lockDescription(){switch(lock.getLock().kind){case EMPTY:return "Locked empty";
 			case FILL:return "Locked: filled for defence or prayer";
-			default:return lock.getItem()==null?"Locked to item "+lock.getLock().getItemId():"Locked to "+Game.titleCase(lock.getItem().getName());}}
+			default:return lock.getItem()==null?"Locked to item "+lock.getLock().itemId:"Locked to "+Game.titleCase(lock.getItem().getName());}}
 
 	@Override protected void paintComponent(Graphics g){var pen=Controls.smooth(g);
 		int w=getWidth(), h=getHeight();
@@ -175,7 +173,7 @@ private final class SlotBox extends JComponent{
 		if(filled){pen.setColor(FILLED);
 			pen.fillRoundRect(2,2,w-4,h-4,8,8);}
 
-		if(item==null && icon!=null){var normal=pen.getComposite();
+		if(item==null&& icon!=null){var normal=pen.getComposite();
 			pen.setComposite(FADED);
 			Controls.center(pen,this,icon);
 			pen.setComposite(normal);

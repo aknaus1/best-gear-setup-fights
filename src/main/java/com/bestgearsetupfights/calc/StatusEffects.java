@@ -2,7 +2,6 @@ package com.bestgearsetupfights.calc;
 
 import com.bestgearsetupfights.data.*;
 import java.util.*;
-import lombok.Value;
 import static com.bestgearsetupfights.calc.Mitigation.*;
 import static java.lang.Math.*;
 
@@ -14,21 +13,20 @@ import static java.lang.Math.*;
  * for 10 hits, up to 5 stacks, and are mitigated as ranged damage. The kill time T solves
  * direct damage x T + expected damage over time by T = HP, so short kills gain little.
  */
-public final class StatusEffects{
+@lombok.experimental.UtilityClass public class StatusEffects{
 
-private static final Names.NameList VENOM_HELMS=Names.list("venom helms");
+private final Names.NameList VENOM_HELMS=Names.list("venom helms");
 
-static final int POISON_INTERVAL=30, BURN_INTERVAL=4, BURN_HITS=10, BURN_STACKS=5;
-private static final double SECONDS_PER_TICK=0.6;
-private static final Names.NameList POISONABLE_MELEE=Names.list("poisonable melee weapons");
-private static final Names.NameList POISONABLE_AMMO=Names.list("poisonable ammunition");
+final int POISON_INTERVAL=30, BURN_INTERVAL=4, BURN_HITS=10, BURN_STACKS=5;
+private final double SECONDS_PER_TICK=0.6;
+private final Names.NameList POISONABLE_MELEE=Names.list("poisonable melee weapons");
+private final Names.NameList POISONABLE_AMMO=Names.list("poisonable ammunition");
 
-private static final Sources NONE=new Sources(0,0,0,0,0,List.of());
+private final Sources NONE=new Sources(0,0,0,0,0,List.of());
 
-private StatusEffects(){}
 
 /** Chances per attack (already multiplied by accuracy), severities, and the burn mitigation factor. */
-@Value static class Sources{
+@lombok.Value static class Sources{
 	double poisonChance;
 	int poisonSeverity;
 	double venomChance, burnChance;
@@ -36,33 +34,33 @@ private StatusEffects(){}
 	double burnFactor;
 	List<String> notes;
 
-	boolean any(){return poisonChance>0 && poisonSeverity>0 || venomChance>0 || burnChance>0 && burnFactor>0;}}
+	boolean any(){return poisonChance>0&& poisonSeverity>0|| venomChance>0|| burnChance>0&& burnFactor>0;}}
 
 /** Whether a charged serpentine helm, or its recolour, is worn: immune to poison and venom (Wiki). */
-public static boolean serpentineHelm(Outfit l){String head=lower(l.get(Slot.HEAD));
+public boolean serpentineHelm(Outfit l){String head=lower(l.get(Slot.HEAD));
 	return VENOM_HELMS.matches(head)&&!head.contains("uncharged");}
 
 /** Whether the weapon option poisons this weapon or its ammunition. */
-static boolean poisonable(Outfit l){Gear weapon=l.getWeapon();
+boolean poisonable(Outfit l){Gear weapon=l.getWeapon();
 	if(weapon==null)return false;
 	String w=lower(weapon);
 	if(l.getStyle().isMelee())return POISONABLE_MELEE.matches(w);
-	if(l.getStyle().getType()!=Style.Type.RANGED)return false;
+	if(l.getStyle().type!=Style.Type.RANGED)return false;
 	if(Weapons.firesAmmoSlot(weapon))return POISONABLE_AMMO.matches(lower(l.get(Slot.AMMO)));
 	return weapon.getSubcategory().equals("thrown")&& POISONABLE_AMMO.matches(w);}
 
-static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMonster();
+Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.monster;
 	Gear weapon=l.getWeapon();
 	String w=lower(weapon);
 	Combat cls=Weapons.classOf(l.getStyle());
 	boolean serpentine=serpentineHelm(l);
-	var option=ctx.getModifiers().getWeaponPoison();
+	var option=ctx.modifiers.getWeaponPoison();
 	double miss=1;
 	int severity=0;
 	double venom=0;
-	boolean poisoned=option!=WeaponPoison.NONE && poisonable(l);
+	boolean poisoned=option!=WeaponPoison.NONE&& poisonable(l);
 	double toxic=serpentine?1:0.25;
-	if(poisoned && cls!=Combat.MAGIC){boolean melee=cls==Combat.MELEE;
+	if(poisoned&& cls!=Combat.MAGIC){boolean melee=cls==Combat.MELEE;
 		miss*=1-accuracy/(melee?4:8);
 		severity=max(0,option.getSeverity()-(melee?0:14));}
 	switch(cls){case MELEE:int own=w.startsWith("abyssal tentacle")?20:w.equals("swamp lizard")?30:0;
@@ -74,7 +72,7 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 		case RANGED:String ammo=lower(l.get(Slot.AMMO));
 			if(Calc.firesBolts(weapon)&&(ammo.equals("emerald bolts (e)")|| ammo.equals("emerald dragon bolts (e)"))){
 				// Magical Poison: 55% of successful hits, not reduced like other ranged poison.
-				double chance=min(1,0.55*(ctx.getModifiers().isKandarinDiary()?1.1:1));
+				double chance=min(1,0.55*(ctx.modifiers.kandarinDiary?1.1:1));
 				miss*=1-accuracy*chance;
 				severity=max(severity,w.startsWith("zaryte crossbow")?27:25);}
 			if(w.startsWith("toxic blowpipe"))venom=toxic;
@@ -86,15 +84,15 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 				severity=max(severity,w.contains("ancient sceptre")?base*11/10:base);}
 			if(w.startsWith("trident of the swamp")|| w.startsWith("toxic staff of the dead")&& l.getSpell()!=null)venom=toxic;
 			break;}}
-	if(serpentine && venom==0){
+	if(serpentine&& venom==0){
 		// Wiki: 1/6 with unpoisoned melee weapons, 1/2 with poisoned weapons; emerald bolts do not count.
 		venom=poisoned?0.5:cls==Combat.MELEE?1/6.0:0;}
 	venom=accuracy*venom;
 	double poison=severity>0?1-miss:0;
 
 	// Most attacks have no status effects. Skip the immunity lookup and allocations when none can apply.
-	boolean atlatl=cls==Combat.RANGED && Weapons.isAtlatl(weapon);
-	if(severity==0 && venom==0 &&!atlatl)return NONE;
+	boolean atlatl=cls==Combat.RANGED&& Weapons.isAtlatl(weapon);
+	if(severity==0&& venom==0&&!atlatl)return NONE;
 	List<String> notes=new ArrayList<>();
 	var immunity=Immunities.of(m);
 	if(venom>0){if(!immunity.isVenomImmune()){
@@ -111,7 +109,7 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
 		else if(!notes.contains("venom becomes poison"))notes.add("poison");}
 
 	double burnChance=0, burnFactor=0;
-	if(atlatl && Effects.named(l,Slot.HEAD,"eclipse moon helm")&& Effects.named(l,Slot.BODY,"eclipse moon chestplate")&& Effects.named(l,Slot.LEGS,"eclipse moon tassets")){
+	if(atlatl&& Effects.named(l,Slot.HEAD,"eclipse moon helm")&& Effects.named(l,Slot.BODY,"eclipse moon chestplate")&& Effects.named(l,Slot.LEGS,"eclipse moon tassets")){
 		// Eclipse set: 20% of successful atlatl attacks inflict a strong burn.
 		burnFactor=burnFactor(l,ctx,Immunities.BURN_STRONG);
 		if(burnFactor>0){burnChance=0.2*accuracy;
@@ -122,22 +120,22 @@ static Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMo
  * Fraction of burn damage a target takes: zero when it ignores the burn's severity or ranged damage,
  * otherwise its ranged mitigation applied to a 10-damage burn.
  */
-static double burnFactor(Outfit l,Context ctx,int severity){Monster m=ctx.getMonster();
+double burnFactor(Outfit l,Context ctx,int severity){Monster m=ctx.monster;
 	if(Rules.burnImmune(m)|| Immunities.of(m).getBurnImmunity()>=severity||!EncounterImmunities.classAllowed(m,Combat.RANGED))return 0;
 	return rule(m,l,Combat.RANGED).mean(BURN_HITS)/BURN_HITS;}
 
 /** Add expected damage over time to a sustained-attack result. */
-static Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
-	if(ctx.getModifiers().isSpecialAttack()|| r.getPrimaryDps()<=0 || Rules.oneHit(m))return r;
+Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.monster;
+	if(ctx.modifiers.specialAttack|| r.primaryDps<=0|| Rules.oneHit(m))return r;
 	Sources s=sources(l,ctx,r.getAccuracy());
 	if(!s.any())return r;
-	double speed=max(1,r.getExpectedSpeedTicks()), direct=r.getPrimaryDps()*SECONDS_PER_TICK;
+	double speed=max(1,r.expectedSpeedTicks), direct=r.primaryDps*SECONDS_PER_TICK;
 	Fight fight=new Fight(s,speed);
 	boolean infinite=gemstoneCrab(m);
 	int hp=ctx.getTargetHitpoints();
 	double extra;
 	String when;
-	if(infinite || hp<=0){extra=fight.steadyPerTick();
+	if(infinite|| hp<=0){extra=fight.steadyPerTick();
 		when="sustained";
 	}else{double ticks=fight.killTime(direct,hp);
 		extra=hp/ticks-direct;
@@ -145,7 +143,7 @@ static Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
 	if(extra<=1e-9)return r;
 	double extraDps=extra/SECONDS_PER_TICK;
 	String note=String.format(Locale.ROOT,"%s +%.2f DPS %s",String.join(" + ",s.notes),extraDps,when);
-	return r.withExtraDps(extraDps).withDetail(join(r.getMaxHitDetail(),note));}
+	return r.withExtraDps(extraDps).withDetail(join(r.maxHitDetail,note));}
 
 /** Expected cumulative damage over time for one fight. */
 static final class Fight{
@@ -170,8 +168,8 @@ static final class Fight{
 		// tick boundary. Direct damage still changes between ticks, as can effects at fractional speeds.
 		boolean whole=speed==floor(speed);
 		double last=-1, extra=0;
-		for(int i=0;i<100 && high-low>1e-3;i++){double mid=(low+high)/2;
-			if(!whole || floor(mid)!=last){last=floor(mid);
+		for(int i=0;i<100&& high-low>1e-3;i++){double mid=(low+high)/2;
+			if(!whole|| floor(mid)!=last){last=floor(mid);
 				extra=damage(mid);}
 			if(direct*mid+extra>=hp)high=mid;
 			else low=mid;}
@@ -181,7 +179,7 @@ static final class Fight{
 	double damage(double t){double total=0, venom=s.venomChance;
 		double poison=s.poisonSeverity>0?s.poisonChance:0;
 		double burn=s.burnChance*s.burnFactor*burnCap;
-		for(int i=0;venom>1e-9 || poison>1e-9 || burn>0;i++){double elapsed=t-i*speed;
+		for(int i=0;venom>1e-9|| poison>1e-9|| burn>0;i++){double elapsed=t-i*speed;
 			if(elapsed<0)break;
 			if(venom>1e-9){total+=venom*phaseAverage(elapsed,POISON_INTERVAL,Fight::venomCumulative);
 				venom*=1-s.venomChance;}

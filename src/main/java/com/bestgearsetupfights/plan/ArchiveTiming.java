@@ -1,9 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.calc.EngineAccess;
-import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Combat;
-import java.util.List;
 import java.util.Set;
 
 /** Pre-raid estimates only. All work is already divided between players.
@@ -30,9 +27,8 @@ ArchiveTiming(String name,FightChoices c,double[] work){switch(name){case "Archi
 		case "Ezekiel":dodges=c.cox("Dodges")*5;
 			if(work.length>1)swords=work[1];}}
 
-boolean matches(Outfit o){return censer!=0&&EngineAccess.classOf(o)==(censer==1?Combat.MELEE:Combat.RANGED);}
+boolean matches(com.bestgearsetupfights.calc.Outfit o){return censer!=0&&com.bestgearsetupfights.calc.EngineAccess.classOf(o)==(censer==1?Combat.MELEE:Combat.RANGED);}
 
-void describe(double[] times,int party,List<String> notes){if(swords>0&&Double.isFinite(times[1]))notes.add(times[1]>2*14*.6?
-		"Charging may exceed 14 ticks per sword. The estimate assumes both hit and stun.":"Assumes two charged swords hit and stun. No bonus attacks counted.");
-	if(shield>0&&Double.isFinite(times[0]+times[1]))notes.add("Estimated downs to enrage: "+(int)Math.ceil(times[1]/WINDOW)+" (34 ticks each).");
-	if(credit>0&&Double.isFinite(times[1])&&Double.isFinite(times[2]))notes.add("Blade credit: "+Math.round(credit*party)+" team damage to P3.");}}
+void describe(double[] times,int party,java.util.List<String> notes){if(swords>0&&Double.isFinite(times[1]))notes.add(Fights.tip(times[1]>28*.6?"slowSword":"swords"));
+	if(shield>0&&Double.isFinite(times[0]+times[1]))notes.add(Fights.tip("downs",(int)Math.ceil(times[1]/WINDOW)));
+	if(credit>0&&Double.isFinite(times[1])&&Double.isFinite(times[2]))notes.add(Fights.tip("blade",Math.round(credit*party)));}}

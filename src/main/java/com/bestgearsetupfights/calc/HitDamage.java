@@ -7,8 +7,8 @@ final class HitDamage{
 
 private HitDamage(){}
 
-static double average(Mitigation.Rule rule,long min,long max){if(min==0 && max==0)return rule.mean(1);
-	return rule.average(min,max)+(min==0 && max>0?(rule.mean(1)-rule.mean(0))/(max+1.0):0);}
+static double average(Mitigation.Rule rule,long min,long max){if(min==0&& max==0)return rule.mean(1);
+	return rule.average(min,max)+(min==0&& max>0?(rule.mean(1)-rule.mean(0))/(max+1.0):0);}
 
 static double average(Mitigation.Rule rule,long min,long max,LongUnaryOperator transform){return averageTransformed(rule,min,max,h-> Math.max(1,transform.applyAsLong(h)));}
 

@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.data;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.Data;
 
 /**
@@ -78,8 +77,8 @@ public Phase getPhase(){return phase==null?Phase.STANDARD:phase;}
 public String getDisplayName(){return Game.titleCase(getName());}
 
 public boolean hasAttribute(String attribute){Map<String,Boolean> answers=attributeAnswers;
-	if(answers==null){answers=new ConcurrentHashMap<>();
-		for(Attribute a:attributes==null?Collections.<Attribute>emptyList():attributes){if(a!=null && a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
+	if(answers==null){answers=new java.util.concurrent.ConcurrentHashMap<>();
+		for(var a:attributes==null?Collections.<Attribute>emptyList():attributes){if(a!=null&& a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
 		attributeAnswers=answers;}
 	Boolean known=answers.get(attribute);
 	if(known==null){
