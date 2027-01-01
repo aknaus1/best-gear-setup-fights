@@ -83,7 +83,7 @@ public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate h
 					o.set(Slot.WEAPON,weapon);
 					option.apply(o);
 					int speed=o.getSpell()==null ? Weapons.attackSpeed(weapon,o.getStyle()) : Effects.castSpeed(o);
-					return (baboon(ctx.getMonster().getLowerName()) ? speed : Math.max(3,speed))!=ticks;
+					return (baboon(ctx.getMonster().getLowerName()) || utility(ctx.getMonster()) ? speed : Math.max(3,speed))!=ticks;
 				});
 				return options;
 			}
@@ -129,7 +129,7 @@ public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
  * potion in place of the attack and strength potions it matches.
  */
 public Map<Combat, List<Potion>> potions(Predicate<Potion> boosts){
-	var out=BoostAccess.potionsUsed(data,ctx.getLevels(),monster,boosts);
+	var out=BoostAccess.potionsUsed(data,ctx.getLevels(),monster,boosts.and(p -> !limits.getExcluded().contains(p.getId())));
 	// Fight rows expect a list even for classes with no available potion.
 	for(Combat cls : Combat.values())
 		out.computeIfAbsent(cls, ignored -> new ArrayList<>());
@@ -164,6 +164,12 @@ public boolean poisons(Outfit o){
 	return hit.getPoisonChance()>0 || hit.getVenomChance()>0;
 }
 
+/** The healing keris if allowed by the account and settings. */
+public Gear sun(){
+	var gear=data.getItem(Slot.WEAPON,ItemID.KERIS_PARTISAN_SUN);
+	return gear!=null && getLevels().getPrayer()>=50 && optimizer.getAccess().usable(gear) ? gear : null;
+}
+
 /** The boosted Magic level the search used. */
 public int getMagic(){return ctx.getMagic();}
 
@@ -185,15 +191,22 @@ public double dps(Outfit outfit, Specials drains){
 	if(crumble(outfit)) return Calc.Bonuses.of(outfit).magic >= -63
 		? getTargetHitpoints() / (0.6 * Effects.castSpeed(outfit)) : stats(outfit).getDps();
 	if(!protectedSetup(outfit)) return 0;
-	var hit=Calc.calculate(outfit,ctx.withDrains(drains));
+	var hit=utility() ? stats(outfit) : Calc.calculate(outfit,ctx.withDrains(drains));
 	double rate=hit.getDps();
-	if(!baboon(monster.getLowerName()) || rate<=0) return rate;
+	if(!utility() && !baboon(monster.getLowerName()) || rate<=0) return rate;
 	// A max hit cannot spill into the next baboon. Other styles need at least one successful attack.
 	double hp=getTargetHitpoints();
-	return Rules.alwaysMax(monster,classOf(outfit))
+	return utility() || Rules.alwaysMax(monster,classOf(outfit))
 		? hp/(hit.interval()*Math.ceil(hp/hit.getMaxHit()))
 		: Math.min(rate,hp*hit.getAccuracy()/hit.interval());
 }
+
+private static boolean utility(Monster m){
+	return m.getId()==11723 || m.getLowerName().equals("cracked boulder");
+}
+
+/** Cracked boulders and Kephri swarms take a max hit. */
+public boolean utility(){return utility(monster);}
 
 /** Path of Apmeken wave targets. */
 public static boolean baboon(String name){return name.startsWith("baboon ");}
@@ -240,7 +253,17 @@ public Antifire antifire(){
 public Dps stats(Outfit outfit,Specials drains){return Calc.calculate(outfit,ctx.withDrains(drains));}
 
 public Dps stats(Outfit outfit){
+	// A bolt proc is not part of the guaranteed hit on a cracked boulder.
+	var ammo=outfit.get(Slot.AMMO);
+	if(utility() && ammo!=null && ammo.getLowerCombatName().endsWith("(e)")){
+		var plain=new Gear();
+		plain.setId(ammo.getCombatId());
+		plain.setRangedStr(ammo.getRangedStr());
+		outfit=outfit.copy();
+		outfit.set(Slot.AMMO,plain);
+	}
 	var hit=Calc.calculate(outfit, ctx);
+	if(utility()) return Calc.result(hit.getMaxHit(),hit.getMaxHit(),1,hit.getAttackSpeedTicks(),"Guaranteed max hit");
 	return crumble(outfit) ? Calc.result(getTargetHitpoints() * hit.getAccuracy(), getTargetHitpoints(),
 		hit.getAccuracy(), hit.getAttackSpeedTicks(), "Crumble Undead kills the spawn on hit") : hit;
 }

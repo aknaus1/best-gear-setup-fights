@@ -5,7 +5,7 @@ import lombok.Value;
 
 /** The special attack a setup uses during the kill: its weapon, the spec itself and how often it is used. */
 @Value
-public class SpecialPlan {
+public class SpecialPlan{
 
 /** The spec weapon; the setup's own weapon when no switch is needed. */
 Gear weapon;
@@ -31,6 +31,4 @@ long extraCost;
 /** Items to buy for the spec that have no current price. */
 int unpricedItems;
 
-/** Whether the spec needs a weapon, off-hand or ammunition switch from the worn setup. */
-public boolean isSwitch(Outfit worn){return weapon!=worn.getWeapon() || offhand!=null || ammo!=null;}
 }

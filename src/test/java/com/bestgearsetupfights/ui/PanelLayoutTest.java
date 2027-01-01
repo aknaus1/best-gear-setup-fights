@@ -145,8 +145,8 @@ public class PanelLayoutTest
 		{
 			var plan = Panels.plan(search, data, cox.getKey(), gear, route);
 			assertTrue(plan.getSlots() <= 13);
-			assertTrue(plan.getSavings().get(data.findItem(12018)).endsWith("s saved"));
-			assertNotEquals("0.0s saved", plan.getSavings().get(data.findItem(12018)));
+			assertTrue(plan.getSavings().get(12018).endsWith("s saved"));
+			assertNotEquals("0.0s saved", plan.getSavings().get(12018));
 			var saved = new HashMap<String,String>();
 			saved.put("choices", FightChoices.format(Map.of(cox.getKey(), route)));
 			SwingUtilities.invokeAndWait(() ->
@@ -774,7 +774,7 @@ public class PanelLayoutTest
 	private static void checkPrayerTimeAndCapacity(FightPlanner.Result plan, Account account, FightSection section)
 	{
 		FightPlanner.Result room = plan.getGroups().get(0);
-		FightPlanner.Row row = FightResult.rows(room).get(0);
+		FightPlanner.Row row = RaidKit.rows(room).get(0);
 		// Use one real setup for different durations, keeping the monster and DPS fixed.
 		int previous = 0;
 		for (double seconds : new double[]{1, Double.POSITIVE_INFINITY, 10000, 20000})
@@ -1294,7 +1294,12 @@ public class PanelLayoutTest
 			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
-			assertEquals("Zebak (level 5)", text(view[0], "layoutName4"));
+			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
+			((JCheckBox) named(view[0], "toaWALK")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals("Zebak (level 3-5)", text(view[0], "layoutName4"));
 			assertEquals("Wardens", text(view[0], "layoutName5"));
 			// Each row has its boss's icon, the path's puzzle none of its own.
 			assertNotNull(((JLabel) named(view[0], "layoutName0")).getIcon());
@@ -1315,7 +1320,7 @@ public class PanelLayoutTest
 			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
 			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
-			assertEquals("Baboons \u00b7 Ba-Ba (level 5)", text(view[0], "layoutName0"));
+			assertEquals("Baboons \u00b7 Ba-Ba (level 3-5)", text(view[0], "layoutName0"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
 			view[0].setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));
@@ -1603,7 +1608,7 @@ public class PanelLayoutTest
 		assertTrue(tips.toString(), tips.stream().anyMatch(t -> t.startsWith("Pre pot: ")));
 		assertEquals(1, Collections.frequency(tips, "Bring in: Superantipoison"));
 		// Each target's potions once, none the raid hands out.
-		List<Potion> drunk = FightResult.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
+		List<Potion> drunk = RaidKit.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
 		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
 		List<List<Integer>> preparation = new ArrayList<>();

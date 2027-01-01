@@ -45,7 +45,7 @@
 		{"label": "Melee hand", "target": "great olm (melee hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
 		{"label": "Mage hand", "target": "great olm (mage hand)", "count": {"base": 3, "per": 1, "from": 0, "step": 8}, "split": true},
 		{"label": "Head", "target": "great olm (head)", "split": true}]}]},
-"tombs of amascut": {"raid": "toa", "layout": {"order": true, "fixed": ["Wardens"], "together": [["Baboons", "Ba-Ba"]]}, "note": "The paths are planned in the Layout page's order: the first at the path level setting and each later one a level higher, up to 6. Akkha prays against one style at a time, so each third of her health is planned with the other two; her last stand restores a fifth. Both are approximations: her prayer changes don't fall on even thirds, and her shadows are planned as four, one per fifth of her health. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. Elidinis' Warden is planned as one shield break with ranged and one with magic, and one exposed core taking a fifth of its health, as core hits deal five times their damage; the last Warden heals a fifth below 5%.",
+"tombs of amascut": {"raid": "toa", "layout": {"order": true, "fixed": ["Wardens"], "together": [["Baboons", "Ba-Ba"]]}, "note": "Walk the Path uses average HP over possible level rolls. Optional targets assume two boulder breaks per knockback and eight swarm attacks per recharge, shared by the team. Akkha's opening health is split between prayers unless using Butterfly. Shadows are grouped before Last stand, which restores a fifth. Zebak enrages at a quarter of his health. Baboons per wave (Wiki): solo 5 brawlers, 5 throwers and 4 mages, a group one more of each style per wave. Elidinis' Warden is planned as one shield break with ranged and one with magic, and timed core exposures with fivefold damage; the last Warden heals a fifth below 5%.",
 	"encounters": {
 		"baboon brawler (level 68)": "baboon brawler (level 56)",
 		"baboon thrower (level 68)": "baboon thrower (level 56)",
@@ -56,7 +56,6 @@
 		"baboon": "",
 		"scarab (tombs of amascut)": "",
 		"crocodile (tombs of amascut)": "",
-		"scarab swarm (tombs of amascut)": "",
 		"agile scarab": "",
 		"egg (tombs of amascut) (explode)": "",
 		"egg (tombs of amascut) (hatch)": "",
@@ -83,19 +82,21 @@
 		{"label": "Mages", "target": "baboon mage (level 56)", "count": {"base": 4, "per": 2, "from": 1, "cap": 6}, "split": true},
 		{"label": "Shamans", "target": "baboon shaman", "count": 5, "split": true}]},
 	{"label": "Ba-Ba", "icon": 27383, "phases": [
-		{"label": "Ba-Ba", "target": "ba-ba", "split": true}]},
+		{"label": "Ba-Ba", "target": "ba-ba", "split": true},
+		{"label": "Boulders", "target": "ba-ba", "styles": ["ranged"], "count": 4, "split": true}]},
 	{"label": "Kephri", "icon": 27384, "phases": [
 		{"label": "Shield", "forms": [11720], "target": "kephri (shielded)", "split": true},
 		{"label": "Kephri", "target": "kephri (aggressive)", "split": true},
 		{"label": "Soldier scarab", "target": "soldier scarab", "split": true},
 		{"label": "Arcane scarab", "target": "arcane scarab", "split": true},
-		{"label": "Spitting scarab", "target": "spitting scarab", "split": true}]},
+		{"label": "Spitting scarab", "target": "spitting scarab", "split": true},
+		{"label": "Swarms", "target": "scarab swarm (tombs of amascut)", "styles": ["ranged"], "count": 16, "split": true}]},
 	{"label": "Akkha", "icon": 27382, "phases": [
 		{"label": "Praying melee", "forms": [11790], "target": "akkha", "share": "1/3", "styles": ["ranged", "magic"], "split": true},
 		{"label": "Praying ranged", "forms": [11791], "target": "akkha", "share": "1/3", "styles": ["melee", "magic"], "split": true},
 		{"label": "Praying magic", "forms": [11792], "target": "akkha", "share": "1/3", "styles": ["melee", "ranged"], "split": true},
-		{"label": "Last stand", "forms": [11794, 11795], "target": "akkha", "styles": ["melee"], "share": 0.2, "split": true},
-		{"label": "Shadows", "target": "akkha's shadow", "count": 4, "split": true}]},
+		{"label": "Shadows", "target": "akkha's shadow", "count": 4, "split": true},
+		{"label": "Last stand", "forms": [11794, 11795], "target": "akkha", "styles": ["melee"], "share": 0.2, "split": true}]},
 	{"label": "Zebak", "icon": 27385, "phases": [
 		{"label": "Zebak", "target": "zebak (normal)", "share": 0.75, "split": true},
 		{"label": "Enraged", "target": "zebak (enraged)", "share": 0.25, "split": true}]},

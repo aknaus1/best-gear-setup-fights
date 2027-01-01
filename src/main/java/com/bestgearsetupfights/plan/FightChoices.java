@@ -16,7 +16,7 @@ import lombok.*;
  * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
- * The fifth field can also hold named Chambers settings (comma-separated key=value pairs).
+ * The fifth field can also hold named Chambers settings (comma-separated key=value pairs). The sixth stores Tombs options.
  * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
@@ -29,7 +29,7 @@ import lombok.*;
 @With(AccessLevel.PRIVATE)
 public class FightChoices {
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,Map.of());
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,Map.of(),Set.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -62,6 +62,8 @@ Set<Integer> skipped;
 @With
 boolean freeze;
 Map<String,Integer> chambers;
+@With
+Set<Toa> toa;
 
 /** Chambers settings are per layout and survive hiding a room. */
 public int cox(String key){return chambers.getOrDefault(key,0);}
@@ -79,6 +81,19 @@ public boolean includes(Fight fight,String label){
 	for(int i=0;i<fight.getGroups().size();i++)
 		if(fight.getGroups().get(i).getLabel().equals(label)) return !excluded.contains(i);
 	return false;
+}
+
+public FightChoices option(Toa option,boolean on){return withToa(toggle(toa,option,on));}
+
+/** Keep catalog indices stable while planning only the chosen tactics. */
+public boolean omit(Fights.Target t){
+	switch(t.getLabel()){
+		case "Boulders": return !toa.contains(Toa.BOULDERS);
+		case "Swarms": return !toa.contains(Toa.SWARM);
+		case "Praying ranged":
+		case "Praying magic": return toa.contains(Toa.BUTTERFLY) && t.getMonster().equals("akkha");
+		default: return false;
+	}
 }
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
@@ -103,8 +118,8 @@ public FightChoices withMaxSwitches(int target,Integer max){return withMaxSwitch
 
 public FightChoices withGroupMax(int group,Integer max){return withGroupMax(put(groupMax,group,max));}
 
-private static Set<Integer> toggle(Set<Integer> set,int key,boolean add){
-	Set<Integer> next=new TreeSet<>(set);
+private static <T> Set<T> toggle(Set<T> set,T key,boolean add){
+	Set<T> next=new TreeSet<>(set);
 	if(add) next.add(key);
 	else next.remove(key);
 	return Collections.unmodifiableSet(next);
@@ -156,7 +171,7 @@ public boolean canRequireSalts(Fight fight,int group){
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}
 
 public FightChoices withOrder(List<Integer> groups){
-	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,chambers);
+	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,chambers,toa);
 }
 
 /**
@@ -269,6 +284,10 @@ public static Map<String,FightChoices> parse(String text){
 				if(at>0 && value!=null && value>0 && value<=99) choices=choices.cox(setting.substring(0,at),value);
 			}
 		}
+		if(parts.length>5 && raid!=null && "toa".equals(raid.getRaid())){
+			var selected=Arrays.asList(parts[5].split(","));
+			for(var option:Toa.values()) if(selected.contains(option.name())) choices=choices.option(option,true);
+		}
 		if(!choices.equals(NONE)) all.put(key,choices);
 	}
 	return all;
@@ -305,7 +324,7 @@ public static String format(Map<String,FightChoices> all){
 		}
 		StringJoiner order=new StringJoiner(",");
 		choices.order.stream().filter(g -> g>=0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
-		boolean extra=choices.manual || !choices.chambers.isEmpty();
+		boolean extra=choices.manual || !choices.chambers.isEmpty() || !choices.toa.isEmpty();
 		if(groups.length() > 0 || targets.length() > 0 || order.length() > 0 || extra){
 			entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || extra ? "|" : "").append(order);
 			if(extra){
@@ -313,6 +332,7 @@ public static String format(Map<String,FightChoices> all){
 				if(choices.manual) settings.add("manual");
 				choices.chambers.forEach((k,v) -> settings.add(k+"="+v));
 				entry.append('|').append(settings);
+				if(!choices.toa.isEmpty()) entry.append('|').append(String.join(",",choices.toa.stream().map(Enum::name).toArray(String[]::new)));
 			}
 		}
 		out.add(entry);

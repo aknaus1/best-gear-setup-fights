@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
  * name-lists.json; superior variants share their base monster's rule. Requirements that are only recommended
  * (insulated boots, slayer gloves, witchwood icon) or only needed to start a fight (wall beasts) are notes.
  */
-public final class SlayerEquipment {
+public final class SlayerEquipment{
 
 private static final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters"), WYRMS=Names.list("wyrms");
 /** One rule per row of name-lists.json's "slayer equipment", each from the monster's OSRS Wiki page. */
@@ -21,17 +21,15 @@ private SlayerEquipment(){}
 
 private static List<Rule> rules(){
 	List<Rule> rules=new ArrayList<>();
-	for(var element : Names.rows("slayer equipment")){
+	for(var element:Names.rows("slayer equipment")){
 		var row=element.getAsJsonObject();
 		// A row names its monsters, or other lists of this file under "monsterLists".
 		var monsters=new JsonArray();
-		if(row.has("monsters")) monsters.addAll(row.getAsJsonArray("monsters"));
+		if(row.has("monsters"))monsters.addAll(row.getAsJsonArray("monsters"));
 		if(row.has("monsterLists"))
-			for(var list : row.getAsJsonArray("monsterLists"))
-				monsters.addAll(Names.rows(list.getAsString()));
+			for(var list:row.getAsJsonArray("monsterLists"))monsters.addAll(Names.rows(list.getAsString()));
 		rules.add(new Rule(Slot.valueOf(row.get("slot").getAsString()),row.get("items").getAsString(),
-			row.has("karuulm") && row.get("karuulm").getAsBoolean(),Names.NameList.of(monsters),
-			Names.NameList.of(row.get("gear"))));
+			row.has("karuulm")&& row.get("karuulm").getAsBoolean(),Names.NameList.of(monsters),Names.NameList.of(row.get("gear"))));
 	}
 	return Collections.unmodifiableList(rules);
 }
@@ -40,11 +38,7 @@ private static List<Rule> rules(){
 private static List<Rule> rules(Monster monster,Limits settings){
 	String name=monster.getLowerName();
 	List<Rule> out=new ArrayList<>();
-	for(Rule rule : RULES){
-		if(rule.monster.matches(name)
-			&& !(rule.karuulm && (settings.isKourendEliteDiary() || !inKaruulm(monster,settings))))
-			out.add(rule);
-	}
+	for(Rule rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm &&(settings.isKourendEliteDiary()||!inKaruulm(monster,settings))))out.add(rule);}
 	return out;
 }
 
@@ -52,26 +46,22 @@ private static List<Rule> rules(Monster monster,Limits settings){
 public static boolean inKaruulm(Monster monster){return KARUULM_ONLY.matches(monster.getLowerName());}
 
 /** Whether heat-protection boots apply at this search's target location, before the diary exemption. */
-public static boolean inKaruulm(Monster monster,Limits settings){
-	return inKaruulm(monster) || settings.isKaruulmDungeon() && WYRMS.matches(monster.getLowerName());
-}
+public static boolean inKaruulm(Monster monster,Limits settings){return inKaruulm(monster)|| settings.isKaruulmDungeon()&& WYRMS.matches(monster.getLowerName());}
 
 /** Whether the target requires protective equipment in any slot. */
-public static boolean applies(Monster monster,Limits settings){return !rules(monster,settings).isEmpty();}
+public static boolean applies(Monster monster,Limits settings){return!rules(monster,settings).isEmpty();}
 
 /** Whether the item satisfies one of this target's requirements, so it must stay a search candidate. */
 static boolean isRequired(Monster monster,Limits settings,Gear item){
-	for(Rule rule : rules(monster,settings))
-		if(rule.satisfiedBy(item)) return true;
+	for(Rule rule:rules(monster,settings))if(rule.satisfiedBy(item))return true;
 	return false;
 }
 
 static boolean allowed(Monster monster,Limits settings,Outfit loadout){
-	for(Rule rule : rules(monster,settings)){
+	for(Rule rule:rules(monster,settings)){
 		Gear worn=loadout.get(rule.slot);
-		if(rule.slot==Slot.SHIELD && loadout.getWeapon()!=null && loadout.getWeapon().isTwoHanded())
-			worn=null;
-		if(!rule.satisfiedBy(worn)) return false;
+		if(rule.slot==Slot.SHIELD && loadout.getWeapon()!=null && loadout.getWeapon().isTwoHanded())worn=null;
+		if(!rule.satisfiedBy(worn))return false;
 	}
 	return true;
 }
@@ -82,24 +72,20 @@ static boolean allowed(Monster monster,Limits settings,Outfit loadout){
  * @param item the locked item, or null for an empty / fill lock
  */
 static String lockConflict(Monster monster,Limits settings,Slot slot,Gear item){
-	for(Rule rule : rules(monster,settings)){
-		if(rule.slot==slot && !rule.satisfiedBy(item))
-			return monster.getDisplayName()+" requires "+rule.items+" in the "
-				+ slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot";
+	for(Rule rule:rules(monster,settings)){
+		if(rule.slot==slot &&!rule.satisfiedBy(item))
+			return monster.getDisplayName()+" requires "+rule.items+" in the "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot";
 	}
 	return null;
 }
 
 @RequiredArgsConstructor
-private static final class Rule {
+private static final class Rule{
 	private final Slot slot;
 	private final String items;
 	/** Waived by the Elite Kourend & Kebos Diary. */
 	private final boolean karuulm;
 	private final Names.NameList monster, item;
 
-	private boolean satisfiedBy(Gear worn){
-		return worn!=null && (worn.getSlot()==null || worn.getSlot()==slot) && item.matches(worn.getLowerCombatName());
-	}
-}
-}
+	private boolean satisfiedBy(Gear worn){return worn!=null &&(worn.getSlot()==null || worn.getSlot()==slot)&& item.matches(worn.getLowerCombatName());}
+}}

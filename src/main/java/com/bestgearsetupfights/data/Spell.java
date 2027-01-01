@@ -7,7 +7,7 @@ import lombok.Data;
  * A combat spell. {@code spellWeapons} lists the weapon ids that can autocast it.
  */
 @Data
-public class Spell {
+public class Spell{
 
 private String name, spellbook;
 private int maxHit, level, attackSpeed=5;
@@ -19,12 +19,11 @@ private transient volatile Set<Integer> weaponIds;
 private transient String lowerName;
 
 public boolean castableWith(int weaponId){
-	if(weaponIds==null)
-		weaponIds=Names.ids(spellWeapons==null ? Collections.<String>emptyList() : spellWeapons,new HashSet<>());
+	if(weaponIds==null)weaponIds=Names.ids(spellWeapons==null?Collections.<String>emptyList():spellWeapons,new HashSet<>());
 	return weaponIds.contains(weaponId);
 }
 
-public String getName(){return name==null ? "" : name;}
+public String getName(){return name==null?"":name;}
 
 public void setName(String name){
 	this.name=name;

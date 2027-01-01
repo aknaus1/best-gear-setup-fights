@@ -13,7 +13,7 @@ import static java.lang.Math.*;
 @Value
 @Builder
 @With
-public class Specials {
+public class Specials{
 
 public static final Specials NONE=Specials.builder().build();
 
@@ -30,27 +30,22 @@ int bandosGodswordDamage;
 /** These drains plus one more landed special that dealt the given damage. */
 public Specials landed(SpecialAttack.Drain drain,int damage){
 	switch(drain){
-		case DRAGON_WARHAMMER: return withDragonWarhammer(dragonWarhammer+1);
-		case ELDER_MAUL: return withElderMaul(elderMaul+1);
-		case ARCLIGHT: return withArclight(arclight+1);
-		case EMBERLIGHT: return withEmberlight(emberlight+1);
-		case TONALZTICS: return withTonalztics(tonalztics+1);
-		case BANDOS_GODSWORD: return withBandosGodswordDamage(bandosGodswordDamage+damage);
-		case SEERCULL: return withSeercullDamage(seercullDamage+damage);
-		case EYE_OF_AYAK: return withAyakDamage(ayakDamage+damage);
-		default: return this;
-	}
-}
+		case DRAGON_WARHAMMER:return withDragonWarhammer(dragonWarhammer+1);
+		case ELDER_MAUL:return withElderMaul(elderMaul+1);
+		case ARCLIGHT:return withArclight(arclight+1);
+		case EMBERLIGHT:return withEmberlight(emberlight+1);
+		case TONALZTICS:return withTonalztics(tonalztics+1);
+		case BANDOS_GODSWORD:return withBandosGodswordDamage(bandosGodswordDamage+damage);
+		case SEERCULL:return withSeercullDamage(seercullDamage+damage);
+		case EYE_OF_AYAK:return withAyakDamage(ayakDamage+damage);
+		default:return this;
+	}}
 
 /** Emberlight and arclight hits: each drains its share of the base level plus one. */
-private int lights(int level,boolean demon){
-	return max(0,emberlight)*(level*(demon ? 15 : 5)/100+1)
-		+ max(0,arclight)*(level*(demon ? 10 : 5)/100+1);
-}
+private int lights(int level,boolean demon){return max(0,emberlight)*(level*(demon?15:5)/100+1)+max(0,arclight)*(level*(demon?10:5)/100+1);}
 
 public boolean isAny(){
-	return vulnerability || elderMaul>0 || dragonWarhammer>0 || emberlight>0 || arclight>0
-		|| tonalztics>0 || seercullDamage>0 || ayakDamage>0 || bandosGodswordDamage>0;
+	return vulnerability || elderMaul>0 || dragonWarhammer>0 || emberlight>0 || arclight>0|| tonalztics>0 || seercullDamage>0 || ayakDamage>0 || bandosGodswordDamage>0;
 }
 
 /**
@@ -62,25 +57,25 @@ public boolean isAny(){
  */
 public Monster apply(Monster base){
 	Monster m=base.copy();
-	if(!isAny() || base.hasAttribute("absorption") && !Rules.toa(base)) return m;
+	if(!isAny()|| base.hasAttribute("absorption")&&!Rules.toa(base))return m;
 	boolean demon=base.hasAttribute("demon");
 	int floor=max(0,Rules.defenceFloor(base)), def=base.getDefenceLevel();
 
-	if(vulnerability) def=max(floor,def*(tomeOfWater ? 85 : 90)/100);
-	for(int i=0; i<elderMaul; i++) def=max(floor,def-def*35/100);
-	for(int i=0; i<dragonWarhammer; i++) def=max(floor,def-def*30/100);
+	if(vulnerability)def=max(floor,def*(tomeOfWater?85:90)/100);
+	for(int i=0;i<elderMaul;i++)def=max(floor,def-def*35/100);
+	for(int i=0;i<dragonWarhammer;i++)def=max(floor,def-def*30/100);
 	def-=lights(base.getDefenceLevel(),demon)+max(0,tonalztics)*(base.getMagicLevel()/8);
 	int att=base.getAttackLevel()-lights(base.getAttackLevel(),demon);
 	int str=base.getStrengthLevel()-lights(base.getStrengthLevel(),demon);
 	def=max(floor,def);
 
 	int magic=max(0,base.getMagicLevel()-seercullDamage);
-	int magicDef=base.getDefMagic()>0 ? max(0,base.getDefMagic()-ayakDamage) : base.getDefMagic();
+	int magicDef=base.getDefMagic()>0?max(0,base.getDefMagic()-ayakDamage):base.getDefMagic();
 
 	// Bandos godsword: Defence first, then Strength, (Prayer, not tracked), Attack, Magic.
 	int bgs=bandosGodswordDamage, d=min(bgs,max(0,def-floor));
 	def-=d;
-	bgs=def>0 ? 0 : bgs-d;
+	bgs=def>0?0:bgs-d;
 	int s=min(bgs,max(0,str));
 	str-=s;
 	bgs-=s;
@@ -96,5 +91,4 @@ public Monster apply(Monster base){
 	m.setMagicLevel(magic);
 	m.setDefMagic(max(-64,magicDef));
 	return m;
-}
-}
+}}

@@ -42,6 +42,8 @@ public class PanelRenderTest
 		FightPlanner.Result freezer = Panels.plan(search, data, "theatre of blood", bis, duties);
 		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
+		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
+		FightPlanner.Result expert = Panels.plan(search, data, "tombs of amascut", bis, tactics);
 		search.stop();
 
 		SwingUtilities.invokeAndWait(() ->
@@ -82,6 +84,17 @@ public class PanelRenderTest
 			write(maiden, 196, new File(out, "hosted-freeze.png"));
 			maiden.show(2, 1);
 			write(maiden, 196, new File(out, "hosted-skipped-wave.png"));
+			settings.put("choices", FightChoices.format(Map.of("tombs of amascut", tactics)));
+			FightSection tombs = Panels.section(settings, data);
+			tombs.setHosted(true);
+			tombs.setFight(expert.getFight(), -1);
+			tombs.showResult(expert, Panels.job(bis).toBuilder().choices(tactics).build());
+			tombs.show(-3, 0);
+			write(tombs, 196, new File(out, "hosted-toa-options.png"));
+			tombs.show(-1, 0);
+			write(tombs, 196, new File(out, "hosted-toa-kit.png"));
+			tombs.show(1, 1);
+			write(tombs, 196, new File(out, "hosted-toa-boulders.png"));
 			FightSection hosted = Panels.section(new HashMap<>(), data);
 			hosted.setHosted(true);
 			Object[][] shots = {{"zulrah", zulrah, -1}, {"alchemical hydra", hydra, -1}, {"theatre of blood", tob, 3},

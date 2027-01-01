@@ -3,11 +3,9 @@ package com.bestgearsetupfights.calc;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-public enum SearchMode {
+public enum SearchMode{
 
-OWNED_ONLY("Owned items only"),
-INVENTORY_ONLY("Inventory + equipped only"),
-BUDGET("Owned + budget"), UNLIMITED("Best in slot (no limit)");
+OWNED_ONLY("Owned items only"),INVENTORY_ONLY("Inventory + equipped only"),BUDGET("Owned + budget"), UNLIMITED("Best in slot (no limit)");
 
 private final String displayName;
 

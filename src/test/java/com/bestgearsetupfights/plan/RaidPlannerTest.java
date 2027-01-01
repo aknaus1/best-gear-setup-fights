@@ -86,12 +86,58 @@ public class RaidPlannerTest
 
 		// Even if the dagger is a candidate elsewhere, only the exposed core can add its melee outfit.
 		var targets = new ArrayList<FightPlanner.Searched>();
-		raid.getGroups().forEach(room -> room.getRows().forEach(row -> targets.add(row.getSearched())));
+		for (var room : raid.getGroups())
+		{
+			var rows = room.getRows().iterator();
+			for (var target : room.getGroup().getTargets())
+				targets.add(FightChoices.NONE.omit(target) ? null : rows.next().getSearched());
+		}
 		var request = FightPlanner.Request.builder().fight(TOA).targets(targets).limits(FightSearch.limits(job.build())).build();
 		var model = new FightPlanner.Prepared(request, 5, () -> false).model;
 		var dagger = FightPlan.switchTo(wardens.getWorn(), spec.getHeld(), Set.of(Slot.WEAPON), Set.of());
 		assertEquals(List.of(dagger, spec.getHeld()), model.variants(3, core.getOutfit(), dagger));
 		assertEquals(List.of(dagger), model.variants(0, core.getOutfit(), dagger));
+	}
+
+	@Test
+	public void toaOptionsSurviveLayoutAndUseRealGear() throws Exception
+	{
+		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
+		var saved = Map.of(TOA.getKey(), options);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		assertEquals(options, options.in(TOA));
+		assertEquals(25, FightSearch.boulder(1, 0));
+		assertEquals(27, FightSearch.boulder(1, 3));
+		assertEquals(31, FightSearch.boulder(1, 6));
+		assertEquals(106, FightSearch.boulder(8, 4));
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291})
+			gear.put(id, 1L);
+		var owned = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		var job = FightSearch.Job.builder().fight(TOA).account(owned).raidLevel(400)
+			.pathLevel(2).switchSlots(16).choices(options);
+		var raid = plan(job);
+		check(raid, 16, Map.of());
+		assertEquals(raid.getSlots(), raid.getSavings().size());
+		assertTrue(raid.getTips().toString(), raid.getTips().stream().anyMatch(s -> s.contains("Core")));
+		assertTrue(raid.getToa().contains(Toa.HEAL));
+		var rocks = raid.getGroups().get(1).getRows().get(1);
+		assertEquals(27, rocks.getSearched().getEngine().getTargetHitpoints());
+		assertTrue(rocks.getStats().getMaxHit() >= 27);
+		var swarms = raid.getGroups().get(2).getRows().get(5);
+		assertEquals("Swarms", swarms.getLabel());
+		assertEquals(2, swarms.getStats().getAttackSpeedTicks());
+		var akkha = raid.getGroups().get(3).getRows();
+		assertEquals(3, akkha.size());
+		assertEquals("Shadows", akkha.get(1).getLabel());
+		assertEquals("Last stand", akkha.get(2).getLabel());
+		assertEquals(Combat.MELEE, akkha.get(2).getStyle());
+		var normal = plan(job.choices(FightChoices.NONE.withManual(true)));
+		assertTrue(normal.getSavings().isEmpty());
+		assertEquals(1, normal.getGroups().get(1).getRows().size());
+		assertEquals(5, normal.getGroups().get(2).getRows().size());
+		assertEquals(5, normal.getGroups().get(3).getRows().size());
 	}
 
 	@BeforeClass
@@ -247,7 +293,7 @@ public class RaidPlannerTest
 		for (FightPlanner.Result group : raid.getGroups())
 		{
 			assertNotNull(group.getGroup().getLabel(), group.getWorn());
-			if ("cox".equals(raid.getFight().getRaid()))
+			if ("cox".equals(raid.getFight().getRaid()) || "Ba-Ba".equals(group.getGroup().getLabel()))
 				assertTrue(group.getGroup().getLabel(), group.getEnergy() >= 0 && group.getEnergy() <= 100);
 			else
 				assertEquals(group.getGroup().getLabel(), 100, group.getEnergy(), 0);
@@ -430,6 +476,36 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void vasaSharesOneWindowAndTeammateHitsDoNotRequirePersonalSpecials() throws Exception
+	{
+		var raid = Fights.get("chambers of xeric");
+		var route = FightChoices.NONE.cox("Custom team", 1);
+		for (var room : raid.getGroups())
+			if (!Set.of("Tekton", "Great Olm", "Vasa").contains(room.getLabel()))
+				route = route.withIncluded(raid.getGroups().indexOf(room), false);
+		var job = FightSearch.Job.builder().fight(raid).party(3).switchSlots(7);
+		for (int weapon : new int[]{1205, 22978})
+		{
+			var gear = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(Map.of(
+				weapon, 1L, 12899, 1L, 9185, 1L, 9144, 1L, 12954, 1L)))
+				.filters(Limits.builder().killSpecials(false).build()).build();
+			var plain = plan(job.account(gear).choices(route)).getGroups();
+			var vasa = plain.get(1);
+			double seconds = vasa.getRows().get(1).getSeconds();
+			// Each crystal individually takes under 40s. Only the dagger exceeds 40s combined.
+			assertTrue(seconds > 0 && seconds < 80);
+			assertEquals(weapon == 1205, seconds > 40);
+			assertEquals(weapon == 1205, vasa.getNotes().stream().anyMatch(n -> n.contains("40s")));
+			var drained = plan(job.choices(route.cox("Hammers", 2))).getGroups();
+			for (int g : new int[]{0, 2})
+			{
+				assertTrue(drained.get(g).getSpecs().isEmpty());
+				assertTrue(drained.get(g).getRows().get(0).getSeconds() < plain.get(g).getRows().get(0).getSeconds());
+			}
+		}
+	}
+
+	@Test
 	public void guardiansUseActualMiningAndOnlyBorrowThePickaxeInTheirRoom() throws Exception
 	{
 		var cox = Fights.get("chambers of xeric");
@@ -513,7 +589,7 @@ public class RaidPlannerTest
 			.owned(OwnedItems.Snapshot.of(items)).build();
 		var job = FightSearch.Job.builder().fight(cox).account(gear).party(3).switchSlots(27);
 		var runner = plan(job.choices(choices));
-		assertEquals(Set.copyOf(runner.getCarried()), runner.getSavings().keySet());
+		assertEquals(runner.getCarried().stream().map(Gear::getId).collect(java.util.stream.Collectors.toSet()), runner.getSavings().keySet());
 		assertFalse(runner.getSavings().isEmpty());
 		assertTrue(runner.getUtilityRunes().isEmpty());
 		var balanced = plan(job.choices(choices.cox("Team role", 0)));
@@ -846,6 +922,12 @@ public class RaidPlannerTest
 			assertEquals(name, 5, regular.getSlots());
 			assertTrue(name, regular.getGroups().stream().allMatch(g -> g.getSpecs().isEmpty()));
 			check(specs, 5, Map.of());
+			if ("toa".equals(fight.getRaid()))
+			{
+				var puzzle = specs.getGroups().get(0);
+				assertFalse(puzzle.getSpecs().isEmpty());
+				assertTrue(specs.getGroups().get(1).getEnergy() < 100);
+			}
 			assertTrue(name, specs.specItems().contains(21003) || specs.specItems().contains(13652));
 			assertTrue(name, specs.getTotalSeconds() < regular.getTotalSeconds());
 			if ("tfa".equals(fight.getRaid()))

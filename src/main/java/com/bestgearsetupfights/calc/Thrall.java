@@ -9,10 +9,9 @@ import lombok.*;
  * with the same max hit; {@link #eligibleType} picks the one that can damage a target.
  */
 @Getter @RequiredArgsConstructor
-public enum Thrall {
+public enum Thrall{
 
-LESSER("Lesser thrall",38,1),
-SUPERIOR("Superior thrall",57,2), GREATER("Greater thrall",76,3);
+LESSER("Lesser thrall",38,1),SUPERIOR("Superior thrall",57,2), GREATER("Greater thrall",76,3);
 
 private static final Thrall[] TIERS=values();
 
@@ -24,9 +23,8 @@ private final int magicLevel, maxHit;
 
 /** The three thrall types, in the Wiki's order of preference: magic first, as it hits a tick or two sooner. */
 @Getter @RequiredArgsConstructor
-public enum Type {
-	GHOSTLY("ghostly",Combat.MAGIC),
-	SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
+public enum Type{
+	GHOSTLY("ghostly",Combat.MAGIC),SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
 
 	private final String label;
 	private final Combat combatClass;
@@ -37,15 +35,12 @@ public enum Type {
 public double getDps(){return maxHit/2.0/2.4;}
 
 /** This tier's thrall of the given type, e.g. "Greater ghostly thrall". */
-public String displayName(Type type){
-	return type==null ? displayName : displayName.replace(" thrall"," "+type.getLabel()+" thrall");
-}
+public String displayName(Type type){return type==null?displayName:displayName.replace(" thrall"," "+type.getLabel()+" thrall");}
 
 /** The strongest thrall this base Magic level can cast, or null below the lesser thrall's level. */
 public static Thrall forLevel(int magic){
 	Thrall best=null;
-	for(var thrall : TIERS)
-		if(magic>=thrall.magicLevel) best=thrall;
+	for(var thrall:TIERS)if(magic>=thrall.magicLevel)best=thrall;
 	return best;
 }
 
@@ -55,14 +50,11 @@ public static Thrall forLevel(int magic){
  * no type's class can damage it.
  */
 public static Type eligibleType(Monster monster){
-	if(immune(monster)) return null;
-	for(Type type : Type.values())
-		if(EncounterImmunities.classAllowed(monster,type.getCombatClass())) return type;
+	if(immune(monster))return null;
+	for(Type type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
 	return null;
 }
 
 /** Whether thralls can't be resurrected for this fight, or the target is immune to them. */
-public static boolean immune(Monster monster){
-	return monster.isImmuneThrall() || RESTRICTED_FIGHTS.matches(monster.getLowerName());
-}
+public static boolean immune(Monster monster){return monster.isImmuneThrall()|| RESTRICTED_FIGHTS.matches(monster.getLowerName());}
 }

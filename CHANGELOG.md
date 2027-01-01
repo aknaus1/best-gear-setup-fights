@@ -10,6 +10,12 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.
 - Carry special energy through Chambers, plan later Olm hands and account for teammate drains and partial reductions at Tekton.
 
+- Plan Tombs of Amascut with optional Walk the Path, Overly Draining, On a Diet, Dehydration, liquid adrenaline and a sun keris heal. Without Walk the Path all paths use the starting level.
+- Estimate Warden core downs and last hits with the packed kit. Carry special energy from Baboons into Ba-Ba and count Akkha's shadows before Last stand.
+- Add optional boulder and swarm setups, Akkha butterfly planning and estimated time savings for each carried switch.
+
+- Omit unused host methods from the standalone engine copy and compact its formatting during sync, checking that formatting preserves Java tokens.
+
 - Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
 - Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.

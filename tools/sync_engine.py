@@ -11,7 +11,9 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
-wrote that the source no longer has are deleted. Host-only classes and members are left out, with the resources only they load.
+wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out,
+along with display blocks unused by Fights (HOST_DISPLAY).
+The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
 """
 
 import hashlib
@@ -42,41 +44,79 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "tools" / "engine-manifest.txt"
 VERSION = ROOT / "ENGINE_VERSION"
 
-# Top-level members for the host's single-monster picker, comparison and search notes.
-# The only other omissions are the God Wars and risk display blocks: FightResult
-# previously supplied an empty list and null respectively. Keep Wilderness limits.
+
+def git(source, *args):
+    return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def rewrite(text):
+    return SOURCE_PACKAGE.sub("com.bestgearsetupfights", text.replace(SOURCE_PATH, TARGET_PATH))
+
+
+# Omit the host's monster picker, comparison and explanation methods. Include the first
+# parameter type for overloaded methods. These top-level members start in column 1.
 HOST_ONLY = {
-    "calc/Access.java": ("long lostOnDeath(", "public static long lostOnDeath("),
-    "calc/AttackReach.java": ("public static String restrictionNote(",),
-    "calc/Mitigation.java": ("static String encounterNote(",),
-    "calc/Optimizer.java": ("public Setup keepingTies(", "double scoreWithBestOption("),
-    "calc/SlayerEquipment.java": ("public static List<String> notes(",),
-    "data/Budget.java": ("public static long floorShown(",),
-    "data/Game.java": ("public Potion findPotion(", "public List<Gear> searchItems("),
-    "data/Gear.java": ("public static Set<Integer> decorations(",),
-    "data/Summary.java": ("import java.util.stream.Collectors;", "public Monster asMonster("),
-    "account/BoostAccess.java": ("public static Predicate<Potion> allowed(", "static boolean owns("),
-    "ui/Controls.java": ("static void builtFont(", "static void label("),
-    "ui/EquipmentGrid.java": ("void setCorner(",),
+    "SearchResults.java": ("isEmpty",),
+    "account/BoostAccess.java": ("allowed", "owns"),
+    "calc/Access.java": ("lostOnDeath(Outfit", "lostOnDeath(Setup"),
+    "calc/Antifire.java": ("of",),
+    "calc/AttackReach.java": ("restrictionNote",),
+    "calc/EncounterPhases.java": ("applies",),
+    "calc/Mitigation.java": ("encounterNote",),
+    "calc/Optimizer.java": ("keepingTies", "scoreWithBestOption"),
+    "calc/SlayerEquipment.java": ("notes",),
+    "calc/SpecialPlan.java": ("isSwitch",),
+    "calc/SpellFilter.java": ("isEmpty",),
+    "data/Budget.java": ("floorShown",),
+    "data/Game.java": ("findPotion", "searchItems"),
+    "data/Gear.java": ("decorations",),
+    "data/Summary.java": ("asMonster",),
+    "supplies/RuneUse.java": ("isEmpty",),
+    "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
+    "ui/EquipmentGrid.java": ("setCorner",),
+    "ui/SetupView.java": ("refreshComparison",),
+    "ui/SidebarCard.java": ("setToolTip",),
+    "ui/Theme.java": ("current",),
+}
+
+
+def without_host_methods(name, text):
+    for member in HOST_ONLY.get(name, ()):
+        prefix = member if "(" in member else member + "("
+        # Refuse an ambiguous or reformatted declaration instead of guessing where to cut.
+        pattern = (r"(?m)^(?:/\*\*(?:(?!\*/)[\s\S])*\*/\n)?"
+                   r"[a-zA-Z][\w <>.,]* " + re.escape(prefix) +
+                   r"[^;{\n]*\)\{(?:[^\n{}]*\}|\n(?:[\t ][^\n]*\n|\n)*\})\n\n?")
+        text, count = re.subn(pattern, "", text)
+        if count != 1:
+            sys.exit(f"{name}: review the host-only method {member} before syncing")
+    if name == "data/Summary.java":
+        text = text.replace("import java.util.stream.Collectors;\n", "")
+    return text
+
+
+# The host can display God Wars and death risk inputs which Fights supplied as an empty list
+# and null respectively. Omit those blocks and the host-only result fields. Keep Wilderness limits.
+HOST_DISPLAY = {
     "SearchResults.java": (
         "import com.bestgearsetup.supplies.GodWarsProtection;", "List<String> notes;", "boolean assumedLevels;",
         "boolean rememberedLevels;", "List<String> warnings;", "String raidScaling;", "int baseDefence;",
-        "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;", "public boolean isEmpty(",
+        "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;",
     ),
     "ui/SetupView.java": (
-        "final void refreshComparison(", "\tvar needs=results.getGodItems();",
+        "\tvar needs=results.getGodItems();",
         "\tif(needs!=null) for(var need : needs){", "\tif(results.getDeathRisk()!=null){",
     ),
     "supplies/Supplies.java": ("\tvar godItems=new ArrayList<Gear>();", "\tfor(var need : results.getGodItems()){"),
 }
 
 
-def omit_host_only(name, text):
+def without_host_display(name, text):
     """Remove named declarations and whole blocks using the host's tab indentation. Fail on drift."""
-    if name not in HOST_ONLY:
+    if name not in HOST_DISPLAY:
         return text
     lines = text.splitlines(keepends=True)
-    for prefix in HOST_ONLY[name]:
+    for prefix in HOST_DISPLAY[name]:
         found = [i for i, line in enumerate(lines) if line.startswith(prefix)]
         if len(found) != 1:
             sys.exit(f"{name}: expected one host-only declaration starting with {prefix!r}, found {len(found)}")
@@ -105,12 +145,44 @@ def omit_host_only(name, text):
     return "".join(lines).replace("a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), ", "")
 
 
-def git(source, *args):
-    return subprocess.run(["git", "-C", str(source), *args], check=True, capture_output=True, text=True).stdout.strip()
+# Check Java 11 literals, comments, names and operators before and after formatting.
+# Leave a future source revision untouched on disk if two operators would fuse.
+QUOTED = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/'
+TOKEN = re.compile(QUOTED + r'|[\w$]+|>>>=|>>>|>>=|<<=|\.\.\.|::|->|\+\+|--|&&|\|\||<<|>>|[!<>=+*/%&|^-]=|\S', re.S)
+SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
 
 
-def rewrite(text):
-    return SOURCE_PACKAGE.sub("com.bestgearsetupfights", text.replace(SOURCE_PATH, TARGET_PATH))
+def joins(before, tail):
+    """Fold expression continuations, short conditionals and adjacent closing braces."""
+    if not before or not tail or before.endswith(";") or len(before) + len(tail) > 170:
+        return False
+    if any(marker in before + tail for marker in ("//", "/*", "*/")):
+        return False
+    if tail.startswith("*") or before.lstrip().startswith("*"):
+        return False
+    return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
+            before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
+            before.endswith(")") and tail.endswith(";") or
+            tail == "}" and before.strip() == "}")
+
+
+def compact(text):
+    """Keep indentation and one statement per line. Never rewrite comments or literals."""
+    plain = SPACES.sub(lambda m: "" if m[0].startswith(" ") else m[0], text)
+    out = []
+    for line in plain.splitlines():
+        tail = line.lstrip()
+        if out and joins(out[-1], tail):
+            out[-1] += tail
+        elif (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
+              and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
+            out[-2:] = [out[-2] + out[-1].lstrip() + "}"]
+        else:
+            out.append(line)
+    result = "\n".join(out) + "\n"
+    if TOKEN.findall(result) != TOKEN.findall(text):
+        sys.exit("Compacting the mirror would change Java tokens. Review the formatting rules before syncing.")
+    return result
 
 
 def mirrored(source):
@@ -118,9 +190,9 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in (*UNUSED, *HOST_ONLY):
+    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY):
         if not (java / name).is_file():
-            sys.exit(f"The omission list names {name}, which the checkout doesn't have: correct or remove it")
+            sys.exit(f"Missing source {name}: review sync omissions before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
     for path in sources + [java / name for name in UI_FILES + VIEW_FILES]:
         name = path.relative_to(java).as_posix()
@@ -131,9 +203,10 @@ def mirrored(source):
         if outside and name not in VIEW_FILES:
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
-        text = omit_host_only(name, text)
+        text = without_host_methods(name, text)
+        text = without_host_display(name, text)
         resources.update(RESOURCE_REF.findall(text))
-        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(text).encode("utf-8")
+        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"
     for folder in sorted(name for name in resources if name.endswith("/")):
         resources.remove(folder)

@@ -10,9 +10,9 @@ import lombok.Value;
  * e.g. "flick,slash,accurate", "rapid,ranged,rapid", "spell,magic,magic".
  */
 @Value
-public class Style {
+public class Style{
 
-public enum Type {
+public enum Type{
 	/** ATLATL is never parsed from a style string; see {@link Weapons#tabType}. */
 	STAB, SLASH, CRUSH, RANGED, MAGIC, ATLATL
 }
@@ -31,13 +31,13 @@ Type type;
 /** accurate, aggressive, controlled, defensive, rapid, longrange or magic (autocast). */
 String stance;
 
-public static Style parse(String raw){return raw==null ? null : PARSED.computeIfAbsent(raw,Style::parseUncached);}
+public static Style parse(String raw){return raw==null?null:PARSED.computeIfAbsent(raw,Style::parseUncached);}
 
 private static Style parseUncached(String raw){
 	var parts=raw.toLowerCase(Locale.ROOT).split(",");
-	if(parts.length<3) return null;
+	if(parts.length<3)return null;
 	String type=parts[1].trim();
-	if(!type.matches("stab|slash|crush|ranged|magic")) return null;
+	if(!type.matches("stab|slash|crush|ranged|magic"))return null;
 	return new Style(parts[0].trim(),Type.valueOf(type.toUpperCase(Locale.ROOT)),parts[2].trim());
 }
 
@@ -48,8 +48,5 @@ public boolean isAutocast(){return type==Type.MAGIC && "magic".equals(stance);}
 
 public boolean isManualCast(){return this==MANUAL_CAST;}
 
-@Override public String toString(){
-	return Game.titleCase(name)+" ("+Game.titleCase(type.name().toLowerCase(Locale.ROOT))
-		+ ", "+Game.titleCase(stance)+")";
-}
+@Override public String toString(){return Game.titleCase(name)+" ("+Game.titleCase(type.name().toLowerCase(Locale.ROOT))+", "+Game.titleCase(stance)+")";}
 }

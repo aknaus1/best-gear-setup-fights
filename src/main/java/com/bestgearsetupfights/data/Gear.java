@@ -10,7 +10,7 @@ import net.runelite.api.gameval.ItemID;
  * weapon-only fields (speed, styles, ammunition); armour leaves them at their defaults.
  */
 @Data
-public class Gear implements Cloneable {
+public class Gear implements Cloneable{
 
 /** Historical Leagues rewards, by name; Gson skips static fields. */
 private static final Names.NameList LEAGUE_EQUIPMENT=Names.list("league equipment");
@@ -20,9 +20,7 @@ private static final Names.NameList BLIGHTED_DEADMAN=Names.list("blighted deadma
 
 static final Map<String,Integer> HILTS=Names.exact("defender hilts");
 private static final Set<Integer> KITS=new HashSet<>();
-static {
-	Names.rows("kitted items").forEach(id -> KITS.add(id.getAsInt()));
-}
+static{Names.rows("kitted items").forEach(id-> KITS.add(id.getAsInt()));}
 
 /** A decorated version, including those listed separately in the snapshot. */
 public boolean isKitted(){return KITS.contains(id);}
@@ -47,8 +45,7 @@ private List<Integer> variants;
 private transient Slot slot;
 /** Derived from the names and id; cleared by their setters. Transient keeps them out of Gson and equals. */
 private transient String lowerCombatName;
-@lombok.Setter(lombok.AccessLevel.NONE)
-private transient String familyName;
+@lombok.Setter(lombok.AccessLevel.NONE)private transient String familyName;
 private transient Boolean dmmEquipment;
 /** A cosmetic copy of earned gear (dragon defender (t), ornamented Void): its ornament kit alone doesn't buy it. */
 private transient boolean earnedCosmetic;
@@ -74,20 +71,18 @@ private List<Integer> ammunition;
 
 /** A catalogue copy owns its mutable lists. Their elements and the cached names and DMM flag are immutable. */
 Gear copy(){
-	try {
-		Gear copy=(Gear) super.clone();
-		if(styles!=null) copy.styles=new ArrayList<>(styles);
-		if(ammunition!=null) copy.ammunition=new ArrayList<>(ammunition);
-		if(variants!=null) copy.variants=new ArrayList<>(variants);
+	try{
+		Gear copy=(Gear)super.clone();
+		if(styles!=null)copy.styles=new ArrayList<>(styles);
+		if(ammunition!=null)copy.ammunition=new ArrayList<>(ammunition);
+		if(variants!=null)copy.variants=new ArrayList<>(variants);
 		return copy;
-	} catch(CloneNotSupportedException e){
-		throw new AssertionError(e);
-	}
+	}catch(CloneNotSupportedException e){throw new AssertionError(e);}
 }
 
-public List<String> getStyles(){return styles==null ? Collections.emptyList() : styles;}
+public List<String> getStyles(){return styles==null?Collections.emptyList():styles;}
 
-public List<Integer> getVariants(){return variants==null ? Collections.emptyList() : variants;}
+public List<Integer> getVariants(){return variants==null?Collections.emptyList():variants;}
 
 /** Every folded id, starting with this item's own id. */
 Set<Integer> allIds(){
@@ -99,15 +94,14 @@ Set<Integer> allIds(){
 
 /** Catalogue folding alone is not evidence that a cosmetic or earned upgrade is owned. */
 public List<Integer> getOwnershipVariants(){
-	return getVariants().stream().filter(variant -> variant==id || OwnershipRules.equivalent(id,variant)
-		&& ItemCosts.equivalent(id,variant)).collect(Collectors.toList());
+	return getVariants().stream().filter(variant-> variant==id || OwnershipRules.equivalent(id,variant)&& ItemCosts.equivalent(id,variant)).collect(Collectors.toList());
 }
 
-public List<Integer> getAmmunition(){return ammunition==null ? Collections.emptyList() : ammunition;}
+public List<Integer> getAmmunition(){return ammunition==null?Collections.emptyList():ammunition;}
 
-public String getSubcategory(){return subcategory==null ? "" : subcategory;}
+public String getSubcategory(){return subcategory==null?"":subcategory;}
 
-public String getName(){return name==null ? "" : name;}
+public String getName(){return name==null?"":name;}
 
 public void setName(String name){
 	this.name=name;
@@ -118,7 +112,7 @@ public void setName(String name){
 
 /** A slot's item menus compare many of the same names on each search. */
 public String getFamilyName(){
-	if(familyName==null) familyName=Game.familyName(getName());
+	if(familyName==null)familyName=Game.familyName(getName());
 	return familyName;
 }
 
@@ -135,20 +129,20 @@ public void setId(int id){
 /** {@link #getCombatName()} in lower case; the search matches it for every candidate it scores. */
 public String getLowerCombatName(){
 	String lower=lowerCombatName;
-	if(lower==null) lowerCombatName=lower=getCombatName().toLowerCase(Locale.ROOT);
+	if(lower==null)lowerCombatName=lower=getCombatName().toLowerCase(Locale.ROOT);
 	return lower;
 }
 
 /** Spell lists name snapshot ids, so a folded cosmetic shown separately checks them as its original. */
-public int getCombatId(){return combatId==null ? id : combatId;}
+public int getCombatId(){return combatId==null?id:combatId;}
 
 /** Combat effects keep the original snapshot identity when a folded cosmetic is shown separately. */
-public String getCombatName(){return combatName==null ? getName() : combatName;}
+public String getCombatName(){return combatName==null?getName():combatName;}
 
 /** Deadman variants, including corrupted weapons whose API names omit the DMM suffix. */
 public boolean isDmmEquipment(){
 	Boolean dmm=dmmEquipment;
-	if(dmm==null) dmmEquipment=dmm=dmmEquipmentUncached();
+	if(dmm==null)dmmEquipment=dmm=dmmEquipmentUncached();
 	return dmm;
 }
 
@@ -157,28 +151,25 @@ private String lowerName(){return getName().toLowerCase(Locale.ROOT);}
 private boolean dmmEquipmentUncached(){
 	// Armageddon reward cosmetics are named "(Deadman)" but usable on main-game worlds.
 	String key=String.valueOf(id);
-	if(MAIN_GAME_DEADMAN.matches(key)) return false;
+	if(MAIN_GAME_DEADMAN.matches(key))return false;
 	String lower=lowerName();
-	return lower.contains("(dmm)") || lower.contains("(deadman)") || BLIGHTED_DEADMAN.matches(key);
+	return lower.contains("(dmm)")|| lower.contains("(deadman)")|| BLIGHTED_DEADMAN.matches(key);
 }
 
 /** Bounty Hunter variants, including the untagged blighted Vesta's longsword. */
 public boolean isBountyHunterEquipment(){
 	String lower=lowerName();
-	return lower.contains("(bh)") || lower.contains("(bounty hunter)")
-		|| lower.equals("vesta's blighted longsword")
+	return lower.contains("(bh)")|| lower.contains("(bounty hunter)")|| lower.equals("vesta's blighted longsword")
 		|| id==ItemID.BH_VESTAS_LONGSWORD || id==ItemID.BH_VESTAS_LONGSWORD_INACTIVE;
 }
 
 /** Historical Leagues rewards; a separate DMM variant keeps its existing access category. */
-public boolean isLeagueEquipment(){
-	return !isDmmEquipment() && LEAGUE_EQUIPMENT.matches(lowerName());
-}
+public boolean isLeagueEquipment(){return!isDmmEquipment()&& LEAGUE_EQUIPMENT.matches(lowerName());}
 
 /** Explicitly labelled beta equipment. */
 public boolean isBetaEquipment(){
 	String lower=lowerName();
-	return lower.contains("(beta)") || lower.startsWith("beta ");
+	return lower.contains("(beta)")|| lower.startsWith("beta ");
 }
 
 @Override public String toString(){return name;}
