@@ -38,9 +38,7 @@ public static class Searched {
 	}
 
 	/** The search that supplies this tab and its what-if swaps. */
-	public Searched tab(Style.Type type){
-		return alternative!=null && !typed.containsKey(type) ? alternative : this;
-	}
+	public Searched tab(Style.Type type){return alternative!=null && !typed.containsKey(type) ? alternative : this;}
 
 	/** Its setups attacking with this tab. */
 	List<Setup> of(Style.Type type){
@@ -171,9 +169,7 @@ public static class Row {
 	Searched searched;
 
 	/** The items of its setup that this going-in setup doesn't wear. */
-	public List<Gear> changedFrom(Outfit goingIn){
-		return outfit==null ? List.of() : FightPlan.changed(goingIn,outfit);
-	}
+	public List<Gear> changedFrom(Outfit goingIn){return outfit==null ? List.of() : FightPlan.changed(goingIn,outfit);}
 }
 
 /** Special attacks with one weapon on one target. */
@@ -227,9 +223,7 @@ static final class Prepared {
 			before+=g < index ? groups.get(g).getTargets().size() : 0;
 			total+=groups.get(g).getTargets().size();
 		}
-		if(request.targets.size()!=total){
-			throw new IllegalArgumentException(total+" targets searched as "+request.targets.size());
-		}
+		if(request.targets.size()!=total) throw new IllegalArgumentException(total+" targets searched as "+request.targets.size());
 		var searched=new ArrayList<Searched>();
 		for(var target : group.getTargets()){
 			int slot=before++;
@@ -498,6 +492,18 @@ static final class EngineModel implements FightPlan.Model {
 
 	@Override
 	public int players(int phase){return targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;}
+
+	@Override
+	public double fresh(int i){
+		return targets.get(i).getMonster().equals("great olm (melee hand)") ? group.work[i]-group.cap[i]/players(i) : 0;
+	}
+
+	@Override
+	public boolean guaranteed(Outfit held,int i){
+		if(!targets.get(i).getMonster().startsWith("tekton (")) return false;
+		String name=special(held).getName();
+		return name.equals("Dragon warhammer") || name.equals("Elder maul");
+	}
 
 	@Override
 	public Specials landed(Outfit held,Specials drains,double damage){

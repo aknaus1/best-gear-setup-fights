@@ -9,6 +9,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Compare area damage on Moia's binders and Dreadnoth's jellies, including the waves during the fight.
 - Include the third Archive boss in prayer supplies before the quartermaster.
 - Compare regular gear with room for special weapons in every raid, considering both opening drains and damage specials for each boss.
+- Plan Chambers overloads by scout order, count one guaranteed dragon warhammer or elder maul opener against Tekton, and value Defence reduction on the first Olm melee hand.
 - Count both hits of charged Tonalztics of Ralos when forecasting Defence drains, including teammates' throws.
 - Reuse the same target and outfit damage estimates across layouts and inventory choices in a single search.
 - Show each Fractured Archive boss's portrait on the Layout page, including rooms selected from a dropdown.

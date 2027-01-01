@@ -104,6 +104,12 @@ public interface Model {
 	/** Players using the same opener on this target, whose HP is already split between them. */
 	default int players(int phase){return 1;}
 
+	/** Amount of the phase's work after a fresh spawn resets an opening drain. */
+	default double fresh(int phase){return 0;}
+
+	/** Whether this weapon can claim the room's one guaranteed opening hit. */
+	default boolean guaranteed(Outfit held,int phase){return false;}
+
 	/** The drains after one more landed special that dealt this damage. */
 	Specials landed(Outfit held,Specials drains,double damage);
 
@@ -268,12 +274,15 @@ static final class Specs {
 	 */
 	double[] seconds(List<Outfit> used,List<Spec> specs){
 		double[] seconds=new double[work.length];
+		boolean guaranteed=false;
 		var bars=new HashMap<String,Map<Outcome,Double>>();
 		for(int i=0;i<work.length;i++){
-			int phase=i;
 			var states=bars.getOrDefault(bar[i],FRESH);
 			for(Spec spec : specs){
 				for(int use=0;use<(spec.phase==i ? spec.uses : 0);use++){
+					// Tekton guarantees one hammer or maul across the team and both stances.
+					boolean first=!guaranteed && model.guaranteed(spec.held,i);
+					guaranteed|=first;
 					var next=new LinkedHashMap<Outcome,Double>();
 					for(var state : states.entrySet()){
 						Outcome before=state.getKey();
@@ -296,8 +305,9 @@ static final class Specs {
 						// this player's rolls separate from the rest of the team's.
 						int hits=both>0 ? 2 : 1;
 						double[] odds=new double[n*hits+1];
-						odds[0]=chance;
-						for(int player=1;player<=n;player++){
+						int certain=first && p>0 ? 1 : 0;
+						odds[certain]=chance;
+						for(int player=certain+1;player<=n;player++){
 							for(int k=player*hits;k>=0;k--){
 								odds[k]=odds[k]*(1-p)+(k>0 ? odds[k-1]*(p-both) : 0)+(k>1 ? odds[k-2]*both : 0);
 							}
@@ -324,8 +334,15 @@ static final class Specs {
 				Outcome outcome=state.getKey();
 				double left=work[i]-outcome.damage;
 				if(left<=0) continue;
-				double rate=rates.computeIfAbsent(Arrays.asList(used.get(i),i,outcome.drains),
-					k -> model.dps(used.get(phase),phase,outcome.drains));
+				// A single opener on Olm cannot lower Defence on subsequent hands.
+				double fresh=outcome.drains.isAny() ? Math.min(left,model.fresh(i)) : 0;
+				double rate=rate(used.get(i),i,outcome.drains);
+				if(fresh>0){
+					double base=rate(used.get(i),i,Specials.NONE);
+					if(base<=0) rate=0;
+					else seconds[i]+=state.getValue()*fresh/base;
+					left-=fresh;
+				}
 				if(rate<=0){
 					seconds[i]=NEVER;
 					break;
@@ -334,6 +351,10 @@ static final class Specs {
 			}
 		}
 		return seconds;
+	}
+
+	private double rate(Outfit outfit,int i,Specials drains){
+		return rates.computeIfAbsent(Arrays.asList(outfit,i,drains),k -> model.dps(outfit,i,drains));
 	}
 
 	/** Percent of energy the plan starts with: a full bar, or only what regenerates over its phases' setups. */
@@ -381,7 +402,7 @@ static final class Specs {
 							uses+=spec.uses;
 						}
 					}
-					boolean drain=bar[i]!=null && model.landed(weapon,Specials.NONE,1).isAny();
+					boolean drain=(bar[i]!=null || model.fresh(i)>0) && model.landed(weapon,Specials.NONE,1).isAny();
 					if(drain && uses*model.energy(weapon)>100) continue;
 					tried.add(new Spec(weapon,i,uses,drain));
 					tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparing(s -> !s.drain));
@@ -661,9 +682,7 @@ static boolean sameArmour(Outfit a,Outfit b){
 static Outfit switchTo(Outfit worn,Outfit to,Set<Slot> slots,Set<Slot> locked){
 	Outfit outfit=worn.copy();
 	for(Slot slot : Slot.values()){
-		if(to.get(slot)!=null && !locked.contains(slot) && (slots==null || slots.contains(slot))){
-			outfit.set(slot,to.get(slot));
-		}
+		if(to.get(slot)!=null && !locked.contains(slot) && (slots==null || slots.contains(slot))) outfit.set(slot,to.get(slot));
 	}
 	if(outfit.getWeapon()!=null && outfit.getWeapon().isTwoHanded()){
 		if(locked.contains(Slot.SHIELD) && outfit.get(Slot.SHIELD)!=null) return null;
