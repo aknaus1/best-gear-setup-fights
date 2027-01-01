@@ -17,6 +17,7 @@ public class Account{
 	public boolean levelsKnown;
 	/** Enabled and A Kingdom Divided is not known to be incomplete. */
 	public boolean thrall;
+	public boolean kingdomLocked;
 	@Builder.Default public SearchMode mode=SearchMode.OWNED_ONLY;
 	public long budget;
 	public int ammoCount;

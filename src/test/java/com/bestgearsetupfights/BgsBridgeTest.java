@@ -68,6 +68,11 @@ public class BgsBridgeTest
 		}
 		form(11761, "P3");
 		form(11762, "P3");
+		SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) find(plugin.section, "pageNext")).doClick(0));
+		for (int id = 11761; id <= 11764; id++)
+			form(id, "P4");
+		form(11771, "P2 core");
+		form(11763, "P3");
 		assertEquals(List.of("tombs of amascut"), plans);
 	}
 

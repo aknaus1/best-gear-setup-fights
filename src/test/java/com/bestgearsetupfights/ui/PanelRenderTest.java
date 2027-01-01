@@ -43,7 +43,7 @@ public class PanelRenderTest
 		FightPlanner.Result freezer = Panels.plan(search, data, "theatre of blood", bis, duties);
 		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
-		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
+		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.complementOf(EnumSet.of(Toa.SOME, Toa.LESS, Toa.PARTNER, Toa.MEDIC, Toa.SAFE, Toa.UPGRADES)));
 		FightPlanner.Result expert = Panels.plan(search, data, "tombs of amascut", bis, tactics);
 		String archive = "the fractured archive";
 		var options = FightChoices.NONE.cox("Censer", 1).cox("Ezekiel team", 1).cox("Ezekiel DWH", 1)

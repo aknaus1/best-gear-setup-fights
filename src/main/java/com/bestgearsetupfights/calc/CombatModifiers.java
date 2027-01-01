@@ -12,14 +12,14 @@ int currentHitpoints;
 int monsterHitpoints;
 public boolean wilderness, charge, markOfDarkness, sunfireRunes, kandarinDiary;
 /** Poison assumed on poisonable weapons and ammunition. */
-@Builder.Default WeaponPoison weaponPoison=WeaponPoison.NONE;
+@Builder.Default public WeaponPoison weaponPoison=WeaponPoison.NONE;
 /** Score each weapon's special attack instead of its ordinary attack. */
 public boolean specialAttack;
-int soulreaperStacks;
-@Builder.Default int miningLevel=99;
+public int soulreaperStacks;
+@Builder.Default public int miningLevel=99;
 /** Account unlocks ({@code Unlocks}): an element's name means its fragment was broken, +2 base max hit to its spells. */
 @Builder.Default java.util.Set<String> unlocks=java.util.Set.of();
 
-int playerHp(Levels levels){return currentHitpoints<=0?levels.getHitpoints():Math.min(currentHitpoints,levels.getHitpoints());}
+int playerHp(Levels levels){return currentHitpoints<=0?levels.hitpoints:Math.min(currentHitpoints,levels.hitpoints);}
 
 int targetHp(com.bestgearsetupfights.data.Monster monster){return monsterHitpoints<=0?monster.getHitpoints():Math.min(monsterHitpoints,monster.getHitpoints());}}

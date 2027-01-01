@@ -10,8 +10,8 @@ import java.util.*;
 @lombok.Value public class Style{
 
 public enum Type{
-	/** ATLATL is never parsed from a style string; see {@link Weapons#tabType}. */
-	STAB, SLASH, CRUSH, RANGED, MAGIC, ATLATL}
+/** ATLATL is never parsed from a style string; see {@link Weapons#tabType}. */
+STAB, SLASH, CRUSH, RANGED, MAGIC, ATLATL}
 
 /**
  * Parsed styles by catalogue string. Reuse immutable styles across weapons and calls, including
@@ -22,7 +22,7 @@ private static final Map<String,Style> PARSED=new java.util.concurrent.Concurren
 /** Casting a spell by hand, which any weapon can do, including one that can't autocast that spell. */
 public static final Style MANUAL_CAST=parse("manual cast,magic,magic");
 
-String name;
+public String name;
 public Type type;
 /** accurate, aggressive, controlled, defensive, rapid, longrange or magic (autocast). */
 public String stance;
@@ -30,10 +30,10 @@ public String stance;
 public static Style parse(String raw){return raw==null?null:PARSED.computeIfAbsent(raw,Style::parseUncached);}
 
 private static Style parseUncached(String raw){var parts=raw.toLowerCase(Locale.ROOT).split(",");
-	if(parts.length<3)return null;
-	String type=parts[1].trim();
-	if(!type.matches("stab|slash|crush|ranged|magic"))return null;
-	return new Style(parts[0].trim(),Type.valueOf(type.toUpperCase(Locale.ROOT)),parts[2].trim());}
+if(parts.length<3)return null;
+String type=parts[1].trim();
+if(!type.matches("stab|slash|crush|ranged|magic"))return null;
+return new Style(parts[0].trim(),Type.valueOf(type.toUpperCase(Locale.ROOT)),parts[2].trim());}
 
 public boolean isMelee(){return type==Type.STAB|| type==Type.SLASH|| type==Type.CRUSH;}
 

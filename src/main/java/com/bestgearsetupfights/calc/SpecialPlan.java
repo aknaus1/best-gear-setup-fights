@@ -6,15 +6,15 @@ import com.bestgearsetupfights.data.*;
 @lombok.Value public class SpecialPlan{
 
 /** The spec weapon; the setup's own weapon when no switch is needed. */
-Gear weapon;
+public Gear weapon;
 /** An off-hand switched in with a one-handed spec weapon when the worn shield slot is empty; else null. */
 public Gear offhand;
 /** Ammunition equipped with an ammo-slot spec weapon when it differs from the worn ammunition; else null. */
 public Gear ammo;
-Style style;
-Spell spell;
+public Style style;
+public Spell spell;
 /** Darts loaded into a blowpipe spec weapon. */
-Gear loadedAmmo;
+public Gear loadedAmmo;
 public SpecialAttack special;
 /** One special attack at the start of the kill: its max hit, accuracy, average and interval. */
 public Dps spec;
@@ -23,7 +23,7 @@ public Dps ordinary;
 /** Ordinary attacks after one landed draining spec of average damage; null for specs that don't drain. */
 Dps drained;
 /** Expected specs per kill of the selected target HP. */
-double specsPerKill;
+public double specsPerKill;
 /** GP to buy the spec weapon (with its off-hand, ammunition and darts) on top of the worn setup. */
 public long extraCost;
 /** Items to buy for the spec that have no current price. */

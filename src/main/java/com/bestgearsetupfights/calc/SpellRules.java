@@ -17,26 +17,26 @@ static{for(var row:Names.rows("elemental maxima"))ELEMENTAL_MAXIMA.add(Mitigatio
 
 
 String element(Spell spell){String name=spell==null?"":spell.getLowerName();
-	if(name.startsWith("wind "))return "air";
-	for(var element:ELEMENTS)if(name.startsWith(element)&& name.startsWith(" ",element.length()))return element;
-	return "";}
+if(name.startsWith("wind "))return "air";
+for(var element:ELEMENTS)if(name.startsWith(element)&& name.startsWith(" ",element.length()))return element;
+return "";}
 
 int maxHit(Outfit l,Context ctx){Spell spell=l.getSpell();
-	String name=Mitigation.spell(l);
-	int magic=ctx.magic;
-	if(name.equals("magic dart"))
-		return Mitigation.lower(l.getWeapon()).startsWith("slayer's staff (e)")&& ctx.onTask?13+magic/6:10+magic/10;
-	return baseMax(spell,magic);}
+String name=Mitigation.spell(l);
+int magic=ctx.magic;
+if(name.equals("magic dart"))
+ return Mitigation.lower(l.getWeapon()).startsWith("slayer's staff (e)")&& ctx.onTask?13+magic/6:10+magic/10;
+return baseMax(spell,magic);}
 
 /** A spell's maximum before equipment: elemental spells scale with the Magic level, others are fixed. */
 int baseMax(Spell spell,int magic){String name=spell.getLowerName();
-	if(element(spell).isEmpty())return spell.getMaxHit();
-	int tier=STANDARD_TIERS.indexOf(name.substring(name.indexOf(' ')+1));
-	if(tier<0)return spell.getMaxHit();
-	var row=ELEMENTAL_MAXIMA.get(tier);
-	int index=0;
-	while(index<3&& magic>=row[index])index++;
-	return row[3+index];}
+if(element(spell).isEmpty())return spell.getMaxHit();
+int tier=STANDARD_TIERS.indexOf(name.substring(name.indexOf(' ')+1));
+if(tier<0)return spell.getMaxHit();
+var row=ELEMENTAL_MAXIMA.get(tier);
+int index=0;
+while(index<3&& magic>=row[index])index++;
+return row[3+index];}
 
 /**
  * Whether {@code strong} makes {@code weak} pointless for this search: the same element or ancient school one
@@ -45,15 +45,15 @@ int baseMax(Spell spell,int magic){String name=spell.getLowerName();
  * and wave, never surge) and, with several targets, the multi-target burst over the single-target blitz.
  */
 boolean outclasses(Spell strong,Spell weak,int magic,boolean twinflame,boolean chaosGauntlets,boolean area){String a=strong.getLowerName(), b=weak.getLowerName();
-	int cutA=a.lastIndexOf(' '), cutB=b.lastIndexOf(' ');
-	if(cutA<0|| cutA!=cutB||!a.regionMatches(0,b,0,cutA)|| strong.getSpellbook()==null||!strong.getSpellbook().equalsIgnoreCase(weak.getSpellbook())|| strong.getAttackSpeed()>weak.getAttackSpeed())return false;
-	var tiers=element(strong).isEmpty()?ANCIENT_TIERS:STANDARD_TIERS;
-	int tierA=tiers.indexOf(a.substring(cutA+1)), tierB=tiers.indexOf(b.substring(cutB+1));
-	if(tierB<0|| tierA<=tierB)return false;
-	if(tiers==ANCIENT_TIERS){
-		// Burst and barrage hit every grouped target.
-		return strong.getMaxHit()>=weak.getMaxHit()&&(!area|| tierA%2==1|| tierB%2==0);}
-	return baseMax(strong,magic)>=baseMax(weak,magic)+(tierB==1&& chaosGauntlets?3:0)&&!(twinflame&& tierA==4&& tierB>0);}
+int cutA=a.lastIndexOf(' '), cutB=b.lastIndexOf(' ');
+if(cutA<0|| cutA!=cutB||!a.regionMatches(0,b,0,cutA)|| strong.getSpellbook()==null||!strong.getSpellbook().equalsIgnoreCase(weak.getSpellbook())|| strong.getAttackSpeed()>weak.getAttackSpeed())return false;
+var tiers=element(strong).isEmpty()?ANCIENT_TIERS:STANDARD_TIERS;
+int tierA=tiers.indexOf(a.substring(cutA+1)), tierB=tiers.indexOf(b.substring(cutB+1));
+if(tierB<0|| tierA<=tierB)return false;
+if(tiers==ANCIENT_TIERS){
+ // Burst and barrage hit every grouped target.
+ return strong.getMaxHit()>=weak.getMaxHit()&&(!area|| tierA%2==1|| tierB%2==0);}
+return baseMax(strong,magic)>=baseMax(weak,magic)+(tierB==1&& chaosGauntlets?3:0)&&!(twinflame&& tierA==4&& tierB>0);}
 
 /** Whether the spell needs one of its own staves wielded to be cast at all. */
 public boolean staffBound(Spell spell){return STAFF_BOUND_SPELLS.matches(spell.getLowerName());}
@@ -62,8 +62,7 @@ boolean immune(Monster target,String book){return "ancient".equalsIgnoreCase(boo
 
 /** Spells that pass every non-weapon gate and the spell filter, in data order. */
 public List<Spell> autocastSpells(Game data,int magic,Monster monster,Limits settings){List<Spell> out=new ArrayList<>();
-	for(var spell:data.getSpells()){String name=spell.getLowerName();
-		String book=spell.getSpellbook()==null?"":spell.getSpellbook().toLowerCase(Locale.ROOT);
-		if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.spellbooks.contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.getSpellFilter().allows(spell))
-			out.add(spell);}
-	return out;}}
+for(var spell:data.getSpells()){String name=spell.getLowerName();
+ String book=spell.getSpellbook()==null?"":spell.getSpellbook().toLowerCase(Locale.ROOT);
+ if(spell.getMaxHit()>0&& spell.getLevel()<=magic&& settings.spellbooks.contains(book)&&!immune(monster,book)&&(!name.contains("demonbane")|| monster.hasAttribute("demon"))&&(!name.equals("crumble undead")|| monster.hasAttribute("undead"))&& settings.spellFilter.allows(spell))out.add(spell);}
+return out;}}

@@ -50,24 +50,24 @@ private static final Slot[] LAYOUT={null,HEAD,null,CAPE,NECK,AMMO,WEAPON,BODY,SH
  * @param onPick told the slot the player left-clicks
  */
 EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin,ItemManager itemManager,SpriteCache sprites,int quantity,java.util.function.Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
-	setOpaque(false);
-	this.plugin=plugin;
-	this.sprites=sprites;
-	Outfit l=result.loadout;
-	var filled=result.filledSlots;
-	var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}};
-	for(int cell=0;cell<LAYOUT.length;cell++){Slot slot=LAYOUT[cell];
-		if(slot==null){add(clearPanel(null));
-			continue;}
-		Gear item=l.get(slot);
-		boolean darts=slot==AMMO&& item==null&& l.getLoadedAmmo()!=null;
-		var box=new SlotBox(slot,darts?l.getLoadedAmmo():item,darts,filled.contains(slot),locks.get(slot),itemManager,quantity);
-		box.addMouseListener(pick);
-		add(box);}
-	setMaximumSize(getPreferredSize());}
+setOpaque(false);
+this.plugin=plugin;
+this.sprites=sprites;
+Outfit l=result.loadout;
+var filled=result.filledSlots;
+var pick=new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))onPick.accept(((SlotBox)e.getComponent()).slot);}};
+for(int cell=0;cell<LAYOUT.length;cell++){Slot slot=LAYOUT[cell];
+ if(slot==null){add(clearPanel(null));
+  continue;}
+ Gear item=l.get(slot);
+ boolean darts=slot==AMMO&& item==null&& l.getLoadedAmmo()!=null;
+ var box=new SlotBox(slot,darts?l.getLoadedAmmo():item,darts,filled.contains(slot),locks.get(slot),itemManager,quantity);
+ box.addMouseListener(pick);
+ add(box);}
+setMaximumSize(getPreferredSize());}
 
 void setOpen(Slot slot){open=slot;
-	repaint();}
+repaint();}
 
 /** The empty-slot icon the equipment screen shows for this slot. */
 static int placeholderSprite(Slot slot){return PLACEHOLDERS[slot.ordinal()];}
@@ -77,130 +77,128 @@ private static String name(Gear item){return escape(Game.titleCase(item.getName(
 private static String gp(long cost){return Budget.format(cost)+" gp";}
 
 private final class SlotBox extends JComponent{
-	private final Slot slot;
-	private final Gear item;
-	private final boolean filled, wearable;
-	private final LockStatus lock;
-	private final net.runelite.client.util.AsyncBufferedImage icon;
-	private final Color marker;
-	/** The item tooltip's lines, most important first; the location and worn status are added when it is shown. */
-	private final String[] details;
-	private final Runnable refresh=this::repaint;
+private final Slot slot;
+private final Gear item;
+private final boolean filled, wearable;
+private final LockStatus lock;
+private final net.runelite.client.util.AsyncBufferedImage icon;
+private final Color marker;
+/** The item tooltip's lines, most important first; the location and worn status are added when it is shown. */
+private final String[] details;
+private final Runnable refresh=this::repaint;
 
-	SlotBox(Slot slot,Gear item,boolean darts,boolean filled,LockStatus lock,ItemManager itemManager,int quantity){this.slot=slot;
-		this.item=item;
-		this.filled=filled;
-		this.lock=lock;
-		wearable=item!=null&&!darts;// Loaded darts are not worn.
-		setPreferredSize(new Dimension(SLOT_SIZE,SLOT_SIZE));
-		hand(this);
-		boolean locked=lock!=null, blocked=locked&& lock.isBlocking();
-		// A blocked item is shown faded in its empty slot and still offers Unlock.
-		Gear shown=item==null&& blocked?lock.getItem():item;
-		icon=shown==null?null:itemManager.getImage(shown.getId());
-		if(icon!=null)icon.onLoaded(refresh);
-		setComponentPopupMenu(ItemMenus.create(shown,darts?null:slot,locked,plugin));
-		if(item==null){details=null;
-			marker=null;
-			String reason=blocked?"Can't use: "+escape(lock.getProblem()):null;
-			setToolTipText(shown==null?tip(reason,escape(slot.getDisplayName()+(locked?": "+lockDescription():" (empty)")),FOOTER):tip(reason,"<b>Locked to "+name(shown)+"</b>",escape(lock.getEffect()),"<i>Right-click to unlock</i>"));
-			return;}
-		boolean owned=plugin.owns(item);
-		marker=owned?OWNED:!item.isTradeable()&&!plugin.shopPriced(item)?UNTRADEABLE:BUY;
-		// Reserve the second and third lines for the live location and worn state.
-		details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
-		setToolTipText(tooltip(null));}
+SlotBox(Slot slot,Gear item,boolean darts,boolean filled,LockStatus lock,ItemManager itemManager,int quantity){this.slot=slot;
+ this.item=item;
+ this.filled=filled;
+ this.lock=lock;
+ wearable=item!=null&&!darts;// Loaded darts are not worn.
+ setPreferredSize(new Dimension(SLOT_SIZE,SLOT_SIZE));
+ hand(this);
+ boolean locked=lock!=null, blocked=locked&& lock.isBlocking();
+ // A blocked item is shown faded in its empty slot and still offers Unlock.
+ Gear shown=item==null&& blocked?lock.item:item;
+ icon=shown==null?null:itemManager.getImage(shown.getId());
+ if(icon!=null)icon.onLoaded(refresh);
+ setComponentPopupMenu(ItemMenus.create(shown,darts?null:slot,locked,plugin));
+ if(item==null){details=null;
+  marker=null;
+  String reason=blocked?"Can't use: "+escape(lock.problem):null;
+  setToolTipText(shown==null?tip(reason,escape(slot.displayName+(locked?": "+lockDescription():" (empty)")),FOOTER):tip(reason,"<b>Locked to "+name(shown)+"</b>",escape(lock.effect),"<i>Right-click to unlock</i>"));
+  return;}
+ boolean owned=plugin.owns(item);
+ marker=owned?OWNED:!item.isTradeable()&&!plugin.shopPriced(item)?UNTRADEABLE:BUY;
+ // Reserve the second and third lines for the live location and worn state.
+ details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
+ setToolTipText(tooltip(null));}
 
-	private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo&& quantity>0;
-		long held=counted&& owned?plugin.heldQuantity(item):0, cost=plugin.price(item);
-		boolean known=ItemCosts.isKnown(cost);
-		if(owned){long missing=quantity-held;
-			if(counted&& missing>0)return "Owned "+held+"; buy "+missing+(known?": "+gp(cost*missing):"");
-			return counted&& held!=Long.MAX_VALUE?"Owned: "+held:"Owned";}
-		String each=ammo?" each":"";
-		if(plugin.shopPriced(item)){String currency=plugin.shopCurrency(item);
-			return "Shop: "+escape(currency==null?gp(cost)+each:currency);}
-		if(!item.isTradeable())return "Untradeable"+(known&& cost>0?"; parts "+gp(cost):"");
-		return "Buy: "+(known?gp(cost)+each:"no current price");}
+private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo&& quantity>0;
+ long held=counted&& owned?plugin.heldQuantity(item):0, cost=plugin.price(item);
+ boolean known=ItemCosts.isKnown(cost);
+ if(owned){long missing=quantity-held;
+  if(counted&& missing>0)return "Owned "+held+"; buy "+missing+(known?": "+gp(cost*missing):"");
+  return counted&& held!=Long.MAX_VALUE?"Owned: "+held:"Owned";}
+ String each=ammo?" each":"";
+ if(plugin.shopPriced(item)){String currency=plugin.shopCurrency(item);
+  return "Shop: "+escape(currency==null?gp(cost)+each:currency);}
+ if(!item.isTradeable())return "Untradeable"+(known&& cost>0?"; parts "+gp(cost):"");
+ return "Buy: "+(known?gp(cost)+each:"no current price");}
 
-	private boolean worn(){return wearable&& plugin.wears(item);}
+private boolean worn(){return wearable&& plugin.wears(item);}
 
-	@Override public String getToolTipText(MouseEvent event){if(details==null)return super.getToolTipText(event);
-		// Read when shown, so a deposit or a Dude, Where's My Stuff? update is reflected without a new search.
-		return tooltip(plugin.itemLocations(item));}
+@Override public String getToolTipText(MouseEvent event){if(details==null)return super.getToolTipText(event);
+ // Read when shown, so a deposit or a Dude, Where's My Stuff? update is reflected without a new search.
+ return tooltip(plugin.itemLocations(item));}
 
-	/**
+/**
 	 * The name, then where it is stored (kept within the limit: later places are counted when they don't fit),
 	 * whether it is worn, the other item lines and the footer; the tip keeps what fits.
 	 */
-	private String tooltip(Set<String> locations){var lines=details.clone();
-		if(worn())lines[2]="Equipped";
-		if(locations!=null&&!locations.isEmpty()){String where="Location: "+escape(String.join(", ",locations));
-			int room=TIP_WORDS-words(lines[0]);
-			if(words(where)>room){int more=locations.size()-1;
-				where="Location: "+escape(locations.iterator().next())+(more>0?" +"+more:"");
-				// Always show at least the first location, even past the limit.
-				if(words(where)>room){lines[0]+="<br>"+where;
-					return tip(lines);}}
-			lines[1]=where;}
-		return tip(lines);}
+private String tooltip(Set<String> locations){var lines=details.clone();
+ if(worn())lines[2]="Equipped";
+ if(locations!=null&&!locations.isEmpty()){String where="Location: "+escape(String.join(", ",locations));
+  int room=TIP_WORDS-words(lines[0]);
+  if(words(where)>room){int more=locations.size()-1;
+   where="Location: "+escape(locations.iterator().next())+(more>0?" +"+more:"");
+   // Always show at least the first location, even past the limit.
+   if(words(where)>room){lines[0]+="<br>"+where;
+    return tip(lines);}}
+  lines[1]=where;}
+ return tip(lines);}
 
-	/** Ornamented, kitted or recoloured copies that fight the same; owned ones first, as any can be worn instead. */
-	private String variants(){var others=CosmeticVariants.others(plugin.getGameData(),item);
-		others.removeIf(g-> g.isKitted()&&!plugin.owns(g));
-		if(others.isEmpty())return "";
-		String more=others.size()>1?" and "+(others.size()-1)+" more":"";
-		for(var copy:others)if(plugin.owns(copy))return "Same stats: "+name(copy)+" (owned)"+more;
-		return "Same stats: "+name(others.get(0))+more;}
+/** Ornamented, kitted or recoloured copies that fight the same; owned ones first, as any can be worn instead. */
+private String variants(){var others=CosmeticVariants.others(plugin.getGameData(),item);
+ others.removeIf(g-> g.isKitted()&&!plugin.owns(g));
+ if(others.isEmpty())return "";
+ String more=others.size()>1?" and "+(others.size()-1)+" more":"";
+ for(var copy:others)if(plugin.owns(copy))return "Same stats: "+name(copy)+" (owned)"+more;
+ return "Same stats: "+name(others.get(0))+more;}
 
-	private boolean excludedVariant(){Game data=plugin.getGameData();
-		var excluded=plugin.getExcluded();
-		return data!=null&&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
+private boolean excludedVariant(){Game data=plugin.getGameData();
+ var excluded=plugin.getExcluded();
+ return data!=null&&!excluded.isEmpty()&&!excluded.contains(item.getId())&& data.variantFamily(item).stream().anyMatch(v-> excluded.contains(v.getId()));}
 
-	private String lockDescription(){switch(lock.getLock().kind){case EMPTY:return "Locked empty";
-			case FILL:return "Locked: filled for defence or prayer";
-			default:return lock.getItem()==null?"Locked to item "+lock.getLock().itemId:"Locked to "+Game.titleCase(lock.getItem().getName());}}
+private String lockDescription(){switch(lock.lock.kind){case EMPTY:return "Locked empty";
+  case FILL:return "Locked: filled for defence or prayer";
+  default:return lock.item==null?"Locked to item "+lock.lock.itemId:"Locked to "+Game.titleCase(lock.item.getName());}}
 
-	@Override protected void paintComponent(Graphics g){var pen=Controls.smooth(g);
-		int w=getWidth(), h=getHeight();
+@Override protected void paintComponent(Graphics g){var pen=Controls.smooth(g);
+ int w=getWidth(), h=getHeight();
 
-		var tile=sprites.get(SpriteID.Miscgraphics.EQUIPMENT_SLOT_TILE,refresh);
-		if(tile!=null){pen.drawImage(tile,0,0,w,h,null);
-		}else{pen.setColor(TILE);
-			pen.fillRoundRect(0,0,w-1,h-1,8,8);
-			pen.setColor(TILE_EDGE);
-			pen.drawRoundRect(0,0,w-1,h-1,8,8);}
-		if(filled){pen.setColor(FILLED);
-			pen.fillRoundRect(2,2,w-4,h-4,8,8);}
+ var tile=sprites.get(SpriteID.Miscgraphics.EQUIPMENT_SLOT_TILE,refresh);
+ if(tile!=null){pen.drawImage(tile,0,0,w,h,null);}else{pen.setColor(TILE);
+  pen.fillRoundRect(0,0,w-1,h-1,8,8);
+  pen.setColor(TILE_EDGE);
+  pen.drawRoundRect(0,0,w-1,h-1,8,8);}
+ if(filled){pen.setColor(FILLED);
+  pen.fillRoundRect(2,2,w-4,h-4,8,8);}
 
-		if(item==null&& icon!=null){var normal=pen.getComposite();
-			pen.setComposite(FADED);
-			Controls.center(pen,this,icon);
-			pen.setComposite(normal);
-			pen.setColor(BLOCKED);
-			pen.setStroke(FRAME);
-			pen.drawLine(8,h-8,w-8,8);
-		}else{Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
+ if(item==null&& icon!=null){var normal=pen.getComposite();
+  pen.setComposite(FADED);
+  Controls.center(pen,this,icon);
+  pen.setComposite(normal);
+  pen.setColor(BLOCKED);
+  pen.setStroke(FRAME);
+  pen.drawLine(8,h-8,w-8,8);}else{Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
 
-		if(marker!=null){pen.setColor(marker);
-			pen.fillPolygon(new int[]{w-9,w-2,w-2},new int[]{h-2,h-2,h-9},3);}
-		if(worn()){
-			// Tick in the top-right corner, outlined so it reads over the item icon.
-			int[] x={w-12,w-9,w-4}, y={7,10,3};
-			pen.setStroke(SHADOW);
-			pen.setColor(Color.BLACK);
-			pen.drawPolyline(x,y,3);
-			pen.setStroke(TICK);
-			pen.setColor(WORN);
-			pen.drawPolyline(x,y,3);}
-		if(slot==open)frame(pen,Theme.color("accent"));
-		if(lock!=null){frame(pen,lock.isBlocking()?BLOCKED:LOCKED);
-			// Padlock in the top-left corner.
-			pen.setStroke(SHACKLE);
-			pen.drawArc(5,3,6,7,0,180);
-			pen.fillRect(4,7,8,6);}
-		pen.dispose();}
+ if(marker!=null){pen.setColor(marker);
+  pen.fillPolygon(new int[]{w-9,w-2,w-2},new int[]{h-2,h-2,h-9},3);}
+ if(worn()){
+  // Tick in the top-right corner, outlined so it reads over the item icon.
+  int[] x={w-12,w-9,w-4}, y={7,10,3};
+  pen.setStroke(SHADOW);
+  pen.setColor(Color.BLACK);
+  pen.drawPolyline(x,y,3);
+  pen.setStroke(TICK);
+  pen.setColor(WORN);
+  pen.drawPolyline(x,y,3);}
+ if(slot==open)frame(pen,Theme.color("accent"));
+ if(lock!=null){frame(pen,lock.isBlocking()?BLOCKED:LOCKED);
+  // Padlock in the top-left corner.
+  pen.setStroke(SHACKLE);
+  pen.drawArc(5,3,6,7,0,180);
+  pen.fillRect(4,7,8,6);}
+ pen.dispose();}
 
-	private void frame(Graphics2D g,Color color){g.setColor(color);
-		g.setStroke(FRAME);
-		g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,8,8);}}}
+private void frame(Graphics2D g,Color color){g.setColor(color);
+ g.setStroke(FRAME);
+ g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,8,8);}}}

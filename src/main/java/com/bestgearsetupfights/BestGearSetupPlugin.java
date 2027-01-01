@@ -6,6 +6,7 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
+import java.util.stream.Collectors;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import lombok.Setter;
@@ -40,11 +41,9 @@ private static final OwnedItems NONE=new OwnedItems(null,null);
 private final Game data;
 private final Host host;
 /** The whole plan determines supply rules, including raid enemies without raid scaling. */
-@Setter
-private boolean raid;
+@Setter private boolean raid;
 /** The account the shown plan was made for. */
-@Setter
-private volatile Account account=Account.builder().build();
+@Setter private volatile Account account=Account.builder().build();
 /** Swing thread: rule settings asked for by key, as the value asked and the value stored when it was asked. */
 private final Map<String,String[]> asked=new HashMap<>();
 
@@ -60,7 +59,7 @@ public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){if(raid)return List.of();
 	var owned=account.getHeld().ids;
-	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.antifire,getExcluded()::contains);}
+	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.getAntifire(),getExcluded()::contains);}
 
 /** Whether the bank fills remaining inventory slots with food. */
 public boolean fillFood(){return!"false".equals(host.setting("fillFood"));}
@@ -75,8 +74,6 @@ public int getAmmoCount(){return account.ammoCount;}
 private int number(String key,int fallback){try{String value=host.setting(key);
 		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}}
 
-public static int spellSprite(String name){return com.bestgearsetupfights.supplies.Runes.sprite(name);}
-
 public void setSpellRule(String name,SpellRule rule){var changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
 	host.set("blockedSpells",SpellFilter.format(changed.getBlocked()));
 	host.set("forcedSpells",SpellFilter.format(changed.getForced()));}
@@ -90,7 +87,7 @@ public void setPrayerExcluded(String name,boolean excluded){var names=names(host
 
 /** Lower-case names of a comma-separated list, in its order. */
 public static Set<String> names(String csv){Set<String> names=new LinkedHashSet<>();
-	for(var part:csv==null?new String[0]:csv.split(",")){if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
+	for(String part:csv==null?new String[0]:csv.split(",")){if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
 	return names;}
 
 /** The result's thrall icon can turn off thralls. */
@@ -120,8 +117,7 @@ public void chooseLockItem(Slot slot){if(host.chooseLock(slot)){return;}
 	Map<String,Integer> items=new TreeMap<>();
 	data.getItems(slot).forEach(item-> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
 	JComboBox<String> box=new JComboBox<>(items.keySet().toArray(new String[0]));
-	if(JOptionPane.showConfirmDialog(null,box,"Lock "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot to",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&box.getSelectedItem()!=null){
-		setLock(slot,Lock.item(items.get(box.getSelectedItem())));}}
+	if(JOptionPane.showConfirmDialog(null,box,"Lock "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot to",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&box.getSelectedItem()!=null){setLock(slot,Lock.item(items.get(box.getSelectedItem())));}}
 
 /** The items excluded as last asked for, else as stored. */
 public Set<Integer> getExcluded(){return ids(latest("excluded"));}
@@ -132,7 +128,7 @@ public static Set<Integer> ids(String csv){return Names.ids(names(csv),new TreeS
 public void setExcluded(int itemId,boolean excluded){setExcluded(Collections.singleton(itemId),excluded);}
 
 public void setExcluded(Collection<Integer> itemIds,boolean excluded){var ids=getExcluded();
-	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){ask("excluded",ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));}}
+	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));}}
 
 public boolean isManual(int id){return getOwnedItems().isManual(id);}
 

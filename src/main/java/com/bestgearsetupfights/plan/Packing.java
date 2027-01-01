@@ -41,50 +41,50 @@ private Packing(){}
 
 /** The plan's carried items by inventory cell, {@link #CELLS} of them; null where a cell is left for supplies. */
 public static List<Gear>cells(FightPlanner.Result plan){var rows=new ArrayList<FightPlanner.Row>();
-	var specs=new ArrayList<FightPlanner.SpecUse>();
-	for(var room:plan.parts()){rows.addAll(room.rows);
-		specs.addAll(room.specs);}
-	List<Piece>pieces=new ArrayList<>();
-	for(var item:plan.carried){int[] uses=new int[Combat.values().length];
-		if(plan.getRole()!=null&&wears(plan.getRole().outfit,item))uses[Combat.MAGIC.ordinal()]++;
-		for(var row:rows){if(row.style!=null&&wears(row.outfit,item)){uses[row.style.ordinal()]++;}}
-		Combat group=null;
-		for(var combat:Combat.values()){if(uses[combat.ordinal()]>(group==null?0:uses[group.ordinal()])){group=combat;}}
-		boolean special=group==null;
-		for(var spec:specs){if(group==null&&wears(spec.held,item)){group=com.bestgearsetupfights.calc.EngineAccess.classOf(spec.held);}}
-		pieces.add(new Piece(item,group,special,special?0:uses[group.ordinal()],group==Combat.MAGIC?item.getMagicStr():group==Combat.RANGED?item.getRangedStr():item.getMeleeStr(),
-			group==Combat.MAGIC?item.getMagicBonus():group==Combat.RANGED?item.getRangedBonus():Math.max(item.getStabBonus(),Math.max(item.getSlashBonus(),item.getCrushBonus()))));}
-	return pack(pieces).stream().map(p->p==null?null:p.item).collect(toList());}
+var specs=new ArrayList<FightPlanner.SpecUse>();
+for(var room:plan.parts()){rows.addAll(room.rows);
+	specs.addAll(room.specs);}
+List<Piece>pieces=new ArrayList<>();
+for(var item:plan.carried){int[] uses=new int[Combat.values().length];
+	if(plan.getRole()!=null&&wears(plan.getRole().outfit,item))uses[Combat.MAGIC.ordinal()]++;
+	for(var row:rows){if(row.style!=null&&wears(row.outfit,item)){uses[row.style.ordinal()]++;}}
+	Combat group=null;
+	for(var combat:Combat.values()){if(uses[combat.ordinal()]>(group==null?0:uses[group.ordinal()])){group=combat;}}
+	boolean special=group==null;
+	for(var spec:specs){if(group==null&&wears(spec.held,item)){group=com.bestgearsetupfights.calc.EngineAccess.classOf(spec.held);}}
+	pieces.add(new Piece(item,group,special,special?0:uses[group.ordinal()],group==Combat.MAGIC?item.getMagicStr():group==Combat.RANGED?item.getRangedStr():item.getMeleeStr(),
+		group==Combat.MAGIC?item.getMagicBonus():group==Combat.RANGED?item.getRangedBonus():Math.max(item.getStabBonus(),Math.max(item.getSlashBonus(),item.getCrushBonus()))));}
+return pack(pieces).stream().map(p->p==null?null:p.item).collect(toList());}
 
 private static boolean wears(com.bestgearsetupfights.calc.Outfit outfit,Gear item){return outfit!=null&&(item.equals(outfit.getLoadedAmmo())||item.getSlot()!=null&&item.equals(outfit.get(item.getSlot())));}
 
 /** The pieces by cell, {@link #CELLS} of them: the blocks, then the loose pieces in the free cells from the top. */
 static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
-	var loose=pieces.stream().filter(p->p.group==null).collect(toList());
-	for(var group:Combat.values()){var gear=pieces.stream().filter(p->p.group==group).sorted(BY_USES.thenComparing(GEAR_ORDER)).collect(toList());
-		int frequent=gear.stream().filter(p->!p.special).mapToInt(Piece::getUses).max().orElse(0);
-		Map<Slot,Piece>core=new LinkedHashMap<>();
-		List<Piece>extras=new ArrayList<>();
-		for(Piece piece:gear){boolean mainWeapon=piece.slot()==WEAPON&&!core.containsKey(WEAPON);
-			if(piece.special||!mainWeapon&&piece.uses*2<frequent||core.putIfAbsent(piece.slot(),piece)!=null){extras.add(piece);}}
-		List<Piece>ordered=new ArrayList<>(core.values());
-		ordered.sort(GEAR_ORDER);
-		extras.sort(WEAPON_FIRST.thenComparing(GEAR_ORDER));
-		ordered.addAll(extras);
-		if(core.size()<2)loose.addAll(ordered);
-		else blocks.add(new Block(ordered,core.size()));}
-	blocks.sort(Comparator.comparingInt((Block b)->-b.gear.size()).thenComparingInt(b->-b.core));
-	loose.sort(WEAPON_FIRST.thenComparingInt((Piece p)->p.group==null?Combat.values().length:p.group.ordinal()).thenComparing(GEAR_ORDER));
-	var cells=new Piece[CELLS];
-	// Keep all short switches together in the first pair. If the blocks cannot be separated,
-	// keep them in click order across successive pairs instead.
-	if(!blocks.isEmpty()&&(pieces.size()<=PAIR||!place(cells,blocks,loose))){int i=0;
-		for(var block:blocks)for(var piece:block.gear)if(i<CELLS)cells[rowCell(i++)]=piece;
-		if(pieces.size()<=PAIR){for(var piece:loose)cells[rowCell(i++)]=piece;
-			return Arrays.asList(cells);}}
-	var rest=loose.iterator();
-	for(int i=0;i<CELLS&&rest.hasNext();i++)if(cells[i]==null)cells[i]=rest.next();
-	return Arrays.asList(cells);}
+var loose=pieces.stream().filter(p->p.group==null).collect(toList());
+for(var group:Combat.values()){var gear=pieces.stream().filter(p->p.group==group).sorted(BY_USES.thenComparing(GEAR_ORDER)).collect(toList());
+	int frequent=gear.stream().filter(p->!p.special).mapToInt(Piece::getUses).max().orElse(0);
+	Map<Slot,Piece>core=new LinkedHashMap<>();
+	List<Piece>extras=new ArrayList<>();
+	for(Piece piece:gear){boolean mainWeapon=piece.slot()==WEAPON&&!core.containsKey(WEAPON);
+		if(piece.special||!mainWeapon&&piece.uses*2<frequent||core.putIfAbsent(piece.slot(),piece)!=null){extras.add(piece);}}
+	List<Piece>ordered=new ArrayList<>(core.values());
+	ordered.sort(GEAR_ORDER);
+	extras.sort(WEAPON_FIRST.thenComparing(GEAR_ORDER));
+	ordered.addAll(extras);
+	if(core.size()<2)loose.addAll(ordered);
+	else blocks.add(new Block(ordered,core.size()));}
+blocks.sort(Comparator.comparingInt((Block b)->-b.gear.size()).thenComparingInt(b->-b.core));
+loose.sort(WEAPON_FIRST.thenComparingInt((Piece p)->p.group==null?Combat.values().length:p.group.ordinal()).thenComparing(GEAR_ORDER));
+var cells=new Piece[CELLS];
+// Keep all short switches together in the first pair. If the blocks cannot be separated,
+// keep them in click order across successive pairs instead.
+if(!blocks.isEmpty()&&(pieces.size()<=PAIR||!place(cells,blocks,loose))){int i=0;
+	for(var block:blocks)for(var piece:block.gear)if(i<CELLS)cells[rowCell(i++)]=piece;
+	if(pieces.size()<=PAIR){for(var piece:loose)cells[rowCell(i++)]=piece;
+		return Arrays.asList(cells);}}
+var rest=loose.iterator();
+for(int i=0;i<CELLS&&rest.hasNext();i++)if(cells[i]==null)cells[i]=rest.next();
+return Arrays.asList(cells);}
 
 @Value private static class Block{
 	List<Piece>gear;
@@ -96,17 +96,17 @@ static List<Piece>pack(List<Piece>pieces){var blocks=new ArrayList<Block>();
  * suffix for later blocks. Trying column heights in order minimizes occupied rows.
  */
 private static boolean place(Piece[] cells,List<Block>blocks,List<Piece>loose){if(blocks.stream().mapToInt(b->b.gear.size()).sum()>CELLS)return false;
-	for(boolean columns:new boolean[]{false,true})for(boolean cores:new boolean[]{false,true})attempt:for(int rows=columns?1:7;rows<=7;rows++){int width=columns?rows*2:PAIR,next=0;
-				var extras=new ArrayList<Piece>();
-				for(var block:blocks){int size=cores?block.core:block.gear.size();
-					if(next%width+size>width)next+=width-next%width;
-					if(size>width||next+size>rows*4){Arrays.fill(cells,null);
-						continue attempt;}
-					for(int i=0;i<size;i++,next++)cells[columns?columnCell(next%width,next/width):rowCell(next)]=block.gear.get(i);
-					extras.addAll(block.gear.subList(size,block.gear.size()));}
-				loose.addAll(extras);
-				return true;}
-	return false;}
+for(boolean columns:new boolean[]{false,true})for(boolean cores:new boolean[]{false,true})attempt:for(int rows=columns?1:7;rows<=7;rows++){int width=columns?rows*2:PAIR,next=0;
+			var extras=new ArrayList<Piece>();
+			for(var block:blocks){int size=cores?block.core:block.gear.size();
+				if(next%width+size>width)next+=width-next%width;
+				if(size>width||next+size>rows*4){Arrays.fill(cells,null);
+					continue attempt;}
+				for(int i=0;i<size;i++,next++)cells[columns?columnCell(next%width,next/width):rowCell(next)]=block.gear.get(i);
+				extras.addAll(block.gear.subList(size,block.gear.size()));}
+			loose.addAll(extras);
+			return true;}
+return false;}
 
 /** Zero-based paired-row click path: cells 1, 5, 2, 6, 3, 7, 4, 8; then 9, 13, ... */
 static int rowCell(int index){return index>=24?index:index/8*8+index%2*4+index%8/2;}

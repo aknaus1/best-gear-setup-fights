@@ -24,29 +24,29 @@ public long maxTotalRisk;
 /** Lower-case spellbook names the player may autocast from: standard, ancient, arceuus. */
 public Set<String> spellbooks;
 /** Blocked and forced spells to apply when selecting autocast spells. */
-@Default SpellFilter spellFilter=SpellFilter.NONE;
+@Default public SpellFilter spellFilter=SpellFilter.NONE;
 /** How many setups to return per combat class. */
-@Default int resultsPerClass=3;
+@Default public int resultsPerClass=3;
 
 /** Attack types that may be used. */
-@Default Set<Style.Type> styles=EnumSet.allOf(Style.Type.class);
+@Default public Set<Style.Type> styles=EnumSet.allOf(Style.Type.class);
 @Default public WeaponHands weaponHands=WeaponHands.ANY;
 @Default public CalcMode calcMode=CalcMode.DPS;
 
 /** Experience filter: styles granting a disallowed experience type are never used. */
-@Default boolean attackXp=true;
-@Default boolean strengthXp=true;
-@Default boolean defenceXp=true;
+@Default public boolean attackXp=true;
+@Default public boolean strengthXp=true;
+@Default public boolean defenceXp=true;
 
 /** False restricts to free-to-play items. */
-@Default boolean membersItems=true;
+@Default public boolean membersItems=true;
 /** Optional world-specific equipment is excluded unless explicitly enabled. */
-boolean dmmItems, betaItems, bountyHunterItems;
+public boolean dmmItems, betaItems, bountyHunterItems;
 /**
  * Ranged attacks firing ammunition an Ava's device recovers must wear an Ava's device or quiver; special-attack
  * switches are exempt. Name retained for saved-setting compatibility.
  */
-@Default boolean requireAtlatlAmmoRecovery=true;
+@Default public boolean requireAtlatlAmmoRecovery=true;
 /** Spells are only autocast, never cast by hand. */
 public boolean preventManualCast;
 
@@ -64,6 +64,6 @@ public int ammoCount;
 public int targetDistance;
 
 @Default public Antifire antifire=Antifire.REGULAR;
-@Default boolean protectMagic=true;
+@Default public boolean protectMagic=true;
 @Default public Map<Slot,Lock> locks=Collections.emptyMap();
-@Default Set<Integer> excluded=Collections.emptySet();}
+@Default public Set<Integer> excluded=Collections.emptySet();}

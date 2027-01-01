@@ -8,6 +8,6 @@ package com.bestgearsetupfights.data;
  */
 @lombok.Value public class OffensivePrayer{
 
-String name;
-double accuracyPercent, damagePercent;
+public String name;
+public double accuracyPercent, damagePercent;
 int prayerLevel, defenceLevel;}

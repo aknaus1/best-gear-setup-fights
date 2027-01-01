@@ -28,6 +28,7 @@ public class FightSearchTest
 	private static Game data;
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
+	private boolean failOwned;
 	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
@@ -41,6 +42,8 @@ public class FightSearchTest
 	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
 		prayers, raidPotions, cluster, cancelled, progress) ->
 	{
+		if (failOwned && account.getMode() == SearchMode.OWNED_ONLY)
+			throw new IllegalStateException("Trial search unavailable");
 		plain.put(scaled.getName(), !raidPotions);
 		searches.incrementAndGet();
 		flags = Arrays.asList(onTask, prayers);
@@ -190,6 +193,30 @@ public class FightSearchTest
 	private static FightSearch.Job.JobBuilder job(Fights.Fight fight, Account account)
 	{
 		return FightSearch.Job.builder().data(data).fight(fight).account(account);
+	}
+
+	@Test
+	public void rankingIsOptionalAndDoesNotPopulateTheSharedCache() throws Exception
+	{
+		var raid = Fights.get("tombs of amascut");
+		var choices = FightChoices.NONE.withManual(true);
+		var owned = owning(4151, 12954, 9185, 9144, 11907).toBuilder()
+			.filters(Limits.builder().killSpecials(false).build()).bankKnown(true).build();
+		var budget = owned.toBuilder().mode(SearchMode.BUDGET).budget(50_000_000L).prices(Map.of(26219, 50_000_000L)).build();
+		var ranked = job(raid, budget).choices(choices.option(Toa.UPGRADES, true)).build();
+		var main = plan(ranked);
+		assertNotNull(main.getWorn());
+		assertFalse(main.getTips().contains("Upgrade comparison unavailable."));
+		int count = searches.get();
+		plan(job(raid, budget).choices(choices).build());
+		assertEquals("main kit stays cached", count, searches.get());
+		failOwned = true;
+		var fallback = plan(ranked);
+		assertTrue(fallback.getTips().contains("Upgrade comparison unavailable."));
+		assertEquals(main.getTotalSeconds(), fallback.getTotalSeconds(), 1e-6);
+		failOwned = false;
+		plan(job(raid, owned).choices(choices).build());
+		assertTrue("trial results are private", searches.get() > count);
 	}
 
 	@Test
@@ -653,6 +680,35 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void toaTeammatesAndKephriInvocationsChangeWorkWithoutPackingTheirWeapons() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var choices = FightChoices.NONE.withManual(true).option(Toa.SWARM, true);
+		var job = job(toa, FEW.toBuilder().filters(Limits.builder().killSpecials(false).build()).build())
+			.choices(choices).party(2).raidLevel(300);
+		var normal = plan(job.build());
+		var more = choices.option(Toa.MEDIC, true).option(Toa.OVERLORDS, true);
+		var raid = plan(job.choices(more).build());
+		var adds = raid.getGroups().get(2).getRows();
+		var regular = normal.getGroups().get(2).getRows();
+		for (int i : List.of(2, 4, 5))
+			assertEquals(adds.get(i).getLabel(), regular.get(i).getSeconds() * (i == 5 ? 1.5 : 2), adds.get(i).getSeconds(), 1e-6);
+		var partner = more.option(Toa.PARTNER, true).withTeamBgs(1).withTeamRalos(0).withTeamMaul(0);
+		assertEquals(partner, FightChoices.parse(FightChoices.format(Map.of(toa.getKey(), partner))).get(toa.getKey()));
+		job.account(FEW.toBuilder().filters(Limits.builder().killSpecials(true).build()).build());
+		var alone = plan(job.choices(partner.withTeamBgs(0)).build());
+		var helped = plan(job.choices(partner).build());
+		assertEquals(5, helped.getGroups().get(2).getRows().size());
+		assertFalse(helped.getCarried().contains(data.findItem(11804)));
+		var phases = helped.getGroups().get(5).getRows();
+		assertTrue(phases.get(5).getSeconds() < alone.getGroups().get(5).getRows().get(5).getSeconds());
+		var slow = plan(job.account(FEW.toBuilder().filters(Limits.builder().killSpecials(false).build()).build()).choices(choices.option(Toa.SLOW, true)).build());
+		assertTrue(slow.getTotalSeconds() > normal.getTotalSeconds());
+		assertEquals(regular.get(5).getStats().getExpectedSpeedTicks() + 1,
+			slow.getGroups().get(2).getRows().get(5).getStats().getExpectedSpeedTicks(), 0);
+	}
+
+	@Test
 	public void autoScalesOnlyMissingTargetsAndKeepsSpellbookAlternativesOutOfTheCache() throws Exception
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
@@ -661,7 +717,14 @@ public class FightSearchTest
 		FightSearch.Job both = job(toa, enabled).choices(walk).raidLevel(300).party(4).build();
 		FightPlanner.Result first = plan(both);
 		assertEquals(48, lastLayout);
-		assertEquals("52 distinct searches per spellbook across 24 routes", 104, searches.get());
+		assertEquals("53 distinct searches per spellbook across 24 routes", 106, searches.get());
+		var wardens = first.getGroups().get(5).getRows();
+		var p3 = wardens.get(4).getSearched().getEngine().getMonster();
+		var p4 = wardens.get(5).getSearched().getEngine().getMonster();
+		assertEquals(150, p3.getDefenceLevel());
+		assertEquals(180, p4.getDefenceLevel());
+		assertEquals(p3.getHitpoints() / 4, p4.getHitpoints());
+		assertEquals(120, Specials.NONE.withBandosGodswordDamage(100).apply(p4).getDefenceLevel());
 		assertEquals(searches.get(), copies.get());
 		FightChoices winner = selected;
 		assertEquals(first.getTotalSeconds(), plan(both).getTotalSeconds(), 0);
@@ -671,8 +734,8 @@ public class FightSearchTest
 		FightPlanner.Result only = plan(job(toa, arceuus).choices(walk).raidLevel(300).party(4).build());
 		assertEquals(24, lastLayout);
 		only.getGroups().forEach(group -> group.getRows().forEach(row -> assertNull(row.getSearched().getAlternative())));
-		assertEquals("warm routes reuse both books", 104, searches.get());
-		assertEquals("no scaled copies on either warm job", 104, copies.get());
+		assertEquals("warm routes reuse both books", 106, searches.get());
+		assertEquals("no scaled copies on either warm job", 106, copies.get());
 	}
 
 	@Test

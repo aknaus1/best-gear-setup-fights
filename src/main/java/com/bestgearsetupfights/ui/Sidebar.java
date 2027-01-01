@@ -7,20 +7,18 @@ import net.runelite.client.ui.FontManager;
 import static com.bestgearsetupfights.ui.PanelParts.*;
 
 /** Controls and spacing specific to the Fights sidebar. */
-final class Sidebar{
+@lombok.experimental.UtilityClass class Sidebar{
 /** The narrowest column wrapped text is shown in: a card inside Best Gear Setup's panel. */
-static final int WRAP=168;
+final int WRAP=168;
 
-private Sidebar(){}
 
-static final com.google.gson.JsonObject HELP=com.bestgearsetupfights.plan.Fights.HELP;
-static String tip(String key){return HELP.get(key).getAsString();}
+String tip(String key){return com.bestgearsetupfights.plan.Fights.tip(key);}
 
 /** A full-width gap this tall in a column. */
-static JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
+JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 
 /** A section heading: bold, in the theme's accent. */
-static JPanel heading(String text){var header=new JLabel(text);
+JPanel heading(String text){var header=new JLabel(text);
 	header.setFont(FontManager.getRunescapeBoldFont());
 	header.setForeground(Theme.color("accent"));
 	header.setBorder(new EmptyBorder(8,0,2,0));
@@ -29,10 +27,10 @@ static JPanel heading(String text){var header=new JLabel(text);
 	return row;}
 
 /** Small grey text that wraps to the width it is given. */
-static JPanel note(String text){return left(text(text,net.runelite.client.ui.ColorScheme.LIGHT_GRAY_COLOR));}
+JPanel note(String text){return left(text(text,net.runelite.client.ui.ColorScheme.LIGHT_GRAY_COLOR));}
 
 /** Small wrapping text in this colour. */
-static JTextArea text(String text,Color color){var area=new JTextArea(text);
+JTextArea text(String text,Color color){var area=new JTextArea(text);
 	area.setLineWrap(true);
 	area.setWrapStyleWord(true);
 	area.setEditable(false);
@@ -46,13 +44,13 @@ static JTextArea text(String text,Color color){var area=new JTextArea(text);
 	return area;}
 
 /** The component at its own size in the middle of a full-width row. */
-static JPanel centred(Component c){JPanel row=clearPanel(new FlowLayout(FlowLayout.CENTER,0,0));
+JPanel centred(Component c){JPanel row=clearPanel(new FlowLayout(FlowLayout.CENTER,0,0));
 	row.add(c);
 	row.setAlignmentX(Component.LEFT_ALIGNMENT);
 	return row;}
 
 /** A checkbox shared by the raid and settings cards. */
-static JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){var box=new JCheckBox(text,value);
+JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){var box=new JCheckBox(text,value);
 	box.setName(key);
 	Controls.checkBox(box);
 	box.setFont(FontManager.getRunescapeSmallFont());
@@ -63,12 +61,12 @@ static JCheckBox check(String key,String text,boolean value,String tip,java.util
 	return box;}
 
 /** A caption above a full-width control. */
-static JPanel captioned(String caption,JComponent control,String tip){return field(caption,control,tip,false);}
+JPanel captioned(String caption,JComponent control,String tip){return field(caption,control,tip,false);}
 
 /** A label beside a compact control such as a spinner. */
-static JPanel inline(String caption,JComponent control,String tip){return field(caption,control,tip,true);}
+JPanel inline(String caption,JComponent control,String tip){return field(caption,control,tip,true);}
 
-private static JPanel field(String caption,JComponent control,String tip,boolean inline){var row=clearPanel(new BorderLayout(4,inline?0:2));
+private JPanel field(String caption,JComponent control,String tip,boolean inline){var row=clearPanel(new BorderLayout(4,inline?0:2));
 	var label=inline?small(caption,Color.WHITE):Controls.caption(caption);
 	label.setLabelFor(control);
 	if(inline)label.setToolTipText(tip);
@@ -80,12 +78,12 @@ private static JPanel field(String caption,JComponent control,String tip,boolean
 	return wrap;}
 
 /** A row of a column that lets what holds it show through. */
-static JPanel clear(Component c){JPanel row=left(c);
+JPanel clear(Component c){JPanel row=left(c);
 	row.setOpaque(false);
 	return row;}
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */
-static JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
+JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
 	spinner.setName(name);
 	spinner.setEditor(new JSpinner.NumberEditor(spinner,"#"));
 	((JSpinner.DefaultEditor)spinner.getEditor()).getTextField().setColumns(3);
@@ -94,7 +92,7 @@ static JSpinner spinner(String name,int min,int max,int value,java.util.function
 	return spinner;}
 
 /** A drop-down styled as a field, which doesn't take the keyboard. */
-static <T> JComboBox<T> combo(String name,java.util.List<T> values,T selected){JComboBox<T> box=new JComboBox<>();
+<T> JComboBox<T> combo(String name,java.util.List<T> values,T selected){JComboBox<T> box=new JComboBox<>();
 	values.forEach(box::addItem);
 	box.setSelectedItem(selected);
 	box.setName(name);

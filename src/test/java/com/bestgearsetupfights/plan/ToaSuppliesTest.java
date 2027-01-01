@@ -82,6 +82,8 @@ public class ToaSuppliesTest
 		assertTrue(RaidPrayer.TOA.restores(raid.withToa(Set.of()), account, room -> 60).isEmpty());
 		assertEquals(1, RaidPrayer.TOA.restores(raid, account, room -> 60).get(0).getCount());
 		assertTrue(RaidPrayer.TOA.restores(raid, account, room -> 49).isEmpty());
+		assertEquals(1, RaidPrayer.TOA.restores(raid.withToa(Set.of(Toa.HEAL, Toa.EXTRA)), account, room -> 0).get(0).getCount());
+		assertTrue(RaidPrayer.TOA.restores(raid.withToa(Set.of(Toa.EXTRA)), account, room -> 49).isEmpty());
 	}
 
 	@Test

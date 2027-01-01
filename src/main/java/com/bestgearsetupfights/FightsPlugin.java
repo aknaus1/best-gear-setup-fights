@@ -436,12 +436,12 @@ Account account(Game game){var levels=levels();
 	if(unlocks!=null){Set<String>locked=new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
 		locked.removeAll(BestGearSetupPlugin.names(unlocks));
 		account.lockedPrayers(locked);}
-	if(!"false".equals(setting("thrall"))){var key="kingdomDivided";
-		if(client.getGameState()==GameState.LOGGED_IN){boolean done=Quest.A_KINGDOM_DIVIDED.getState(client)==QuestState.FINISHED;
-			configManager.setRSProfileConfiguration(FightsConfig.GROUP,key,done);
-			account.thrall(done);
-		}else{var saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
-			account.thrall(!"false".equals(saved==null?configManager.getRSProfileConfiguration(BgsBridge.HOST,key):saved));}}
+	var key="kingdomDivided";
+	boolean completed;
+	if(client.getGameState()==GameState.LOGGED_IN){completed=Quest.A_KINGDOM_DIVIDED.getState(client)==QuestState.FINISHED;
+		configManager.setRSProfileConfiguration(FightsConfig.GROUP,key,completed);}else{var saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
+		completed=!"false".equals(saved==null?configManager.getRSProfileConfiguration(BgsBridge.HOST,key):saved);}
+	account.kingdomLocked(!completed).thrall(completed&&!"false".equals(setting("thrall")));
 	// The prices also cost the plan's gear, whichever mode it was searched in.
 	return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers"))).excludedSpellbooks(BestGearSetupPlugin.names(setting("excludedSpellbooks"))).prices(prices(game)).build();}
 
