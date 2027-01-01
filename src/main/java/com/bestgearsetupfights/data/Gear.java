@@ -67,7 +67,7 @@ private List<String> styles;
 private List<Integer> ammunition;
 
 /** A catalogue copy owns its mutable lists. Their elements and the cached names and DMM flag are immutable. */
-Gear copy(){try{Gear copy=(Gear)super.clone();
+Gear copy(){try{var copy=(Gear)super.clone();
  if(styles!=null)copy.styles=new ArrayList<>(styles);
  if(ammunition!=null)copy.ammunition=new ArrayList<>(ammunition);
  if(variants!=null)copy.variants=new ArrayList<>(variants);

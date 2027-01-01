@@ -66,9 +66,9 @@ toggle.getAccessibleContext().setAccessibleDescription(open?"Expanded":"Collapse
 /** An orange strip down the left of the open card (the outline is part of the frame), and the gap below it. */
 private final class CardBorder extends AbstractBorder{
 @Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){if(content.isVisible()){
-  // Inside the chamfer's cut corners when there are any
-  int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
-  g.setColor(Theme.color("cardEdge"));
-  g.fillRect(x+inset/3,y+inset,2,height-GAP-2*inset);}}
+ // Inside the chamfer's cut corners when there are any
+ int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
+ g.setColor(Theme.color("cardEdge"));
+ g.fillRect(x+inset/3,y+inset,2,height-GAP-2*inset);}}
 
 @Override public Insets getBorderInsets(Component c){return new Insets(1,2,1+GAP,1);}}}

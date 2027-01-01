@@ -43,7 +43,7 @@ public boolean applies(Monster monster,Limits settings){return!rules(monster,set
 boolean isRequired(Monster monster,Limits settings,Gear item){for(var rule:rules(monster,settings))if(rule.satisfiedBy(item))return true;
 return false;}
 
-boolean allowed(Monster monster,Limits settings,Outfit loadout){for(var rule:rules(monster,settings)){Gear worn=loadout.get(rule.slot);
+boolean allowed(Monster monster,Limits settings,Outfit loadout){for(var rule:rules(monster,settings)){var worn=loadout.get(rule.slot);
  if(rule.slot==Slot.SHIELD&& loadout.getWeapon()!=null&& loadout.getWeapon().isTwoHanded())worn=null;
  if(!rule.satisfiedBy(worn))return false;}
 return true;}

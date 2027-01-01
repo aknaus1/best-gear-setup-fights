@@ -8,29 +8,29 @@ import com.bestgearsetupfights.data.*;
 private final Names.NameList METAL_DRAGON=Names.list("metal dragons"),CHROMATIC_DRAGON=Names.list("chromatic dragons"), PROTECTIVE_SHIELDS=Names.list("protective shields");
 
 
-String name(Monster monster){return monster.getLowerName();}
+String name(Monster enemy){return enemy.getLowerName();}
 
 boolean isProtectiveShield(Gear item){return item!=null&& PROTECTIVE_SHIELDS.matches(item.getLowerCombatName());}
 
-boolean wyvern(Monster monster){return name(monster).contains("wyvern");}
+boolean wyvern(Monster enemy){return name(enemy).contains("wyvern");}
 
-boolean metal(Monster monster){return METAL_DRAGON.matches(name(monster))|| name(monster).startsWith("drake");}
+boolean metal(Monster enemy){return METAL_DRAGON.matches(name(enemy))|| name(enemy).startsWith("drake");}
 
 /** Whether this encounter requires dragonfire or wyvern breath protection. */
-public boolean applies(Monster monster){String n=name(monster);
-return!n.contains("baby")&&(wyvern(monster)|| metal(monster)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
+public boolean applies(Monster enemy){String n=name(enemy);
+return!n.contains("baby")&&(wyvern(enemy)|| metal(enemy)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
 
 /** Whether an antifire potion protects against this encounter's breath; wyverns' icy breath ignores it. */
-public boolean takesPotion(Monster monster){return applies(monster)&&!wyvern(monster);}
+public boolean takesPotion(Monster enemy){return applies(enemy)&&!wyvern(enemy);}
 
 /** Whether a metal dragon: it stays out of melee range and breathes from a distance (Wiki: Steel dragon). */
-public boolean keepsDistance(Monster monster){return METAL_DRAGON.matches(name(monster));}
+public boolean keepsDistance(Monster enemy){return METAL_DRAGON.matches(name(enemy));}
 
 /**
  * Whether the breath does no damage at all (Wiki: Dragonfire's damage tables): a super antifire, or an antifire
  * with a fire shield or, against all but metal dragons, with Protect from Magic. An antifire alone lets 35 through.
  */
-public boolean blocksBreath(Monster monster,Outfit kit,Antifire antifire,boolean protectMagic){return takesPotion(monster)&&(antifire==Antifire.SUPER|| antifire==Antifire.REGULAR&&(fireShield(shield(kit))|| protectMagic&&!metal(monster)));}
+public boolean blocksBreath(Monster enemy,Outfit kit,Antifire antifire,boolean protectMagic){return takesPotion(enemy)&&(antifire==Antifire.SUPER|| antifire==Antifire.REGULAR&&(fireShield(shield(kit))|| protectMagic&&!metal(enemy)));}
 
 /** The shield a one-handed weapon leaves on, or null. */
 private Gear shield(Outfit kit){return kit.getWeapon()==null|| kit.getWeapon().isTwoHanded()?null:kit.get(Slot.SHIELD);}
@@ -42,19 +42,19 @@ private boolean fireShield(Gear item){return isProtectiveShield(item)&&!item.get
  * Whether a worn fire shield cuts the breath without an antifire (to 5 from chromatic and metal dragons, more from
  * bosses; Wiki: Dragonfire). Not against wyverns, whose shields {@link #protects} covers.
  */
-boolean cutsBreath(Monster monster,Outfit kit){return cutsBreath(monster,shield(kit));}
+boolean cutsBreath(Monster enemy,Outfit kit){return cutsBreath(enemy,shield(kit));}
 
-boolean cutsBreath(Monster monster,Gear item){return takesPotion(monster)&& fireShield(item);}
+boolean cutsBreath(Monster enemy,Gear item){return takesPotion(enemy)&& fireShield(item);}
 
 /** Meets normal protection requirements where {@link #applies} holds; boss chip damage and avoidable specials may remain. */
-boolean protects(Monster monster,Outfit kit,Limits settings,Levels levels){return protects(monster,shield(kit),settings,levels);}
+boolean protects(Monster enemy,Outfit kit,Limits settings,Levels levels){return protects(enemy,shield(kit),settings,levels);}
 
 /** As above, wearing this shield (null for none, or behind a two-handed weapon). */
-boolean protects(Monster monster,Gear item,Limits settings,Levels levels){if(wyvern(monster))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
+boolean protects(Monster enemy,Gear item,Limits settings,Levels levels){if(wyvern(enemy))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
 boolean shield=fireShield(item), magic=settings.protectMagic&& levels.prayer>=37;
 boolean potion=settings.antifire!=Antifire.NONE;
 boolean superPotion=settings.antifire==Antifire.SUPER;
-String n=name(monster);
+String n=name(enemy);
 if(n.startsWith("vorkath")|| n.startsWith("king black dragon"))return potion&& shield|| superPotion&& magic;
 if(n.startsWith("galvek")|| n.startsWith("elvarg"))return potion&& shield;
-return superPotion|| potion&&(shield|| magic&&!metal(monster));}}
+return superPotion|| potion&&(shield|| magic&&!metal(enemy));}}

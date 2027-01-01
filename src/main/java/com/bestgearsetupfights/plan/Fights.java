@@ -39,6 +39,11 @@ return args.length==0?text:String.format(Locale.ROOT,text,args);}
 	var extra=raid==null?null:raid.getAsJsonObject("encounters");
 	return extra!=null&&extra.has(name)?extra.get(name).getAsString():name;}
 
+	/** Resolve the search monster without changing saved phase keys. */
+	String variant(String name,int mode){if(mode==0||!is("tob"))return name;
+		var forms=Catalog.RAID_DATA.getAsJsonObject(key).getAsJsonObject("variants").getAsJsonArray(name);
+		return forms==null?name:forms.get(mode-1).getAsString();}
+
 	/** The bundled monster fought last, which a raid is pictured by. */
 	public String boss(){var last=groups.get(groups.size()-1).targets;
 	return last.stream().filter(t->!t.crystal()).reduce((a,b)->b).orElseThrow().monster;}
@@ -140,7 +145,7 @@ private static final class Catalog{
 
 	static{List<Fight> every=new ArrayList<>(FIGHTS.values());
 	every.addAll(RAIDS.values());
-	for(Fight fight:every){fight.groups.forEach(group-> group.targets.forEach(target->{Fight other=BY_MONSTER.put(target.monster,fight);
+	for(var fight:every){fight.groups.forEach(group-> group.targets.forEach(target->{Fight other=BY_MONSTER.put(target.monster,fight);
 			if(other!=null&&other!=fight){throw new IllegalStateException(target.monster+" is in both "+other.key+" and "+fight.key);}
 		}));}
 	Set<String> shared=new HashSet<>();
@@ -182,7 +187,7 @@ for(var entry:json.entrySet()){String key=entry.getKey();
 	var body=entry.getValue().getAsJsonObject();
 	String name=Game.titleCase(key);
 	List<Group> groups=new ArrayList<>();
-	if(body.has("groups")){for(JsonElement group:body.getAsJsonArray("groups")){var row=group.getAsJsonObject();
+	if(body.has("groups")){for(var group:body.getAsJsonArray("groups")){var row=group.getAsJsonObject();
 			String label=row.get("label").getAsString();
 			groups.add(new Group(label,targets(key+": "+label,row.getAsJsonArray("phases")),(int)number(row,"icon",0),(int)number(row,"sprite",0)));}
 	}else{groups.add(new Group(name,targets(key,body.getAsJsonArray("phases")),0,0));}
@@ -190,7 +195,7 @@ for(var entry:json.entrySet()){String key=entry.getKey();
 return fights;}
 
 private static List<Target> targets(String fight,JsonArray rows){List<Target> targets=new ArrayList<>();
-for(JsonElement element:rows){var row=element.getAsJsonObject();
+for(var element:rows){var row=element.getAsJsonObject();
 	String monster=row.get("target").getAsString();
 	Set<Combat> styles=EnumSet.noneOf(Combat.class);
 	if(row.has("styles")){row.getAsJsonArray("styles").forEach(style-> styles.add(Combat.valueOf(style.getAsString().toUpperCase(Locale.ROOT))));}

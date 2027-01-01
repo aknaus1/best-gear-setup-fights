@@ -26,16 +26,16 @@ private final Set<Integer> earned=new HashSet<>();
 private final Map<Integer,List<Integer>> bases=Names.relatedIds("earned upgrade bases");
 
 Rules(){try{
-  // The cached catalogue the plugin also loads: no second parse, monster list or deep copy.
-  for(var item:catalogue().getEquipment().allItems()){boolean charge=CHARGE_STATES.matches(item.getName()), upgrade=EARNED.matches(item.getName());
-   for(int id:item.allIds()){equipmentFamilies.add(ItemVariationMapping.map(id));
-    if(charge)states.put(id,item.getId());
-    if(upgrade)earned.add(id);}}}catch(IOException e){throw new java.io.UncheckedIOException(e);}
- // Zero-stat hilts are absent from the equipment snapshot, but each tier is a separate unlock.
- for(int hilt:Gear.HILTS.values())equipmentFamilies.add(ItemVariationMapping.map(hilt));
- // Reviewed charge states sharing their base's identity; ornament blowpipes keep their own.
- Names.relatedIds("ownership charge groups").forEach((base,ids)->{states.put(base,base);
-  ids.forEach(id-> states.put(id,base));});}}
+ // The cached catalogue the plugin also loads: no second parse, monster list or deep copy.
+ for(var item:catalogue().getEquipment().allItems()){boolean charge=CHARGE_STATES.matches(item.getName()), upgrade=EARNED.matches(item.getName());
+  for(int id:item.allIds()){equipmentFamilies.add(ItemVariationMapping.map(id));
+   if(charge)states.put(id,item.getId());
+   if(upgrade)earned.add(id);}}}catch(IOException e){throw new java.io.UncheckedIOException(e);}
+// Zero-stat hilts are absent from the equipment snapshot, but each tier is a separate unlock.
+for(int hilt:Gear.HILTS.values())equipmentFamilies.add(ItemVariationMapping.map(hilt));
+// Reviewed charge states sharing their base's identity; ornament blowpipes keep their own.
+Names.relatedIds("ownership charge groups").forEach((base,ids)->{states.put(base,base);
+ ids.forEach(id-> states.put(id,base));});}}
 
 
 /** Give the rules the client's Gson; the plugin calls this before anything can query them. */

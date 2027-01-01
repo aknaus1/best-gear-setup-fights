@@ -42,13 +42,13 @@ public boolean isSwitching(){return switches.size()>1;}
 
 /** Short form for the result view, such as "Protect from Magic" or "Switch: Magic / Missiles". */
 public String summary(){if(isSwitching())return "Switch: "+switches.stream().map(Overhead::getShortName).collect(java.util.stream.Collectors.joining(" / "));
- return prayer!=null?prayer.toString():excluded.isEmpty()?"None needed":"No overhead";}
+return prayer!=null?prayer.toString():excluded.isEmpty()?"None needed":"No overhead";}
 
 /** This advice without the overheads named in {@code names} (lower-case prayer names). */
 public Advice without(Set<String> names){List<Overhead> kept=new ArrayList<>();
- List<Overhead> dropped=new ArrayList<>(excluded);
- for(var o:switches)(names.contains(o.toString().toLowerCase(Locale.ROOT))?dropped:kept).add(o);
- return dropped.size()==excluded.size()?this:new Advice(kept.isEmpty()?null:kept.get(0),Collections.unmodifiableList(kept),note,dropped);}}
+List<Overhead> dropped=new ArrayList<>(excluded);
+for(var o:switches)(names.contains(o.toString().toLowerCase(Locale.ROOT))?dropped:kept).add(o);
+return dropped.size()==excluded.size()?this:new Advice(kept.isEmpty()?null:kept.get(0),Collections.unmodifiableList(kept),note,dropped);}}
 
 /** The first rule naming this target, with a melee setup's own advice when it has one; null when none does. */
 public static Advice recommend(Monster monster,Combat cls){String n=monster.getLowerName();

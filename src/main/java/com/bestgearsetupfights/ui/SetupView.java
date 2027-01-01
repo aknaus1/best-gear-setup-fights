@@ -137,7 +137,7 @@ rebuildBody(potions,supplies);
 restyle(this);}
 
 /** Opens the slot's swaps under the grid, or closes them when they are open. */
-private void pickSlot(Slot slot){Slot next=slot==expanded?null:slot;
+private void pickSlot(Slot slot){var next=slot==expanded?null:slot;
 // Clear the previous query without triggering a second search through its listener.
 expanded=null;
 query.setText("");
@@ -154,8 +154,8 @@ loadSwaps();
 show(setup);}
 
 /** Works out the open slot's swaps for the shown setup on the search thread; the body shows them when they arrive. */
-private void loadSwaps(){Setup shown=selected;
-Slot slot=expanded;
+private void loadSwaps(){var shown=selected;
+var slot=expanded;
 Type type=selectedType;
 String search=query.getText();
 swaps=results.recalculators==null?List.of():null;
@@ -176,7 +176,7 @@ private void showSwaps(Setup shown,Slot slot,String search,List<Setup> found){Sw
 
 // ------------------------------------------------------------ tabs
 
-private static int weaponId(Setup setup){Gear weapon=setup.loadout.getWeapon();
+private static int weaponId(Setup setup){var weapon=setup.loadout.getWeapon();
 return weapon==null?0:weapon.getId();}
 
 private Setup best(Type type){return results.byType.get(type).get(0);}
@@ -190,34 +190,34 @@ final class StyleTab extends JComponent{
 private final java.awt.image.BufferedImage icon;
 final Type type;
 StyleTab(Type type){this.type=type;
- Integer id=WEAPONS.get(type);
- if(id!=null){var img=itemManager.getImage(id);
-  img.onLoaded(this::repaint);
-  icon=img;}else{icon=skillIcons.getSkillImage(type==Type.MAGIC?Skill.MAGIC:Skill.RANGED);}
- setPreferredSize(new Dimension(TAB_SIZE,TAB_SIZE));
- compare();
- onClick(this,()->{onPick.accept(type,null);
-  open(type);});}
+Integer id=WEAPONS.get(type);
+if(id!=null){var img=itemManager.getImage(id);
+ img.onLoaded(this::repaint);
+ icon=img;}else{icon=skillIcons.getSkillImage(type==Type.MAGIC?Skill.MAGIC:Skill.RANGED);}
+setPreferredSize(new Dimension(TAB_SIZE,TAB_SIZE));
+compare();
+onClick(this,()->{onPick.accept(type,null);
+ open(type);});}
 
-private void compare(){Setup found=best(type);
- setToolTipText(typeName(type)+": "+fmt(dps(found))+" DPS with "+itemName(found.loadout.getWeapon()));}
+private void compare(){var found=best(type);
+setToolTipText(typeName(type)+": "+fmt(dps(found))+" DPS with "+itemName(found.loadout.getWeapon()));}
 
 @Override protected void paintComponent(Graphics g){var pen=smooth(g);
- int width=getWidth(), height=getHeight();
- pen.setColor(type==selectedType?color("tabSelected"):WELL);
- pen.fillRoundRect(0,0,width-1,height-1,6,6);
- if(icon!=null&& icon.getWidth()>0){int iconWidth=icon.getWidth(), iconHeight=icon.getHeight();
-  // Fit inside the tab, keeping the aspect ratio (item icons are 36x32).
-  double scale=min(1.0,min((width-4)/(double)iconWidth,(height-4)/(double)iconHeight));
-  int w=(int)round(iconWidth*scale), h=(int)round(iconHeight*scale);
-  pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-  pen.drawImage(icon,(width-w)/2,(height-h)/2,w,h,null);}
- pen.dispose();}}
+int width=getWidth(), height=getHeight();
+pen.setColor(type==selectedType?color("tabSelected"):WELL);
+pen.fillRoundRect(0,0,width-1,height-1,6,6);
+if(icon!=null&& icon.getWidth()>0){int iconWidth=icon.getWidth(), iconHeight=icon.getHeight();
+ // Fit inside the tab, keeping the aspect ratio (item icons are 36x32).
+ double scale=min(1.0,min((width-4)/(double)iconWidth,(height-4)/(double)iconHeight));
+ int w=(int)round(iconWidth*scale), h=(int)round(iconHeight*scale);
+ pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+ pen.drawImage(icon,(width-w)/2,(height-h)/2,w,h,null);}
+pen.dispose();}}
 
 // ------------------------------------------------------------ body
 
 private void rebuildBody(List<Potion> potions,List<Supply> supplies){body.removeAll();
-Outfit l=selected.loadout;
+var l=selected.loadout;
 body.add(spacer(6));
 if(selected!=searched)body.add(left(whatIfRow()));
 grid=new EquipmentGrid(selected,locks,plugin,itemManager,sprites,ammoCount,this::pickSlot);
@@ -276,7 +276,7 @@ return row;}
 private static void change(List<String> changes,Gear before,Gear after){if(before!=after)changes.add(itemName(before)+" to "+itemName(after));}
 
 /** Opening another slot leaves the equipment, stats and costs in place. Hide the swaps while peeking. */
-private void updateSwaps(){Slot open=expanded;
+private void updateSwaps(){var open=expanded;
 grid.setOpen(open);
 while(end>start)body.remove(--end);
 if(open!=null){body.add(heading(open.displayName+" swaps"),end++);
@@ -295,7 +295,7 @@ redraw(choices);}
 private void addSwapRows(){int current=-1;
 for(var swap:swaps){double delta=dps(swap)-dps(selected);
  if(current<0&& delta<0)current=choices.getComponentCount();
- Gear item=swapItem(swap.loadout);
+ var item=swapItem(swap.loadout);
  choices.add(pickRow(item,signed(delta)+" dps<br>"+costNote(swap),false,fmt(dps(swap))+" DPS with "+itemName(item)+" instead",()-> tryOn(swap)));}
 String note=!swaps.isEmpty()?"current":query.getText().trim().isEmpty()?"no other item<br>fits this slot":"no item<br>matches the search";
 // Insert before the first worse swap, or append (-1) when none is worse.
@@ -350,7 +350,7 @@ if(supplies!=null&&!supplies.isEmpty()){line(box,html("Supplies: "+Supplies.summ
  if(Supplies.usedSlots(setup,supplies)>Supplies.INVENTORY_SLOTS)
   line(box,"Doesn't fit one inventory: fewer kills per trip","tripOverflow",null).setForeground(color("warning"));}
 if(first<box.getComponentCount())((JComponent)box.getComponent(first)).setBorder(DIVIDER);
-Overheads.Advice advice=goingIn?null:results.overhead(setup.combatClass);
+var advice=goingIn?null:results.overhead(setup.combatClass);
 if(advice!=null){line(box,html(overheadText(advice),STAT_WIDTH),"protectionPrayer","Static advice from the Wiki").setBorder(DIVIDER);}}
 
 /**
@@ -364,7 +364,7 @@ for(var prayer:advice.excluded)excluded.add(prayer.toString());
 return "<b>Overhead: "+escape(summary)+"</b>"+escape(note)+(excluded.length()==0?"":"<br>"+escape(excluded.toString())+" excluded in Rules.");}
 
 /** Shows only the box's first (DPS) line until it is clicked; another click hides the rest again. */
-static void collapsible(JPanel box){JLabel head=(JLabel)box.getComponent(0);
+static void collapsible(JPanel box){var head=(JLabel)box.getComponent(0);
 head.setName("statsToggle");
 hand(head);
 head.setToolTipText("Show or hide details and overhead advice");
@@ -478,7 +478,7 @@ if(sprites!=null&& spellSprite>=0){
  card.add(balance,EAST);}
 row.add(card,NORTH);
 
-JPanel boosts=darkPanel(new GridLayout(0,5,2,0));
+var boosts=darkPanel(new GridLayout(0,5,2,0));
 addPrayerIcons(boosts);
 if(results.markOfDarkness&& spell!=null&& spell.getLowerName().contains("demonbane")&& target().hasAttribute("demon")){var mark=new SpriteIcon(MARK_OF_DARKNESS,"Mark of Darkness (boosts demonbane spells against demons)");
  mark.setComponentPopupMenu(ItemMenus.of("Exclude Mark of Darkness",()-> plugin.setSpellRule("mark of darkness",SpellRule.BLOCK)));
@@ -493,7 +493,7 @@ if(!goingIn)addPotions(boosts,potions);
 row.add(boosts);
 return row;}
 
-void addPrayerIcons(JPanel boosts){Combat cls=selected.combatClass;
+void addPrayerIcons(JPanel boosts){var cls=selected.combatClass;
 var advice=results.overhead(cls);
 if(advice!=null)boosts.add(overheadIcon(advice));
 var prayer=results.prayers.get(cls);
@@ -506,7 +506,7 @@ if(prayer!=null){String name=titleCase(prayer.name);
 private void addPotions(JPanel boosts,List<Potion> potions){for(var p:potions)boosts.add(boostIcon(p.getId(),titleCase(p.getName()),"",null));
 var antifire=results.antifire;
 if(antifire!=null&& antifire!=Antifire.NONE)boosts.add(boostIcon(antifire.itemId,antifire.toString()," (assumed against dragonfire)","antifireIcon"));
-Supply cure=Supplies.cure(selected,target(),plugin.getExcluded()::contains);
+var cure=Supplies.cure(selected,target(),plugin.getExcluded()::contains);
 if(cure!=null)
  boosts.add(boostIcon(cure.getIds().get(0),cure.getName()," (the target "+("venom".equals(target().getPoisons())?"envenoms":"poisons")+" you)","cureIcon"));}
 
@@ -569,12 +569,12 @@ row.add(caption("<html><div style='text-align:right'>"+note+"</div></html>"),EAS
 row.setToolTipText(tip);
 if(onClick!=null){onClick(row,onClick);
  hover(row,()-> DARK_GRAY_HOVER_COLOR,()-> bg);}
-JPanel wrap=left(row);
+var wrap=left(row);
 wrap.setBorder(new EmptyBorder(1,0,1,0));
 return wrap;}
 
 /** A boost's icon, whose menu excludes it. */
-private JLabel boostIcon(int id,String name,String detail,String key){JLabel icon=itemIcon(id,34,name+detail);
+private JLabel boostIcon(int id,String name,String detail,String key){var icon=itemIcon(id,34,name+detail);
 icon.setName(key);
 icon.setComponentPopupMenu(ItemMenus.of("Exclude "+name,()-> plugin.setExcluded(id,true)));
 return icon;}
@@ -591,8 +591,8 @@ private final int id;
 private final Runnable refresh=this::repaint;
 
 SpriteIcon(int id,String tooltip){this.id=id;
- setPreferredSize(new Dimension(30,32));
- setToolTipText(tooltip);}
+setPreferredSize(new Dimension(30,32));
+setToolTipText(tooltip);}
 
 @Override protected void paintComponent(Graphics g){center(g,this,sprites.get(id,refresh));}}
 

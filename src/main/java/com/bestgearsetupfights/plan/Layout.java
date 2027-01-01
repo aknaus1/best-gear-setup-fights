@@ -82,7 +82,7 @@ if(ordered){permute(units(base.order(fight)),new ArrayList<>(),base,options);
 	return options;}
 options.add(base);
 for(var pair:picks){List<FightChoices>next=new ArrayList<>();
-	for(FightChoices option:options){for(int chosen:pair){var picked=option;
+	for(var option:options){for(int chosen:pair){var picked=option;
 			for(int room:pair)picked=picked.withIncluded(room,room==chosen);
 			next.add(picked);}}
 	options=next;}
@@ -113,7 +113,7 @@ return Collections.unmodifiableList(lists);}
 
 /** The named rooms, in catalog order. */
 private static List<Integer>rooms(String raid,JsonArray names,List<String>labels){Set<Integer>rooms=new TreeSet<>();
-for(JsonElement name:names){int g=labels.indexOf(name.getAsString());
+for(var name:names){int g=labels.indexOf(name.getAsString());
 	if(g<0)throw new IllegalStateException(raid+" has no room "+name.getAsString());
 	rooms.add(g);}
 return List.copyOf(rooms);}}

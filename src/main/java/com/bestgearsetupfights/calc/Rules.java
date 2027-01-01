@@ -101,7 +101,7 @@ boolean voidFlare(Monster m){return m.getId()==14179|| named(m,"void flare");}
  * heavy ranged attacks roll normally.
  */
 boolean flareMax(Monster m,Outfit kit){if(!voidFlare(m))return false;
-Combat cls=Weapons.classOf(kit.getStyle());
+var cls=Weapons.classOf(kit.getStyle());
 String type=kit.getWeapon().getSubcategory();
 // Standard ranged weapons: bows (the eclipse atlatl is one), and salamanders' ranged attack (Wiki: Ranged).
 // Crossbows, including Karil's, and chinchompas are heavy; thrown weapons are light.

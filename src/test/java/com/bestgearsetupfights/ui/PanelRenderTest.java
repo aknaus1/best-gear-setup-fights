@@ -91,6 +91,10 @@ public class PanelRenderTest
 			write(maiden, 196, new File(out, "hosted-team.png"));
 			maiden.show(0, 1);
 			write(maiden, 196, new File(out, "hosted-freeze.png"));
+			maiden.show(5, 1);
+			write(maiden, 196, new File(out, "hosted-verzik-p2.png"));
+			maiden.show(4, 0);
+			write(maiden, 196, new File(out, "hosted-xarpus.png"));
 			maiden.show(2, 1);
 			write(maiden, 196, new File(out, "hosted-skipped-wave.png"));
 			settings.put("choices", FightChoices.format(Map.of("tombs of amascut", tactics)));

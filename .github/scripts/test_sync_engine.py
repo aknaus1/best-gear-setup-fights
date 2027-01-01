@@ -10,6 +10,24 @@ from sync_engine import compact, without_host_methods
 
 
 class SyncEngineTest(unittest.TestCase):
+    def test_reviewed_names_preserve_literals_calls_and_qualified_members(self):
+        source = 'Gear weapon=kit.weapon;\nweapon.use(weapon()); // weapon\nString name="weapon";\n'
+        expected = source.replace("Gear weapon", "Gear main").replace("weapon.use", "main.use")
+        self.assertEqual(expected, sync_engine.local_names("calc/Optimizer.java", source))
+        with self.assertRaisesRegex(SystemExit, "already used"):
+            sync_engine.local_names("calc/Optimizer.java", source + "Gear main;")
+
+    def test_only_infer_single_initialized_reference_locals(self):
+        source = ('\tGear a=one();\n\tGear b=null;\n\tGear c=x,d=y;\n\tint[] ids={1,2};\n'
+                  '\tint n=1;\n\tString text="{Gear x=y;";\n// {Gear x=y;\n')
+        self.assertEqual((source.replace("Gear a", "var a"), 1), sync_engine.inferred_locals(source))
+
+    def test_align_members_preserves_nested_method_and_comment_contents(self):
+        source = ('class Outer{\nclass Inner{\n\t/* {\n\t * comment\n\t */\n'
+                  '\tvoid run(){\n\t\tshow("}");\n\t}\n}\n}\n')
+        expected = source.replace("\t/*", "/*").replace("\tvoid", "void").replace("\t\tshow", "\tshow").replace("\t}", "}")
+        self.assertEqual(expected, sync_engine.aligned(source))
+
     def test_literals_comments_indentation_and_statements_survive(self):
         literal = r'''String value = "\"// <tag> /* x = y */";'''
         body = "\t" + literal + "\n\t// x = y\n\tcount++;\n\t++other;\n"

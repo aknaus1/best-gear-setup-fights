@@ -730,7 +730,7 @@ public class PanelLayoutTest
 	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,
-			9144, 100L, 3024, 4L, 12695, 2L, 2444, 2L))).build();
+			9144, 100L, 3024, 4L, 12695, 2L, 2444, 2L, 6685, 4L))).build();
 		FightSearch search = Panels.search();
 		try
 		{
@@ -745,12 +745,12 @@ public class PanelLayoutTest
 					return prayer == RaidPrayer.TFA ? 80 : 50;
 				});
 				assertEquals(key, prayer == RaidPrayer.TOA ? List.of("Baboons", "Ba-Ba", "Kephri", "Akkha", "Zebak")
-					: prayer == RaidPrayer.TOB ? List.of("Maiden", "Bloat", "Nylocas", "Sotetseg")
+					: prayer == RaidPrayer.TOB ? List.of("Maiden", "Bloat")
 					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel(),
 						plan.getGroups().get(2).getGroup().getLabel()), visited);
 				assertEquals("Super restore", test.get(0).getName());
 				assertEquals(key, prayer == RaidPrayer.TOB ? 1 : 2, test.get(0).getCount());
-				List<Supplies.Supply> actual = FightResult.raidRestores(plan, account);
+				List<Supplies.Supply> actual = RaidKit.raidRestores(plan, account);
 				assertFalse(key, actual.isEmpty());
 				SwingUtilities.invokeAndWait(() ->
 				{
@@ -762,7 +762,13 @@ public class PanelLayoutTest
 						((AbstractButton) named(section, "pageNext")).doClick(0);
 					if (prayer == RaidPrayer.TOB)
 					{
-						assertTrue(plan.getSupplies().isEmpty());
+						var supplies = plan.getSupplies();
+						assertEquals(3, supplies.size());
+						assertEquals("Saradomin brew", supplies.get(0).getName());
+						assertEquals(3, supplies.get(0).getCount());
+						assertEquals(actual.get(0), supplies.get(1));
+						assertEquals("Stamina potion", supplies.get(2).getName());
+						assertEquals(1, supplies.get(2).getCount());
 						assertFalse(plan.getSavings().isEmpty());
 						assertTrue(texts(section).contains(Sidebar.tip("value")));
 					}
@@ -791,12 +797,19 @@ public class PanelLayoutTest
 					{
 						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
 						assertEquals(key, plan.getCarried().size(), plan.getSlots());
-						assertEquals(key, Packing.CELLS, inventory.stream().filter(c -> !c.isEmpty()).count());
+						assertEquals(key, Packing.CELLS - plan.getFree(), inventory.stream().filter(c -> !c.isEmpty()).count());
+						if (prayer == RaidPrayer.TOB)
+						{
+							assertTrue(plan.getFree() > 0);
+							for (var supply : plan.getSupplies())
+								assertEquals(supply.getName(), supply.getCount(), inventory.stream()
+									.filter(c -> c.size() > 1 && c.get(1).equals(supply.getIds().get(0))).count());
+						}
 						assertTrue(key, inventory.stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.FOOD));
 						int id = prayer == RaidPrayer.TOA ? ItemID.ANTIVENOM_4 : ItemID._4DOSE2ANTIPOISON;
 						assertEquals(key, 1, inventory.stream().filter(c -> !c.isEmpty() && c.get(0) == FightResult.ANTI
 							&& c.get(1) == id).count());
-						assertEquals(key, brought.size() - 2, inventory.stream()
+						assertEquals(key, brought.size() - (prayer == RaidPrayer.TOB ? 3 : 2), inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
 					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
@@ -834,7 +847,7 @@ public class PanelLayoutTest
 			FightPlanner.Result first = new FightPlanner.Result(plan.getFight(), room.getGroup(), room.getWorn(),
 				List.of(), 0, List.of(timed), List.of(), 0, List.of(), List.of());
 			FightPlanner.Result raid = new FightPlanner.Result(plan.getFight(), null, plan.getWorn(), List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(first));
-			List<Supplies.Supply> needed = FightResult.raidRestores(raid, account);
+			List<Supplies.Supply> needed = RaidKit.raidRestores(raid, account);
 			if (!Double.isFinite(seconds) || seconds == 1)
 			{
 				assertTrue(needed.isEmpty());
@@ -1505,6 +1518,7 @@ public class PanelLayoutTest
 			Fights.Group nylocas = raid.getGroups().get(2);
 			for (int i = nylocas.getTargets().size() - 1; i >= 0; i--)
 			{
+				if (view.choices().omit(nylocas.getTargets().get(i))) continue;
 				((AbstractButton) named(view, "pagePrev")).doClick();
 				assertEquals(nylocas.getLabel() + " \u00b7 " + nylocas.getTargets().get(i).getLabel(), text(view, "pageTitle"));
 				assertNotNull(named(view, "include2"));
@@ -1517,6 +1531,39 @@ public class PanelLayoutTest
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
+		});
+	}
+
+	@Test
+	public void theatreModesAndDutiesUpdateThePager() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			view.setFight(Fights.get("theatre of blood"), -1);
+			((javax.swing.JComboBox<?>) named(view, "Mode")).setSelectedItem("Hard");
+			view.render();
+			assertEquals(2, view.choices().cox("Mode"));
+			view.show(0, 1);
+			((javax.swing.JComboBox<?>) named(view, "Crabs")).setSelectedItem("Solo freeze");
+			view.render();
+			assertTrue(view.choices().isFreeze());
+			((AbstractButton) named(view, "freeze")).doClick();
+			view.render();
+			assertFalse(view.choices().isFreeze());
+			assertEquals(0, view.choices().cox("Crabs"));
+			view.show(5, 1);
+			((javax.swing.JComboBox<?>) named(view, "Reds")).setSelectedIndex(1);
+			view.render();
+			assertTrue(view.follow(List.of("nylocas matomenos (hard mode verzik)"), 10862));
+			assertTrue(text(view, "pageTitle").contains("Red crabs"));
+			assertTrue(view.follow(List.of("nylocas prinkipas (magic)"), 10805));
+			assertTrue(text(view, "pageTitle").contains("Prinkipas magic"));
+			view.show(-1, 0);
+			((javax.swing.JComboBox<?>) named(view, "Mode")).setSelectedItem("Entry");
+			view.render();
+			view.show(5, 1);
+			assertNull(named(view, "Reds"));
 		});
 	}
 
@@ -1576,12 +1623,12 @@ public class PanelLayoutTest
 			assertTrue(((AbstractButton) named(view, "include2")).isSelected());
 			assertFalse(((AbstractButton) named(view, "wave4")).isSelected());
 			assertNull(named(view, "max4"));
-			view.show(2, 4);
-			assertNotNull(named(view, "max7"));
-			assertNull(named(view, "wave7"));
+			view.show(2, 7);
+			assertNotNull(named(view, "max10"));
+			assertNull(named(view, "wave10"));
 			assertTrue(view.follow(List.of("nylocas toxobolos (small)"), null));
 			assertTrue(view.follow(List.of("nylocas toxobolos (big)"), 8352));
-			assertNotNull(named(view, "max7"));
+			assertNotNull(named(view, "max10"));
 			view.show(2, 1);
 			((AbstractButton) named(view, "wave4")).doClick();
 			assertTrue(view.choices().getSkipped().isEmpty());

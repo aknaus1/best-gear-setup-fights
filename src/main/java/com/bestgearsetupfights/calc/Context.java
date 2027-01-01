@@ -66,7 +66,7 @@ IntFunction<Monster> states=healthStates==null?null:hp-> drains.apply(healthStat
 return toBuilder().monster(drains.apply(monster)).healthStates(states).build();}
 
 /** The same fight with the target at the given HP. */
-Context atTargetHp(int hp){Monster target=healthStates==null?monster:healthStates.apply(hp);
+Context atTargetHp(int hp){var target=healthStates==null?monster:healthStates.apply(hp);
 return toBuilder().monster(target).modifiers(modifiers.toBuilder().monsterHitpoints(hp).build()).build();}
 
 public OffensivePrayer getPrayer(Combat combatClass){return prayers.get(combatClass);}

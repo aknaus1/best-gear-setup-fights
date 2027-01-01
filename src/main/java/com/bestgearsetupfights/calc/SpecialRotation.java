@@ -29,9 +29,9 @@ public double specsPerKill;}
 
 /** The fight's ordinary attacks and special attack once some drains have landed. */
 public interface Fight{
-Dps ordinary(Specials drains);
+Dps ordinary(Specials status);
 
-Dps spec(Specials drains);}
+Dps spec(Specials status);}
 
 /**
  * Blend ordinary attacks with damage specs over a kill of the target's HP, or null when the spec never helps.
@@ -102,33 +102,33 @@ private final double regen;
 private final boolean allMiss;
 
 /** {seconds, specs} with the given opening specs still to throw and HP left. */
-double[] path(int left,Specials drains,double hp){if(left<=0)return remainder(drains,hp);
- var spec=fight.spec(drains);
- double seconds=spec.interval();
- double perSpec=spec.primaryDps*seconds, accuracy=max(0,min(1,spec.accuracy));
- if(seconds<=0|| perSpec<=0|| accuracy<=0)return remainder(drains,hp);
- // Each path owns its result. Add the opening attack directly to the remaining time and count.
- if(allMiss)return prepend(seconds,path(left-1,drains,hp));
- double damage=perSpec/accuracy;
- var hit=damage>=hp?new double[]{seconds*hp/damage,1}:prepend(seconds,path(left-1,drains.landed(drain,(int)round(damage)),hp-damage));
- if(accuracy>=1)return hit;
- var miss=prepend(seconds,path(left-1,drains,hp));
- hit[0]=accuracy*hit[0]+(1-accuracy)*miss[0];
- hit[1]=accuracy*hit[1]+(1-accuracy)*miss[1];
- return hit;}
+double[] path(int left,Specials status,double hp){if(left<=0)return remainder(status,hp);
+var spec=fight.spec(status);
+double seconds=spec.interval();
+double perSpec=spec.primaryDps*seconds, accuracy=max(0,min(1,spec.accuracy));
+if(seconds<=0|| perSpec<=0|| accuracy<=0)return remainder(status,hp);
+// Each path owns its result. Add the opening attack directly to the remaining time and count.
+if(allMiss)return prepend(seconds,path(left-1,status,hp));
+double damage=perSpec/accuracy;
+var hit=damage>=hp?new double[]{seconds*hp/damage,1}:prepend(seconds,path(left-1,status.landed(drain,(int)round(damage)),hp-damage));
+if(accuracy>=1)return hit;
+var miss=prepend(seconds,path(left-1,status,hp));
+hit[0]=accuracy*hit[0]+(1-accuracy)*miss[0];
+hit[1]=accuracy*hit[1]+(1-accuracy)*miss[1];
+return hit;}
 
 private static double[] prepend(double seconds,double[] rest){rest[0]+=seconds;
- rest[1]++;
- return rest;}
+rest[1]++;
+return rest;}
 
 /**
 	 * The rest of the kill at the drained stats, speccing for damage on any energy regenerated meanwhile
 	 * (drains from those specs are not applied).
 	 */
-private double[] remainder(Specials drains,double hp){double ordinary=fight.ordinary(drains).getPrimaryDps();
- if(regen>0){var spec=fight.spec(drains);
-  double seconds=spec.interval();
-  if(seconds>0&& spec.primaryDps>ordinary){double share=min(1,regen*seconds/energy);
-   double time=hp/(share*spec.primaryDps+(1-share)*ordinary);
-   return new double[]{time,share*time/seconds};}}
- return new double[]{ordinary>0?hp/ordinary:Double.POSITIVE_INFINITY,0};}}}
+private double[] remainder(Specials status,double hp){double ordinary=fight.ordinary(status).getPrimaryDps();
+if(regen>0){var spec=fight.spec(status);
+ double seconds=spec.interval();
+ if(seconds>0&& spec.primaryDps>ordinary){double share=min(1,regen*seconds/energy);
+  double time=hp/(share*spec.primaryDps+(1-share)*ordinary);
+  return new double[]{time,share*time/seconds};}}
+return new double[]{ordinary>0?hp/ordinary:Double.POSITIVE_INFINITY,0};}}}

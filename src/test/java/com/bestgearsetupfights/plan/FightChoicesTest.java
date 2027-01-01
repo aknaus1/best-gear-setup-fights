@@ -9,6 +9,24 @@ import org.junit.Test;
 public class FightChoicesTest
 {
 	@Test
+	public void theatreSavedLimitsMatchAllMenuChoices()
+	{
+		var limits = Fights.HELP.getAsJsonObject("theatreLimits");
+		Set<String> seen = new HashSet<>();
+		for (String page : List.of("theatre", "Nylocas", "Vasilias melee", "Xarpus", "P1", "P2"))
+		{
+			for (var option : Fights.HELP.getAsJsonArray(page))
+			{
+				var values = option.getAsJsonArray();
+				String key = values.get(0).getAsString();
+				assertTrue(seen.add(key));
+				assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
+			}
+		}
+		assertEquals(limits.keySet(), seen);
+	}
+
+	@Test
 	public void maidenFreezeAndSkippedWavesAreSavedByName()
 	{
 		String raid = "theatre of blood";

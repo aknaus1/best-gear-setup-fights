@@ -21,7 +21,7 @@ if(name.startsWith("wind "))return "air";
 for(var element:ELEMENTS)if(name.startsWith(element)&& name.startsWith(" ",element.length()))return element;
 return "";}
 
-int maxHit(Outfit l,Context ctx){Spell spell=l.getSpell();
+int maxHit(Outfit l,Context ctx){var spell=l.getSpell();
 String name=Mitigation.spell(l);
 int magic=ctx.magic;
 if(name.equals("magic dart"))

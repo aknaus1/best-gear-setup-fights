@@ -281,22 +281,22 @@ static final Edge PRIMARY=new Edge(null);
 private final Color accent, dim;
 
 Edge(Color accent){this.accent=accent;
- dim=accent==null?null:Forged.scale(accent,.5f);}
+dim=accent==null?null:Forged.scale(accent,.5f);}
 
 @Override public void paintBorder(Component c,Graphics g,int x,int y,int w,int h){var model=((AbstractButton)c).getModel();
- if(this==PRIMARY){if(c.isEnabled()&&!model.isPressed()){g.setColor(color("primaryLip"));
-   g.fillRect(x,y+h-2,w,2);}
-  return;}
- boolean lit=model.isRollover()|| model.isPressed();
- g.setColor(color(c.isEnabled()&& lit?"buttonHoverBorder":"cardRim"));
- g.drawRect(x,y,w-1,h-1);
- g.setColor(!c.isEnabled()?OUTLINE:lit?accent:dim);
- g.fillRect(x,y,2,h);}
+if(this==PRIMARY){if(c.isEnabled()&&!model.isPressed()){g.setColor(color("primaryLip"));
+  g.fillRect(x,y+h-2,w,2);}
+ return;}
+boolean lit=model.isRollover()|| model.isPressed();
+g.setColor(color(c.isEnabled()&& lit?"buttonHoverBorder":"cardRim"));
+g.drawRect(x,y,w-1,h-1);
+g.setColor(!c.isEnabled()?OUTLINE:lit?accent:dim);
+g.fillRect(x,y,2,h);}
 
 @Override public Insets getBorderInsets(Component c,Insets insets){if(this==PRIMARY){int spare=max(6,PRIMARY_HEIGHT-c.getFontMetrics(c.getFont()).getHeight());
-  insets.set(spare/2-1,14,spare-spare/2+1,14);}else{Insets m=((AbstractButton)c).getMargin();
-  insets.set(m.top+1,m.left+3,m.bottom+1,m.right+1);}
- return insets;}}
+ insets.set(spare/2-1,14,spare-spare/2+1,14);}else{Insets m=((AbstractButton)c).getMargin();
+ insets.set(m.top+1,m.left+3,m.bottom+1,m.right+1);}
+return insets;}}
 
 /**
  * Paints {@link #primary}, {@link #secondary} and derived buttons: chamfered corners, a gradient body
@@ -325,206 +325,206 @@ private BufferedImage grain, stars;
 boolean paints(boolean gold,String painter){return this.gold==gold&& this.painter.equals(painter);}
 
 Forged(boolean gold,String painter){this.gold=gold;
- this.painter=painter;
- forged=painter.equals("forged");
- material=forged?(gold?"metal":"stone"):painter;
- shade=forged||!gold?material:painter+"Main";
- live=painter.equals("molten")|| painter.equals("arcane");}
+this.painter=painter;
+forged=painter.equals("forged");
+material=forged?(gold?"metal":"stone"):painter;
+shade=forged||!gold?material:painter+"Main";
+live=painter.equals("molten")|| painter.equals("arcane");}
 
 @Override protected void installDefaults(AbstractButton b){super.installDefaults(b);
- button=b;
- // As UI defaults, not client settings, so the next theme's look and feel sets its own
- LookAndFeel.installProperty(b,"opaque",false);
- LookAndFeel.installProperty(b,"rolloverEnabled",true);
- b.setBorder(PAD);}
+button=b;
+// As UI defaults, not client settings, so the next theme's look and feel sets its own
+LookAndFeel.installProperty(b,"opaque",false);
+LookAndFeel.installProperty(b,"rolloverEnabled",true);
+b.setBorder(PAD);}
 
 @Override protected void installListeners(AbstractButton b){super.installListeners(b);
- b.addChangeListener(onChange);}
+b.addChangeListener(onChange);}
 
 @Override protected void uninstallListeners(AbstractButton b){super.uninstallListeners(b);
- b.removeChangeListener(onChange);
- timer.stop();}
+b.removeChangeListener(onChange);
+timer.stop();}
 
 @Override public Dimension getPreferredSize(JComponent c){Dimension size=super.getPreferredSize(c);
- if(gold&& size!=null)size.height=max(size.height,PRIMARY_HEIGHT);
- return size;}
+if(gold&& size!=null)size.height=max(size.height,PRIMARY_HEIGHT);
+return size;}
 
 private void start(){boolean now=button.isEnabled()&& button.getModel().isRollover();
- if((gold&& forged|| painter.equals("crystal"))&& now&&!rollover)sweep=0;
- rollover=now;
- timer.start();}
+if((gold&& forged|| painter.equals("crystal"))&& now&&!rollover)sweep=0;
+rollover=now;
+timer.start();}
 
 private void step(){
- // Hidden or removed under the mouse, a button never hears it leave, so it would animate unseen forever
- if(!button.isShowing()){hover=press=0;
-  sweep=-1;
-  rollover=false;
-  timer.stop();
-  return;}
- var model=button.getModel();
- boolean on=button.isEnabled();
- float hoverTo=on&& model.isRollover()?1:0, pressTo=on&& model.isArmed()&& model.isPressed()?1:0;
- boolean still=!Theme.style("motion").equals("on");
- hover=still?hoverTo:approach(hover,hoverTo,STEP/140f);
- press=still?pressTo:approach(press,pressTo,STEP/70f);
- if(still)sweep=-1;
- if(sweep>=0){sweep+=STEP/650f;
-  if(sweep>1)sweep=-1;}
- boolean moving=live&& hover>0&&!still;
- if(moving)phase+=STEP;
- if(hover==hoverTo&& press==pressTo&& sweep<0&&!moving)timer.stop();
- button.repaint();}
+// Hidden or removed under the mouse, a button never hears it leave, so it would animate unseen forever
+if(!button.isShowing()){hover=press=0;
+ sweep=-1;
+ rollover=false;
+ timer.stop();
+ return;}
+var model=button.getModel();
+boolean on=button.isEnabled();
+float hoverTo=on&& model.isRollover()?1:0, pressTo=on&& model.isArmed()&& model.isPressed()?1:0;
+boolean still=!Theme.style("motion").equals("on");
+hover=still?hoverTo:approach(hover,hoverTo,STEP/140f);
+press=still?pressTo:approach(press,pressTo,STEP/70f);
+if(still)sweep=-1;
+if(sweep>=0){sweep+=STEP/650f;
+ if(sweep>1)sweep=-1;}
+boolean moving=live&& hover>0&&!still;
+if(moving)phase+=STEP;
+if(hover==hoverTo&& press==pressTo&& sweep<0&&!moving)timer.stop();
+button.repaint();}
 
 private static float approach(float value,float target,float step){return value<target?min(target,value+step):max(target,value-step);}
 
 @Override public void paint(Graphics graphics,JComponent c){var g=(Graphics2D)graphics.create();
- boolean on=c.isEnabled();
- paintBody(g,(AbstractButton)c,c.getWidth(),c.getHeight(),on,on?ease(hover):0,on?ease(press):0);
- g.dispose();
- super.paint(graphics,c);}
+boolean on=c.isEnabled();
+paintBody(g,(AbstractButton)c,c.getWidth(),c.getHeight(),on,on?ease(hover):0,on?ease(press):0);
+g.dispose();
+super.paint(graphics,c);}
 
 private static void gradient(Graphics2D g,int w,int h,Color top,Color bottom){fill(g,w,h,new GradientPaint(0,0,top,0,h,bottom));}
 
 void paintBody(Graphics2D g,AbstractButton b,int w,int h,boolean on,float hv,float pr){
- // The theme gives each material's resting shades; hover brightens them and a press turns them over.
- Color top=color(shade+"Top"), bottom=color(shade+"Bottom"), rim=color(material+"Rim");
- g.setColor(scale(rim,.8f));
- int k=corner();
- g.fill(chamfer(0,0,w,h,k));
- Shape clip=g.getClip();
- g.clip(chamfer(1,1,w-2,h-2,max(0,k-1)));
- if(!on){
-  // Dormant: a greyed version of the material, so a disabled button still reads as one of these
-  rim=mix(bottom,new Color(0x202020),.8f);
-  gradient(g,w,h,mix(bottom,new Color(0x303030),.7f),rim);
-  grain=drawTexture(g,w,h,grain,false);
-  shine(g,w,white(.06f));}else if(!forged){paintMaterial(g,w,h,top,bottom,hv,pr);}else if(gold){Color mid=color("metal");
-  fill(g,w,h,new LinearGradientPaint(0,0,0,h,new float[]{0,.55f,1},new Color[]{mix(lit(top,hv),bottom,pr),mix(lit(mid,hv),scale(bottom,.91f),pr),mix(lit(bottom,hv),mix(mid,bottom,.5f),pr)}));
-  fill(g,w,h/2,new GradientPaint(0,1,white(.55f*(1-pr)),0,h*.45f,white(0)));
-  if(sweep>=0){float x=-40+ease(sweep)*(w+80);
-   Color light=mix(top,WHITE,.85f);
-   fill(g,w,h,new LinearGradientPaint(x-18,0,x+18,h*.6f,new float[]{0,.5f,1},new Color[]{alpha(light,0),alpha(light,.75f),alpha(light,0)}));}
-  shine(g,w,alpha(mix(top,WHITE,.6f),(1-pr)*(.7f+.3f*hv)));
-  g.setColor(alpha(scale(bottom,.58f),.9f));}else{gradient(g,w,h,mix(lit(top,hv),scale(bottom,.8f),pr),mix(lit(bottom,hv),scale(bottom,1.05f),pr));
-  grain=drawTexture(g,w,h,grain,false);
-  Color ember=color("ember");
-  if(hv>0){var centre=new Point2D.Float(w/2f,h+4);
-   fill(g,w,h,new RadialGradientPaint(centre,max(w*.55f,1),new float[]{0,.45f,1},new Color[]{alpha(ember,.55f*hv),alpha(ember,.16f*hv),alpha(ember,0)}));}
-  if(pr>0)gradient(g,w,5,alpha(0,.55f*pr),alpha(0,0));
-  shine(g,w,white(.1f*(1-pr)));
-  g.setColor(alpha(mix(ember,WHITE,.3f),.9f*hv));}
- if(on&& forged)g.drawLine(2,h-2,w-3,h-2);
- g.setClip(clip);
- g.setColor(!on?scale(rim,.75f):b.isFocusPainted()&& b.hasFocus()?color("focus"):mix(rim,color(material+"HoverRim"),hv));
- g.draw(chamfer(0,0,w-1,h-1,k));}
+// The theme gives each material's resting shades; hover brightens them and a press turns them over.
+Color top=color(shade+"Top"), bottom=color(shade+"Bottom"), rim=color(material+"Rim");
+g.setColor(scale(rim,.8f));
+int k=corner();
+g.fill(chamfer(0,0,w,h,k));
+Shape clip=g.getClip();
+g.clip(chamfer(1,1,w-2,h-2,max(0,k-1)));
+if(!on){
+ // Dormant: a greyed version of the material, so a disabled button still reads as one of these
+ rim=mix(bottom,new Color(0x202020),.8f);
+ gradient(g,w,h,mix(bottom,new Color(0x303030),.7f),rim);
+ grain=drawTexture(g,w,h,grain,false);
+ shine(g,w,white(.06f));}else if(!forged){paintMaterial(g,w,h,top,bottom,hv,pr);}else if(gold){Color mid=color("metal");
+ fill(g,w,h,new LinearGradientPaint(0,0,0,h,new float[]{0,.55f,1},new Color[]{mix(lit(top,hv),bottom,pr),mix(lit(mid,hv),scale(bottom,.91f),pr),mix(lit(bottom,hv),mix(mid,bottom,.5f),pr)}));
+ fill(g,w,h/2,new GradientPaint(0,1,white(.55f*(1-pr)),0,h*.45f,white(0)));
+ if(sweep>=0){float x=-40+ease(sweep)*(w+80);
+  Color light=mix(top,WHITE,.85f);
+  fill(g,w,h,new LinearGradientPaint(x-18,0,x+18,h*.6f,new float[]{0,.5f,1},new Color[]{alpha(light,0),alpha(light,.75f),alpha(light,0)}));}
+ shine(g,w,alpha(mix(top,WHITE,.6f),(1-pr)*(.7f+.3f*hv)));
+ g.setColor(alpha(scale(bottom,.58f),.9f));}else{gradient(g,w,h,mix(lit(top,hv),scale(bottom,.8f),pr),mix(lit(bottom,hv),scale(bottom,1.05f),pr));
+ grain=drawTexture(g,w,h,grain,false);
+ Color ember=color("ember");
+ if(hv>0){var centre=new Point2D.Float(w/2f,h+4);
+  fill(g,w,h,new RadialGradientPaint(centre,max(w*.55f,1),new float[]{0,.45f,1},new Color[]{alpha(ember,.55f*hv),alpha(ember,.16f*hv),alpha(ember,0)}));}
+ if(pr>0)gradient(g,w,5,alpha(0,.55f*pr),alpha(0,0));
+ shine(g,w,white(.1f*(1-pr)));
+ g.setColor(alpha(mix(ember,WHITE,.3f),.9f*hv));}
+if(on&& forged)g.drawLine(2,h-2,w-3,h-2);
+g.setClip(clip);
+g.setColor(!on?scale(rim,.75f):b.isFocusPainted()&& b.hasFocus()?color("focus"):mix(rim,color(material+"HoverRim"),hv));
+g.draw(chamfer(0,0,w-1,h-1,k));}
 
 @Override protected void paintText(Graphics g,AbstractButton b,Rectangle r,String text){boolean enabled=b.isEnabled();
- int shift=enabled&& press>.5f?1:0;
- int x=r.x+shift, y=r.y+g.getFontMetrics().getAscent()+shift;
- Color ink=color(shade+"Text");
- boolean dark=ink.getRed()+ink.getGreen()+ink.getBlue()<384;
- boolean lightShadow=enabled&& dark;
- g.setColor(lightShadow?alpha(mix(color(shade+"Top"),WHITE,.75f),.55f):BLACK);
- g.drawString(text,lightShadow?x:x+1,y+1);
- g.setColor(enabled?(dark?ink:mix(ink,WHITE,ease(hover))):dark?mix(color(shade+"Top"),new Color(0x606060),.6f):mix(ink,new Color(0x303030),.55f));
- g.drawString(text,x,y);}
+int shift=enabled&& press>.5f?1:0;
+int x=r.x+shift, y=r.y+g.getFontMetrics().getAscent()+shift;
+Color ink=color(shade+"Text");
+boolean dark=ink.getRed()+ink.getGreen()+ink.getBlue()<384;
+boolean lightShadow=enabled&& dark;
+g.setColor(lightShadow?alpha(mix(color(shade+"Top"),WHITE,.75f),.55f):BLACK);
+g.drawString(text,lightShadow?x:x+1,y+1);
+g.setColor(enabled?(dark?ink:mix(ink,WHITE,ease(hover))):dark?mix(color(shade+"Top"),new Color(0x606060),.6f):mix(ink,new Color(0x303030),.55f));
+g.drawString(text,x,y);}
 
 /** Crystal, wood, molten and arcane bodies, over a top-to-bottom gradient of the material. */
 private void paintMaterial(Graphics2D g,int w,int h,Color top,Color bottom,float hv,float pr){float lift=1+.15f*hv-.2f*pr;
- gradient(g,w,h,scale(top,lift),scale(bottom,lift));
- if(painter.equals("crystal")){
-  // Facets: a lit wedge on the left, a pale band, a shaded wedge on the right
-  facet(g,w,h,white(.14f+.08f*hv),0,35,15,0);
-  facet(g,w,h,white(.08f),55,68,50,37);
-  facet(g,w,h,alpha(0,.14f),80,100,100,66);
-  shine(g,w,white(.5f*(1-pr)));
-  if(sweep>=0){
-   // A glint running along the facets
-   int x=(int)(ease(sweep)*(w+20))-10, y=h/3;
-   float a=1-abs(2*sweep-1);
-   glow(g,x,y,7,WHITE,.7f*a);
-   g.setColor(white(a));
-   g.drawLine(x-4,y,x+4,y);
-   g.drawLine(x,y-3,x,y+3);}}else if(painter.equals("wood")){if(textured())fill(g,w,h,WOOD);
-  shine(g,w,white(.12f*(1-pr)));
-  if(h>=18){Color stud=color("woodStud"), shadow=scale(stud,.55f);
-   Color highlight=mix(stud,WHITE,.35f*hv);
-   for(int i=0;i<4;i++){int x=i%2==0?3:w-6;
-    int y=i<2?3:h-6;
-    g.setColor(shadow);
-    g.fillOval(x,y,3,3);
-    g.setColor(highlight);
-    g.fillRect(x,y,2,2);}}}else if(painter.equals("molten")){Color glow=color("moltenGlow");
-  if(gold){
-   // Lava: bright bands flowing across, with dark crust along the cracks
-   for(int i=0;i<3;i++){float x=((phase/18+i*w/3f)%(w+30))-15;
-    g.setPaint(new GradientPaint(x-14,0,alpha(0xFFE08A,0),x,h,alpha(0xFFE08A,.28f)));
-    wedge(g,h,(int)x-14,(int)x+6,(int)x+16,(int)x-4);}}
-  Color crack=gold?alpha(0x2A0A00,.22f):alpha(glow,.3f+.6f*hv);
-  Color halo=!gold&& hv>0?alpha(glow,.18f*hv):null;
-  g.setStroke(THIN);
-  for(var vein:veins(w,h)){if(halo!=null){g.setStroke(THICK);
-    g.setColor(halo);
-    g.draw(vein);
-    g.setStroke(THIN);}
-   g.setColor(crack);
-   g.draw(vein);}
-  // Embers rising while hovered
-  for(int i=0;hv>0&& i<7;i++){float t=((phase/22+i*53)%(h+8))/(h+8);
-   int x=(int)((i*73%97)/97f*(w-4))+2+(int)(2*sin(phase/300+i));
-   g.setColor(alpha(color("moltenEmber"),hv*(1-t)));
-   int size=i%3==0?2:1;
-   g.fillRect(x,(int)(h-t*(h+4)),size,size);}
-  shine(g,w,white(.08f*(1-pr)));}else{
-  // Arcane: faint stars; hovered, the outline pulses and a spark orbits the rim
-  stars=drawTexture(g,w,h,stars,true);
-  shine(g,w,white(.12f*(1-pr)));
-  if(hv>0){Color glow=color("arcaneGlow");
-   g.setColor(alpha(glow,hv*(.45f+.25f*(float)sin(phase/180))));
-   g.draw(chamfer(1,1,w-3,h-3,2));
-   float around=(phase/1400%1)*2*(w+h);
-   float x=around<w?around:around<w+h?w-2:around<2*w+h?2*w+h-around:1;
-   float y=around<w?1:around<w+h?around-w:around<2*w+h?h-2:2*(w+h)-around;
-   glow(g,x,y,6,glow,.9f*hv);
-   g.setColor(white(hv));
-   g.fillRect((int)x-1,(int)y-1,2,2);}}}
+gradient(g,w,h,scale(top,lift),scale(bottom,lift));
+if(painter.equals("crystal")){
+ // Facets: a lit wedge on the left, a pale band, a shaded wedge on the right
+ facet(g,w,h,white(.14f+.08f*hv),0,35,15,0);
+ facet(g,w,h,white(.08f),55,68,50,37);
+ facet(g,w,h,alpha(0,.14f),80,100,100,66);
+ shine(g,w,white(.5f*(1-pr)));
+ if(sweep>=0){
+  // A glint running along the facets
+  int x=(int)(ease(sweep)*(w+20))-10, y=h/3;
+  float a=1-abs(2*sweep-1);
+  glow(g,x,y,7,WHITE,.7f*a);
+  g.setColor(white(a));
+  g.drawLine(x-4,y,x+4,y);
+  g.drawLine(x,y-3,x,y+3);}}else if(painter.equals("wood")){if(textured())fill(g,w,h,WOOD);
+ shine(g,w,white(.12f*(1-pr)));
+ if(h>=18){Color stud=color("woodStud"), shadow=scale(stud,.55f);
+  Color highlight=mix(stud,WHITE,.35f*hv);
+  for(int i=0;i<4;i++){int x=i%2==0?3:w-6;
+   int y=i<2?3:h-6;
+   g.setColor(shadow);
+   g.fillOval(x,y,3,3);
+   g.setColor(highlight);
+   g.fillRect(x,y,2,2);}}}else if(painter.equals("molten")){Color glow=color("moltenGlow");
+ if(gold){
+  // Lava: bright bands flowing across, with dark crust along the cracks
+  for(int i=0;i<3;i++){float x=((phase/18+i*w/3f)%(w+30))-15;
+   g.setPaint(new GradientPaint(x-14,0,alpha(0xFFE08A,0),x,h,alpha(0xFFE08A,.28f)));
+   wedge(g,h,(int)x-14,(int)x+6,(int)x+16,(int)x-4);}}
+ Color crack=gold?alpha(0x2A0A00,.22f):alpha(glow,.3f+.6f*hv);
+ Color halo=!gold&& hv>0?alpha(glow,.18f*hv):null;
+ g.setStroke(THIN);
+ for(var vein:veins(w,h)){if(halo!=null){g.setStroke(THICK);
+   g.setColor(halo);
+   g.draw(vein);
+   g.setStroke(THIN);}
+  g.setColor(crack);
+  g.draw(vein);}
+ // Embers rising while hovered
+ for(int i=0;hv>0&& i<7;i++){float t=((phase/22+i*53)%(h+8))/(h+8);
+  int x=(int)((i*73%97)/97f*(w-4))+2+(int)(2*sin(phase/300+i));
+  g.setColor(alpha(color("moltenEmber"),hv*(1-t)));
+  int size=i%3==0?2:1;
+  g.fillRect(x,(int)(h-t*(h+4)),size,size);}
+ shine(g,w,white(.08f*(1-pr)));}else{
+ // Arcane: faint stars; hovered, the outline pulses and a spark orbits the rim
+ stars=drawTexture(g,w,h,stars,true);
+ shine(g,w,white(.12f*(1-pr)));
+ if(hv>0){Color glow=color("arcaneGlow");
+  g.setColor(alpha(glow,hv*(.45f+.25f*(float)sin(phase/180))));
+  g.draw(chamfer(1,1,w-3,h-3,2));
+  float around=(phase/1400%1)*2*(w+h);
+  float x=around<w?around:around<w+h?w-2:around<2*w+h?2*w+h-around:1;
+  float y=around<w?1:around<w+h?around-w:around<2*w+h?h-2:2*(w+h)-around;
+  glow(g,x,y,6,glow,.9f*hv);
+  g.setColor(white(hv));
+  g.fillRect((int)x-1,(int)y-1,2,2);}}}
 
 private static void glow(Graphics2D g,float x,float y,int r,Color c,float intensity){g.setPaint(new RadialGradientPaint(x,y,r,new float[]{0,1},new Color[]{alpha(c,intensity),alpha(c,0)}));
- g.fillRect((int)x-r,(int)y-r,2*r,2*r);}
+g.fillRect((int)x-r,(int)y-r,2*r,2*r);}
 
 private List<Shape> cracks;
 private int seed;
 
 /** Molten cracks: a few random walks across the button, the same for every paint at one size. */
 private List<Shape> veins(int w,int h){int size=w*1000+h;
- if(cracks==null|| seed!=size){seed=size;
-  cracks=new ArrayList<>();
-  var random=new Random(seed);
-  for(int i=0;i<max(2,w/28);i++){var vein=new Path2D.Float();
-   float x=random.nextFloat()*w;
-   float y=random.nextBoolean()?1:h-2;
-   vein.moveTo(x,y);
-   for(int step=0;step<5;step++){x+=random.nextFloat()*12-6;
-    y+=(y<h/2f?1:-1)*(random.nextFloat()*h/4f);
-    vein.lineTo(x,y);}
-   cracks.add(vein);}}
- return cracks;}
+if(cracks==null|| seed!=size){seed=size;
+ cracks=new ArrayList<>();
+ var random=new Random(seed);
+ for(int i=0;i<max(2,w/28);i++){var vein=new Path2D.Float();
+  float x=random.nextFloat()*w;
+  float y=random.nextBoolean()?1:h-2;
+  vein.moveTo(x,y);
+  for(int step=0;step<5;step++){x+=random.nextFloat()*12-6;
+   y+=(y<h/2f?1:-1)*(random.nextFloat()*h/4f);
+   vein.lineTo(x,y);}
+  cracks.add(vein);}}
+return cracks;}
 
 private static BufferedImage drawTexture(Graphics2D g,int w,int h,BufferedImage cached,boolean stars){if(textured()){cached=texture(cached,w,h,stars);
-  g.drawImage(cached,0,0,null);}
- return cached;}
+ g.drawImage(cached,0,0,null);}
+return cached;}
 
 /** {@code c} brightened as far as hover {@code hv} lifts it. */
 private static Color lit(Color c,float hv){return mix(c,scale(c,1.12f),hv);}
 
 /** The pale line along the top edge of a button body. */
 private static void shine(Graphics2D g,int w,Color color){g.setColor(color);
- g.drawLine(2,1,w-3,1);}
+g.drawLine(2,1,w-3,1);}
 
 /** A crystal facet with horizontal coordinates in percent. */
 private static void facet(Graphics2D g,int w,int h,Color c,int... xs){g.setColor(c);
- for(int i=0;i<xs.length;i++)xs[i]=w*xs[i]/100;
- wedge(g,h,xs);}
+for(int i=0;i<xs.length;i++)xs[i]=w*xs[i]/100;
+wedge(g,h,xs);}
 
 /** A band from the top edge to the bottom, through the top two {@code xs} then the bottom two. */
 private static void wedge(Graphics2D g,int h,int... xs){g.fillPolygon(xs,new int[]{0,0,h,h},4);}
@@ -534,7 +534,7 @@ static float ease(float t){return t*t*(3-2*t);}
 static Color mix(Color a,Color b,float t){return new Color((int)(a.getRed()+(b.getRed()-a.getRed())*t),(int)(a.getGreen()+(b.getGreen()-a.getGreen())*t),(int)(a.getBlue()+(b.getBlue()-a.getBlue())*t));}
 
 static Color alpha(int rgb,float a){int opacity=(int)(max(0,min(1,a))*255);
- return new Color(opacity<<24 | rgb&0xFFFFFF,true);}
+return new Color(opacity<<24 | rgb&0xFFFFFF,true);}
 
 static Color white(float a){return alpha(0xFFFFFF,a);}
 
@@ -544,14 +544,14 @@ private static Color alpha(Color c,float a){return alpha(c.getRGB(),a);}
 static Color scale(Color c,float f){return new Color(min(255,(int)(c.getRed()*f)),min(255,(int)(c.getGreen()*f)),min(255,(int)(c.getBlue()*f)));}
 
 static Polygon chamfer(int x,int y,int w,int h,int k){int right=x+w, bottom=y+h;
- return new Polygon(new int[]{x+k,right-k,right,right,right-k,x+k,x,x},new int[]{y,y,y+k,bottom-k,bottom,bottom,bottom-k,y+k},8);}}
+return new Polygon(new int[]{x+k,right-k,right,right,right-k,x+k,x,x},new int[]{y,y,y+k,bottom-k,bottom,bottom,bottom-k,y+k},8);}}
 
 /** Pads a forged button by its margin plus the 2 px rim, so callers keep sizing buttons with setMargin. */
 private static final class Pad extends AbstractBorder{
 @Override public Insets getBorderInsets(Component c,Insets insets){Insets m=((AbstractButton)c).getMargin();
- if(m==null)m=new Insets(1,1,1,1);
- insets.set(m.top+2,m.left+2,m.bottom+2,m.right+2);
- return insets;}}
+if(m==null)m=new Insets(1,1,1,1);
+insets.set(m.top+2,m.left+2,m.bottom+2,m.right+2);
+return insets;}}
 
 BasicStroke roundStroke(float width){return new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);}
 
@@ -569,12 +569,12 @@ private final String themeKey;
 static Chevron fold(boolean open){return new Chevron(open?DOWN:RIGHT,null);}
 
 @Override public void paintIcon(Component c,Graphics graphics,int x,int y){var pen=smooth(graphics);
- pen.setStroke(direction==CLOSE?CROSS:ARROW);
- pen.setColor(themeKey!=null?color(themeKey):c.getForeground());
- pen.translate(x,y);
- if(direction==CLOSE){pen.drawLine(1,1,9,9);
-  pen.drawLine(9,1,1,9);}else if(direction==LEFT|| direction==RIGHT){pen.drawPolyline(direction==LEFT?BACK:FORWARD,SPAN,3);}else{pen.drawPolyline(SPAN,FORWARD,3);}
- pen.dispose();}
+pen.setStroke(direction==CLOSE?CROSS:ARROW);
+pen.setColor(themeKey!=null?color(themeKey):c.getForeground());
+pen.translate(x,y);
+if(direction==CLOSE){pen.drawLine(1,1,9,9);
+ pen.drawLine(9,1,1,9);}else if(direction==LEFT|| direction==RIGHT){pen.drawPolyline(direction==LEFT?BACK:FORWARD,SPAN,3);}else{pen.drawPolyline(SPAN,FORWARD,3);}
+pen.dispose();}
 
 @Override public int getIconWidth(){return 10;}
 

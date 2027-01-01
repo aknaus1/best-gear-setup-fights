@@ -106,7 +106,7 @@ public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
  */
 public Map<Combat,List<Potion>>potions(Predicate<Potion>boosts){var out=BoostAccess.potionsUsed(data,ctx.levels,monster,boosts.and(p->!limits.excluded.contains(p.getId())));
 	// Fight rows expect a list even for classes with no available potion.
-	for(Combat cls:Combat.values())out.computeIfAbsent(cls,ignored->new ArrayList<>());
+	for(var cls:Combat.values())out.computeIfAbsent(cls,ignored->new ArrayList<>());
 	return out;}
 
 /**
@@ -179,10 +179,10 @@ public boolean crumble(Outfit outfit){return monster.getId()==8063&&outfit!=null
 
 /** Try a hand cast without changing Vorkath gear, or a legal autocast staff when manual casting is off. */
 public boolean addCasts(List<Outfit>pool,BooleanSupplier cancelled){if(!limits.styles.contains(Style.Type.MAGIC))return false;
-	for(Spell spell:SpellRules.autocastSpells(data,getMagic(),monster,limits)){if(!spell.getLowerName().equals(CRUMBLE))continue;
+	for(var spell:SpellRules.autocastSpells(data,getMagic(),monster,limits)){if(!spell.getLowerName().equals(CRUMBLE))continue;
 		int size=pool.size();
 		if(limits.preventManualCast){var excluded=new HashSet<>(limits.excluded);
-			for(Gear w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
+			for(var w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
 			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE))).killSpecials(false).build()).optimize(Combat.MAGIC,cancelled,f->{}).forEach(s->pool.add(s.loadout));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
 			cast.setStyle(Style.MANUAL_CAST);
 			cast.setSpell(spell);
@@ -275,6 +275,9 @@ public long itemCost(Gear item){return optimizer.getAccess().itemCost(item);}
 
 /** Gear eligible for a utility switch. */
 public boolean usable(Gear item){return optimizer.getAccess().usable(item);}
+
+/** A carried sidearm must also satisfy the user's hands, styles and ammo settings. */
+public boolean sidearm(Gear item){return optimizer.getAccess().owns(item)&&optimizer.weaponLockReason(item)==null;}
 
 /** GP the item weighs against the Wilderness limit's total risk. */
 public long riskValue(Gear item){return optimizer.getAccess().riskValue(item);}

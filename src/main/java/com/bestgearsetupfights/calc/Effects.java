@@ -38,7 +38,7 @@ boolean ratWeapon(Gear w){return RAT_WEAPONS.matches(lower(w));}
 
 boolean wildernessWeapon(Outfit l,Context ctx){String name=lower(l.getWeapon());
 if(!ctx.modifiers.wilderness|| name.contains("uncharged")|| name.endsWith("(u)"))return false;
-Combat cls=Weapons.classOf(l.getStyle());
+var cls=Weapons.classOf(l.getStyle());
 return(cls==Combat.MELEE?WILDERNESS_MELEE:cls==Combat.RANGED?WILDERNESS_RANGED:WILDERNESS_MAGIC).matches(name);}
 
 boolean vampyre(Context ctx){return ctx.monster.hasAttribute("vampyre (t1)")|| ctx.monster.hasAttribute("vampyre (t2)")|| ctx.monster.hasAttribute("vampyre (t3)");}

@@ -5,6 +5,13 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Add Entry and Hard Mode Theatre plans with mode-specific targets, health and supplies.
+- Compare attack cycles at Xarpus and Verzik, Vasilias switch delays and Dawnbringer rotations.
+- Use the corrected 35% energy cost for Dawnbringer in planning and on the gear panel.
+- Plan Maiden duties, Verzik red crabs and a poison switch for the assigned purple crab.
+- Reserve inventory for Theatre supplies, equipment changes and room pickups, with both chest stops.
+- Compact local declarations and nested class indentation when generating the engine mirror.
+- Share raid controls and supply calculations and simplify access to final plan fields to stay within the source limit.
 - Compare Tombs of Amascut gear for Wardens enrage, core windows, missed ticks and saved special energy.
 - Add optional Lightbearer and Death Charge comparisons, completion settings and individual upgrade estimates.
 - Plan Kephri duties, team openers, one or two sun keris heals, reduced supplies and puzzle equipment.

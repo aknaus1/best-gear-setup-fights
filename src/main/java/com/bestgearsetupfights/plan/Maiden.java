@@ -14,15 +14,15 @@ private final Set<String> AREA=Set.of("ice barrage","ice burst");
 
 /** Search for both damage and accuracy pieces. A powered attack is never a freeze. */
 List<Setup> search(EngineAccess engine,Limits limits,BooleanSupplier stop){Set<String> ice=new HashSet<>();
-for(Spell s:SpellRules.autocastSpells(engine.data,engine.getMagic(),engine.monster,limits))if(s.getLowerName().startsWith("ice "))ice.add(s.getLowerName());
+for(var s:SpellRules.autocastSpells(engine.data,engine.getMagic(),engine.monster,limits))if(s.getLowerName().startsWith("ice "))ice.add(s.getLowerName());
 if(ice.isEmpty())return List.of();
 // Blitz can outdamage Burst on one crab, but it cannot freeze the stack.
 if(!Collections.disjoint(ice,AREA))ice.retainAll(AREA);
 Set<Integer> excluded=new HashSet<>(limits.excluded);
-for(Gear w:engine.data.getItems(Slot.WEAPON))if(Weapons.isPoweredStaff(w)||"salamander".equals(w.getSubcategory()))excluded.add(w.getId());
+for(var w:engine.data.getItems(Slot.WEAPON))if(Weapons.isPoweredStaff(w)||"salamander".equals(w.getSubcategory()))excluded.add(w.getId());
 List<Setup> found=new ArrayList<>();
 for(CalcMode mode:List.of(CalcMode.DPS,CalcMode.ACCURACY)){Limits only=limits.toBuilder().killSpecials(false).calcMode(mode).excluded(excluded).spellFilter(SpellFilter.of(Set.of(),ice)).build();
-	for(Setup s:engine.optimizer(only).optimize(Combat.MAGIC,stop,f->{}))
+	for(var s:engine.optimizer(only).optimize(Combat.MAGIC,stop,f->{}))
 		if(cast(s.loadout)&&!found.contains(s))found.add(s);}
 return found;}
 
@@ -31,7 +31,7 @@ boolean cast(Outfit o){return o.getSpell()!=null&& o.getSpell().getLowerName().s
 String name(Outfit o,Slot slot){return o.get(slot)==null?"":o.get(slot).getLowerCombatName();}
 
 int bonus(Outfit o){int sum=0;
-for(Slot s:Slot.values())if(o.get(s)!=null)sum+=o.get(s).getMagicBonus();
+for(var s:Slot.values())if(o.get(s)!=null)sum+=o.get(s).getMagicBonus();
 return sum;}
 
 int minimum(Outfit o,EngineAccess engine){var p=engine.getPrayers().get(Combat.MAGIC);
@@ -46,12 +46,16 @@ if(name(o,Slot.HEAD).startsWith("void mage helm")&& name(o,Slot.HANDS).startsWit
 return level+9;}
 
 /** Preserve the real combat times. Only the gear search ranks a shortfall ahead of damage. */
-double rate(Outfit o,EngineAccess engine,boolean planning){if(!cast(o)||!engine.protectedSetup(o))return 0;
+double rate(Outfit o,EngineAccess engine,boolean planning,FightChoices c){if(!cast(o)||!engine.protectedSetup(o))return 0;
 int missing=minimum(o,engine)-bonus(o);
 if(planning&&missing>0)return 0.01/(1+missing);
-return stats(o,engine).dps;}
+return stats(o,engine,c).dps;}
 
-Dps stats(Outfit o,EngineAccess engine){var hit=engine.stats(o);
+Dps stats(Outfit o,EngineAccess engine,FightChoices c){var hit=engine.stats(o);
+// Solo covers the stack plus three isolated crabs. Only the stack receives splash damage.
+int n=hit.targetsHit;
+if(n>1&&c.cox("Crabs")==2)hit=hit.withDamageRates((n+3)/(n/hit.dps+3/hit.primaryDps),hit.primaryDps);
+
 if(hit.accuracy<=0||bonus(o)<minimum(o,engine))return hit;
 double a=hit.accuracy;
 return hit.toBuilder().accuracy(1).dps(hit.dps/a).primaryDps(hit.primaryDps/a).averageHit(hit.averageHit/a).build();}

@@ -13,51 +13,51 @@ private final int[] FLYING_IDS=ids("flying"), AVIANSIES=ids("aviansies");
 
 
 /** Effective fighting distance. Zuk Auto covers the shield's corner positions. */
-public int distance(Monster monster,int requested){if(isZuk(monster)){
+public int distance(Monster enemy,int requested){if(isZuk(enemy)){
  // Five-tile attacks cannot reach Zuk. Auto uses nine tiles for shield corner coverage.
  return requested<=0?9:Math.max(6,requested);}
-if(isAbyssalPortal(monster)){
+if(isAbyssalPortal(enemy)){
  // The portal sits deeper in the room: only seven-tile attacks reach it.
  return Math.max(7,requested);}
-if(isVespula(monster)&& requested<=0){
+if(isVespula(enemy)&& requested<=0){
  // Vespula flies over the far side of the room; Auto fights from the portal's reach.
  return 7;}
-String name=monster.getLowerName();
-boolean zulrah=monster.getId()>=2042&& monster.getId()<=2044|| name.startsWith("zulrah");
-return Math.max(zulrah|| isOlmHead(monster)?2:1,requested);}
+String name=enemy.getLowerName();
+boolean zulrah=enemy.getId()>=2042&& enemy.getId()<=2044|| name.startsWith("zulrah");
+return Math.max(zulrah|| isOlmHead(enemy)?2:1,requested);}
 
 /** Olm's head is a separate target; restrictions must not apply to either hand. */
-public boolean isOlmHead(Monster monster){String name=monster.getLowerName();
-return monster.getId()==7551|| monster.getId()==7554|| name.startsWith("great olm")&& name.contains("head");}
+public boolean isOlmHead(Monster enemy){String name=enemy.getLowerName();
+return enemy.getId()==7551|| enemy.getId()==7554|| name.startsWith("great olm")&& name.contains("head");}
 
 /** The Inferno's final boss, excluding the wave's other NPCs. */
-public boolean isZuk(Monster monster){return monster.getId()==7706|| named(monster,"tzkal-zuk");}
+public boolean isZuk(Monster enemy){return enemy.getId()==7706|| named(enemy,"tzkal-zuk");}
 
 /** Chambers of Xeric's Vespula, excluding the abyssal portal that ends the encounter. */
-public boolean isVespula(Monster monster){return monster.getId()>=7530&& monster.getId()<=7532|| named(monster,"vespula");}
+public boolean isVespula(Monster enemy){return enemy.getId()>=7530&& enemy.getId()<=7532|| named(enemy,"vespula");}
 
 /** Vespula's abyssal portal in the Chambers of Xeric. */
-public boolean isAbyssalPortal(Monster monster){return monster.getId()==7533|| named(monster,"abyssal portal");}
+public boolean isAbyssalPortal(Monster enemy){return enemy.getId()==7533|| named(enemy,"abyssal portal");}
 
 /** Slayer krakens only; Sailing krakens and the boss's tentacles have different damage rules. */
-public boolean isKraken(Monster monster){return monster.getId()==492|| monster.getId()==494|| named(monster,"kraken")|| named(monster,"cave kraken");}
+public boolean isKraken(Monster enemy){return enemy.getId()==492|| enemy.getId()==494|| named(enemy,"kraken")|| named(enemy,"cave kraken");}
 
 /** Encounters where even a halberd cannot attack with melee. */
-public boolean isMeleeBlocked(Monster monster){return isZuk(monster)|| isKraken(monster)|| monster.getId()==5535|| named(monster,"enormous tentacle");}
+public boolean isMeleeBlocked(Monster enemy){return isZuk(enemy)|| isKraken(enemy)|| enemy.getId()==5535|| named(enemy,"enormous tentacle");}
 
-private boolean flying(Monster monster){return monster.hasAttribute("flying")|| in(FLYING_IDS,monster)|| FLYING.matches(monster.getLowerName().replace('\u2019','\''));}
+private boolean flying(Monster enemy){return enemy.hasAttribute("flying")|| in(FLYING_IDS,enemy)|| FLYING.matches(enemy.getLowerName().replace('\u2019','\''));}
 
-private boolean named(Monster monster,String target){return versionOf(monster.getLowerName().replace('\u2019','\''),target);}
+private boolean named(Monster enemy,String target){return versionOf(enemy.getLowerName().replace('\u2019','\''),target);}
 
 /** Melee legality independent of the selected tile distance or missing monster tags. */
-public boolean meleeAllowed(Monster monster,Gear weapon){String type=weapon.getSubcategory();
+public boolean meleeAllowed(Monster enemy,Gear weapon){String type=weapon.getSubcategory();
 boolean salamander=type.equals("salamander"), polearm=type.equals("polearm");
-if(in(AVIANSIES,monster)|| named(monster,"aviansie")|| named(monster,"reanimated aviansie"))return salamander;
-return!isMeleeBlocked(monster)&&(polearm||!isOlmHead(monster)&&(salamander||!flying(monster)));}
+if(in(AVIANSIES,enemy)|| named(enemy,"aviansie")|| named(enemy,"reanimated aviansie"))return salamander;
+return!isMeleeBlocked(enemy)&&(polearm||!isOlmHead(enemy)&&(salamander||!flying(enemy)));}
 
 /** Whether this weapon style can attack from the selected distance in this encounter. */
-public boolean canReach(Monster monster,Gear weapon,Style style,int requested){if(style.isMelee()&&!meleeAllowed(monster,weapon))return false;
-int distance=distance(monster,requested), range=range(weapon,style);
+public boolean canReach(Monster enemy,Gear weapon,Style style,int requested){if(style.isMelee()&&!meleeAllowed(enemy,weapon))return false;
+int distance=distance(enemy,requested), range=range(weapon,style);
 // Unknown equipment can still be used adjacent to ordinary monsters. Never assume it can safespot.
 return range>=distance|| range==0&& distance==1;}
 

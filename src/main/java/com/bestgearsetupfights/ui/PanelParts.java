@@ -10,7 +10,7 @@ import net.runelite.client.ui.*;
 @lombok.experimental.UtilityClass class PanelParts{
 
 
-JPanel left(Component c){JPanel p=darkPanel(new BorderLayout());
+JPanel left(Component c){var p=darkPanel(new BorderLayout());
 p.add(c);
 p.setMinimumSize(new Dimension(0,0));
 p.setAlignmentX(Component.LEFT_ALIGNMENT);

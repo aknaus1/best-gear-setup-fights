@@ -565,7 +565,81 @@ def joins(before, tail):
             before.endswith(")") and tail.endswith(";"))
 
 
-def compact(text):
+LOCAL_NAMES = {
+    "calc/Weapons.java": {"weapon": "main"},
+    "supplies/Supplies.java": {"antifire": "resist", "setup": "set"},
+    "calc/EncounterImmunities.java": {"monster": "enemy"},
+    "calc/Dragonfire.java": {"monster": "enemy"},
+    "calc/Mitigation.java": {"monster": "enemy"},
+    "calc/AttackReach.java": {"monster": "enemy"},
+    "calc/Bolts.java": {"zaryte": "zcb", "effectHit": "hit", "effectMiss": "miss", "effectMax": "peak"},
+    "calc/Calc.java": {"attack": "atk", "defence": "def", "accuracy": "p", "peak": "d", "weapon": "main", "scythe": "sweep"},
+    "calc/HitChance.java": {"maxAttackRoll": "attack", "maxDefenceRoll": "defence"},
+    "calc/Optimizer.java": {"weapon": "main", "kept": "selected"},
+    "calc/Scaling.java": {"COX_CM_PERCENT": "CM", "offence": "attack"},
+    "calc/SpecialDamage.java": {"shown": "display", "average": "expected"},
+    "calc/SpecialRotation.java": {"drains": "status"},
+    "calc/StatusEffects.java": {"poisonCumulative": "totals", "BURN_HITS": "BURNS", "POISON_INTERVAL": "PERIOD"},
+    "data/Game.java": {"itemsBySlotAndId": "indexed", "itemsBySlot": "slots"},
+}
+
+
+def local_names(name, text):
+    """Short names for reviewed internal variables. Leave qualified members and calls alone."""
+    names = LOCAL_NAMES.get(name)
+    if not names:
+        return text
+    code = re.sub(QUOTED, "", text, flags=re.S)
+    for old, new in names.items():
+        if re.search(r"\b" + new + r"\b", code):
+            sys.exit(f"{name}: name {new} already used")
+    pattern = re.compile(QUOTED + r"|(?<![.:\w])(" + "|".join(names) + r")\b(?!\s*\()", re.S)
+    return pattern.sub(lambda m: names[m[1]] if m[1] else m[0], text)
+
+
+# The reviewed initializers already have precisely the declaration's type.
+# Only local reference variables, never a field, unboxing, multiple declarators or a null initializer.
+LOCAL_TYPE = re.compile(QUOTED + r"|(?<=[\t;{])(Gear|Outfit|Combat|Slot|Spell|Monster|Dps|Setup|Style|"
+                        r"JPanel|JLabel|Overheads\.Advice|Bonuses|Supply|Overhead|Rule|Levels|int\[\]) "
+                        r"(?=\w+=(?!null;|\{)(?![^;\n]*,\s*\w+\s*=)[^;\n]+;)", re.S)
+
+
+def inferred_locals(text):
+    count = 0
+
+    def infer(match):
+        nonlocal count
+        if not match[1]:
+            return match[0]
+        count += 1
+        return "var "
+
+    return LOCAL_TYPE.sub(infer, text), count
+
+
+def aligned(text):
+    """Nested types use the same member indent as top-level types; retain method indentation."""
+    depth = 0
+    types = []
+    lines = []
+    plain = re.sub(QUOTED, lambda m: '""' + '\n' * m[0].count('\n'), text, flags=re.S)
+    protected = set()
+    for match in re.finditer(QUOTED, text, re.S):
+        if '\n' in match[0]:
+            start = text.count('\n', 0, match.start())
+            protected.update(range(start + 1, start + 1 + match[0].count('\n')))
+    for index, (line, code) in enumerate(zip(text.split('\n'), plain.split('\n'))):
+        while types and types[-1] > depth:
+            types.pop()
+        shift = 0 if index in protected else max(0, len(types) - 1)
+        lines.append(line[shift:] if line.startswith('\t' * shift) else line)
+        if re.search(r'\b(?:class|enum|interface) \w+[^{}]*\{ *$', code):
+            types.append(depth + 1)
+        depth += code.count('{') - code.count('}')
+    return '\n'.join(lines)
+
+
+def compact(text, *, project=False):
     """Keep indentation and one statement per line. Never rewrite comments or literals."""
     plain = SPACES.sub(lambda m: "" if m[0].startswith(" ") else m[0], text)
     out = []
@@ -577,10 +651,10 @@ def compact(text):
             out[-1] += tail
         else:
             out.append(line)
-    result = indent("\n".join(out) + "\n")
+    result = "\n".join(out) + "\n"
     if TOKEN.findall(result) != TOKEN.findall(text):
         sys.exit("Compacting the mirror would change Java tokens. Review the formatting rules before syncing.")
-    return result
+    return result if project else indent(result)
 
 
 def indent(text):
@@ -595,6 +669,7 @@ def mirrored(source):
     files = {}
     resources = set()
     field_reads = 0
+    inferred = 0
     for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY, *LABELS, *VALUE_READS, *VIEW_EDITS, *UTILITY):
         if not (java / name).is_file():
             sys.exit(f"Missing source {name}: review sync omissions before syncing")
@@ -619,7 +694,13 @@ def mirrored(source):
             sys.exit(f"{name}: compact declarations would change a comment or literal")
         text = projected
         resources.update(RESOURCE_REF.findall(text))
-        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
+        result, count = inferred_locals(compact(local_names(name, text), project=True))
+        inferred += count
+        if re.findall(QUOTED, text, re.S) != re.findall(QUOTED, result, re.S):
+            sys.exit(f"{name}: local projection would change a comment or literal")
+        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(indent(aligned(result))).encode("utf-8")
+    if inferred != 150:
+        sys.exit(f"Review the initializer types of the {inferred} inferred locals before syncing")
     if field_reads != 518:
         sys.exit(f"Review the owners of the {field_reads} direct field reads before syncing")
     bundled = source / "src/main/resources/com/bestgearsetup"

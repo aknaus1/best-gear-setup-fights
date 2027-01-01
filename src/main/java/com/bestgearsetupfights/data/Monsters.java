@@ -39,5 +39,5 @@ instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Sna
 return instance;}
 
 /** A copy of the variant's stats, or null when the name is not in the snapshot. */
-public Monster monster(String name){Monster m=byName.get(name);
+public Monster monster(String name){var m=byName.get(name);
 return m==null?null:m.copy();}}

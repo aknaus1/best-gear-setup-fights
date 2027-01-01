@@ -43,11 +43,11 @@ return bonus-64;}
 
 static Result plan(Request request,BooleanSupplier stop){Result original=FightPlanner.plan(request,stop);
 String room=room(request.fight,request.choices);
-if(room==null|| original==null|| original.initial==null)return original;
+if(room==null||original==null||original.initial==null)return original;
 boolean freeze=room.equals("Xarth");
 String label=freeze?"Xarth corpses":"Dagon'hai interrupts";
 Result trial=original;
-int cap=request.switchSlots;
+int limit=request.switchSlots,cap=limit;
 while(trial!=null&&!stop.getAsBoolean()){var rows=trial.groups.stream().filter(g->room.equals(g.group.label)).findFirst().get().rows;
 	Row row=rows.get(rows.size()-1);
 	if(row.stats==null||!request.limits.styles.contains(Style.Type.MAGIC))break;
@@ -55,7 +55,7 @@ while(trial!=null&&!stop.getAsBoolean()){var rows=trial.groups.stream().filter(g
 	if(search.spells.isEmpty())break;
 	search.tryGear(0,row.outfit,0,0,search.budget);
 	// If the shortest switch does not fit, try a longer one reusing more of the existing kit.
-	if(search.best!=null&& trial.getSlots()+search.slots>request.switchSlots){search.free=request.switchSlots-trial.getSlots();
+	if(search.best!=null&&trial.getSlots()+search.slots>limit){search.free=limit-trial.getSlots();
 		search.clicks=row.maxSwitches;
 		search.tryGear(0,row.outfit,0,0,search.budget);}
 	if(search.best==null)break;
@@ -66,8 +66,8 @@ while(trial!=null&&!stop.getAsBoolean()){var rows=trial.groups.stream().filter(g
 	var p=search.prayer;
 	String summary=Fights.tip("casting",label,row.label,changes.isEmpty()?"no changes":FightPlan.names(changes),bonus(kit),search.need(kit),freeze&&p!=null?" with "+p.getName():"");
 	var role=new ArchiveRole(label,search.spells,kit,changes.size(),summary);
-	int space=Math.min(request.switchSlots,Packing.CELLS-1-role.runes().size());
-	if(carried.size()<=space){var result=new Result(trial.fight,null,trial.initial,carried,request.switchSlots,List.of(),List.of(),0,trial.notes,trial.groups,role,trial.getToa());
+	int space=Math.min(limit,Packing.CELLS-1-role.runes().size());
+	if(carried.size()<=space){var result=new Result(trial.fight,null,trial.initial,carried,limit,List.of(),List.of(),0,trial.notes,trial.groups,role,trial.getToa(),0);
 		result.tips.addAll(trial.tips);
 		if(request.choices.cox("Savings")!=0){result.savings.putAll(trial.savings);
 			for(var item:items(kit))if(carried.contains(item))result.savings.put(item.getId(),"Used for "+label);}
@@ -80,19 +80,19 @@ return original;}
 
 /** Explore switches from the actual attack outfit, keeping separate candidates for carried gear and special effects. */
 private static class Switch{
-	final List<List<Gear>> options=new ArrayList<>();
-	final Set<Gear> have=new HashSet<>();
-	final List<Spell> spells=new ArrayList<>();
-	final Limits limits;
-	final EngineAccess engine;
-	final BooleanSupplier stop;
-	final OffensivePrayer prayer;
-	final long budget;
-	final boolean freeze;
-	int clicks,slots=Integer.MAX_VALUE,free=Integer.MAX_VALUE;
-	Outfit best;
+final List<List<Gear>> options=new ArrayList<>();
+final Set<Gear> have=new HashSet<>();
+final List<Spell> spells=new ArrayList<>();
+final Limits limits;
+final EngineAccess engine;
+final BooleanSupplier stop;
+final OffensivePrayer prayer;
+final long budget;
+final boolean freeze;
+int clicks,slots=Integer.MAX_VALUE,free=Integer.MAX_VALUE;
+Outfit best;
 
-	Switch(Row row,Limits limits,Result plan,boolean freeze,BooleanSupplier stop){this.limits=limits;
+Switch(Row row,Limits limits,Result plan,boolean freeze,BooleanSupplier stop){this.limits=limits;
 	this.stop=stop;
 	this.freeze=freeze;
 	engine=row.engine();
@@ -100,8 +100,8 @@ private static class Switch{
 	clicks=row.maxSwitches;
 	have.addAll(items(plan.initial));
 	have.addAll(plan.carried);
-	for(Result group:plan.groups){for(Row r:group.rows)if(r.outfit!=null)have.addAll(items(r.outfit));
-		for(SpecUse use:group.specs)have.addAll(items(use.held));}
+	for(var group:plan.groups){for(var r:group.rows)if(r.outfit!=null)have.addAll(items(r.outfit));
+		for(var use:group.specs)have.addAll(items(use.held));}
 	budget=limits.mode==SearchMode.BUDGET?limits.budget-FightPlanner.purchaseCost(have,engine::itemCost):Long.MAX_VALUE;
 	var allowed=SpellRules.autocastSpells(engine.data,engine.getLevels().magic,engine.monster,limits);
 	for(var prefix:freeze?List.of("water ","ice ","undead grasp"):List.of("wind ","water ","earth ","fire "))allowed.stream().filter(s->s.getLowerName().startsWith(prefix)).max(Comparator.comparingInt(Spell::getLevel)).ifPresent(spells::add);
@@ -115,23 +115,24 @@ private static class Switch{
 			picks.add(g);}
 		if(!picks.isEmpty())options.add(picks);}}
 
-	boolean valid(Gear g){if(g.getSlot()!=Slot.WEAPON)return true;
+boolean valid(Gear g){if(g.getSlot()!=Slot.WEAPON)return true;
 	return limits.weaponHands!=(g.isTwoHanded()?WeaponHands.ONE_HANDED:WeaponHands.TWO_HANDED)&&(!limits.preventManualCast||spells.stream().allMatch(s->s.castableWith(g.getCombatId())));}
 
-	long cost(Gear g){return budget==Long.MAX_VALUE||have.contains(g)?0:engine.itemCost(g);}
+long cost(Gear g){return budget==Long.MAX_VALUE||have.contains(g)?0:engine.itemCost(g);}
 
-	boolean dominates(Gear a,Gear b){if(a.getMagicBonus()<b.getMagicBonus()||a.isTwoHanded()!=b.isTwoHanded()||have.contains(b)&&!have.contains(a)||cost(a)>cost(b))return false;
+boolean dominates(Gear a,Gear b){if(a.getMagicBonus()<b.getMagicBonus()||a.isTwoHanded()!=b.isTwoHanded()||have.contains(b)&&!have.contains(a)||cost(a)>cost(b))return false;
 	String name=b.getLowerCombatName();
 	return!freeze||!(name.startsWith("ice ancient sceptre")||name.contains("smoke")||name.contains("void")||name.equals("tome of water"))||name.equals(a.getLowerCombatName());}
 
-	int need(Outfit o){return freeze?minimum(o,engine.getLevels().magic,prayer==null?0:prayer.getAccuracyPercent()):75;}
+int need(Outfit o){return freeze?minimum(o,engine.getLevels().magic,prayer==null?0:prayer.getAccuracyPercent()):75;}
 
-	void tryGear(int i,Outfit o,int count,int extra,long left){if(extra>free|| count>clicks|| count==clicks&& extra>=slots|| left<0|| stop.getAsBoolean())return;
-	if(i==options.size()){if(limits.preventManualCast&&(o.getWeapon()==null||!valid(o.getWeapon())))return;
+void tryGear(int i,Outfit o,int count,int extra,long left){if(extra>free||count>clicks||count==clicks&&extra>=slots||left<0||stop.getAsBoolean())return;
+	var weapon=o.getWeapon();
+	if(i==options.size()){if(limits.preventManualCast&&(weapon==null||!valid(weapon)))return;
 		var cast=o.copy();
 		cast.setSpell(spells.get(0));
 		cast.setStyle(limits.preventManualCast?Style.parse("spell,magic,magic"):Style.MANUAL_CAST);
-		if(cast.getWeapon()!=null&&!AttackReach.canReach(engine.monster,cast.getWeapon(),cast.getStyle(),limits.targetDistance)||bonus(cast)<need(cast))return;
+		if(weapon!=null&&!AttackReach.canReach(engine.monster,weapon,cast.getStyle(),limits.targetDistance)||bonus(cast)<need(cast))return;
 		best=cast;
 		clicks=count;
 		slots=extra;
@@ -139,7 +140,7 @@ private static class Switch{
 	tryGear(i+1,o,count,extra,left);
 	if(count>=clicks)return;
 	for(var g:options.get(i)){Slot slot=g.getSlot();
-		if(o.get(slot)==g|| slot==Slot.SHIELD&& o.getWeapon()!=null&& o.getWeapon().isTwoHanded())continue;
+		if(o.get(slot)==g||slot==Slot.SHIELD&&weapon!=null&&weapon.isTwoHanded())continue;
 		var next=o.copy();
 		next.set(slot,g);
 		if(slot==Slot.WEAPON){next.setLoadedAmmo(null);

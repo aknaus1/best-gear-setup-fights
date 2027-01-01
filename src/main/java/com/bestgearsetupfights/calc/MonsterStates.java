@@ -8,7 +8,7 @@ public final class MonsterStates{
 private MonsterStates(){}
 
 /** Vardorvis's selected health snapshot; unknown modes keep the supplied reference stats. */
-public static Monster atHealth(Monster base,int currentHp){Monster result=base.copy();
+public static Monster atHealth(Monster base,int currentHp){var result=base.copy();
 if(!Mitigation.named(base,"vardorvis"))return result;
 String name=base.getLowerName();
 boolean awakened=name.contains("awakened"), quest=name.contains("(quest)");

@@ -53,7 +53,7 @@ public boolean oneRun(Monster monster){return monster!=null&& ONE_RUN.matches(mo
 public int kills(Monster monster,int setting){return oneRun(monster)?1:setting;}
 
 /** Seconds one kill takes: the target's hitpoints over the setup's DPS; infinite without fixed HP or damage. */
-public double killSeconds(Setup setup,SearchResults results){double dps=setup.dps==null?0:setup.dps.primaryDps;
+public double killSeconds(Setup set,SearchResults results){double dps=set.dps==null?0:set.dps.primaryDps;
 int hp=results.startingHitpoints;
 return dps>0&& hp>0?hp/dps:Double.POSITIVE_INFINITY;}
 
@@ -62,13 +62,13 @@ return dps>0&& hp>0?hp/dps:Double.POSITIVE_INFINITY;}
  * {@code 2 × prayer bonus + 60}, and each time it is reached a point is lost (Wiki: Prayer); 0 when the kill
  * never ends.
  */
-public double prayerPerKill(Setup setup,SearchResults results){var offensive=results.prayers==null?null:results.prayers.get(setup.combatClass);
+public double prayerPerKill(Setup set,SearchResults results){var offensive=results.prayers==null?null:results.prayers.get(set.combatClass);
 // Protection prayer contributes 12 alongside the offensive prayer (Wiki: Prayer).
-int drain=(needsOverhead(setup,results)?12:0)+(offensive==null?0:DRAIN_EFFECTS.getOrDefault(offensive.getName().toLowerCase(Locale.ROOT),0));
+int drain=(needsOverhead(set,results)?12:0)+(offensive==null?0:DRAIN_EFFECTS.getOrDefault(offensive.getName().toLowerCase(Locale.ROOT),0));
 int bonus=0;
-for(var slot:Slot.values()){var item=setup.loadout.get(slot);
+for(var slot:Slot.values()){var item=set.loadout.get(slot);
  if(item!=null)bonus+=item.getPrayerBonus();}
-double seconds=killSeconds(setup,results);
+double seconds=killSeconds(set,results);
 // A prayer point lasts 60 ticks per unit of drain effect before any prayer bonus.
 return Double.isFinite(seconds)?seconds*drain/((2.0*bonus+60)*0.6):0;}
 
@@ -77,9 +77,9 @@ return Double.isFinite(seconds)?seconds*drain/((2.0*bonus+60)*0.6):0;}
  * allows. A target that needs none, or that praying doesn't help against or has no advice, drains none. A switching
  * fight keeps one on at a time.
  */
-boolean needsOverhead(Setup setup,SearchResults results){var advice=results.overhead(setup.combatClass);
+boolean needsOverhead(Setup set,SearchResults results){var advice=results.overhead(set.combatClass);
 if(advice==null)return false;
-Levels levels=results.levels==null?Levels.maxed():results.levels;
+var levels=results.levels==null?Levels.maxed():results.levels;
 return advice.prayer!=null&& advice.prayer.getLevel()<=levels.prayer;}
 
 /** Whether a trip to {@code monster} withdraws this boost: never raid supplies, NMZ potions only in Nightmare Zone. */
@@ -93,24 +93,24 @@ public boolean takes(Potion potion,Monster monster){return!potion.isRaidSupply()
  *
  * @param excluded whether an item id is on the Excluded items list, which drops that cure for the next
  */
-public List<Supply> plan(Setup setup,SearchResults results,List<Potion> potions,int kills,boolean food,IntPredicate owns,Antifire antifire,IntPredicate excluded){var out=new ArrayList<Supply>();
-Monster target=setup==null?null:results.monster;
+public List<Supply> plan(Setup set,SearchResults results,List<Potion> potions,int kills,boolean food,IntPredicate owns,Antifire resist,IntPredicate excluded){var out=new ArrayList<Supply>();
+var target=set==null?null:results.monster;
 if(target==null|| Scaling.raid(target)!=Scaling.Raid.NONE)return out;
-Levels levels=results.levels==null?Levels.maxed():results.levels;
+var levels=results.levels==null?Levels.maxed():results.levels;
 kills=kills(target,kills);
-double seconds=killSeconds(setup,results)*kills;
+double seconds=killSeconds(set,results)*kills;
 for(var potion:potions)
  if(takes(potion,target))
   out.add(new Supply(Game.titleCase(potion.getName()),new ArrayList<>(BoostAccess.itemIds(potion)),boostBottles(potion,level(levels,potion.getSkill()),seconds)));
 // A dose of antifire lasts 6 minutes, of super antifire 3 (Wiki); the extended potion is its alternative.
-if(antifire!=Antifire.NONE&& Dragonfire.takesPotion(target)){int duration=antifire==Antifire.SUPER?180:360;
+if(resist!=Antifire.NONE&& Dragonfire.takesPotion(target)){int duration=resist==Antifire.SUPER?180:360;
  int doses=Double.isFinite(seconds)?max(1,(int)ceil(seconds/duration)):1;
- out.add(new Supply(antifire.toString(),doses(antifire.itemId,antifire.extendedId),(doses+3)/4));}
-addRestores(out,prayerPerKill(setup,results)*kills,levels.prayer,owns);
-Supply cure=cure(setup,target,excluded);
+ out.add(new Supply(resist.toString(),doses(resist.itemId,resist.extendedId),(doses+3)/4));}
+addRestores(out,prayerPerKill(set,results)*kills,levels.prayer,owns);
+var cure=cure(set,target,excluded);
 if(cure!=null)out.add(cure);
 if(food)
- addFood(out,foodSlots(target,results.overhead(setup.combatClass),setup,antifire,levels,INVENTORY_SLOTS-usedSlots(setup,out)),owns,maxHit(target)>=COMBO_MAX_HIT);
+ addFood(out,foodSlots(target,results.overhead(set.combatClass),set,resist,levels,INVENTORY_SLOTS-usedSlots(set,out)),owns,maxHit(target)>=COMBO_MAX_HIT);
 return out;}
 
 /**
@@ -119,7 +119,7 @@ return out;}
  * gives way to the next, which any later bottle still stands in for. Raids hand out their own supplies, and a
  * serpentine helm makes the wearer immune to both.
  */
-public Supply cure(Setup setup,Monster monster,IntPredicate excluded){if(setup==null|| monster==null|| Scaling.raid(monster)!=Scaling.Raid.NONE|| StatusEffects.serpentineHelm(setup.loadout))return null;
+public Supply cure(Setup set,Monster monster,IntPredicate excluded){if(set==null|| monster==null|| Scaling.raid(monster)!=Scaling.Raid.NONE|| StatusEffects.serpentineHelm(set.loadout))return null;
 // Anti-venom+, then extended anti-venom+.
 var antivenom=doses(ANTIVENOM_4,EXTENDED_ANTIVENOM_4);
 var bottles=new LinkedHashMap<String,List<Integer>>();
@@ -146,19 +146,19 @@ return attacks==null?-1:attacks.entrySet().stream().filter(a->!a.getKey().equals
  * full fire protection ({@link Dragonfire#blocksBreath}), and a metal dragon's melee by standing at range.
  * A boss, a typeless or unknown attack, a switching fight or missing data fills them all.
  */
-int foodSlots(Monster monster,Overheads.Advice advice,Setup setup,Antifire antifire,Levels levels,int free){if(advice!=null&& advice.note.startsWith("It doesn't attack"))return 0;
+int foodSlots(Monster monster,Overheads.Advice advice,Setup set,Antifire resist,Levels levels,int free){if(advice!=null&& advice.note.startsWith("It doesn't attack"))return 0;
 var attacks=monster.getAttackStyles();
 if(monster.isBoss()|| attacks==null|| attacks.isEmpty())return free;
-Overhead prayer=advice==null|| advice.isSwitching()|| advice.prayer==null|| advice.prayer.getLevel()>levels.prayer?null:advice.prayer;
-boolean distant=setup.combatClass!=Combat.MELEE&& Dragonfire.keepsDistance(monster), hits=false;
+var prayer=advice==null|| advice.isSwitching()|| advice.prayer==null|| advice.prayer.getLevel()>levels.prayer?null:advice.prayer;
+boolean distant=set.combatClass!=Combat.MELEE&& Dragonfire.keepsDistance(monster), hits=false;
 for(var attack:attacks.entrySet()){var hit=attack.getValue();
  if(hit.getMaxHit()<=0)continue;
  if(hit.isTypeless())return free;
  hits=true;
  String style=attack.getKey();
- if(style.equals("dragonfire")){if(!Dragonfire.blocksBreath(monster,setup.loadout,antifire,prayer==Overhead.MAGIC))return free;
+ if(style.equals("dragonfire")){if(!Dragonfire.blocksBreath(monster,set.loadout,resist,prayer==Overhead.MAGIC))return free;
   continue;}
- Overhead blocker=MELEE_STYLES.contains(style)?Overhead.MELEE:style.equals("magic")?Overhead.MAGIC:style.equals("ranged")|| style.equals("magical ranged")?Overhead.MISSILES:null;
+ var blocker=MELEE_STYLES.contains(style)?Overhead.MELEE:style.equals("magic")?Overhead.MAGIC:style.equals("ranged")|| style.equals("magical ranged")?Overhead.MISSILES:null;
  if(blocker==null|| blocker!=prayer&&!(blocker==Overhead.MELEE&& distant))return free;}
 return hits?min(free,EMERGENCY_FOOD):0;}
 
@@ -204,14 +204,14 @@ for(int fourDose:fourDoses)ids.addAll(BoostAccess.doseIds(fourDose));
 return ids;}
 
 /** Slots taken before food: a spec switch's items, a rune pouch and spell items beyond its three, and each bottle. */
-public int usedSlots(Setup setup,List<Supply> supplies){int used=supplies.stream().mapToInt(Supply::getCount).sum(), spellItems=Runes.required(setup).size();
+public int usedSlots(Setup set,List<Supply> supplies){int used=supplies.stream().mapToInt(Supply::getCount).sum(), spellItems=Runes.required(set).size();
 if(spellItems>0)used+=1+max(0,spellItems-3);
-return used+switches(setup).size();}
+return used+switches(set).size();}
 
 /** Special attack items in bank order. Loaded darts occupy no inventory slot. */
-public List<Gear> switches(Setup setup){var spec=setup.special;
+public List<Gear> switches(Setup set){var spec=set.special;
 if(spec==null)return List.of();
-return Stream.of(spec.weapon==setup.loadout.getWeapon()?null:spec.weapon,spec.offhand,spec.ammo).filter(Objects::nonNull).collect(Collectors.toList());}
+return Stream.of(spec.weapon==set.loadout.getWeapon()?null:spec.weapon,spec.offhand,spec.ammo).filter(Objects::nonNull).collect(Collectors.toList());}
 
 /**
  * Food for {@code free} slots: the best one-bite food the player owns (sharks if none), with up to

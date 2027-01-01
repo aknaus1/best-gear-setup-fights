@@ -20,11 +20,11 @@ private static final class Index{
 static final Map<String,int[]> ids=new HashMap<>(), names=new HashMap<>();
 
 static{try{var data=Names.load(RESOURCE);
-  read(data.getAsJsonObject("ids"),ids);
-  read(data.getAsJsonObject("names"),names);}catch(Exception ex){
-  // Fall back to the target's flags alone.
-  ids.clear();
-  names.clear();}}}
+ read(data.getAsJsonObject("ids"),ids);
+ read(data.getAsJsonObject("names"),names);}catch(Exception ex){
+ // Fall back to the target's flags alone.
+ ids.clear();
+ names.clear();}}}
 
 
 @Value public static class Immunity{

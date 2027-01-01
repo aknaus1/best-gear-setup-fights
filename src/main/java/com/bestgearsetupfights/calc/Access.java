@@ -110,7 +110,7 @@ return shops!=null?shops.stocks(item):item.isTradeable()|| hasTradableComponents
 /** Earned gear whose reviewed upgrade the player could buy onto an owned base, priced or not. */
 private boolean upgradable(Gear item){return settings.shopStock==null&& OwnershipRules.upgradeBases(item.getId()).stream().anyMatch(this::ownsItem);}
 
-private boolean ownsItem(int id){Gear base=data.findItem(id);
+private boolean ownsItem(int id){var base=data.findItem(id);
 return base!=null?owns(base):owned.test(id);}
 
 
@@ -215,7 +215,7 @@ long[] riskValues(Outfit... loadouts){return items(loadouts).values().stream().m
 
 /** The different items worn across the loadouts, by id. */
 private static Map<Integer,Gear> items(Outfit... loadouts){Map<Integer,Gear> items=new HashMap<>();
-for(var l:loadouts){for(var slot:SLOTS){Gear item=l.get(slot);
+for(var l:loadouts){for(var slot:SLOTS){var item=l.get(slot);
   if(item!=null)items.put(item.getId(),item);}}
 return items;}
 

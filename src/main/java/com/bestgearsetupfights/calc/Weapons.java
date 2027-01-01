@@ -14,15 +14,15 @@ private final Names.NameList RECOVERY_CAPES=Names.list("ammo recovery capes");
 
 
 /** Weapons with external ammunition fire what is in the ammo slot. */
-public boolean firesAmmoSlot(Gear weapon){return weapon!=null&&!weapon.getAmmunition().isEmpty()&&!loadsAmmo(weapon);}
+public boolean firesAmmoSlot(Gear main){return main!=null&&!main.getAmmunition().isEmpty()&&!loadsAmmo(main);}
 
 /** Built-in magic damage of a salamander; tar is required separately by the optimizer. */
-public int salamanderMaxHit(Gear weapon,int magic){String name=lower(weapon);
+public int salamanderMaxHit(Gear main,int magic){String name=lower(main);
 int bonus=SALAMANDER_BONUS.get(name,-1);
 return bonus<0?-1:(magic*(bonus+64)+320)/640;}
 
 /** Blowpipes hold darts internally; the ammo slot stays free. */
-public boolean loadsAmmo(Gear weapon){return weapon!=null&& lower(weapon).contains("blowpipe")&&!weapon.getAmmunition().isEmpty();}
+public boolean loadsAmmo(Gear main){return main!=null&& lower(main).contains("blowpipe")&&!main.getAmmunition().isEmpty();}
 
 /** Consumable ammunition includes zero-bonus atlatl darts and salamander tar. */
 public boolean isAmmunition(Gear item){return item!=null&&(item.getRangedStr()>0|| item.getRangedBonus()>0|| lower(item).equals("atlatl dart")|| lower(item).endsWith(" tar"));}
@@ -42,26 +42,26 @@ return item.getSubcategory().equals("chinchompa")|| item.getSubcategory().equals
  * Ticks between attacks with a weapon's own attack (not a spell): rapid is a tick faster, and the Obligator's
  * single-target Smash is 3 ticks against its 5-tick Thrust (Wiki "Obligator").
  */
-public int attackSpeed(Gear weapon,Style style){return weapon.getAttackSpeed()-(style.stance.equals("rapid")?1:0)-(style.name.equals("smash")&& lower(weapon).startsWith("obligator")?2:0);}
+public int attackSpeed(Gear main,Style style){return main.getAttackSpeed()-(style.stance.equals("rapid")?1:0)-(style.name.equals("smash")&& lower(main).startsWith("obligator")?2:0);}
 
 /**
  * Damage rolls of an Obligator Thrust, keeping the highest: two, plus one for each of the target's stab and slash
  * defence bonuses above its crush defence (Jagex rewards poll blog, 2026-07-30). Other attacks roll once.
  */
-int obligatorRolls(Gear weapon,Style style,Monster m){if(!style.name.equals("thrust")||!lower(weapon).startsWith("obligator"))return 1;
+int obligatorRolls(Gear main,Style style,Monster m){if(!style.name.equals("thrust")||!lower(main).startsWith("obligator"))return 1;
 return 2+(m.getDefStab()>m.getDefCrush()?1:0)+(m.getDefSlash()>m.getDefCrush()?1:0);}
 
 /** An Obligator Thrust's chain passes through bigger targets: +20% damage on a 2x2 and +40% on 3x3 or larger. */
 int obligatorSizeBonus(Monster m){return m.getSize()>=3?40:m.getSize()==2?20:0;}
 
-public boolean isPoweredStaff(Gear weapon){return weapon!=null&& weapon.getSubcategory().equals("powered staff");}
+public boolean isPoweredStaff(Gear main){return main!=null&& main.getSubcategory().equals("powered staff");}
 
 /**
  * Base max hit of a powered staff's built-in attack at the given (boosted) Magic level,
  * or -1 when the staff is not supported (wilderness-only or unknown formula).
  * Formulas from the OSRS Wiki.
  */
-public int poweredStaffMaxHit(Gear weapon,int magic){String name=lower(weapon);
+public int poweredStaffMaxHit(Gear main,int magic){String name=lower(main);
 int third=magic/3;
 if(name.contains("uncharged"))return-1;
 int penalty=STAFF_PENALTY.get(name,-1);
@@ -81,19 +81,19 @@ return-1;}
  * salamander tar and weapons without consumable ammunition (crystal bows, Tonalztics of Ralos, the Hunter's
  * spear) are not recovered.
  */
-public boolean firesRecoverableAmmo(Gear weapon,Combat combatClass){if(weapon==null|| combatClass!=Combat.RANGED|| weapon.getSubcategory().equals("salamander"))return false;
-if(firesAmmoSlot(weapon)|| loadsAmmo(weapon)){
+public boolean firesRecoverableAmmo(Gear main,Combat combatClass){if(main==null|| combatClass!=Combat.RANGED|| main.getSubcategory().equals("salamander"))return false;
+if(firesAmmoSlot(main)|| loadsAmmo(main)){
  // Only weapons whose every compatible ammunition is unrecoverable are exempt.
- for(int ammo:weapon.getAmmunition())
+ for(int ammo:main.getAmmunition())
   // 4740 is bolt racks, Karil's crossbow's only ammunition, which Ava's devices cannot retrieve (OSRS Wiki).
   if(ammo!=4740)return true;
  return false;}
-if(!consumedPerAttack(weapon)||!weapon.getSubcategory().equals("thrown"))return false;
-String name=lower(weapon);
+if(!consumedPerAttack(main)||!main.getSubcategory().equals("thrown"))return false;
+String name=lower(main);
 return name.contains(" dart")|| name.contains(" knife")|| name.contains(" thrownaxe")|| name.startsWith("toktz-xil-ul")|| name.startsWith("blisterwood stake");}
 
 /** The eclipse atlatl: a ranged weapon that scales with Strength and melee strength bonus. */
-public boolean isAtlatl(Gear weapon){return weapon!=null&& weapon.getLowerCombatName().startsWith("eclipse atlatl");}
+public boolean isAtlatl(Gear main){return main!=null&& main.getLowerCombatName().startsWith("eclipse atlatl");}
 
 /** Ava's devices and their assembler cape variants, plus charged or uncharged Dizana's quivers and max cape. */
 public boolean isAmmoRecoveryCape(Gear item){return item!=null&& item.getSlot()==Slot.CAPE&& RECOVERY_CAPES.matches(item.getLowerCombatName());}
@@ -102,18 +102,18 @@ public boolean isAmmoRecoveryCape(Gear item){return item!=null&& item.getSlot()=
  * Ranged weapons whose damage uses visible Strength, melee strength bonus and melee slayer/salve
  * damage branches: the eclipse atlatl and Hunter's spear. Accuracy remains ordinary ranged accuracy.
  */
-public boolean scalesWithStrength(Gear weapon){return isAtlatl(weapon)|| weapon!=null&& weapon.getLowerCombatName().startsWith("hunter's spear");}
+public boolean scalesWithStrength(Gear main){return isAtlatl(main)|| main!=null&& main.getLowerCombatName().startsWith("hunter's spear");}
 
 /**
  * The result tab a style belongs to: the atlatl gets its own tab even though its
  * styles are ranged styles.
  */
-public Style.Type tabType(Gear weapon,Style style){return style.type==Style.Type.RANGED&& isAtlatl(weapon)?Style.Type.ATLATL:style.type;}
+public Style.Type tabType(Gear main,Style style){return style.type==Style.Type.RANGED&& isAtlatl(main)?Style.Type.ATLATL:style.type;}
 
-public boolean isShadow(Gear weapon){return weapon!=null&& lower(weapon).startsWith("tumeken's shadow");}
+public boolean isShadow(Gear main){return main!=null&& lower(main).startsWith("tumeken's shadow");}
 
 /** Which class a weapon style belongs to, from the style list. */
-public boolean supports(Gear weapon,Combat combatClass){for(var raw:weapon.getStyles()){Style s=Style.parse(raw);
+public boolean supports(Gear main,Combat combatClass){for(var raw:main.getStyles()){var s=Style.parse(raw);
  if(s!=null&& classOf(s)==combatClass)return true;}
 return false;}
 

@@ -23,13 +23,13 @@ for(var e:locks.entrySet())out.add(check(data,optimizer,e.getKey(),e.getValue())
 return out;}
 
 private static LockStatus check(Game data,Optimizer optimizer,Slot slot,Lock lock){String slotName=slot.displayName.toLowerCase(Locale.ROOT);
-Gear locked=lock.kind==Lock.Kind.ITEM?data.getItem(slot,lock.itemId):null;
+var locked=lock.kind==Lock.Kind.ITEM?data.getItem(slot,lock.itemId):null;
 String unprotected=optimizer.getAccess().protectionLockReason(slot,locked);
 if(unprotected!=null)return new LockStatus(slot,lock,locked,unprotected,"No setup can be found while this lock is set.");
 switch(lock.kind){case EMPTY:return new LockStatus(slot,lock,null,null,slot==Slot.AMMO?"Weapons firing ammunition are excluded.":null);
  case FILL:return new LockStatus(slot,lock,null,null,slot==Slot.SHIELD?"Best defence or prayer item; no two-handed weapons.":"Always filled with the best defence or prayer item.");
  default:break;}
-Gear item=locked;
+var item=locked;
 String blocked=slot==Slot.WEAPON?"No setup can be found while this lock is set.":slot==Slot.AMMO?"Ammo slot empty: weapons firing ammunition are excluded.":"The "+slotName+" slot is left empty.";
 if(item==null)return new LockStatus(slot,lock,null,"it's not in the bundled data",blocked);
 String problem=slot==Slot.WEAPON?optimizer.weaponLockReason(item):optimizer.getAccess().unusableReason(item);

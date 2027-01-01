@@ -47,7 +47,7 @@ public boolean isAny(){return vulnerability|| elderMaul>0|| dragonWarhammer>0|| 
  * arclight -5% + 1 of base Attack/Strength/Defence (10% + 1 vs demons), emberlight 5% + 1 (15% vs demons),
  * both additive; tonalztics -1/8 of the target's Magic level from Defence per hit.
  */
-public Monster apply(Monster base){Monster m=base.copy();
+public Monster apply(Monster base){var m=base.copy();
 if(!isAny()|| base.hasAttribute("absorption")&&!Rules.toa(base))return m;
 boolean demon=base.hasAttribute("demon");
 int floor=max(0,Rules.defenceFloor(base)), def=base.getDefenceLevel();

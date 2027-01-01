@@ -21,7 +21,7 @@ double seconds=hp/dps.dps;
 if(!Double.isFinite(seconds))return EMPTY;
 var supplied=Runes.supplied(kit);
 var special=setup.special;
-Dps ordinary=special==null?dps:special.ordinary;
+var ordinary=special==null?dps:special.ordinary;
 double interval=ordinary.expectedSpeedTicks*0.6;
 double specSeconds=special==null?0:special.specsPerKill*special.spec.expectedSpeedTicks*0.6;
 double casts=kit.getSpell()==null|| interval<=0?0:Math.max(0,seconds-specSeconds)/interval;

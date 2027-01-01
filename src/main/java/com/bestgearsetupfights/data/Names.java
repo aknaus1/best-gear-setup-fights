@@ -66,26 +66,26 @@ private final Set<String> exact=new HashSet<>();
 private final List<String[]> globs=new ArrayList<>();
 
 public static NameList of(JsonElement patterns){var list=new NameList();
- for(var pattern:patterns.getAsJsonArray())list.add(pattern.getAsString());
- return list;}
+for(var pattern:patterns.getAsJsonArray())list.add(pattern.getAsString());
+return list;}
 
 private void add(String pattern){if(pattern.endsWith(" (*)")){exact.add(pattern.substring(0,pattern.length()-4));
-  pattern=pattern.substring(0,pattern.length()-1);}
- if(pattern.indexOf('*')<0)exact.add(pattern);
- else globs.add(pattern.split("\\*",-1));}
+ pattern=pattern.substring(0,pattern.length()-1);}
+if(pattern.indexOf('*')<0)exact.add(pattern);
+else globs.add(pattern.split("\\*",-1));}
 
 public boolean matches(String name){if(exact.contains(name))return true;
- for(var parts:globs)if(glob(parts,name))return true;
- return false;}
+for(var parts:globs)if(glob(parts,name))return true;
+return false;}
 
 /** Parts between the stars, in order: the first anchors the start and the last the end. */
 private static boolean glob(String[] parts,String name){int last=parts.length-1;
- if(!name.startsWith(parts[0])|| name.length()<parts[0].length()+parts[last].length()||!name.endsWith(parts[last]))return false;
- int at=parts[0].length(), end=name.length()-parts[last].length();
- for(int i=1;i<last;i++){int found=name.indexOf(parts[i],at);
-  if(found<0|| found+parts[i].length()>end)return false;
-  at=found+parts[i].length();}
- return true;}}
+if(!name.startsWith(parts[0])|| name.length()<parts[0].length()+parts[last].length()||!name.endsWith(parts[last]))return false;
+int at=parts[0].length(), end=name.length()-parts[last].length();
+for(int i=1;i<last;i++){int found=name.indexOf(parts[i],at);
+ if(found<0|| found+parts[i].length()>end)return false;
+ at=found+parts[i].length();}
+return true;}}
 
 /** Whole numbers keyed by name pattern; the first matching pattern gives the value. */
 public static final class NameTable{
@@ -93,10 +93,10 @@ private final List<NameList> patterns=new ArrayList<>();
 private final List<Integer> values=new ArrayList<>();
 
 private NameTable(JsonObject table){for(var entry:table.entrySet()){if(entry.getKey().startsWith("_"))continue;
-  var pattern=new NameList();
-  pattern.add(entry.getKey());
-  patterns.add(pattern);
-  values.add(entry.getValue().getAsInt());}}
+ var pattern=new NameList();
+ pattern.add(entry.getKey());
+ patterns.add(pattern);
+ values.add(entry.getValue().getAsInt());}}
 
 public int get(String name,int fallback){for(int i=0;i<patterns.size();i++)if(patterns.get(i).matches(name))return values.get(i);
- return fallback;}}}
+return fallback;}}}

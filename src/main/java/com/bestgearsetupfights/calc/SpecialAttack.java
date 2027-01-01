@@ -99,7 +99,7 @@ return max;}
 long scaleAccuracy(long roll){return roll*accuracyNumerator/accuracyDenominator;}
 
 /** Spec for the loadout's weapon and attack class, or null when it has no damaging special attack. */
-public static SpecialAttack of(Outfit l,Context ctx){Gear weapon=l.getWeapon();
+public static SpecialAttack of(Outfit l,Context ctx){var weapon=l.getWeapon();
 if(weapon==null|| l.getStyle()==null)return null;
 String n=Mitigation.lower(weapon);
 var type=l.getStyle().type;
