@@ -221,7 +221,7 @@ public final class EngineAccess {
 		switch(attack.getKind()){
 			case TONALZTICS:
 				// A miss leaves the second throw unchanged. A hit lowers Defence before its roll.
-				Context lowered = specCtx.withDrains(drains.landed(attack.getDrain(), 0));
+				Context lowered = context.withDrains(Specials.NONE.withTonalztics(1));
 				both = accuracy * Calc.calculate(held, lowered).getAccuracy();
 				accuracy = 1 - Math.pow(1 - accuracy, 2);
 				break;

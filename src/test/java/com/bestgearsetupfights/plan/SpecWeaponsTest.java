@@ -102,6 +102,14 @@ public class SpecWeaponsTest
 		assertEquals(117, Specials.NONE.withTonalztics(2).apply(moia).getDefenceLevel());
 		assertArrayEquals(engine.spec(held, Specials.NONE.withTonalztics(2)),
 			engine.spec(held, Specials.NONE.withTonalztics(3)), 1e-9);
+
+		// The damage engine rolls again on the current target, including earlier Magic drains.
+		Specials seercull = Specials.NONE.withSeercullDamage(160);
+		Context reduced = TestFactories.combatContext(seercull.apply(moia), Levels.maxed(), false, true, null);
+		EngineAccess prior = new EngineAccess(data, reduced, LIMITS,
+			Optimizers.of(data, reduced, LIMITS, id -> id == ralos, item -> PRICE));
+		assertArrayEquals(prior.spec(held, Specials.NONE), engine.spec(held, seercull), 1e-9);
+		assertTrue(engine.spec(held, seercull)[4] < hit[4]);
 	}
 
 	@Test
