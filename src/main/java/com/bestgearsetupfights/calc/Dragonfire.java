@@ -19,8 +19,7 @@ static boolean metal(Monster monster){return METAL_DRAGON.matches(name(monster))
 
 /** Whether this encounter requires dragonfire or wyvern breath protection. */
 public static boolean applies(Monster monster){String n=name(monster);
-	return!n.contains("baby")&&(wyvern(monster)|| metal(monster)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)
-		|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
+	return!n.contains("baby")&&(wyvern(monster)|| metal(monster)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
 
 /** Whether an antifire potion protects against this encounter's breath; wyverns' icy breath ignores it. */
 public static boolean takesPotion(Monster monster){return applies(monster)&&!wyvern(monster);}
@@ -32,8 +31,7 @@ public static boolean keepsDistance(Monster monster){return METAL_DRAGON.matches
  * Whether the breath does no damage at all (Wiki: Dragonfire's damage tables): a super antifire, or an antifire
  * with a fire shield or, against all but metal dragons, with Protect from Magic. An antifire alone lets 35 through.
  */
-public static boolean blocksBreath(Monster monster,Outfit kit,Antifire antifire,boolean protectMagic){return takesPotion(monster)&&(antifire==Antifire.SUPER
-		|| antifire==Antifire.REGULAR &&(fireShield(shield(kit))|| protectMagic &&!metal(monster)));}
+public static boolean blocksBreath(Monster monster,Outfit kit,Antifire antifire,boolean protectMagic){return takesPotion(monster)&&(antifire==Antifire.SUPER|| antifire==Antifire.REGULAR &&(fireShield(shield(kit))|| protectMagic &&!metal(monster)));}
 
 /** The shield a one-handed weapon leaves on, or null. */
 private static Gear shield(Outfit kit){return kit.getWeapon()==null || kit.getWeapon().isTwoHanded()?null:kit.get(Slot.SHIELD);}

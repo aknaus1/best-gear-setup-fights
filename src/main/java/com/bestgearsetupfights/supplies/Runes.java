@@ -21,8 +21,8 @@ private static final Map<String,Map<Integer,Integer>> SPELLS=load("spell runes",
 private static final Map<String,Integer> SPRITES=Names.exact("spell sprites");
 /** Rune pouches, best first; the bank can't see the runes inside them. */
 public static final List<Integer> POUCHES=List.of(DIVINE_RUNE_POUCH,DIVINE_RUNE_POUCH_TROUVER,BH_RUNE_POUCH,BH_RUNE_POUCH_TROUVER);
-private static final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),
-	FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
+private static final Map<Integer,List<Integer>> SUBSTITUTES=Map.of(AIRRUNE,List.of(MISTRUNE,DUSTRUNE,SMOKERUNE),WATERRUNE,List.of(MISTRUNE,MUDRUNE,STEAMRUNE),EARTHRUNE,List.of(DUSTRUNE,MUDRUNE,LAVARUNE),FIRERUNE,List.of(SUNFIRERUNE,SMOKERUNE,STEAMRUNE,LAVARUNE),
+	SOULRUNE,List.of(AETHERRUNE),COSMICRUNE,List.of(AETHERRUNE));
 // "air battlestaff", "mystic dust staff", "staff of fire"; sceptres and other staves supply nothing.
 private static final Pattern ELEMENTAL=Pattern.compile("(?:mystic )?(\\w+) (?:battle)?staff\\b.*"),BASIC=Pattern.compile("staff of (\\w+)"),TOME=Pattern.compile("tome of (\\w+)");
 

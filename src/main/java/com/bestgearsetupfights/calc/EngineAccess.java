@@ -16,14 +16,12 @@ import net.runelite.api.gameval.ItemID;
  * what the Swing thread reads is worked out when it is made ({@link #locks()}) or kept apart ({@link #cost}).
  */
 public final class EngineAccess{
-@Getter
-private final Game data;
+@Getter public final Game data;
 private final Limits limits;
 private final Optimizer optimizer;
 /** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */
 private final Context ctx,specCtx;
-@Getter
-private final Monster monster;
+@Getter public final Monster monster;
 /** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
 private final BiFunction<Limits,Integer,Optimizer>maker;
 private final Map<Style.Type,Optimizer>recalculators=new EnumMap<>(Style.Type.class);
@@ -63,18 +61,18 @@ private EngineAccess(Game data,Context ctx,Limits limits,Optimizer optimizer,BiF
 public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate had,IntToLongFunction held,Map<Integer,Long>prices){var priced=new AtomicReference<>(prices);
 	ToLongFunction<Gear>ge=item->priced.get().getOrDefault(item.getId(),ItemCosts.UNKNOWN);
 	ToLongFunction<Gear>price=item->Account.price(item,limits.getShopStock(),priced.get());
-	BiFunction<Limits,Integer,Optimizer>maker=(l,ticks)->{var optimizer=new Optimizer(data,ctx,l,had,held,price){@Override
-			List<Option>options(Gear weapon,Combat cls,boolean anyType){
+	BiFunction<Limits,Integer,Optimizer>maker=(l,ticks)->{var optimizer=new Optimizer(data,ctx,l,had,held,price){List<Option>options(Gear weapon,Combat cls,boolean anyType){
 				// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
 				if(!anyType&&weapon.getName().equalsIgnoreCase("dawnbringer"))return List.of();
 				var options=super.options(weapon,cls,anyType);
+				int id=ctx.getMonster().getId();
+				if(id==16653||id==16687)options.removeIf(o->!com.bestgearsetupfights.plan.ArchiveAdds.allows(id,weapon,o.getSpell(),cls));
 				if(ticks>0)options.removeIf(option->{var o=new Outfit();
 					o.set(Slot.WEAPON,weapon);
 					option.apply(o);
 					int speed=o.getSpell()==null?Weapons.attackSpeed(weapon,o.getStyle()):Effects.castSpeed(o);
 					return(baboon(ctx.getMonster().getLowerName())||utility(ctx.getMonster())?speed:Math.max(3,speed))!=ticks;});
-				return options;}
-		};
+				return options;}};
 		optimizer.getAccess().setRiskPriceFn(ge);
 		return optimizer;};
 	var shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
@@ -96,7 +94,7 @@ public static boolean pickup(Monster target,Limits limits){return Mitigation.gua
 
 /** Only the Guardians search treats the iron pickaxe spawn as available. */
 public Gear roomPick(){if(!pickup(monster,limits))return null;
-	Gear iron=data.findItem(ItemID.IRON_PICKAXE);
+	var iron=data.findItem(ItemID.IRON_PICKAXE);
 	return iron!=null&&optimizer.getAccess().usable(iron)?MonsterCatalog.roomPick(iron):null;}
 
 public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
@@ -107,7 +105,7 @@ public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
  */
 public Map<Combat,List<Potion>>potions(Predicate<Potion>boosts){var out=BoostAccess.potionsUsed(data,ctx.getLevels(),monster,boosts.and(p->!limits.getExcluded().contains(p.getId())));
 	// Fight rows expect a list even for classes with no available potion.
-	for(Combat cls:Combat.values())out.computeIfAbsent(cls,ignored->new ArrayList<>());
+	for(var cls:Combat.values())out.computeIfAbsent(cls,ignored->new ArrayList<>());
 	return out;}
 
 /**
@@ -163,9 +161,9 @@ public double dps(Outfit outfit,Specials drains){
 	double hp=getTargetHitpoints();
 	return utility()||Rules.alwaysMax(monster,classOf(outfit))?hp/(hit.interval()*Math.ceil(hp/hit.getMaxHit())):Math.min(rate,hp*hit.getAccuracy()/hit.interval());}
 
-private static boolean utility(Monster m){return m.getId()==11723||m.getLowerName().equals("cracked boulder");}
+private static boolean utility(Monster m){return m.getId()==16653||m.getId()==11723||m.getLowerName().equals("cracked boulder");}
 
-/** Cracked boulders and Kephri swarms take a max hit. */
+/** Wind spells on animated swords, cracked boulders and Kephri swarms take a max hit. */
 public boolean utility(){return utility(monster);}
 
 /** Path of Apmeken wave targets. */
@@ -180,12 +178,11 @@ public boolean crumble(Outfit outfit){return monster.getId()==8063&&outfit!=null
 
 /** Try a hand cast without changing Vorkath gear, or a legal autocast staff when manual casting is off. */
 public boolean addCasts(List<Outfit>pool,BooleanSupplier abort){if(!limits.getStyles().contains(Style.Type.MAGIC))return false;
-	for(Spell spell:SpellRules.autocastSpells(data,getMagic(),monster,limits)){if(!spell.getLowerName().equals(CRUMBLE))continue;
+	for(var spell:SpellRules.autocastSpells(data,getMagic(),monster,limits)){if(!spell.getLowerName().equals(CRUMBLE))continue;
 		int size=pool.size();
 		if(limits.isPreventManualCast()){var excluded=new HashSet<>(limits.getExcluded());
-			for(Gear w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
-			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE)))
-				.killSpecials(false).build()).optimize(Combat.MAGIC,abort,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
+			for(var w:data.getItems(Slot.WEAPON))if(!spell.castableWith(w.getCombatId()))excluded.add(w.getId());
+			optimizer(limits.toBuilder().excluded(excluded).spellFilter(SpellFilter.of(Set.of(),Set.of(CRUMBLE))).killSpecials(false).build()).optimize(Combat.MAGIC,abort,f->{}).forEach(s->pool.add(s.getLoadout()));}else for(int i=0;i<size;i++){var cast=pool.get(i).copy();
 			cast.setStyle(Style.MANUAL_CAST);
 			cast.setSpell(spell);
 			pool.add(cast);}
@@ -210,7 +207,7 @@ public Dps stats(Outfit outfit){
 	if(utility())return Calc.result(hit.getMaxHit(),hit.getMaxHit(),1,hit.getAttackSpeedTicks(),"Guaranteed max hit");
 	return crumble(outfit)?Calc.result(getTargetHitpoints()*hit.getAccuracy(),getTargetHitpoints(),hit.getAccuracy(),hit.getAttackSpeedTicks(),"Crumble Undead kills the spawn on hit"):hit;}
 
-/** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains. */
+/** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains and maximum damage. */
 public double[] spec(Outfit held,Specials drains){var attack=special(held);
 	if(attack==null||!protectedEquipment(held))return new double[5];
 	var context=specCtx.withDrains(drains);
@@ -233,13 +230,13 @@ public double[] spec(Outfit held,Specials drains){var attack=special(held);
 			break;
 		default:break;}
 	double weapon=Math.max(0,spec.getDps()-thrall)*seconds;
-	return new double[]{seconds,weapon,accuracy,thrall*seconds,both};}
+	return new double[]{seconds,weapon,accuracy,thrall*seconds,both,spec.getMaxHit()};}
 
 /**
  * Every spec weapon of the class the account may use (owned, budget and exclusions as the search applied them),
  * each held with the worn armour the way its special hits this target hardest; locks and limits are the caller's.
  * A weapon's way is picked on the first worn setup its special damages with (some need worn armour) and kept for
- * later ones; one whose special doesn't damage with this setup is tried again with the next. Empty if cancelled first.
+ * later ones; one whose special doesn't damage with this setup is tried again with the next. Empty if abort first.
  */
 public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier abort){var best=specOptions.computeIfAbsent(cls,c->new LinkedHashMap<>());
 	var out=new ArrayList<Outfit>();
@@ -266,8 +263,7 @@ public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier abort){var
 public SpecialAttack special(Outfit held){return held.getStyle()==null?null:SpecialAttack.of(held,specCtx);}
 
 /** Required protection (dragonfire, Slayer equipment) and, when required, an ammunition recovery cape. */
-public boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recovery||l.getStyle()==null||!Weapons.firesRecoverableAmmo(l.getWeapon(),Weapons.classOf(l.getStyle()))
-		||Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));}
+public boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recovery||l.getStyle()==null||!Weapons.firesRecoverableAmmo(l.getWeapon(),Weapons.classOf(l.getStyle()))||Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));}
 
 /** The protection rules a special attack switch must meet too; it keeps the worn cape, so no recovery cape. */
 public boolean protectedEquipment(Outfit l){boolean fire=optimizer.isFireProtectionRequired()?Dragonfire.protects(monster,l,limits,ctx.getLevels()):!optimizer.isFireShieldRequired()||Dragonfire.cutsBreath(monster,l);
@@ -278,6 +274,7 @@ public long itemCost(Gear item){return optimizer.getAccess().itemCost(item);}
 
 /** Gear eligible for a utility switch. */
 public boolean usable(Gear item){return optimizer.getAccess().usable(item);}
+
 /** A carried sidearm must also satisfy the user's hands, styles and ammo settings. */
 public boolean sidearm(Gear item){return optimizer.getAccess().owns(item)&&optimizer.weaponLockReason(item)==null;}
 

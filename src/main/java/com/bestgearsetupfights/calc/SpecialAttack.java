@@ -11,8 +11,7 @@ import lombok.*;
  * weapon's Wiki page. The weapons and their numbers are bundled in special-attacks.json.
  * Specs without a damage effect return null.
  */
-@Getter @AllArgsConstructor(access=AccessLevel.PRIVATE)
-public final class SpecialAttack{
+@Getter @AllArgsConstructor(access=AccessLevel.PRIVATE) public final class SpecialAttack{
 
 /** How the spec's hits are built from the accuracy and min/max roll. */
 public enum Kind{
@@ -115,8 +114,7 @@ public static SpecialAttack of(Outfit l,Context ctx){Gear weapon=l.getWeapon();
 	return null;}
 
 /** One special-attacks.json row: the weapons it applies to and their special. */
-@AllArgsConstructor
-private static final class Entry{
+@AllArgsConstructor private static final class Entry{
 	final Names.NameList match;
 	final boolean bloodMoon;
 	final SpecialAttack spec;}
@@ -124,8 +122,8 @@ private static final class Entry{
 private static List<Entry> entries(JsonArray rows){List<Entry> entries=new ArrayList<>();
 	for(var element:rows){var row=element.getAsJsonObject();
 		var accuracy=ints(row,"accuracy",1,1);
-		var spec=new SpecialAttack(row.get("name").getAsString(),row.get("energy").getAsInt(),Kind.valueOf(string(row,"kind","SINGLE")),integer(row,"hits",1),accuracy[0],accuracy[1],
-			ints(row,"damage"),string(row,"defence",null),flag(row,"alwaysHits"),integer(row,"minimum",0),integer(row,"delay",0),Drain.valueOf(string(row,"drain","NONE")));
+		var spec=new SpecialAttack(row.get("name").getAsString(),row.get("energy").getAsInt(),Kind.valueOf(string(row,"kind","SINGLE")),integer(row,"hits",1),accuracy[0],accuracy[1],ints(row,"damage"),string(row,"defence",null),flag(row,"alwaysHits"),integer(row,"minimum",0),
+			integer(row,"delay",0),Drain.valueOf(string(row,"drain","NONE")));
 		entries.add(new Entry(Names.NameList.of(row.get("match")),flag(row,"bloodMoon"),spec));}
 	return Collections.unmodifiableList(entries);}
 

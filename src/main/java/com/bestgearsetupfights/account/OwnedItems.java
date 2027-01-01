@@ -26,8 +26,7 @@ import net.runelite.client.game.ItemVariationMapping;
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
-@Singleton
-@RequiredArgsConstructor(onConstructor_=@Inject)
+@Singleton @RequiredArgsConstructor(onConstructor_=@Inject)
 public class OwnedItems{
 /** The items marked as owned by hand, kept as a container of their own. */
 private static final int MARKED=-1;
@@ -38,8 +37,7 @@ private final ConfigManager configManager;
 private final ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
-@Value
-public static class Snapshot{
+@Value public static class Snapshot{
 	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
 	public Set<Integer> ids;
 	public Map<Integer,Long> quantities;
@@ -59,20 +57,18 @@ private boolean unsettled;
 /** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
 private volatile boolean ready;
 /** Best Gear Setup shows the plan, with its own owned items and marks. */
-@lombok.Setter
-private volatile boolean hosted;
+@lombok.Setter private volatile boolean hosted;
 /** Containers saved since the last load. */
 private final Set<Integer> saved=new HashSet<>();
 /** Whether the profile's bank was ever read or saved. */
-@lombok.Getter
-private volatile boolean bankKnown;
+@lombok.Getter private volatile boolean bankKnown;
 /** The ids a search asks about, once the catalogue has loaded, and each held id's verdict. */
 private volatile Set<Integer> readable;
 private volatile Map<Integer,Set<Integer>> verdicts=new ConcurrentHashMap<>();
 
 /** Items checked for ownership, including earned upgrade bases that cannot themselves be equipped. */
 public static Set<Integer> readable(Game game){Set<Integer> ids=new HashSet<>(OwnershipRules.upgradeBaseIds());
-	for(Gear item:game.allItems()){ids.add(item.getId());
+	for(var item:game.allItems()){ids.add(item.getId());
 		ids.addAll(item.getVariants());}
 	for(String skill:new String[]{"attack","strength","defence","ranged","magic"}){game.getPotions(skill).forEach(p->ids.add(p.getId()));}
 	for(var potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.getItemId());
@@ -83,7 +79,7 @@ private volatile Set<Integer> ammo=Set.of();
 
 /** Remember the actual stack ids that a hosted search may need to price. */
 public void catalogue(Game game){Set<Integer> stacks=new HashSet<>();
-	for(Gear item:game.allItems()){if(Weapons.consumedPerAttack(item)){stacks.add(item.getId());
+	for(var item:game.allItems()){if(Weapons.consumedPerAttack(item)){stacks.add(item.getId());
 			stacks.addAll(item.getOwnershipVariants());}}
 	ammo=stacks;
 	catalogue(readable(game));}
@@ -118,8 +114,7 @@ public synchronized void load(){containers.clear();
 		String saved=configManager.getRSProfileConfiguration(FightsConfig.GROUP,key);
 		if(saved!=null){
 			// Marks stay as marked, so taking one back takes it all back.
-			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}
-	});
+			containers.put(id,id==MARKED?parse(saved):relevant(parse(saved)));}});
 	bankKnown=containers.containsKey(InventoryID.BANK);
 	publish();
 	ready=true;}
@@ -163,8 +158,8 @@ public synchronized boolean settle(){if(!ready||!moved&&!unsettled)return false;
 	moved=false;
 	var total=combine(containers.keySet());
 	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
-	Snapshot ownedBefore=owned;
-	Snapshot carriedBefore=carried;
+	var ownedBefore=owned;
+	var carriedBefore=carried;
 	if(total.equals(pendingOwned)&&!total.equals(owned.quantities))owned=Snapshot.of(total);
 	if(held.equals(pendingCarried)&&!held.equals(carried.quantities))carried=Snapshot.of(held);
 	pendingOwned=total;

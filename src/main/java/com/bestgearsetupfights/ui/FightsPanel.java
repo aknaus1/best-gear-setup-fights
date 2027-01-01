@@ -58,20 +58,17 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		var line=clearPanel(new BorderLayout());
 		line.setBorder(BorderFactory.createMatteBorder(1,0,0,0,ColorScheme.LIGHT_GRAY_COLOR));
 		line.add(c);
-		return line;
-	});
+		return line;});
 	picker.addActionListener(e->{if(!syncing){var picked=fights.get(Math.max(0,picker.getSelectedIndex()));
 			actions.save("fight",picked.key);
 			section.setFight(picked,-1);
-			label(picked);}
-	});
+			label(picked);}});
 	content.add(captioned("Fight",picker,"The boss fight or raid to plan"));
 
 	mode=combo("mode",List.of(SearchMode.values()),config.mode());
 	mode.addActionListener(e->{if(!syncing){actions.save("mode",((SearchMode)mode.getSelectedItem()).name());
 			follow();
-			section.replan();}
-	});
+			section.replan();}});
 	content.add(captioned("Mode",mode,Fights.tip("mode")));
 
 	budget.setName("budget");
@@ -80,12 +77,9 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	Controls.field(budget);
 	Runnable commit=()->{String text=budget.getText().trim();
 		if(!syncing&&!text.equals(config.budget())){actions.save("budget",text);
-			section.replan();}
-	};
+			section.replan();}};
 	budget.addActionListener(e-> commit.run());
-	budget.addFocusListener(new FocusAdapter(){@Override
-		public void focusLost(FocusEvent e){commit.run();}
-	});
+	budget.addFocusListener(new FocusAdapter(){public void focusLost(FocusEvent e){commit.run();}});
 	budgetRow=captioned("Budget",budget,"GP for purchases, e.g. 750k or 1.2b");
 	content.add(budgetRow);
 	content.add(spacer(4));
@@ -123,12 +117,10 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
 		tip.add(clear(line));}
-	JPanel where=new JPanel(new BorderLayout()){@Override
-		protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
+	JPanel where=new JPanel(new BorderLayout()){protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
 			g.fillRect(0,0,getWidth(),getHeight());
 			g.setColor(Theme.color("accent"));
-			g.fillRect(0,0,2,getHeight());}
-	};
+			g.fillRect(0,0,2,getHeight());}};
 	where.setOpaque(false);
 	where.setBorder(new EmptyBorder(3,8,3,4));
 	where.add(text(Fights.tip("plugin"),Color.WHITE));
@@ -175,17 +167,14 @@ public void reload(){syncing=true;
 
 /** A small tick in the theme's accent, before a point of the card. */
 private static final class Tick implements Icon{
-	@Override
 	public void paintIcon(Component c,Graphics graphics,int x,int y){var g=Controls.smooth(graphics);
 		g.setColor(Theme.color("accent"));
 		g.setStroke(Controls.roundStroke(1.6f));
 		g.drawPolyline(new int[]{x+1,x+4,x+9},new int[]{y+5,y+8,y+2},3);
 		g.dispose();}
 
-	@Override
 	public int getIconWidth(){return 10;}
 
-	@Override
 	public int getIconHeight(){return 10;}}
 
 /** The side-panel button: a plain shield with two crossed blades. */
@@ -196,7 +185,7 @@ static BufferedImage icon(int scale,Color fill){var icon=new BufferedImage(16*sc
 	var g=icon.createGraphics();
 	g.scale(scale,scale);
 	g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-	Polygon shield=new Polygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
+	var shield=new Polygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
 	g.setColor(fill);
 	g.fillPolygon(shield);
 	g.setColor(ColorScheme.DARKER_GRAY_COLOR);

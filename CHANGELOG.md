@@ -10,6 +10,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Plan Maiden duties, Verzik red crabs and a poison switch for the assigned purple crab.
 - Reserve inventory for Theatre supplies, equipment changes and room pickups, with both chest stops.
 - Share raid controls and supply calculations and simplify access to final plan fields to stay within the source limit.
+- Compare all eight Archive routes, permitted spellbooks and the value of carried switches on Going in.
+- Offer a learner kit, adjustable movement delays and add grouping, plus room-specific teammate drains including dragon warhammers.
+- Estimate Guardian downs and inert damage, Ezekiel wind charges and dodge energy, Xarth corpse clears, Blade damage transfer and Ocellus censers.
+- Share layout controls, compact source formatting and omit unused host settings and view code from the standalone engine copy.
 - Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
 - Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
 - Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.

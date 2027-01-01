@@ -42,11 +42,9 @@ private static final OwnedItems NONE=new OwnedItems(null,null);
 private final Game data;
 private final Host host;
 /** The whole plan determines supply rules, including raid enemies without raid scaling. */
-@Setter
-private boolean raid;
+@Setter private boolean raid;
 /** The account the shown plan was made for. */
-@Setter
-private volatile Account account=Account.builder().build();
+@Setter private volatile Account account=Account.builder().build();
 /** Swing thread: rule settings asked for by key, as the value asked and the value stored when it was asked. */
 private final Map<String,String[]> asked=new HashMap<>();
 

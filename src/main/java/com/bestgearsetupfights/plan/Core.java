@@ -10,8 +10,7 @@ import lombok.RequiredArgsConstructor;
  * See https://oldschool.runescape.wiki/w/Core . Only the HP at ejection determines that
  * window's length. A weapon may attack on the last tick regardless of its cooldown.
  */
-@RequiredArgsConstructor
-final class Core{
+@RequiredArgsConstructor final class Core{
 private final FightPlan.Model model;
 final int index;
 private final double hp;

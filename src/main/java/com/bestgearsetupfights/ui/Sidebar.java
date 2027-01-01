@@ -33,7 +33,7 @@ static JPanel note(String text){return left(text(text,ColorScheme.LIGHT_GRAY_COL
 
 /** Small wrapping text in this colour. */
 static JTextArea text(String text,Color color){
-	JTextArea area=new JTextArea(text);
+	var area=new JTextArea(text);
 	area.setLineWrap(true);
 	area.setWrapStyleWord(true);
 	area.setEditable(false);
@@ -55,7 +55,7 @@ static JPanel centred(Component c){
 
 /** A checkbox shared by the raid and settings cards. */
 static JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){
-	JCheckBox box=new JCheckBox(text,value);
+	var box=new JCheckBox(text,value);
 	box.setName(key);
 	Controls.checkBox(box);
 	box.setFont(FontManager.getRunescapeSmallFont());
@@ -91,7 +91,7 @@ static JPanel clear(Component c){
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */
 static JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){
-	JSpinner spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
+	var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
 	spinner.setName(name);
 	spinner.setEditor(new JSpinner.NumberEditor(spinner,"#"));
 	((JSpinner.DefaultEditor) spinner.getEditor()).getTextField().setColumns(3);

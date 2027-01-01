@@ -216,7 +216,7 @@ A raid with rooms to choose opens on a **Layout** page before the others, each r
   precedence over reservations. All paths start at **ToA path level**. Enable **Walk the Path** for level ranges
   and average HP over the six possible sequences of random level increases. The Wardens stay last.
 - **The Fractured Archive**: Auto compares all eight combinations of one boss from each pair.
-  The planner compares area damage for pairs of Moia's binders and groups of three Dreadnoth
+  By default the planner compares pairs of Moia's binders and groups of three Dreadnoth
   jellies. It estimates three jellies per player for each of six slams, plus the seven half-health
   jellies at the end. Spreading the adds out reduces the value of multi-target weapons and spells.
   On **Layout**, tick **Dagon'hai caster** for all four elemental spells and +75 Magic attack
@@ -244,6 +244,55 @@ the suggested layout. Tick it again to compare layouts on each plan.
 
 The result's pages follow the layout, and a room that isn't in it has no page and nothing carried for it.
 **Reset layout** brings back every room in the usual order.
+
+### The Fractured Archive
+
+Choose a **Gear plan** under **Layout**. Efficient uses your usual switch limits. Learner caps
+carried gear at six slots and defaults to at most two item changes per target. It leaves room for
+supplies and respects lower limits. Your raid, room and target overrides still take precedence
+over the default number of changes. Neither plan changes your saved general settings.
+
+- **Time lost per attack** adds zero, one or two ticks per ordinary attack on the flying and
+  grounded Guardian, early Moia, the Blade and airborne P4. Learner assumes at least one.
+  The planner applies this delay when comparing candidate setups from the initial search.
+  Faster weapons lose more of their damage rate. Thralls keep their own speed.
+- **Inert guardians used** discounts the first shield by 40% per guardian, down to zero.
+  The estimate assumes others clear them. **Going in** shows how many 34-tick grounded
+  windows the team needs to reach 33% HP at your damage rate. Each additional window costs
+  another shield. The last third uses your flying setup. Beam damage and later stat changes are omitted.
+- **Ezekiel swords** plans wind spells on Standard. The estimate shares two full charges
+  across the team and credits 120 damage to Ezekiel per completed sword. Both must connect
+  and stun him. The planner checks the 14-tick charge window and assumes no extra attacks
+  during the stun. Set **Ezekiel dodges** for 5% special energy each, available for later damage.
+- **Moia binder group** and **Dreadnoth jelly group** set how many adds an area attack can
+  reach. Choose Single if the team spreads them out.
+- **Xarth corpse damage** compares ranged attacks and water spells against three estimated
+  waves of corpses. Each wave has one corpse solo, two for 2-4 players, three for 5-6 and four
+  for 7-8. The Venator bow estimate assumes a bounce to an adjacent Xarth and back using
+  corpse defences. Chinchompas and fire spells are excluded. Freezing is a separate duty.
+- **Ocellus** credits half the planned Blade damage toward the first 10% of his following
+  health bar, then a quarter of any excess. The optional **P3 censer** assumes you and your
+  teammates start in the same quadrant. Each player's first matching melee or ranged attack
+  within ten ticks lands a maximum hit at four-tick speed. This includes teammate openers.
+  The **Ancient censer** restores up to 50% special energy on entering P3.
+- On any boss page, **Room specials** overrides the raid's team plan for that room only.
+  Enable specials and Expected drains. Set Ralos, elder maul, dragon warhammer and BGS counts. Set all four to zero for no
+  teammate drains. Warnings flag excess teammates and potentially redundant drains, assuming
+  earlier hits land and BGS hits 30. The time estimate still uses expected hits.
+
+**Switch savings** adds an estimate to each carried item's tooltip and Search details.
+Items used for a spell duty are marked with that duty. **Route comparison** lists all eight
+routes in Auto selection order on Going in. Enabling swords or corpse damage makes that
+target count toward coverage. If your kit cannot damage it, Auto favours routes with fewer
+unavailable targets before comparing times. **Spellbook comparison** tries each permitted
+book separately for each layout and reports the chosen layout's results, including thralls
+when available. Duties requiring Standard restrict the comparison. Gear and spell slots
+exclude potions and food. Missing targets are flagged because partial times would be misleading.
+These comparisons can take longer, especially with Best in slot.
+
+Mechanics references include the [Wiki strategy guide](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies),
+[animated swords](https://oldschool.runescape.wiki/w/Animated_Sword)
+and [room mechanics, Blade conversion and censer effects](https://tonsofxp.com/blog/osrs-fractured-archive-raids-4-guide).
 
 ### Tombs of Amascut
 

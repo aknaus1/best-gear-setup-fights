@@ -17,8 +17,7 @@ private Fights(){}
 public static final JsonObject HELP=Names.load("/com/bestgearsetupfights/help.json");
 public static String tip(String key){return HELP.get(key).getAsString();}
 
-@Value
-public static class Fight{
+@Value public static class Fight{
 /** The catalog key: the lower-case boss name. */
 public String key;
 public String name;
@@ -51,10 +50,12 @@ public String boss(){var last=groups.get(groups.size()-1).targets;
 /** Whether the fight's work depends on the party size. */
 public boolean isPartySized(){return raid!=null||groups.stream().flatMap(group->group.targets.stream()).anyMatch(target->target.split||target.hp!=null&&target.hp[1]>0||target.counts!=null);}
 
-public boolean isRaid(){return raid!=null;}}
+public boolean isRaid(){return raid!=null;}
 
-@Value
-public static class Group{
+/** Match a raid key, also safe for individual bosses. */
+public boolean is(String key){return key.equals(raid);}}
+
+@Value public static class Group{
 public String label;
 public List<Target> targets;
 /** The item whose icon stands for the room on a raid's Layout page, or 0. */
@@ -63,8 +64,7 @@ public int icon;
 public int sprite;}
 
 /** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
-@Value
-public static class Target{
+@Value public static class Target{
 public String label;
 /** The bundled monster's name. */
 public String monster;
@@ -90,7 +90,10 @@ double[] counts;
 Set<Integer> forms;
 
 /** Times the target is fought per kill, for this party size. */
-public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
+public double count(int party){
+	// Three estimated waves. Xarth raises 1 solo, 2 in teams of 2-4, 3 at 5-6 and 4 at 7-8.
+	if(forms.contains(16687))return count*(party<=1?1:Math.max(2,(party+1)/2));
+	return counts==null?count:team(counts,Math.max(1,party));}
 
 /** Your damage to deal to it per kill, for this party size. */
 public double work(int party,double hitpoints){int players=Math.max(1,party);
@@ -136,7 +139,7 @@ static final Map<String,Fight> BY_BASE=new HashMap<>();
 
 static{List<Fight> every=new ArrayList<>(FIGHTS.values());
 	every.addAll(RAIDS.values());
-	for(Fight fight:every){fight.groups.forEach(group-> group.targets.forEach(target->{Fight other=BY_MONSTER.put(target.monster,fight);
+	for(var fight:every){fight.groups.forEach(group-> group.targets.forEach(target->{Fight other=BY_MONSTER.put(target.monster,fight);
 			if(other!=null&&other!=fight){throw new IllegalStateException(target.monster+" is in both "+other.key+" and "+fight.key);}
 		}));}
 	Set<String> shared=new HashSet<>();
@@ -164,7 +167,7 @@ public static Fight of(String monster){return monster==null?null:Catalog.BY_MONS
  */
 public static Fight forTarget(String name){if(name==null){return null;}
 	String key=name.toLowerCase(Locale.ROOT);
-	Fight fight=Catalog.RAIDS.get(key);
+	var fight=Catalog.RAIDS.get(key);
 	if(fight==null){fight=Catalog.BY_MONSTER.getOrDefault(key,Catalog.BY_BASE.get(base(key)));
 		fight=fight==null||fight.isRaid()?null:fight;}
 	return fight;}
@@ -195,8 +198,7 @@ private static List<Target> targets(String fight,JsonArray rows){List<Target> ta
 		double share=fraction(row.get("share"));
 		double[] counts=row.has("count")&&row.get("count").isJsonObject()?hp(row.get("count")):null;
 		double count=counts!=null?team(counts,1):fraction(row.get("count"));
-		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,
-			text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
+		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
 	return List.copyOf(targets);}
 
 private static String text(JsonObject row,String key,String fallback){return row.has(key)?row.get(key).getAsString():fallback;}

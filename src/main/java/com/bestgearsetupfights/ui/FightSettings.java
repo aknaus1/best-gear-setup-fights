@@ -34,8 +34,7 @@ public FightSettings(FightsConfig config,FightSection.Actions actions,boolean ow
 		challengeMode=Sidebar.check("challengeMode","CoX Challenge Mode",config.challengeMode(),Fights.tip("scaling"),v-> actions.save("challengeMode",v.toString()));
 		add(Sidebar.clear(challengeMode));}}
 
-private void add(String key,String label,int min,int max,IntSupplier value,int normal,String tip){JSpinner spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v->{if(!syncing){actions.save(key,String.valueOf(v));}
-	});
+private void add(String key,String label,int min,int max,IntSupplier value,int normal,String tip){JSpinner spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v->{if(!syncing){actions.save(key,String.valueOf(v));}});
 	saved.add(()-> spinner.setValue(Math.max(min,Math.min(max,value.getAsInt()))));
 	defaults.put(spinner,normal);
 	var row=Sidebar.inline(label,spinner,tip);

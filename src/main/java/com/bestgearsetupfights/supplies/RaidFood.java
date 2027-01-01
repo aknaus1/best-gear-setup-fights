@@ -24,6 +24,6 @@ public static List<Supplies.Supply> forSlots(int free,Account account,List<Fight
 		return dry || free<=0 || count==0 || brew.stream().noneMatch(held::contains)?List.of():List.of(new Supplies.Supply("Saradomin brew",brew,Math.min(free,count)));}
 	List<Supplies.Supply> out=new ArrayList<>(restores);
 	boolean combo=rows.stream().anyMatch(row->
-		Supplies.maxHit(row.searched.engine.getMonster())>=Supplies.COMBO_MAX_HIT);
+		Supplies.maxHit(row.engine().monster)>=Supplies.COMBO_MAX_HIT);
 	Supplies.addFood(out,free,id-> held.contains(id)&&!(dry && brew.contains(id)),combo);
 	return out.subList(restores.size(),out.size());}}

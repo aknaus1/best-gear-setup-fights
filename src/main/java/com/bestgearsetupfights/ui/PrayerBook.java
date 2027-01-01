@@ -12,7 +12,6 @@ static final Map<String,Integer> LEVELS=new HashMap<>();
 
 static{Names.load("/com/bestgearsetupfights/prayer-book.json").getAsJsonObject("prayers").entrySet().forEach(e->{var values=e.getValue().getAsJsonArray();
 		SPRITES.put(e.getKey(),values.get(0).getAsInt());
-		LEVELS.put(e.getKey(),values.get(1).getAsInt());
-	});}
+		LEVELS.put(e.getKey(),values.get(1).getAsInt());});}
 
 private PrayerBook(){}}

@@ -60,9 +60,9 @@ public class RaidsTest
 					String name = phase.get("target").getAsString();
 					Monster monster = monsters.monster(name);
 					assertNotNull("no bundled monster " + name, monster);
-					// Puzzle-room baboons, Dreadnoth's jellies and Ocellus's Blade keep their stats; everything else
+					// Puzzle-room baboons, the swarm, Archive secondary targets and Ocellus's Blade keep their stats. Everything else
 					// gets its raid's scaling.
-					if (!name.startsWith("void ") && !name.equals("scarab swarm (tombs of amascut)") && !name.startsWith("baboon") && !name.startsWith("jelly") && !name.equals("ocellus (phase 2)"))
+					if (!name.equals("animated sword") && !name.startsWith("corpse (xarth)") && !name.startsWith("void ") && !name.equals("scarab swarm (tombs of amascut)") && !name.startsWith("baboon") && !name.startsWith("jelly") && !name.equals("ocellus (phase 2)"))
 					{
 						assertEquals(name, kind, Scaling.raid(monster));
 					}

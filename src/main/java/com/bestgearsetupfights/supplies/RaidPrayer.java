@@ -11,12 +11,10 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /** Prayer from the bank, including Entry mode refills after each boss. */
-@RequiredArgsConstructor
-public enum RaidPrayer{
+@RequiredArgsConstructor public enum RaidPrayer{
 TOA("last ghost before Wardens","Wardens"),TOB("chest after Bloat","Nylocas"),TFA("quartermaster after room 3","Dagon'hai");
 
-@Getter
-private final String stop;
+@Getter private final String stop;
 private final String boss;
 
 /** The resupply planned for this raid, or null for fights without a known cutoff. */
@@ -31,7 +29,7 @@ public List<Supplies.Supply> restores(FightPlanner.Result plan,Account account,T
 	int level=account.levels.getPrayer();
 	double drain=0;
 	for(var room:plan.groups)if(rooms.indexOf(room.group)<end){double cost=points.applyAsDouble(room);
-		if(this==TOB&&room.rows.stream().anyMatch(r->r.searched!=null&&r.searched.engine.getMonster().getLowerName().contains("(entry")))drain=Math.max(level,drain)+Math.max(0,cost-level);
+		if(this==TOB&&room.rows.stream().anyMatch(r->r.searched!=null&&r.searched.engine.monster.getLowerName().contains("(entry")))drain=Math.max(level,drain)+Math.max(0,cost-level);
 		else drain+=cost;}
 	if(this==TOB&&!plan.supplies.isEmpty()){
 		// The first supply is always the brew reserve. Bring a restore per three brews even on a short route.
