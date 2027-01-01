@@ -8,9 +8,11 @@ import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.calc.Limits;
 import com.bestgearsetupfights.calc.Scaling;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.calc.Specials;
 import com.bestgearsetupfights.calc.SpellFilter;
 import com.bestgearsetupfights.calc.Style;
 import com.bestgearsetupfights.data.*;
+import com.bestgearsetupfights.supplies.RaidPrayer;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -446,6 +448,86 @@ public class FightSearchTest
 		failing.stop();
 		failing.submit(() -> { });
 		failing.start(job(queen, FEW).build(), gen -> listener(done));
+	}
+
+	@Test
+	public void ocellusFinalQuadrantResetsDefenceAndPacksBothSwitches() throws Exception
+	{
+		Fights.Fight raid = Fights.get("the fractured archive");
+		var job = job(raid, FEW).party(4).choices(FightChoices.NONE.withManual(true)).build();
+		var plan = plan(job);
+		var boss = plan.getGroups().get(4);
+		var phases = boss.getGroup().getTargets();
+		assertEquals(5, phases.size());
+		assertNotEquals(phases.get(2).getBar(), phases.get(3).getBar());
+		assertEquals(phases.get(3).getBar(), phases.get(4).getBar());
+		assertFalse(phases.get(3).allows(Combat.MELEE));
+		assertFalse(phases.get(4).allows(Combat.RANGED));
+		var rows = boss.getRows();
+		Monster third = rows.get(2).getSearched().getEngine().getMonster();
+		Monster last = rows.get(3).getSearched().getEngine().getMonster();
+		assertEquals(250, third.getDefenceLevel());
+		assertEquals(250, third.getDefRanged());
+		assertEquals(166, last.getDefenceLevel());
+		assertEquals(150, Specials.NONE.withElderMaul(1).apply(last).getDefenceLevel());
+		assertEquals(100, last.getDefMagic());
+		assertEquals(100, last.getDefRanged());
+		assertEquals(100, last.getDefLightOrStandard());
+		assertEquals(100, last.getDefHeavyOrStandard());
+		assertSame(last, rows.get(4).getSearched().getEngine().getMonster());
+		assertEquals(third.getHitpoints(), last.getHitpoints());
+		double share = third.getHitpoints() / 4.0;
+		assertEquals(share * 0.75, phases.get(2).work(4, third.getHitpoints()), 0);
+		for (int i : List.of(3, 4))
+		{
+			assertEquals(share / 8, phases.get(i).work(4, last.getHitpoints()), 0);
+			assertTrue(Double.isFinite(rows.get(i).getSeconds()));
+		}
+		assertEquals(Combat.RANGED, rows.get(3).getStyle());
+		assertEquals(Combat.MELEE, rows.get(4).getStyle());
+		var gear = FightPlan.items(plan.getWorn());
+		gear.addAll(plan.getCarried());
+		assertTrue(gear.containsAll(FightPlan.items(rows.get(3).getOutfit())));
+		assertTrue(gear.containsAll(FightPlan.items(rows.get(4).getOutfit())));
+
+		int grounded = raid.getGroups().stream().mapToInt(group -> group.getTargets().size()).sum() - 1;
+		var current = FightSearch.current(job, rows.get(4), raid.getGroups().size() - 1, grounded, plan.getWorn(),
+			Specials.NONE.withElderMaul(2), "standard", () -> false);
+		assertEquals("P3 drains on the same NPC must not leak into P4", 166,
+			current.getSearched().getEngine().getMonster().getDefenceLevel());
+	}
+
+	@Test
+	public void archiveAddWavesUseGroupedDamageOnlyOnTheSelectedAdds() throws Exception
+	{
+		Fights.Fight raid = Fights.get("the fractured archive");
+		int moia = LayoutTest.room(raid, "Moia");
+		for (boolean binders : List.of(true, false))
+		{
+			var route = FightChoices.NONE.withManual(true).withIncluded(moia, binders)
+				.withIncluded(LayoutTest.room(raid, "Dreadnoth"), !binders)
+				.withIncluded(LayoutTest.room(raid, "Dagon'hai"), binders)
+				.withIncluded(LayoutTest.room(raid, "Xarth"), !binders);
+			int weapon = binders ? 27610 : 11959; // Venator bow or black chinchompas
+			var account = owning(4151, 12954, 9185, 9144, 11212, weapon, 3024);
+			var plan = plan(job(raid, account).choices(route).party(4).switchSlots(12).build());
+			var room = plan.getGroups().get(2);
+			var adds = room.getRows().get(1);
+			assertEquals(binders ? "Binders" : "Jellies", adds.getLabel());
+			assertEquals(weapon, adds.getOutfit().getWeapon().getId());
+			assertEquals(binders ? 2 : 3, adds.getStats().getTargetsHit());
+			assertEquals(1, room.getRows().get(0).getStats().getTargetsHit());
+			assertTrue(adds.getStats().getDps() > adds.getStats().getPrimaryDps());
+			double hp = adds.getSearched().getEngine().getTargetHitpoints();
+			assertEquals((binders ? 8 : 4 * 18 + 3.5) * hp / 4, adds.getSeconds() * adds.getStats().getDps(), 1e-6);
+			List<String> visited = new ArrayList<>();
+			RaidPrayer.TFA.restores(plan, account, group ->
+			{
+				visited.add(group.getGroup().getLabel());
+				return 80;
+			});
+			assertEquals(List.of("Archive Guardian", "Ezekiel", binders ? "Moia" : "Dreadnoth"), visited);
+		}
 	}
 
 	@Test

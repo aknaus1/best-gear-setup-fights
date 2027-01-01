@@ -557,13 +557,14 @@ public class PanelLayoutTest
 				List<Supplies.Supply> test = prayer.restores(plan, account, room ->
 				{
 					visited.add(room.getGroup().getLabel());
-					return 50;
+					return prayer == RaidPrayer.TFA ? 80 : 50;
 				});
 				assertEquals(key, prayer == RaidPrayer.TOA ? List.of("Baboons", "Ba-Ba", "Kephri", "Akkha", "Zebak")
 					: prayer == RaidPrayer.TOB ? List.of("Maiden", "Bloat", "Nylocas", "Sotetseg")
-					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel()), visited);
+					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel(),
+						plan.getGroups().get(2).getGroup().getLabel()), visited);
 				assertEquals("Super restore", test.get(0).getName());
-				assertEquals(key, prayer == RaidPrayer.TOA ? 2 : 1, test.get(0).getCount());
+				assertEquals(key, prayer == RaidPrayer.TOB ? 1 : 2, test.get(0).getCount());
 				List<Supplies.Supply> actual = FightResult.raidRestores(plan, account);
 				assertFalse(key, actual.isEmpty());
 				SwingUtilities.invokeAndWait(() ->
