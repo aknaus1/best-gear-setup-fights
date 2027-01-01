@@ -29,8 +29,7 @@ public class FightResultTest
 		darts.setSlot(Slot.AMMO);
 		Outfit loaded = new Outfit();
 		loaded.setLoadedAmmo(darts);
-		Row row = mock(Row.class);
-		when(row.getOutfit()).thenReturn(loaded);
+		Row row = new Row("Blowpipe", "zulrah", null, 0, loaded, null, null, List.of(), 1, null, null);
 		SpecUse spec = new SpecUse(loaded, "Spec", 0, 1, false);
 		for (int scenario = 0; scenario < 4; scenario++)
 		{

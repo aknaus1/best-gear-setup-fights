@@ -87,17 +87,66 @@ Changing into a room's setup isn't limited by Max switches; switching within the
 
 Choose the rooms in scout order, then use **Raid plan** below them on **Layout**.
 
+For a [scaled raid](https://oldschool.runescape.wiki/w/Update:Chambers_of_Xeric_Changes) such as **3+4**,
+set Party size to 3 and Extra players to 4. Seven players determine difficulty, enemy counts and hand
+phases. Three split damage, drink overloads and contribute special attacks. Total scale caps at 100.
+**Challenge Mode** uses the [fixed combat order](https://oldschool.runescape.wiki/w/Chambers_of_Xeric/Challenge_Mode).
+Turn it off to get the normal scout back. Changes to gear and supply preferences apply to both modes.
+
+**Apply preset** changes several editable options at once. Learner sets two switches, extra supplies,
+flame cover, controlled Vanguards and learning cycles. Balanced sets four switches, standard supplies,
+controlled Vanguards and standard cycles. Speed uses eight switches, light supplies, full damage and
+standard cycles. Room and target overrides still apply.
+
+**Compare** runs extra searches on request. See estimated combat seconds and carried gear slots on
+**Going in**. A positive difference means a slower trip. Incomplete kits have no comparable time.
+
+- **Kits** compares speed, easier and supply-heavy alternatives using the same solo proficiency.
+  Speed allows eight switches with light supplies and full damage. Easier limits switches to two and
+  favours controlled Vanguard damage. Extra supplies keeps your switches and increases the brew reserve.
+- **Extra potion** prices one inventory slot. A brew, restore or stamina potion each costs that same
+  slot. Choose one under **Extra potion** to carry it and compare with leaving it behind.
+- **Scouts** compares the current route with **Save Scout A** and **Save Scout B**. Each button
+  replaces that slot. Only the room list and order are saved. Each comparison uses your current
+  account, settings and gear restrictions. Try Owned mode to compare with your bank.
+- **Ice demon** replans the whole route for Fire Surge on Standard and for ranged. Spellbook
+  conflicts, rune slots and giving up thralls can affect the result. A forced Ancient raid can
+  make the Fire Surge option incomplete.
+
+In Budget mode, up to three recommended purchases for carried switches are ranked by combat seconds
+saved per million GP. Each estimate removes only that item from the current kit. This excludes worn
+gear and switches without a priced, measurable alternative.
+
+#### Chambers room and supply assumptions
+
+- **Controlled** discounts attacks in gear selection when two potential max hits could exceed
+  the [Vanguard healing threshold](https://oldschool.runescape.wiki/w/Vanguard) of 40% for up to
+  four players or one third for larger scales. The times assume no reset. Gear cannot guarantee this.
+- **Tightrope** can omit guard combat and reserve a Phoenix necklace. The estimate compares ranged
+  defence without the neck slot among outfits already selected. It assumes Protect from Magic.
+  Crossing time and incoming damage are outside the estimate.
+- **Flame wall** uses a water or ice spell in the kit or reserves a filled watering can for
+  [Olm](https://oldschool.runescape.wiki/w/Great_Olm). Dedicated head switches allow eight changes
+  on the head unless it has an explicit target cap. Going in lists gear to store and supplies to take.
+- The overload forecast starts after a scouted drop or at Olm with prep. It counts five-minute doses
+  per player, credits guaranteed room drops after each fight, and flags shortages before later drops.
+  It assumes equal timers, excludes random drops and leaves brewing to the team.
+
+
 - **Preparation** and **Supplies** reserve three Saradomin brews with prep or six without. Light subtracts two
   and Extra adds two. Each three brews (rounded up) get a super restore. Solo players and runners bring
   one stamina potion, two without prep. No prep only assumes overloads at Olm after a drop on the route.
 - **Vespula** defaults to Redemption with one extra restore. For [Muttadiles](https://oldschool.runescape.wiki/w/Muttadile),
   use the room's bronze axe, reserve a Zamorak godsword and 50% energy, or pack Ice Barrage runes
   (94 base Magic and Ancient Magicks). Barrage sets the raid spellbook. An unavailable freeze choice
-  gives a warning. The estimate credits no damage or time savings for freezing or chopping.
+  gives a warning. [Meat tree](https://oldschool.runescape.wiki/w/Meat_tree) time assumes equal
+  Woodcutting levels (80 at zero), four-tick chops and an interpolated success chance. Freeze
+  percentages are per attempt in planned gear. Neither estimate reduces combat time.
 - **Solo Olm** uses [running cycles](https://oldschool.runescape.wiki/w/Chambers_of_Xeric/Strategies).
   Four-tick weapons retain their 4:1 melee and 3:0 magic rates. Five-tick melee averages three swings per
   16 ticks and five-tick magic two casts per 12 ticks. Advanced Shadow assumes full magic uptime.
-  Continuous DPS removes both adjustments. Thralls attack independently.
+  Continuous DPS removes both adjustments. Learning adds one tick per player attack, including the
+  head. Thralls attack independently.
 - **Team role** applies to parties of two or more. Balanced splits both hands evenly. Mage hand and Melee
   hand weight the chosen hand at 150% of that share and the other at 50%. Runner assumes 125% mage and
   75% melee. Both hands stay in the kit. These weights estimate your share of the work.
@@ -177,7 +226,7 @@ A raid with rooms to choose opens on a **Layout** page before the others, each r
 
 - **Chambers of Xeric**: click **Clear rooms**, then click rooms in scout order. Each button shows the room's
   position. Click it again or use the row's cross to remove it. Drag rows to adjust the order. Great Olm stays last.
-  **Reset layout** restores all rooms in the usual order. Tick **Challenge Mode** to apply its scaling.
+  **Reset layout** restores all rooms in the usual order. Tick **Challenge Mode** for its scaling and fixed route.
 - **Tombs of Amascut**: Auto compares up to 24 path orders. Tick **Require salts** on a path's page to place
   it after the first two included paths. Baboons and Ba-Ba share one choice. With all four paths included,
   you can reserve two. Unticking **Smelling salts** releases that path's reservation. Manual order takes
@@ -358,7 +407,11 @@ ammunition. Raids are planned as before.
   uses assigned to later pairs. The head can have its own drain. In-raid recalculation uses the current
   target's tracked stats for the entire displayed row, even when that row represents multiple hands.
 - Chambers starts at 100% special energy and carries remaining energy through rooms in scout order.
-  Regeneration counts combat only, excluding travel and prep. Other raids start each room at 100%
+  The planner compares spending now, reserving half a bar and saving all available energy.
+  **Travel** optionally allows 15 or 30 seconds between fights and 60 seconds to prep before Olm
+  for regeneration and overload duration. These gaps do not add combat time. **Tekton repairs**
+  adds an estimated ten seconds and 5% health per visit in the enraged phase. Defence drains persist.
+  Other raids start each room at 100%
   except Ba-Ba, who starts with what remains after Baboons.
   The host's **Spec energy** setting applies only to non-raid fights.
 - By default, each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll

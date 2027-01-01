@@ -5,6 +5,12 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Plan scaled Chambers with a separate real party size, save two scouts and switch to the fixed Challenge Mode route without losing the normal scout.
+- Compare kits, extra potions and Ice demon strategies on the same account. Rank priced Budget switches by seconds saved per million GP.
+- Add Learner, Balanced and Speed settings, Vanguard damage control, Tightrope skips, meat tree estimates and dedicated Olm head switches.
+- Estimate overload doses and Olm storage, allow for travel and Tekton repairs, and reserve special energy for later rooms.
+- Share raid help text and streamline immutable value access and generated engine helpers to stay within the source limit.
+
 - Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
 - Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
 - Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.
