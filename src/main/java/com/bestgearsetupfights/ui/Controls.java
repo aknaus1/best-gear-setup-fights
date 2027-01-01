@@ -34,8 +34,6 @@ static final int PRIMARY_HEIGHT=30;
 
 /** The control style to reapply on theme changes. */
 private static final String KIND="bestgearsetup.kind", ROLE="bestgearsetup.role";
-/** The theme key naming a button's words; see {@link #label}. */
-private static final String LABEL="bestgearsetup.label";
 /** The Swing colours the panel is built with, in the order of the theme colours that replace them. */
 private static final List<Color> BUILT=Arrays.asList(DARK_GRAY_COLOR,WELL,WHITE,LIGHT_GRAY_COLOR);
 private static final String[] ROLES={"panel","well","text","muted"};
@@ -79,10 +77,7 @@ static void restyle(Container root){restyle(root,false);}
 private static void restyle(Container root,boolean child){root.invalidate();
 	if(root instanceof JComponent){var c=(JComponent)root;
 		Object kind=c.getClientProperty(KIND);
-		if(child && c instanceof AbstractButton){String key=(String)c.getClientProperty(LABEL);
-			if(key!=null)((AbstractButton)c).setText(Theme.text(key));}
 		if(kind==null)recolour(c);
-		else if(child && kind instanceof ExtraStyle)((ExtraStyle)kind).apply(true);
 		else if(child && kind instanceof String)apply(c,(String)kind,true);}
 	for(Component part:root.getComponents())if(part instanceof Container)restyle((Container)part,true);}
 
@@ -175,10 +170,6 @@ static void checkBox(AbstractButton box){themed(box,"check");}
 /** Remember the control's style so theme changes can reapply it. */
 static void themed(JComponent c,String kind){c.putClientProperty(KIND,kind);
 	apply(c,kind,false);}
-
-/** Panel-specific styles stay with their controls and follow the same theme refresh as shared styles. */
-interface ExtraStyle{
-	void apply(boolean refresh);}
 
 private static void apply(JComponent c,String kind,boolean refresh){switch(kind){case "field":case "search":skinInput(c,kind);break;
 		case "check":case "ghost":flat(c,kind);break;

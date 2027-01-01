@@ -68,6 +68,8 @@ public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate h
 				// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
 				if(!anyType&&weapon.getName().equalsIgnoreCase("dawnbringer"))return List.of();
 				var options=super.options(weapon,cls,anyType);
+				int id=ctx.getMonster().getId();
+				if(id==16653||id==16687)options.removeIf(o->!com.bestgearsetupfights.plan.ArchiveAdds.allows(id,weapon,o.getSpell(),cls));
 				if(ticks>0)options.removeIf(option->{var o=new Outfit();
 					o.set(Slot.WEAPON,weapon);
 					option.apply(o);
@@ -163,9 +165,9 @@ public double dps(Outfit outfit,Specials drains){
 	double hp=getTargetHitpoints();
 	return utility()||Rules.alwaysMax(monster,classOf(outfit))?hp/(hit.interval()*Math.ceil(hp/hit.getMaxHit())):Math.min(rate,hp*hit.getAccuracy()/hit.interval());}
 
-private static boolean utility(Monster m){return m.getId()==11723||m.getLowerName().equals("cracked boulder");}
+private static boolean utility(Monster m){return m.getId()==16653||m.getId()==11723||m.getLowerName().equals("cracked boulder");}
 
-/** Cracked boulders and Kephri swarms take a max hit. */
+/** Wind spells on animated swords, cracked boulders and Kephri swarms take a max hit. */
 public boolean utility(){return utility(monster);}
 
 /** Path of Apmeken wave targets. */
@@ -210,7 +212,7 @@ public Dps stats(Outfit outfit){
 	if(utility())return Calc.result(hit.getMaxHit(),hit.getMaxHit(),1,hit.getAttackSpeedTicks(),"Guaranteed max hit");
 	return crumble(outfit)?Calc.result(getTargetHitpoints()*hit.getAccuracy(),getTargetHitpoints(),hit.getAccuracy(),hit.getAttackSpeedTicks(),"Crumble Undead kills the spawn on hit"):hit;}
 
-/** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains. */
+/** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains and maximum damage. */
 public double[] spec(Outfit held,Specials drains){var attack=special(held);
 	if(attack==null||!protectedEquipment(held))return new double[5];
 	var context=specCtx.withDrains(drains);
@@ -233,7 +235,7 @@ public double[] spec(Outfit held,Specials drains){var attack=special(held);
 			break;
 		default:break;}
 	double weapon=Math.max(0,spec.getDps()-thrall)*seconds;
-	return new double[]{seconds,weapon,accuracy,thrall*seconds,both};}
+	return new double[]{seconds,weapon,accuracy,thrall*seconds,both,spec.getMaxHit()};}
 
 /**
  * Every spec weapon of the class the account may use (owned, budget and exclusions as the search applied them),

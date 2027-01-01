@@ -87,7 +87,10 @@ public static class Target{
 	Set<Integer> forms;
 
 	/** Times the target is fought per kill, for this party size. */
-	public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
+	public double count(int party){
+		// Three estimated waves. Xarth raises 1 solo, 2 in teams of 2-4, 3 at 5-6 and 4 at 7-8.
+		if(forms.contains(16687))return count*(party<=1?1:Math.max(2,(party+1)/2));
+		return counts==null?count:team(counts,Math.max(1,party));}
 
 	/** Your damage to deal to it per kill, for this party size. */
 	public double work(int party,double hitpoints){

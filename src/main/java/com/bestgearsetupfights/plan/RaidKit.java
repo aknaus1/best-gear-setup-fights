@@ -73,13 +73,17 @@ static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.get
 	if(job.getParty()==1||c.cox("Team role")==3)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),prep?1:2));
 	if(c.mutt(fight)==1){if(!limits.getSpellbooks().contains("ancient")||!job.barrage())plan.getNotes().add("Ice Barrage unavailable. Use the bronze axe in Muttadiles.");
 		else plan.getUtilityRunes().addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
-	var runes=new HashSet<>(plan.getUtilityRunes());
-	for(Row row:rows)runes.addAll(Runes.required(planned(row.getSearched().getEngine(),row,null,null)));
-	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
 	var order=c.order(fight);
 	int first=order.stream().filter(i->!c.getExcluded().contains(i)).findFirst().orElse(-1);
 	if(first>=0)rows.removeIf(row->fight.getGroups().get(first).getTargets().stream().anyMatch(t->t.getMonster().equals(row.getMonster())));
-	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-book
-		-(runes.isEmpty()?0:1+Math.max(0,runes.size()-(job.isLooseRunes()?0:3)))-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
+	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spellSlots(plan,job)
+		-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
 	if(room<0)plan.getNotes().add("Supplies alone exceed 28 slots. Reduce the supply preset.");
-	return room;}}
+	return room;}
+
+static int spellSlots(Result plan,FightSearch.Job job){
+	var runes=new HashSet<>(plan.getUtilityRunes());
+	if(plan.getRole()!=null)runes.addAll(plan.getRole().runes());
+	for(Row row:rows(plan))runes.addAll(Runes.required(planned(row.getSearched().getEngine(),row,null,null)));
+	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
+	return book+(runes.isEmpty()?0:1+Math.max(0,runes.size()-(job.isLooseRunes()?0:3)));}}

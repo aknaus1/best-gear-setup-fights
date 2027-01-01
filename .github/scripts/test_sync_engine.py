@@ -24,6 +24,36 @@ class SyncEngineTest(unittest.TestCase):
         self.assertEqual("void run(){\n\t// keep me\n\tdone();}\n",
                          compact("void run(){\n\t// keep me\n\tdone();\n}\n"))
 
+    def test_plan_adapter_is_only_used_by_the_shared_views(self):
+        source = "final SetupActions plugin;\n"
+        for name in ("SetupView", "EquipmentGrid", "ItemMenus"):
+            with self.subTest(name=name):
+                if name == "SetupView":
+                    # A changed host view must fail before writing a partial mirror.
+                    with self.assertRaisesRegex(SystemExit, "review the host expression"):
+                        sync_engine.plan_view("ui/SetupView.java", source)
+                else:
+                    self.assertEqual("final BestGearSetupPlugin plugin;\n",
+                                     sync_engine.plan_view(f"ui/{name}.java", source))
+        self.assertEqual(source, sync_engine.plan_view("ui/Other.java", source))
+
+    def test_omitting_labels_keeps_names_in_order_and_rejects_behaviour(self):
+        enum = ('package com.bestgearsetup.calc;\nimport lombok.*;\n'
+                '@Getter @RequiredArgsConstructor\npublic enum DrainSpecs {\n'
+                '/** Default. */ EXPECTED("Expected"), ALL_MISS("Worst case");\n'
+                'private final String displayName;\n'
+                '@Override public String toString(){return displayName;}\n}\n')
+        name = "calc/DrainSpecs.java"
+        self.assertIn("EXPECTED,ALL_MISS", sync_engine.planner_settings(name, enum))
+        self.assertEqual(enum, sync_engine.planner_settings("calc/SearchMode.java", enum))
+        with self.assertRaisesRegex(SystemExit, "host option labels"):
+            sync_engine.planner_settings(name, enum.replace("@Override", "void act(){}\n@Override"))
+
+    def test_host_setting_changes_require_review(self):
+        for name in ("calc/Limits.java", "calc/Optimizer.java"):
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit, "review the host expression"):
+                sync_engine.planner_settings(name, "FillMode fillMode=FillMode.PRAYER;")
+
     def test_operator_fusion_aborts_sync(self):
         with self.assertRaisesRegex(SystemExit, "change Java tokens"):
             compact("int sum = a + +b;\n")

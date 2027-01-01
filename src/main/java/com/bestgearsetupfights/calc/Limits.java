@@ -63,12 +63,6 @@ boolean requireAtlatlAmmoRecovery=true;
 /** Spells are only autocast, never cast by hand. */
 boolean preventManualCast;
 
-@Builder.Default
-FillMode fillMode=FillMode.NONE;
-@Builder.Default
-DefenceFocus defenceFocus=DefenceFocus.TARGET;
-/** How much DPS (percent) may be given up to fit fill items. */
-double fillMarginPercent;
 
 /** Use special attacks during the kill, switching to the best spec weapon in the same combat class. */
 boolean killSpecials;

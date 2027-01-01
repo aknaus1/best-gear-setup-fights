@@ -214,10 +214,9 @@ private static double worn(Outfit l,ToDoubleFunction<Gear> bonus){double total=0
  * What breaks ties between items (and setups) of the same DPS before cost: the Fill with bonus first, then the
  * other. Leaving slots empty, defence comes first against a {@link #hardHitter} and prayer elsewhere.
  */
-private List<ToDoubleFunction<Gear>> tieOrder(){if(tieOrder==null){var mode=settings.getFillMode();
-		var prayer=fillMetric(FillMode.PRAYER);
-		var defence=fillMetric(FillMode.DEFENCE);
-		tieOrder=mode==FillMode.DEFENCE || mode==FillMode.NONE && hardHitter()?Arrays.asList(defence,prayer):Arrays.asList(prayer,defence);}
+private List<ToDoubleFunction<Gear>> tieOrder(){if(tieOrder==null){ToDoubleFunction<Gear> prayer=Gear::getPrayerBonus;
+		var defence=targetDefenceMetric();
+		tieOrder=hardHitter()?Arrays.asList(defence,prayer):Arrays.asList(prayer,defence);}
 	return tieOrder;}
 
 /**
@@ -968,18 +967,17 @@ List<Gear> specWeapons(Combat cls){return specWeapons.computeIfAbsent(cls,c-> wi
  */
 private Set<Slot> fill(Outfit l){
 	// Leaving slots empty, worn items are still swapped for others of the same DPS that come first in the tie order.
-	boolean tiesOnly=settings.getFillMode()==FillMode.NONE;
 	Gear weapon=l.getWeapon();
 	boolean firesAmmo=firesAmmoSlot(weapon);
 	var base=Calc.calculate(l,ctx);
-	double minDps=base.getDps()*(1-(tiesOnly?0:max(0,settings.getFillMarginPercent()))/100)-EPS;
+	double minDps=base.getDps()-EPS;
 	double basePrimary=primary(base);
 	var order=tieOrder();
 
 	Set<Slot> filled=EnumSet.noneOf(Slot.class);
 	long curCost=access.cost(l);
 	for(Slot slot:SLOTS){Lock lock=locks.get(slot);
-		boolean forced=lock!=null && lock.getKind()==Lock.Kind.FILL, tie=tiesOnly &&!forced;
+		boolean forced=lock!=null && lock.getKind()==Lock.Kind.FILL, tie=!forced;
 		Gear orig=l.get(slot);
 		if(slot==WEAPON ||(slot==AMMO && firesAmmo)||(slot==SHIELD && weapon.isTwoHanded())||(lock!=null &&!forced)|| tie && orig==null)continue;
 		Gear bestItem=orig;
@@ -1022,10 +1020,9 @@ private static boolean noWorse(Gear a,Gear b,int last){for(int code=STAB;code<=l
  * mode's bonus (the mode asked for them) and lightbearer behind a spec plan (it pays in energy, not rates) also stay.
  */
 private void prune(Outfit l,Set<Slot> filled,SpecialPlan spec){boolean firesAmmo=firesAmmoSlot(l.getWeapon());
-	ToDoubleFunction<Gear> fillBonus=settings.getFillMode()==FillMode.NONE?null:fillMetric(settings.getFillMode());
 	var worn=calculate(l);
 	for(Slot slot:SLOTS){Gear item=l.get(slot);
-		if(item==null || slot==WEAPON ||(slot==AMMO && firesAmmo)|| locks.containsKey(slot)|| filled.contains(slot)||(fillBonus!=null && fillBonus.applyAsDouble(item)>0)||(slot==RING && spec!=null && lightbearer(l)))continue;
+		if(item==null || slot==WEAPON ||(slot==AMMO && firesAmmo)|| locks.containsKey(slot)|| filled.contains(slot)||(slot==RING && spec!=null && lightbearer(l)))continue;
 		l.set(slot,null);
 		if(differs(worn,calculate(l))|| spec!=null && specDiffers(l,slot,item,spec))l.set(slot,item);}}
 
@@ -1059,16 +1056,6 @@ private boolean differs(Dps a,Dps b){return differs(a.getDps(),b.getDps())|| dif
 private static boolean differs(double a,double b){return abs(a-b)>1e-6*max(abs(a),abs(b));}
 
 // ------------------------------------------------------------ fill metrics
-
-private ToDoubleFunction<Gear> fillMetric(FillMode mode){if(mode==FillMode.PRAYER)return Gear::getPrayerBonus;
-	switch(settings.getDefenceFocus()){case STAB:return Gear::getStabDef;
-		case SLASH:return Gear::getSlashDef;
-		case CRUSH:return Gear::getCrushDef;
-		case MELEE:return i-> i.getStabDef()+i.getSlashDef()+i.getCrushDef();
-		case MAGIC:return Gear::getMagicDef;
-		case RANGED:return Gear::getRangedDef;
-		case TOTAL:return ALL_DEFENCES;
-		default:return targetDefenceMetric();}}
 
 /** Weighted by how often the monster uses each attack type (typeless attacks ignored). */
 private ToDoubleFunction<Gear> targetDefenceMetric(){var w=new double[5];

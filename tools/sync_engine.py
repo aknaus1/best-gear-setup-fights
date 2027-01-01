@@ -12,7 +12,8 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
 wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out,
-along with display blocks unused by Fights (HOST_DISPLAY).
+along with display blocks unused by Fights (HOST_DISPLAY). The plan_view and planner_settings
+projections keep only supported result controls and equipment settings.
 The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
 """
 
@@ -24,12 +25,12 @@ import sys
 
 PACKAGES = ("data", "calc")
 # Host-only classes. Fights provides its own MonsterCatalog for the shared Game snapshot.
-UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/EquipmentRequirements.java",
+UNUSED = ("calc/DefenceFocus.java", "calc/FillMode.java", "calc/WildernessTargets.java", "calc/SearchNotes.java", "data/EquipmentRequirements.java",
     "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
-# The result view and what it shows. Each client implements SetupActions for its own account and settings.
-VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
+# The shared result controls use the planner adapter directly after plan_view.
+VIEW_FILES = ("ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
@@ -63,20 +64,22 @@ HOST_ONLY = {
     "calc/AttackReach.java": ("restrictionNote",),
     "calc/EncounterPhases.java": ("applies",),
     "calc/Mitigation.java": ("encounterNote",),
-    "calc/Optimizer.java": ("keepingTies", "scoreWithBestOption"),
+    "calc/Optimizer.java": ("fillMetric", "keepingTies", "scoreWithBestOption"),
     "calc/SlayerEquipment.java": ("notes",),
     "calc/SpecialPlan.java": ("isSwitch",),
     "calc/SpellFilter.java": ("isEmpty",),
     "data/Budget.java": ("floorShown",),
     "data/Game.java": ("findPotion", "searchItems"),
     "data/Gear.java": ("decorations",),
-    "data/Summary.java": ("asMonster",),
+    "data/Summary.java": ("asMonster", "getAttributes", "getDisplayName"),
+    "data/WikiData.java": ("date",),
     "supplies/RuneUse.java": ("isEmpty",),
     "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
     "ui/EquipmentGrid.java": ("setCorner",),
-    "ui/SetupView.java": ("refreshComparison",),
+    "ui/SetupView.java": ("refreshComparison", "loadPeek", "updatePeek", "addKillTime", "refreshSupplies", "open"),
+    "ui/ItemMenus.java": ("withFieldGuide",),
     "ui/SidebarCard.java": ("setToolTip",),
-    "ui/Theme.java": ("current",),
+    "ui/Theme.java": ("current", "text", "strings"),
 }
 
 
@@ -98,12 +101,34 @@ def without_host_methods(name, text):
 # The host can display God Wars and death risk inputs which Fights supplied as an empty list
 # and null respectively. Omit those blocks and the host-only result fields. Keep Wilderness limits.
 HOST_DISPLAY = {
+    # Fight resolution retains encounter names and all matching NPC IDs. Full
+    # attributes are on the monster, so don't build a second list per variant.
+    "data/Summary.java": ("private int combatLevel;", "private boolean boss;",
+                          "private List<String> attributes;", "@Override public String toString()"),
+    "data/Monsters.java": (
+        "\t\t\tsummary.setCombatLevel(", "\t\t\tsummary.setBoss(", "\t\t\tvar attributes=",
+        "\t\t\tif(monster.getAttributes()", "\t\t\tsummary.setAttributes(",
+        "@Getter private final String retrieved;", "\tprivate String retrievedUtc;",
+    ),
+    "data/WikiData.java": ("@Getter private final String retrieved;", "\tprivate String retrievedUtc;"),
+    "ui/Controls.java": (
+        'private static final String LABEL=', "\t\tif(child && c instanceof AbstractButton){",
+        "interface ExtraStyle {", "\t\t\t((ExtraStyle) kind).apply(true);",
+    ),
+    "ui/Theme.java": (
+        "private static final JsonObject ROOM=", "static final List<String> LABELS=", "\tif(LABELS.contains(key)){",
+    ),
+    "ui/ItemMenus.java": ("\t\twithFieldGuide(menu,id,plugin);", "import javax.swing.event."),
+
     "SearchResults.java": (
         "import com.bestgearsetup.supplies.GodWarsProtection;", "List<String> notes;", "boolean assumedLevels;",
         "boolean rememberedLevels;", "List<String> warnings;", "String raidScaling;", "int baseDefence;",
         "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;",
     ),
     "ui/SetupView.java": (
+        "private final Map<Type,Integer> weapons;", "Setup original;", "\toriginal=null;",
+        "\tif(original==null) loadPeek();", "\tif(original!=null) return;", "\tupdatePeek();",
+        "\tint percent=-1;", "\t\tif(percent>=0 && percent<100){",
         "\tvar needs=results.getGodItems();",
         "\tif(needs!=null) for(var need : needs){", "\tif(results.getDeathRisk()!=null){",
     ),
@@ -142,7 +167,109 @@ def without_host_display(name, text):
         if end + 1 < len(lines) and not lines[end + 1].strip():
             end += 1
         del lines[start:end + 1]
+    if name == "data/Monsters.java":
+        return replace_once(name, "".join(lines), ",WikiData.date(root.retrievedUtc)", "")
+    if name == "data/WikiData.java":
+        return replace_once(name, "".join(lines), ",\n\t\tdate(root.retrievedUtc)", "")
     return "".join(lines).replace("a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), ", "")
+
+
+def replace_once(name, text, old, new):
+    if text.count(old) != 1:
+        sys.exit(f"{name}: review the host expression {old!r}")
+    return text.replace(old, new)
+
+
+# These settings only travel by enum name; Fights has no selector for them.
+# Check the complete shape of the declaration before dropping the host's UI labels.
+LABELS = ("calc/CalcMode.java", "calc/DrainSpecs.java", "calc/SpecEnergy.java",
+          "calc/WeaponHands.java", "data/Phase.java")
+
+
+def planner_settings(name, text):
+    if name in LABELS:
+        key = name.split("/")[1][:-5]
+        code = re.sub(QUOTED, lambda m: " " if m[0].startswith("/") else m[0], text, flags=re.S)
+        bare = re.sub(r'\("[^"\n]*"\)', "", code)
+        declaration = re.fullmatch(
+            r"(package [\w.]+;)\s+import lombok\.(?:RequiredArgsConstructor|\*);\s+"
+            r"(?:@Getter )?@RequiredArgsConstructor\s+public enum " + key +
+            r"\s*\{\s*([A-Z_0-9,\s]+);\s*private final String (displayName|label);\s*"
+            r"@Override public String toString\(\)\{return \3;\}\s*\}\s*", bare)
+        if not declaration:
+            sys.exit(f"{name}: review host option labels")
+        constants = ",".join(token.strip() for token in declaration[2].split(","))
+        return f"{declaration[1]}\n\npublic enum {key} {{\n{constants}\n}}\n"
+    if name == "calc/Limits.java":
+        return replace_once(name, text, """@Builder.Default
+FillMode fillMode=FillMode.NONE;
+@Builder.Default
+DefenceFocus defenceFocus=DefenceFocus.TARGET;
+/** How much DPS (percent) may be given up to fit fill items. */
+double fillMarginPercent;
+""", "")
+    if name == "calc/Optimizer.java":
+        # Fights always leaves spare slots empty. Keep explicit FILL locks and
+        # the target's defence and prayer tie-breaks as in the host's NONE mode.
+        for old, new in (
+            ("\t\tvar mode=settings.getFillMode();\n", ""),
+            ("var prayer=fillMetric(FillMode.PRAYER);", "ToDoubleFunction<Gear> prayer=Gear::getPrayerBonus;"),
+            ("var defence=fillMetric(FillMode.DEFENCE);", "var defence=targetDefenceMetric();"),
+            ("mode==FillMode.DEFENCE || mode==FillMode.NONE && hardHitter()", "hardHitter()"),
+            ("\tboolean tiesOnly=settings.getFillMode()==FillMode.NONE;\n", ""),
+            ("*(1-(tiesOnly ? 0 : max(0,settings.getFillMarginPercent()))/100)", ""),
+            ("tie=tiesOnly && !forced", "tie=!forced"),
+            ("\tToDoubleFunction<Gear> fillBonus=settings.getFillMode()==FillMode.NONE ? null : fillMetric(settings.getFillMode());\n", ""),
+            (" || (fillBonus!=null && fillBonus.applyAsDouble(item)>0)", ""),
+        ):
+            text = replace_once(name, text, old, new)
+    return text
+
+
+# The only result view in Fights is FightResult. It prices the whole plan,
+# selects the first setup on a tab and supplies its own planned time. There
+# is no hold-to-compare view or Field Guide connection in the adapter.
+def plan_view(name, text):
+    if name == "ui/Controls.java":
+        return replace_once(name, text, "\t\telse if(child && kind instanceof ExtraStyle)\n", "")
+    if name == "ui/Theme.java":
+        text = replace_once(name, text, 'if(key.equals("_comment")) return null;',
+                            'if(key.equals("_comment")) return null;\n\tif(EDITOR.getAsJsonObject("labels").has(key)) return "Host label";')
+        return replace_once(name, text, '" must be one of "+String.join(", ",strings(allowed))', '" is invalid"')
+    # Fights has one local adapter and no single-target bank or Field Guide actions.
+    if name in ("ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java"):
+        text = re.sub(r"\bSetupActions\b", "BestGearSetupPlugin", text)
+    if name != "ui/SetupView.java":
+        return text
+    show = "void show(Setup setup){display(setup,potionsFor(setup));}"
+    changes = (
+        (show, show + """
+
+abstract void addKillTime(JPanel box,Dps d);
+
+void open(Type type){select(type,best(type));}
+
+void refreshSupplies(){if(selected!=null)show(selected);}"""),
+        ("(original==null ? selected : original)", "selected"),
+        ("if(original==null) fillSwaps();", "fillSwaps();"),
+        ("if(original==null && selected!=searched)", "if(selected!=searched)"),
+        ("original==null ? expanded : null", "expanded"),
+        ("ItemMenus.withFieldGuide(ItemMenus.of", "ItemMenus.of"),
+        ("plugin.setExcluded(id,true)),id,plugin));", "plugin.setExcluded(id,true)));"),
+        ("boolean plan=planGear!=null;\n\t", ""),
+        ("plan ? planGear : pricedItems(l,special)", "planGear"),
+        ("if(plan) continue;", "continue;"),
+        ("plan ? units-ownedUnits : held ? 0 : 1", "units-ownedUnits"),
+        (" && (plan || other.isEmpty())", ""),
+        ('+(plan ? "" : elsewhere))+unknown+(plan ? elsewhere : "")', ')+unknown+elsewhere'),
+        ('(plan ? "The fight\'s gear, worn and carried. " : "")', '"The fight\'s gear, worn and carried. "'),
+        ("planGear==null && r==best(selectedType) ? -1 : weaponId(r)", "weaponId(r)"),
+    )
+    for old, new in changes:
+        text = replace_once(name, text, old, new)
+    return (text.replace(", or null to cost only the selected setup", "")
+            .replace(" and gives it to the bank", "")
+            .replace("\t\t// A held comparison hides the swaps, but they still belong to the setup we return to.\n", ""))
 
 
 # Check Java 11 literals, comments, names and operators before and after formatting.
@@ -192,7 +319,7 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY):
+    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY, *LABELS):
         if not (java / name).is_file():
             sys.exit(f"Missing source {name}: review sync omissions before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
@@ -206,7 +333,8 @@ def mirrored(source):
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         text = without_host_methods(name, text)
-        text = without_host_display(name, text)
+        text = plan_view(name, without_host_display(name, text))
+        text = planner_settings(name, text)
         resources.update(RESOURCE_REF.findall(text))
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"

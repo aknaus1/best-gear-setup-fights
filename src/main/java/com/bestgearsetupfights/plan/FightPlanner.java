@@ -235,7 +235,13 @@ static final class Prepared{
 		// What the fight hands out costs and risks nothing.
 		allowed=limits.getMode()!=SearchMode.BUDGET&&!limits.isWildernessRiskLimited()?FightPlan.ANY:items->mode.test(items.stream().filter(item->!FightPlan.given(item)).collect(toList()));
 		model=new EngineModel(targets,searched,this,limits,specials(searched),cancelled);
-		if("tfa".equals(request.fight.getRaid())&&!request.choices.teamAuto())model.assign(request.choices);
+		if("tfa".equals(request.fight.getRaid())){
+			var c=request.choices;
+			model.delay=Math.max(c.cox("Movement"),c.cox("Learner"));
+			String key=group.getLabel()+" ";
+			boolean custom=c.cox(key+"team")==1;
+			if(!c.teamAuto()||custom)model.assign(c,custom?key:null);
+			model.archive=new ArchiveTiming(group.getLabel(),c,work);}
 		model.options=request.choices.getToa();}
 
 	/**
@@ -330,6 +336,10 @@ static final class EngineModel implements FightPlan.Model{
 	/** Set while a raid plans its groups' gear; it picks spec weapons for the whole raid afterwards. */
 	boolean specsOff;
 	boolean raw;
+	int delay;
+	ArchiveTiming archive;
+	public ArchiveTiming archive(){return archive;}
+	private boolean moving(int i){return delay>0&&ArchiveTiming.MOVING.contains(targets.get(i).getLabel());}
 
 	boolean waves(){return targets.stream().anyMatch(t->FightSearch.wave(t.getMonster()));}
 	boolean crumble;
@@ -349,9 +359,13 @@ static final class EngineModel implements FightPlan.Model{
 		return freeze(i)?Maiden.stats(o,e):cycle(o,i,e.stats(o));}
 
 	// Solo 4:1 and 3:0 use all four-tick swings. A five-tick swing may lose time to movement.
-	private Dps cycle(Outfit o,int i,Dps hit){if(hit.getAttackSpeedTicks()!=5||hit.getDps()<=0)return hit;
-		double ticks=cycleTicks(targets.get(i).getMonster(),group.request.party,group.request.choices);
-		if(ticks==5)return hit;
+	private Dps cycle(Outfit o,int i,Dps hit){if(hit.getDps()<=0)return hit;
+		double ticks;
+		if(moving(i))ticks=hit.getExpectedSpeedTicks()+delay;
+		else if(hit.getAttackSpeedTicks()!=5)return hit;
+		else{
+			ticks=cycleTicks(targets.get(i).getMonster(),group.request.party,group.request.choices);
+			if(ticks==5)return hit;}
 		var engine=searched.get(i).engine;
 		double pet=engine.support(o).contains(SupportSpell.THRALL)?engine.thrall().getDps():0;
 		return hit.withExtraDps(-pet).withExpectedSpeed(ticks).withExtraDps(pet);}
@@ -365,7 +379,7 @@ static final class EngineModel implements FightPlan.Model{
 
 	@Override
 	public double dps(Outfit outfit,int i,Specials drains){var engine=searched.get(i).engine;
-		if(crumble&&i==1&&!engine.crumble(outfit))return 0;
+		if(crumble&&i==1&&!engine.crumble(outfit)||!ArchiveAdds.allows(engine.getMonster().getId(),outfit.getWeapon(),outfit.getSpell(),EngineAccess.classOf(outfit)))return 0;
 		var tab=EngineAccess.tabType(outfit);
 		var pick=group.honoured.get(i);
 		var weapon=pick==null?null:group.request.choices.getWeapons().get(group.catalog.get(i));
@@ -381,7 +395,7 @@ static final class EngineModel implements FightPlan.Model{
 		// A setup borrowed from another room must still use a spell from the freezer search.
 		if(freeze(i))return searched.get(i).of(Style.Type.MAGIC).stream().anyMatch(s->s.getLoadout().getSpell()==outfit.getSpell())?Maiden.rate(outfit,engine,specsOff):0;
 		var target=targets.get(i).getMonster();
-		if(target.startsWith("great olm")&&cycleTicks(target,group.request.party,group.request.choices)!=5)return engine.protectedSetup(outfit)?cycle(outfit,i,engine.stats(outfit,drains)).getDps():0;
+		if(moving(i)||target.startsWith("great olm")&&cycleTicks(target,group.request.party,group.request.choices)!=5)return engine.protectedSetup(outfit)?cycle(outfit,i,engine.stats(outfit,drains)).getDps():0;
 		// One timer pauses between crystals, so compare their combined active time. Price overruns only during switch selection.
 		if(specsOff&&target.equals("glowing crystal (normal)")){double rate=engine.dps(outfit,drains);
 			double time=group.work[i]/rate;
@@ -390,7 +404,7 @@ static final class EngineModel implements FightPlan.Model{
 		return group.request.rates.computeIfAbsent(engine,k->new HashMap<>()).computeIfAbsent(outfit,o->engine.dps(o,drains));}
 
 	@Override
-	public double[] spec(Outfit held,int i,Specials drains){if(crumble&&i==1||freeze(i)||searched.get(i).engine.utility())return new double[3];
+	public double[] spec(Outfit held,int i,Specials drains){if(crumble&&i==1||freeze(i)||searched.get(i).engine.utility()||searched.get(i).engine.getMonster().getId()==16687)return new double[3];
 		return allows(held,i)?searched.get(i).engine.spec(held,drains):new double[3];}
 
 	/**
@@ -435,11 +449,14 @@ static final class EngineModel implements FightPlan.Model{
 
 	/** Each teammate opens at the first legal phase per health bar. Estimate rolls at the player's levels with
 	 * the charged weapon alone, independently of the player's locks, ownership, inventory and personal specials. */
-	void assign(FightChoices c){team=new ArrayList<>();
+	void assign(FightChoices c,String key){team=new ArrayList<>();
 		if(!limits.isKillSpecials()||limits.getDrainSpecs()!=DrainSpecs.EXPECTED)return;
 		int left=Math.min(8,group.request.party)-1;
-		int[] counts={c.getTeamRalos(),c.getTeamMaul(),c.getTeamBgs()};
-		int[] ids={28922,21003,11804};
+		int[] counts=key==null?new int[]{c.getTeamRalos(),c.getTeamMaul(),0,c.getTeamBgs()}:
+			new int[]{c.cox(key+"Ralos"),c.cox(key+"Maul"),c.cox(key+"DWH"),c.cox(key+"BGS")};
+		int[] ids={28922,21003,13576,11804};
+		if(Arrays.stream(counts).sum()>left)group.notes.add("Extra openers exceed the party size and were ignored.");
+		var landed=new HashMap<String,Specials>();
 		for(int k=0;k<ids.length;k++){int n=Math.min(counts[k],left);
 			if(n<=0)continue;
 			left-=n;
@@ -448,8 +465,21 @@ static final class EngineModel implements FightPlan.Model{
 			held.setStyle(Style.parse(held.getWeapon().getStyles().get(0)));
 			var seen=new HashSet<String>();
 			for(int i=0;i<group.n;i++)
-				if(group.bar[i]!=null&&targets.get(i).isSplit()&&allows(held,i)&&!targets.get(i).crystal()&&seen.add(group.bar[i]))
-					team.add(new FightPlan.Spec(held,i,n,true));}}
+				if(group.bar[i]!=null&&targets.get(i).isSplit()&&allows(held,i)&&!targets.get(i).crystal()&&seen.add(group.bar[i])){
+					team.add(new FightPlan.Spec(held,i,n,true));
+					String bar=group.bar[i];
+					var m=searched.get(i).engine.getMonster();
+					var d=landed.getOrDefault(bar,Specials.NONE);
+					for(int a=0;a<n;a++){
+						var before=d.apply(m);
+						if(before.getDefenceLevel()==before.getDefenceFloor()){
+							if(!group.notes.contains(WARNING))group.notes.add(WARNING);
+							break;}
+						d=landed(held,d,30);
+						if(k==0)d=landed(held,d,0);}
+					landed.put(bar,d);}}}
+
+	private static final String WARNING="A team opener may be redundant if earlier drains land (30 damage per BGS).";
 
 	@Override
 	public int hands(){return targets.get(0).getMonster().equals("great olm (melee hand)")?(int)targets.get(0).count(group.request.party):1;}

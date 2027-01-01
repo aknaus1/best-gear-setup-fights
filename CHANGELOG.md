@@ -5,6 +5,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Compare all eight Archive routes, permitted spellbooks and the value of carried switches on Going in.
+- Offer a learner kit, adjustable movement delays and add grouping, plus room-specific teammate drains including dragon warhammers.
+- Estimate Guardian downs and inert damage, Ezekiel wind charges and dodge energy, Xarth corpse clears, Blade damage transfer and Ocellus censers.
+- Share layout controls and omit unused host settings and view code from the standalone engine copy.
 - Omit unused host methods and displays during engine sync, simplify inventory packing and settings, and move sidebar help into bundled data.
 - Plan Chambers supplies and switches for prep or no prep, Vespula and Muttadiles. Show the estimated cost of dropping each switch.
 - Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.

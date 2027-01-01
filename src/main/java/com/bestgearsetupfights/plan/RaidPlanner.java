@@ -514,6 +514,7 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 		Arrays.setAll(seconds,t->seconds[t]<NEVER?seconds[t]:Double.POSITIVE_INFINITY);
 		var plan=new Plan(plain.getWorn(),List.of(),plain.getFreeAmmo(),plain.getUsed(),seconds,uses.get(g),energy);
 		specs.get(g).describe(plan,tips);
+		if(group.model.archive!=null)group.model.archive.describe(seconds,r.getParty(),tips);
 		energy=carry(g,room);
 		if(given(plain.getWorn().getWeapon())&&Double.isFinite(seconds[0]))group.notes.add("Pick up the iron pickaxe in this room.");
 		results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan));
@@ -528,7 +529,7 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 	if(zgs!=null&&!carried.contains(zgs)&&!zgs.equals(state.worn.getWeapon()))result.getSupplies().add(new Supply("Zamorak godsword",List.of(11808),1));
 	if(sun!=null)tips.add("Sun keris heal reserved at Wardens, including 50 Prayer.");
 	result.getTips().addAll(tips);
-	if("cox".equals(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
+	if(r.getChoices().cox("Savings")>0||"cox".equals(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
 	return result;}
 
 /** Drop one item at a time. Retain the other switches and reconsider the remaining special weapons. */
@@ -571,7 +572,10 @@ private Plan plain(State state,int g){var used=Arrays.asList(state.used[g]);
 /** Each target's seconds in a setup worn throughout, from FightPlan's phase times. */
 private double[] time(int g,Outfit outfit){return specs.get(g).alone(outfit);}
 
-private double total(int g,Outfit[] used){double total=0;
+private double total(int g,Outfit[] used){
+	var a=groups.get(g).model.archive;
+	if(a!=null&&(a.shield>0||a.credit>0||a.swords>0))return Arrays.stream(specs.get(g).seconds(Arrays.asList(used),List.of())).sum();
+	double total=0;
 	for(int t=0;t<used.length;t++)total+=time(g,used[t])[t];
 	return total;}
 

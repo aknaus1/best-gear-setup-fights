@@ -100,6 +100,7 @@ public interface Model{
 	default boolean shield(int i){return false;}
 	default boolean wardens(){return false;}
 	default int core(){return-1;}
+	default ArchiveTiming archive(){return null;}
 	default Dps stats(Outfit o,int i){return Dps.ZERO;}
 
 	/** Percent of energy one special attack costs. */
@@ -254,7 +255,7 @@ static final class Specs{
 	void describe(Plan plan,List<String>notes){if(core!=null&&Double.isFinite(plan.seconds[core.index]))core.time(plan.used.get(core.index),plan.specs,notes,null);}
 
 	/** Each phase's seconds in a setup worn throughout, without specials; memoised. */
-	double[] alone(Outfit outfit){return memo.computeIfAbsent(outfit,o->seconds(Collections.nCopies(work.length,o),List.of()));}
+	double[] alone(Outfit outfit){return memo.computeIfAbsent(outfit,o->rotate(Collections.nCopies(work.length,o),List.of(),100,true).seconds);}
 
 	/**
 	 * A landed drain changes both the damage left to do and the rate at which it is dealt. Keep those outcomes
@@ -268,17 +269,29 @@ static final class Specs{
 		double left;}
 
 	/** Play each fresh pair of hands separately, pooling their times back onto the two displayed rows. */
-	Rotation rotate(List<Outfit>used,List<Spec>specs,double energy){double[] seconds=new double[work.length];
+	Rotation rotate(List<Outfit>used,List<Spec>specs,double energy){return rotate(used,specs,energy,false);}
+
+	// Score each candidate independently. Only price extra shields and cross-phase credits
+	// with a complete kit, or a bad grounded attack can cost a good flying weapon its spot.
+	private Rotation rotate(List<Outfit>used,List<Spec>specs,double energy,boolean alone){
+		double[] seconds=new double[work.length];
 		boolean guaranteed=false;
 		int ejected=model.core();
 		double entry=energy;
 		var bars=new HashMap<String,Map<Outcome,Double>>();
 		var allies=model.team();
+		var archive=model.archive();
 		int pairs=specs.isEmpty()?1:model.hands();
 		int extra=2*(pairs-1);
 		for(int j=0;j<work.length+extra;j++){int i=j<extra?j%2:j-extra;
 			int rounds=i<2?pairs:1;
 			double hp=work[i]/rounds,start=seconds[i],last=0;
+			boolean censer=i==2&&archive!=null&&archive.censer!=0;
+			// A charged sword hits Ezekiel for the damage needed to charge it.
+			if(!alone&&i==0&&archive!=null&&archive.swords>0&&rate(used.get(1),1,Specials.NONE)>0)hp-=archive.swords;
+			if(i==2&&archive!=null){
+				energy=Math.min(100,energy+archive.ancient);
+				if(!alone&&seconds[1]<NEVER)hp-=archive.credit;}
 			if(i==ejected&&rate(used.get(i),i,Specials.NONE)>0){if(core==null)core=new Core(model,i,work[i]);
 				seconds[i]=core.time(used.get(i),specs,null,null);
 				continue;}
@@ -298,6 +311,9 @@ static final class Specs{
 				for(int use=0;use<count;use++){
 					// Tekton guarantees one hammer or maul across the team and both stances.
 					boolean first=!guaranteed&&model.guaranteed(spec.held,i);
+					// Each ally opens once. Their censer use is independent of ours.
+					boolean boosted=censer&&archive.matches(spec.held);
+					if(boosted&&!ally)censer=false;
 					guaranteed|=first;
 					var next=new LinkedHashMap<Outcome,Double>();
 					for(var state:states.entrySet()){var before=state.getKey();
@@ -305,11 +321,19 @@ static final class Specs{
 						if(before.damage>=hp){next.merge(before,chance,Double::sum);
 							continue;}
 						double[] hit=attack(spec.held,i,before.drains);
-						if(!ally)seconds[i]+=chance*hit[0];
+						boolean max=boosted&&hit.length>5&&hit[5]>0&&hit[2]>0;
+						if(!ally)seconds[i]+=chance*(max?2.4:hit[0]);
 						double independent=hit.length>3?hit[3]:0;
 						double p=Math.max(0,Math.min(1,hit[2]));
 						double both=hit.length>4?Math.min(p,hit[4]):0;
 						double landed=p>0?Math.min(cap[i],hit[1]/(p+both)):0;
+						if(max){
+							// Ralos: max the first throw only. The second rolls against lowered Defence.
+							if(both>0){
+								both=Math.min(1,both*(1+Math.sqrt(1-p))/p);
+								independent+=hit[5]/2-landed;
+							}else landed=hit[5];
+							p=1;}
 						// Simultaneous drain attempts roll independently against the same starting defence.
 						// Apply each hit, but average damage across players to match the phase's share of HP.
 						// The team shares Tekton's guaranteed hit even when ignoring the stat drain.
@@ -339,7 +363,16 @@ static final class Specs{
 				double rate=rate(used.get(i),i,outcome.drains);
 				if(rate<=0){seconds[i]=NEVER;
 					break;}
+				if(censer&&archive.matches(used.get(i))){
+					seconds[i]+=state.getValue()*2.4;
+					left=Math.max(0,left-model.stats(used.get(i),i).getMaxHit());}
 				seconds[i]+=state.getValue()*Math.min(NEVER,left/rate);}
+			if(archive!=null){
+				// Dodges can fund later damage specials, never an opening drain.
+				if(i==0&&seconds[i]<NEVER)energy+=archive.dodges;
+				if(!alone&&i==1&&archive.shield>0&&seconds[0]<NEVER&&seconds[1]>ArchiveTiming.WINDOW&&seconds[1]<NEVER){
+					double rate=rate(used.get(0),0,Specials.NONE);
+					seconds[0]=rate<=0?NEVER:seconds[0]+(Math.ceil(seconds[1]/ArchiveTiming.WINDOW)-1)*archive.shield/rate;}}
 			double regen=fullBar?model.regen(used.get(i)):0;
 			energy=Math.min(100,energy+regen*real(seconds[i]-start));
 			if(last>0&&energy<last*regen)energy=Double.NEGATIVE_INFINITY;}

@@ -83,8 +83,13 @@ static Result plan(Request request,BooleanSupplier cancelled){
 			+bonus(kit)+" / "+search.need(kit)+(freeze&&p!=null?" with "+p.getName():"")+".";
 		var role=new ArchiveRole(label,search.spells,kit,changes.size(),summary);
 		int space=Math.min(request.getSwitchSlots(),Packing.CELLS-1-role.runes().size());
-		if(carried.size()<=space)
-			return new Result(trial.getFight(),null,trial.getWorn(),carried,request.getSwitchSlots(),List.of(),List.of(),0,trial.getNotes(),trial.getGroups(),role,trial.getToa());
+		if(carried.size()<=space){
+			var result=new Result(trial.getFight(),null,trial.getWorn(),carried,request.getSwitchSlots(),List.of(),List.of(),0,trial.getNotes(),trial.getGroups(),role,trial.getToa());
+			result.getTips().addAll(trial.getTips());
+			if(request.getChoices().cox("Savings")!=0){
+				result.getSavings().putAll(trial.getSavings());
+				for(var item:items(kit))if(carried.contains(item))result.getSavings().put(item.getId(),"Used for "+label);}
+			return result;}
 		cap-=carried.size()-space;
 		if(cap<0)break;
 		trial=FightPlanner.plan(request.toBuilder().switchSlots(cap).build(),cancelled);}

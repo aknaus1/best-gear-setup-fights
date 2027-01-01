@@ -27,7 +27,8 @@ com.bestgearsetupfights
 ## The engine mirror
 
 The shared setup renderer and settings card live in `ui/SetupView` and `ui/SidebarCard`. The shared controls
-use `PanelParts` and call the local `SetupActions` adapter. Fights supplies its own monster catalog and
+use `PanelParts` and call the local `BestGearSetupPlugin` adapter directly. The sync omits the host-only
+comparison, single-setup bank and Field Guide actions. Fights supplies its own monster catalog and
 sidebar-specific controls. Each plan prepares a batch of target evaluations, preserving the order of
 each route while scaling only cache misses. `TargetSearch` runs the same per-style search as the host. Check the manifest for the full set of generated files.
 
@@ -42,7 +43,13 @@ which rewrites the package names, records the source commit in `ENGINE_VERSION` 
 bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
 left out to save size, so take a class off the list if new code needs it. `HOST_ONLY` omits unused methods.
 `HOST_DISPLAY` omits host-only fields and the God Wars and death-risk display blocks. Fights supplies neither
-of those display inputs. Its Wilderness risk limits still apply. Sync stops if an expected declaration is missing,
+of those display inputs. Its Wilderness risk limits still apply. The monster summary keeps names and variant IDs.
+The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.
+`planner_settings` keeps enum names in order without labels for host-only selectors. Fights always uses the host's
+default fill mode and defence focus. The projection retains target defence and prayer tie-breaks and explicit
+Fill locks. If Fights starts reading the host's fill settings, restore those options in the sync first.
+
+Sync stops if an expected declaration is missing,
 ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
 the Java tests after syncing. The generator compacts Java spacing and checks that the sequence
 of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine

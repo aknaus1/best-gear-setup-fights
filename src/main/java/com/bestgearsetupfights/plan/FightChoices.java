@@ -16,7 +16,7 @@ import lombok.*;
  * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
- * The fifth field also holds Chambers settings (comma-separated key=value pairs). The sixth stores Tombs or Archive options.
+ * The fifth field also holds per-raid settings (comma-separated key=value pairs). The sixth stores Tombs or Archive options.
  * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
@@ -70,11 +70,13 @@ boolean freeze;
 @With int teamBgs;
 Map<String,Integer> chambers;
 
+public int max(int fallback){return cox("Learner")==1?Math.min(2,fallback):fallback;}
+
 public boolean teamAuto(){return Math.max(teamRalos,Math.max(teamMaul,teamBgs))<0;}
 @With
 Set<Toa> toa;
 
-/** Chambers settings are per layout and survive hiding a room. */
+/** Numeric raid settings are per layout and survive hiding a room. */
 public int cox(String key){return chambers.getOrDefault(key,0);}
 
 public FightChoices cox(String key,int value){
@@ -94,6 +96,7 @@ public FightChoices option(Toa option,boolean on){return withToa(toggle(toa,opti
 /** Keep catalog indices stable while planning only the chosen tactics. */
 public boolean omit(Fights.Target t){
 	switch(t.getLabel()){
+		case "Swords":case "Corpses":return cox(t.getLabel())==0;
 		case "Boulders":return!toa.contains(Toa.BOULDERS);
 		case "Swarms":return!toa.contains(Toa.SWARM);
 		case "Praying ranged":case "Praying magic":return toa.contains(Toa.BUTTERFLY)&&t.getMonster().equals("akkha");
@@ -250,7 +253,7 @@ public static Map<String,FightChoices> parse(String text){
 			for(String room:parts[3].split(",",-1)){order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));}
 			choices=choices.withOrder(order).in(raid);}
 		if(parts.length > 4 &&("manual".equals(parts[4])|| parts[4].startsWith("manual,")))choices=choices.withManual(true);
-		if(parts.length>4 && raid!=null && "cox".equals(raid.getRaid())){
+		if(parts.length>4 && raid!=null && ("cox".equals(raid.getRaid())||"tfa".equals(raid.getRaid()))){
 			for(String setting:parts[4].split(",")){
 				int at=setting.indexOf('=');
 				var value=number(setting.substring(at+1));

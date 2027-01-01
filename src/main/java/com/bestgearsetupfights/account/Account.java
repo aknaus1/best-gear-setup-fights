@@ -17,6 +17,8 @@ public class Account {
 	@Builder.Default
 	Levels levels = Levels.maxed();
 	boolean levelsKnown;
+	/** Override only for this target's grouped damage search. */
+	int cluster;
 	/** Enabled and A Kingdom Divided is not known to be incomplete. */
 	boolean thrall;
 	@Builder.Default

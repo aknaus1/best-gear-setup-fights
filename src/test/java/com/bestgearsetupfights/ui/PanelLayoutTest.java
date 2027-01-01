@@ -1354,6 +1354,13 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertTrue(view[0].choices().isDagonCaster());
+			for (String option : List.of("Savings", "Routes", "Books", "Swords", "Corpses", "Ancient", "Learner", "Movement", "Censer", "Inerts", "Binders", "Jellies", "Dodges"))
+			{
+				var control = (JComboBox<?>) named(view[0], option);
+				assertTrue(control.isFocusable());
+				control.setSelectedIndex(1);
+				assertEquals(1, view[0].choices().cox(option));
+			}
 			assertTrue(view[0].choices().isXarthFreezer());
 			assertTrue(view[0].choices().isCrystals());
 			assertFalse(view[0].choices().teamAuto());
@@ -1366,6 +1373,8 @@ public class PanelLayoutTest
 			view[0].show(dreadnoth, 0);
 			assertTrue(text(view[0], "pageTitle").startsWith("Dreadnoth"));
 			assertFalse(named(view[0], "include" + dreadnoth).isVisible());
+			((JCheckBox) named(view[0], "Dreadnoth team")).doClick();
+			assertEquals(1, view[0].choices().cox("Dreadnoth team"));
 			view[0].show(0, 0);
 			assertTrue(named(view[0], "include0").isVisible());
 		});

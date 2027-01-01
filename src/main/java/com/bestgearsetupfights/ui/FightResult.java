@@ -33,7 +33,7 @@ private final transient Map<Overheads.Overhead,List<String>> overheads;
 
 FightResult(SearchResults results,BestGearSetupPlugin plugin,ItemManager items,SpriteCache sprites,SkillIconManager skillIcons,
 	Style.Type kept,BiConsumer<Style.Type,Integer> onPick,Collection<Gear> gear,String plannedTime,Map<Overheads.Overhead,List<String>> overheads){
-	super(results,plugin,items,sprites,skillIcons,plugin.getAmmoCount(),Map.of(),onPick,gear,overheads!=null);
+	super(results,plugin,items,sprites,skillIcons,plugin.getAmmoCount(),onPick,gear,overheads!=null);
 	this.plannedTime=plannedTime;
 	this.overheads=overheads;
 	openInitial(kept);}

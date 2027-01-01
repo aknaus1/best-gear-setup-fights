@@ -63,7 +63,7 @@ private static final int STAT_WIDTH=155;
 private static final int TIP_WIDTH=220;
 
 final SearchResults results;
-final SetupActions plugin;
+final BestGearSetupPlugin plugin;
 private final ItemManager itemManager;
 final SpriteCache sprites;
 private final SkillIconManager skillIcons;
@@ -80,15 +80,12 @@ private Setup searched;
 private Slot expanded;
 /** The swaps worked out for that slot on the shown setup; null while they are being calculated. */
 private List<Setup> swaps;
-private final Map<Type,Integer> weapons;
 /** A tab click passes no weapon. Only an explicit setup pick supplies an item id. */
 private final BiConsumer<Type,Integer> onPick;
-/** The whole plan's gear, or null to cost only the selected setup. */
+/** The whole plan's gear. */
 private final Collection<Gear> planGear;
 /** The plan overview lists potions separately and uses phase icons in place of the target's prayers. */
 private final boolean goingIn;
-/** While the button is held, the setup to show again on release (found or tried on); null otherwise. */
-Setup original;
 /** Searches the open slot's items by name; kept across rebuilds, and only the list under it is redrawn as it changes. */
 private final IconTextField query=new IconTextField();
 /** The range of rows under the equipment grid. Everything below stays in place when the slot changes. */
@@ -121,42 +118,31 @@ final void openInitial(Type kept){column(this);
 	for(Type type:order)tabs.add(new StyleTab(type));
 	open(order.contains(kept)?kept:order.get(0));}
 
-/** Recomputes the trip supplies after a supply-only setting changed; the setups, a what-if and open swaps stay. */
-void refreshSupplies(){if(selected==null)return;
-	Setup shown=original==null?selected:original;
-	original=null;
-	var potions=potionsFor(shown);
-	var supplies=display(shown,potions);
-
-	// A what-if stays on screen, but the bank always follows the search result.
-	if(shown!=searched){potions=potionsFor(searched);
-		supplies=plugin.tripSupplies(searched,results,potions);}
-	var monster=target();
-	if(monster!=null)potions.removeIf(p->!Supplies.takes(p,monster));
-	plugin.setBankHighlightedSetup(searched,potions,supplies);}
-
-/** Shows a setup the search found and gives it to the bank; any what-if swap is dropped. */
+/** Shows a setup the search found; any what-if swap is dropped. */
 private void select(Type type,Setup setup){selectedType=type;
 	selected=searched=setup;
 	expanded=null;
-	original=null;
 	tabs.repaint();
 	refreshSupplies();}
 
 /** Shows the setup, found or with a what-if tried on (the bank keeps the found one). */
 void show(Setup setup){display(setup,potionsFor(setup));}
 
+abstract void addKillTime(JPanel box,Dps d);
+
+void open(Type type){select(type,best(type));}
+
+void refreshSupplies(){if(selected!=null)show(selected);}
+
 /** Reuse the same potion choice for trip supplies, boost icons and the bank. */
 private List<Supply> display(Setup setup,List<Potion> potions){selected=setup;
-	if(original==null)loadPeek();
 	var supplies=plugin.tripSupplies(setup,results,potions);
 	rebuildBody(potions,supplies);
 	restyle(this);
 	return supplies;}
 
 /** Opens the slot's swaps under the grid, or closes them when they are open. */
-private void pickSlot(Slot slot){if(original!=null)return;
-	Slot next=slot==expanded?null:slot;
+private void pickSlot(Slot slot){Slot next=slot==expanded?null:slot;
 	// Clear the previous query without triggering a second search through its listener.
 	expanded=null;
 	query.setText("");
@@ -190,27 +176,16 @@ private void searchSwaps(){if(expanded==null || selected==null)return;
 	fillSwaps();}
 
 /** Shows swaps worked out for a slot, or {@link #UNAVAILABLE} when that failed, unless others were asked for since. */
-private void showSwaps(Setup shown,Slot slot,String search,List<Setup> found){SwingUtilities.invokeLater(()->{
-		// A held comparison hides the swaps, but they still belong to the setup we return to.
-		if((original==null?selected:original)==shown && expanded==slot && search.equals(query.getText())){swaps=found;
-			if(original==null)fillSwaps();}
+private void showSwaps(Setup shown,Slot slot,String search,List<Setup> found){SwingUtilities.invokeLater(()->{if(selected==shown && expanded==slot && search.equals(query.getText())){swaps=found;
+			fillSwaps();}
 	});}
 
 // ------------------------------------------------------------ tabs
-
-private void open(Type type){Integer id=weapons.get(type);
-	if(id!=null){for(Setup setup:results.getByType().get(type)){if(weaponId(setup)==id){select(type,setup);
-				return;}}}
-	select(type,best(type));}
 
 private static int weaponId(Setup setup){Gear weapon=setup.getLoadout().getWeapon();
 	return weapon==null?0:weapon.getId();}
 
 private Setup best(Type type){return results.getByType().get(type).get(0);}
-
-/** A monster search can compare the current setup and each tab with a second search. */
-void loadPeek(){}
-void updatePeek(){}
 
 String tabDetail(StyleTab tab,Setup found){return " with "+itemName(found.getLoadout().getWeapon());}
 
@@ -223,8 +198,6 @@ private static String typeName(Type type){return titleCase(type.name().toLowerCa
 final class StyleTab extends JComponent{
 	private final BufferedImage icon;
 	final Type type;
-	int percent=-1;
-
 	StyleTab(Type type){this.type=type;
 		Integer id=WEAPONS.get(type);
 		if(id!=null){var img=itemManager.getImage(id);
@@ -250,13 +223,6 @@ final class StyleTab extends JComponent{
 			int w=(int)round(iconWidth*scale), h=(int)round(iconHeight*scale);
 			pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 			pen.drawImage(icon,(width-w)/2,(height-h)/2,w,h,null);}
-		if(percent>=0 && percent<100){String text=percent+"%";
-			pen.setFont(getRunescapeSmallFont());
-			int x=width-pen.getFontMetrics().stringWidth(text)-2;
-			pen.setColor(Color.BLACK);
-			pen.drawString(text,x+1,height-1);
-			pen.setColor(YELLOW);
-			pen.drawString(text,x,height-2);}
 		pen.dispose();}}
 
 // ------------------------------------------------------------ body
@@ -264,9 +230,8 @@ final class StyleTab extends JComponent{
 private void rebuildBody(List<Potion> potions,List<Supply> supplies){body.removeAll();
 	Outfit l=selected.getLoadout();
 	body.add(spacer(6));
-	if(original==null && selected!=searched)body.add(left(whatIfRow()));
+	if(selected!=searched)body.add(left(whatIfRow()));
 	grid=new EquipmentGrid(selected,locks,plugin,itemManager,sprites,ammoCount,this::pickSlot);
-	updatePeek();
 	body.add(centred(grid));
 	start=end=body.getComponentCount();
 	updateSwaps();
@@ -322,7 +287,7 @@ private JPanel whatIfRow(){var row=darkPanel(new BorderLayout(6,0));
 private static void change(List<String> changes,Gear before,Gear after){if(before!=after)changes.add(itemName(before)+" to "+itemName(after));}
 
 /** Opening another slot leaves the equipment, stats and costs in place. Hide the swaps while peeking. */
-private void updateSwaps(){Slot open=original==null?expanded:null;
+private void updateSwaps(){Slot open=expanded;
 	grid.setOpen(open);
 	while(end>start)body.remove(--end);
 	if(open!=null){body.add(heading(open.getDisplayName()+" swaps"),end++);
@@ -382,9 +347,6 @@ JPanel statsBox(Dps d,Thrall thrall,RuneUse runes,boolean sunfire,boolean powere
 	if(runes!=null &&!runes.getSupport().isEmpty())
 		line(box,"Support/kill: "+runeEntries(runes.getSupport(),sunfire),"supportRunesPerKill","Averaged over duration, without the Master Combat Achievements reward");
 	return box;}
-
-void addKillTime(JPanel box,Dps d){double rate=d.getPrimaryDps(), ttk=rate>0?results.getStartingHitpoints()/rate:0;
-	line(box,"TTK: ~"+String.format(Locale.ROOT,ttk<9.95?"%.1f":"%.0f",ttk)+"s",null,"Enemy hitpoints / DPS, ignoring overkill");}
 
 /** A trip's combat time, prayer use per kill and supplies (Kills per trip), then the overhead advice, below the setup's stats. */
 void addTripLines(JPanel box,Setup setup,int kills,List<Supply> supplies){int first=box.getComponentCount();
@@ -475,8 +437,7 @@ private static List<Gear> pricedItems(Outfit l,SpecialPlan special){List<Gear> i
 JPanel costBox(Outfit l,SpecialPlan special){long total=0, ownedValue=0;
 	int unpriced=0;
 	List<String> other=new ArrayList<>();
-	boolean plan=planGear!=null;
-	for(Gear item:plan?planGear:pricedItems(l,special)){if(item==null)continue;
+	for(Gear item:planGear){if(item==null)continue;
 		boolean ammo=Weapons.consumedPerAttack(item);
 		long price=plugin.price(item);
 		boolean held=plugin.owns(item);
@@ -485,9 +446,9 @@ JPanel costBox(Outfit l,SpecialPlan special){long total=0, ownedValue=0;
 		if(ItemCosts.isKnown(price)){total+=price*units;
 			ownedValue+=price*ownedUnits;
 		}else{if(ownedUnits<units)unpriced++;
-			if(plan)continue;}
+			continue;}
 		// A plan quotes the missing quantity. The single setup quotes the shop once per unowned item.
-		long missing=plan?units-ownedUnits:held?0:1;
+		long missing=units-ownedUnits;
 		String currency=missing>0?plugin.shopCurrency(item):null;
 		if(currency!=null)other.add((missing>1?missing+" x ":"")+currency);}
 	long buy=total-ownedValue;
@@ -496,10 +457,9 @@ JPanel costBox(Outfit l,SpecialPlan special){long total=0, ownedValue=0;
 
 	var box=framed(new BorderLayout(),3,3,color("costEdge"));
 	String owned=hex(color("owned"));
-	String priceColor=buy==0 && unpriced==0 &&(plan || other.isEmpty())?"#FFFFFF":"#FFD24D";
-	var label=centredStat("Cost: "+tint(owned,Budget.format(total))+unknown+" (own "+tint(owned,Budget.format(ownedValue))+")<br>To buy: "
-		+tint(priceColor,Budget.format(buy)+(plan?"":elsewhere))+unknown+(plan?elsewhere:""));
-	label.setToolTipText((plan?"The fight's gear, worn and carried. ":"")+"Cost minus owned = to buy; "+(unpriced>0?"unpriced left out":ammoCount>0?"ammo x"+ammoCount+" included":"ammo not counted"));
+	String priceColor=buy==0 && unpriced==0?"#FFFFFF":"#FFD24D";
+	var label=centredStat("Cost: "+tint(owned,Budget.format(total))+unknown+" (own "+tint(owned,Budget.format(ownedValue))+")<br>To buy: "+tint(priceColor,Budget.format(buy))+unknown+elsewhere);
+	label.setToolTipText("The fight's gear, worn and carried. "+"Cost minus owned = to buy; "+(unpriced>0?"unpriced left out":ammoCount>0?"ammo x"+ammoCount+" included":"ammo not counted"));
 	box.add(label);
 	return box;}
 
@@ -599,7 +559,7 @@ private JPanel alternativeRow(Setup r,boolean current){var plan=r.getSpecial();
 	return pickRow(r.getLoadout().getWeapon(),fmt(dps(r))+" dps<br>"+costNote(r),current,plan==null?"Show this setup":"Show setup; specs with "+itemName(plan.getWeapon()),()->{
 			// Here the best setup is no pick: -1 matches no weapon, so the style opens on its best again.
 			// A plan's first row is its own choice, not the fastest setup, so it keeps the weapon it names.
-			onPick.accept(selectedType,planGear==null && r==best(selectedType)?-1:weaponId(r));
+			onPick.accept(selectedType,weaponId(r));
 			select(selectedType,r);
 		});}
 
@@ -636,7 +596,7 @@ JPanel pickRow(Gear item,String note,boolean current,String tip,Runnable onClick
 /** A boost's icon, whose menu excludes it and can look it up in Field Guide. */
 private JLabel boostIcon(int id,String name,String detail,String key){JLabel icon=itemIcon(id,34,name+detail);
 	icon.setName(key);
-	icon.setComponentPopupMenu(ItemMenus.withFieldGuide(ItemMenus.of("Exclude "+name,()-> plugin.setExcluded(id,true)),id,plugin));
+	icon.setComponentPopupMenu(ItemMenus.of("Exclude "+name,()-> plugin.setExcluded(id,true)));
 	return icon;}
 
 /** An item's icon, {@code width} wide, with hover text when not null. */
