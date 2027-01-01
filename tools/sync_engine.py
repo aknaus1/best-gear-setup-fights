@@ -29,7 +29,7 @@ UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/Equipmen
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
 # The result view and what it shows. Each client implements SetupActions for its own account and settings.
-VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
+VIEW_FILES = ("ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
@@ -74,7 +74,8 @@ HOST_ONLY = {
     "supplies/RuneUse.java": ("isEmpty",),
     "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
     "ui/EquipmentGrid.java": ("setCorner",),
-    "ui/SetupView.java": ("refreshComparison",),
+    "ui/SetupView.java": ("refreshComparison", "loadPeek", "updatePeek", "addKillTime", "refreshSupplies", "open"),
+    "ui/ItemMenus.java": ("withFieldGuide",),
     "ui/SidebarCard.java": ("setToolTip",),
     "ui/Theme.java": ("current",),
 }
@@ -98,12 +99,17 @@ def without_host_methods(name, text):
 # The host can display God Wars and death risk inputs which Fights supplied as an empty list
 # and null respectively. Omit those blocks and the host-only result fields. Keep Wilderness limits.
 HOST_DISPLAY = {
+    "ui/ItemMenus.java": ("\t\twithFieldGuide(menu,id,plugin);", "import javax.swing.event."),
+
     "SearchResults.java": (
         "import com.bestgearsetup.supplies.GodWarsProtection;", "List<String> notes;", "boolean assumedLevels;",
         "boolean rememberedLevels;", "List<String> warnings;", "String raidScaling;", "int baseDefence;",
         "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;",
     ),
     "ui/SetupView.java": (
+        "private final Map<Type,Integer> weapons;", "Setup original;", "\toriginal=null;",
+        "\tif(original==null) loadPeek();", "\tif(original!=null) return;", "\tupdatePeek();",
+        "\tint percent=-1;", "\t\tif(percent>=0 && percent<100){",
         "\tvar needs=results.getGodItems();",
         "\tif(needs!=null) for(var need : needs){", "\tif(results.getDeathRisk()!=null){",
     ),
@@ -143,6 +149,48 @@ def without_host_display(name, text):
             end += 1
         del lines[start:end + 1]
     return "".join(lines).replace("a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), ", "")
+
+
+# The only result view in Fights is FightResult. It prices the whole plan,
+# selects the first setup on a tab and supplies its own planned time. There
+# is no hold-to-compare view or Field Guide connection in the adapter.
+def plan_view(name, text):
+    # Fights has one local adapter and no single-target bank or Field Guide actions.
+    if name in ("ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java"):
+        text = re.sub(r"\bSetupActions\b", "BestGearSetupPlugin", text)
+    if name != "ui/SetupView.java":
+        return text
+    show = "void show(Setup setup){display(setup,potionsFor(setup));}"
+    changes = (
+        (show, show + """
+
+abstract void addKillTime(JPanel box,Dps d);
+
+void open(Type type){select(type,best(type));}
+
+void refreshSupplies(){if(selected!=null)show(selected);}"""),
+        ("(original==null ? selected : original)", "selected"),
+        ("if(original==null) fillSwaps();", "fillSwaps();"),
+        ("if(original==null && selected!=searched)", "if(selected!=searched)"),
+        ("original==null ? expanded : null", "expanded"),
+        ("ItemMenus.withFieldGuide(ItemMenus.of", "ItemMenus.of"),
+        ("plugin.setExcluded(id,true)),id,plugin));", "plugin.setExcluded(id,true)));"),
+        ("boolean plan=planGear!=null;\n\t", ""),
+        ("plan ? planGear : pricedItems(l,special)", "planGear"),
+        ("if(plan) continue;", "continue;"),
+        ("plan ? units-ownedUnits : held ? 0 : 1", "units-ownedUnits"),
+        (" && (plan || other.isEmpty())", ""),
+        ('+(plan ? "" : elsewhere))+unknown+(plan ? elsewhere : "")', ')+unknown+elsewhere'),
+        ('(plan ? "The fight\'s gear, worn and carried. " : "")', '"The fight\'s gear, worn and carried. "'),
+        ("planGear==null && r==best(selectedType) ? -1 : weaponId(r)", "weaponId(r)"),
+    )
+    for old, new in changes:
+        if text.count(old) != 1:
+            sys.exit(f"{name}: review the host display expression {old!r}")
+        text = text.replace(old, new)
+    return (text.replace(", or null to cost only the selected setup", "")
+            .replace(" and gives it to the bank", "")
+            .replace("\t\t// A held comparison hides the swaps, but they still belong to the setup we return to.\n", ""))
 
 
 # Check Java 11 literals, comments, names and operators before and after formatting.
@@ -206,7 +254,7 @@ def mirrored(source):
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         text = without_host_methods(name, text)
-        text = without_host_display(name, text)
+        text = plan_view(name, without_host_display(name, text))
         resources.update(RESOURCE_REF.findall(text))
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"

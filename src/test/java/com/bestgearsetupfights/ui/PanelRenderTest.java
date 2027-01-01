@@ -38,7 +38,8 @@ public class PanelRenderTest
 		FightPlanner.Result zulrah = Panels.plan(search, data, "zulrah", bis);
 		FightPlanner.Result hydra = Panels.plan(search, data, "alchemical hydra", bis);
 		FightPlanner.Result tob = Panels.plan(search, data, "theatre of blood", bis);
-		FightChoices duties = FightChoices.NONE.withFreeze(true).withWave(4, false);
+		FightChoices duties = FightChoices.NONE.withRole("North freeze").withFreeze(true).withWave(4, false)
+			.withTeam(3, java.util.List.of(2, 1, 0, 50));
 		FightPlanner.Result freezer = Panels.plan(search, data, "theatre of blood", bis, duties);
 		FightPlanner.Result cox = Panels.plan(search, data, "chambers of xeric", bis);
 		FightPlanner.Result toa = Panels.plan(search, data, "tombs of amascut", bis);
@@ -79,7 +80,11 @@ public class PanelRenderTest
 			FightSection maiden = Panels.section(settings, data);
 			maiden.setHosted(true);
 			maiden.setFight(Fights.get("theatre of blood"), 0);
-			maiden.showResult(freezer, Panels.job(bis));
+			maiden.showResult(freezer, Panels.job(bis).toBuilder().party(4).choices(duties).build());
+			maiden.show(-1, 0);
+			write(maiden, 196, new File(out, "hosted-role.png"));
+			maiden.show(3, 0);
+			write(maiden, 196, new File(out, "hosted-team.png"));
 			maiden.show(0, 1);
 			write(maiden, 196, new File(out, "hosted-freeze.png"));
 			maiden.show(2, 1);

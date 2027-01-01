@@ -5,6 +5,14 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
+- Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
+- Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.
+- Credit chinchompas and area spells for stacked Maiden crabs on the assigned roles.
+- Accept mixed teammate drain hits and damage on Maiden, Bloat, Sotetseg and Xarpus.
+- Weight Nylocas wave colours by the selected role while keeping manual exclusions.
+- Show estimated time saved by each carried Theatre switch and flag items without a fallback.
+- Keep the shared result view focused on whole plans and move raid tooltips into bundled help.
 - Omit unused host methods and displays during engine sync, simplify inventory packing and settings, and move sidebar help into bundled data.
 - Plan Chambers supplies and switches for prep or no prep, Vespula and Muttadiles. Show the estimated cost of dropping each switch.
 - Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.

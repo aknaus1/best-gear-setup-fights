@@ -58,7 +58,7 @@ static double rate(Outfit o,EngineAccess engine,boolean planning){
 	if(!cast(o)||!engine.protectedSetup(o))return 0;
 	int missing=minimum(o,engine)-bonus(o);
 	if(planning&&missing>0)return 0.01/(1+missing);
-	return stats(o,engine).getPrimaryDps();}
+	return stats(o,engine).getDps();}
 
 static Dps stats(Outfit o,EngineAccess engine){
 	var hit=engine.stats(o);

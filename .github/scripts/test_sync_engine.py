@@ -24,6 +24,19 @@ class SyncEngineTest(unittest.TestCase):
         self.assertEqual("void run(){\n\t// keep me\n\tdone();}\n",
                          compact("void run(){\n\t// keep me\n\tdone();\n}\n"))
 
+    def test_plan_adapter_is_only_used_by_the_shared_views(self):
+        source = "final SetupActions plugin;\n"
+        for name in ("SetupView", "EquipmentGrid", "ItemMenus"):
+            with self.subTest(name=name):
+                if name == "SetupView":
+                    # A changed host view must fail before writing a partial mirror.
+                    with self.assertRaisesRegex(SystemExit, "review the host display expression"):
+                        sync_engine.plan_view("ui/SetupView.java", source)
+                else:
+                    self.assertEqual("final BestGearSetupPlugin plugin;\n",
+                                     sync_engine.plan_view(f"ui/{name}.java", source))
+        self.assertEqual(source, sync_engine.plan_view("ui/Other.java", source))
+
     def test_operator_fusion_aborts_sync(self):
         with self.assertRaisesRegex(SystemExit, "change Java tokens"):
             compact("int sum = a + +b;\n")

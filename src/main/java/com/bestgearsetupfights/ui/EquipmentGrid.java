@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.ui;
 
-import com.bestgearsetupfights.SetupActions;
+import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.awt.*;
@@ -40,7 +40,7 @@ private static final Color FILLED=new Color(0x963D6FC4,true),LOCKED=new Color(0x
 private static final Composite FADED=AlphaComposite.SrcOver.derive(.35f);
 private static final Stroke TICK=Controls.roundStroke(1.75f), SHADOW=Controls.roundStroke(3.5f),FRAME=new BasicStroke(2f), SHACKLE=new BasicStroke(1.5f);
 private static final String FOOTER="<i>Click: swaps; right-click: options</i>";
-private final SetupActions plugin;
+private final BestGearSetupPlugin plugin;
 private final SpriteCache sprites;
 private Slot open;
 private final JPanel corner=clearPanel(new GridBagLayout());
@@ -54,7 +54,7 @@ private static final Slot[] LAYOUT={null,HEAD,null,CAPE,NECK,AMMO,WEAPON,BODY,SH
  * @param locks  how each locked slot affected the search that found this setup
  * @param onPick told the slot the player left-clicks
  */
-EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,SetupActions plugin,ItemManager itemManager,SpriteCache sprites,int quantity,Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
+EquipmentGrid(Setup result,Map<Slot,LockStatus> locks,BestGearSetupPlugin plugin,ItemManager itemManager,SpriteCache sprites,int quantity,Consumer<Slot> onPick){super(new GridLayout(5,3,6,4));
 	setOpaque(false);
 	this.plugin=plugin;
 	this.sprites=sprites;

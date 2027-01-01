@@ -85,7 +85,7 @@ static Result plan(Request request,BooleanSupplier cancelled){
 	// Replan each smaller kit independently so a failed trial cannot release a pick in another.
 	int trials=request.getLimits().isKillSpecials()?Math.min(2,request.getSwitchSlots()):0;
 	Result best=null;
-	var order=FightSearch.byStyle(request.getParty(),request.getChoices().isFreeze());
+	var order=FightSearch.byStyle(request.getParty(),request.getChoices());
 	for(int reserve=0;reserve<=trials;reserve++){var next=plan(request,reserve,cancelled);
 		if(next==null||cancelled.getAsBoolean())return null;
 		if(best==null||order.compare(next,best)<0)best=next;}
@@ -528,7 +528,7 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 	if(zgs!=null&&!carried.contains(zgs)&&!zgs.equals(state.worn.getWeapon()))result.getSupplies().add(new Supply("Zamorak godsword",List.of(11808),1));
 	if(sun!=null)tips.add("Sun keris heal reserved at Wardens, including 50 Prayer.");
 	result.getTips().addAll(tips);
-	if("cox".equals(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
+	if(Set.of("cox","tob").contains(result.getFight().getRaid())||result.getToa().contains(Toa.VALUES))savings(result,state,uses);
 	return result;}
 
 /** Drop one item at a time. Retain the other switches and reconsider the remaining special weapons. */
@@ -541,8 +541,21 @@ private void savings(Result result,State state,List<List<Spec>>uses){for(var ite
 		for(int g:route()){var room=specs.get(g);
 			if(groups.get(g).model.core()>=0)room.prepare(plain(less,g),less.outfits());
 			var plan=plain(less,g);
-			var kept=uses.get(g).stream().filter(s->!items(s.getHeld()).contains(item)).collect(toList());
-			if(!chambers)kept=room.allocate(plan.withEnergy(energy),kept.stream().map(Spec::getHeld).distinct().collect(toList()));
+			List<Spec> kept;
+			if(chambers)kept=uses.get(g).stream().filter(s->!items(s.getHeld()).contains(item)).collect(toList());
+			else{
+				var held=new ArrayList<Outfit>();
+				for(var spec:uses.get(g)){
+					var outfit=spec.getHeld();
+					Slot slot=slotOf(outfit,item);
+					if(slot!=null){
+						if(slot==Slot.WEAPON || slot==Slot.AMMO && Weapons.firesAmmoSlot(outfit.getWeapon())) continue;
+						outfit=outfit.copy();
+						outfit.set(slot,less.bases[g].get(slot));
+					}
+					if(!held.contains(outfit)) held.add(outfit);
+				}
+				kept=room.allocate(plan.withEnergy(energy),held);}
 			var rotation=room.rotate(plan.getUsed(),kept,energy);
 			energy=carry(g,rotation);
 			var times=rotation.getSeconds();

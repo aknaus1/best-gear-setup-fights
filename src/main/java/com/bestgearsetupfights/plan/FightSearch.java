@@ -77,7 +77,7 @@ public interface Listener{
 
 /** Searches one target for its allowed combat classes; tests count the calls. */
 interface Engine{
-	Searched search(Game data,Monster scaled,Set<Combat>styles,Account account,Limits limits,boolean onTask,boolean unlockedPrayers,boolean raidPotions,BooleanSupplier cancelled,DoubleConsumer progress);}
+	Searched search(Game data,Monster scaled,Set<Combat>styles,Account account,Limits limits,boolean onTask,boolean unlockedPrayers,boolean raidPotions,int cluster,BooleanSupplier cancelled,DoubleConsumer progress);}
 
 /** Prayers a quest or prayer scroll unlocks, which levels alone don't give. */
 public static final Set<String>UNLOCKED_PRAYERS=new HashSet<>(Arrays.asList("chivalry","piety","rigour","augury","deadeye","mystic vigour","zeal"));
@@ -206,7 +206,7 @@ private final class Batch{
 		if(!job.choices.getToa().contains(Toa.WALK)||!Scaling.toaPath(monster))paths=0;
 		Set<Combat>allowed=rocks?Set.of(Combat.RANGED):styles.computeIfAbsent(target,t->classes(job.fight,t));
 		// Scaling and phase changes leave the raid classification intact. Potions can still boost unscaled targets.
-		List<Object>key=Arrays.asList(job.data,name,paths,rocks,target.getPhase(),target.finalQuadrant(),allowed,freeze,Scaling.raid(monster)==Scaling.Raid.NONE?0:scaling,account.getLevels(),
+		List<Object>key=Arrays.asList(job.data,name,paths,rocks,target.getPhase(),target.finalQuadrant(),allowed,freeze,cluster(job,name),Scaling.raid(monster)==Scaling.Raid.NONE?0:scaling,account.getLevels(),
 			limits,account.getModifiers(),account.getOwned(),priced(limits)?account.getPrices():null,account.getExcludedPrayers(),account.getLockedPrayers(),onTask,job.unlockedPrayers,handed,account.isThrall());
 		// Touch every occurrence for LRU order, but queue each miss only on its first appearance.
 		Searched cached;
@@ -233,19 +233,21 @@ private final class Batch{
 			}else if(task.earlier>0){int hp=0;
 				for(int extra:ROLLS[task.earlier])hp+=Scaling.apply(task.base,scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,extra)).build()).getHitpoints();
 				monster.setHitpoints(Math.round(hp/6f));}
-			var searched=engine.search(job.data,monster,task.styles,task.account,task.limits,onTask,job.unlockedPrayers,task.potions,cancelled,f->{if(!cancelled.getAsBoolean())listener.progress((step+f)/steps);
+			var searched=engine.search(job.data,monster,task.styles,task.account,task.limits,onTask,job.unlockedPrayers,task.potions,cluster(job,task.target.getMonster()),cancelled,f->{if(!cancelled.getAsBoolean())listener.progress((step+f)/steps);
 				});
 			if(cancelled.getAsBoolean())return;
 			searched=freeze(job,task.target,searched,task.limits,cancelled);
 			found.put(entry.getKey(),searched);
 			synchronized(cache){cache.put(entry.getKey(),searched);}}}}
 
+static int cluster(Job job,String name){return Maiden.TARGET.equals(name)?job.choices.stack(job.party):CLUSTERS.getOrDefault(name,1);}
+
 private static Searched freeze(Job job,Fights.Target target,Searched searched,Limits limits,BooleanSupplier cancelled){if(!job.choices.isFreeze()||!Maiden.TARGET.equals(target.getMonster()))return searched;
 	var ice=limits.getStyles().contains(Style.Type.MAGIC)?Maiden.search(searched.getEngine(),limits,cancelled):List.<Setup>of();
 	return new Searched(searched.getEngine(),Map.of(Combat.MAGIC,ice),Map.of(Style.Type.MAGIC,ice),searched.isRaidPotions());}
 
 /** One displayed target, using its already scaled stats. Never put a transient drain or kit in the raid cache. */
-public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,String book,BooleanSupplier cancelled){var choices=job.choices;
+public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,String book,BooleanSupplier cancelled){var choices=job.choices.withTeam(Map.of());
 	int count=0;
 	Fights.Target phase=null;
 	for(var room:job.fight.getGroups()){for(var target:room.getTargets()){if(count==index)phase=target;
@@ -257,7 +259,7 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	var monster=(phase.finalQuadrant()?Specials.NONE:drains).apply(prior.getEngine().getMonster());
 	var allowed=limits(job);
 	var limits=allowed.toBuilder().spellbooks(allowed.getSpellbooks().contains(book)?Set.of(book):Set.of()).killSpecials(false).build();
-	var searched=searchTarget(job.data,monster,phase.getStyles(),job.account,limits,false,job.unlockedPrayers,prior.isRaidPotions(),cancelled,f->{});
+	var searched=searchTarget(job.data,monster,phase.getStyles(),job.account,limits,false,job.unlockedPrayers,prior.isRaidPotions(),cluster(job,phase.getMonster()),cancelled,f->{});
 	if(cancelled.getAsBoolean())return null;
 	var rows=new ArrayList<Searched>(Collections.nCopies(count,null));
 	rows.set(index,freeze(job,phase,searched,limits,cancelled));
@@ -273,7 +275,7 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	if(cancelled.getAsBoolean())return null;
 	if(plan.getUsed().get(0).getStyle()==null&&!room.honoured.isEmpty())return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,book,cancelled);
 	if(plan.getUsed().get(0).getStyle()==null)plan=null;
-	else{room.model.specsOff=false;
+	else if(room.model.bloat(plan.getUsed().get(0),0)==0){room.model.specsOff=false;
 		plan.getSeconds()[0]=room.work[0]/room.model.dps(plan.getUsed().get(0),0,Specials.NONE);}
 	return room.result(plan).getRows().get(0);}
 
@@ -287,7 +289,7 @@ private void run(int gen,Job job,Listener listener){BooleanSupplier cancelled=()
 
 		var plans=new LinkedHashMap<FightChoices,Result>();
 		var rates=new HashMap<EngineAccess,Map<Outfit,Double>>();
-		var byStyle=byStyle(job.party,baseChoices.isFreeze());
+		var byStyle=byStyle(job.party,baseChoices);
 		for(int n=0;n<routes.size()&&!cancelled.getAsBoolean();n++){listener.planning(n+1,routes.size(),(searches+n)/(double)steps);
 			var route=routes.get(n);
 			var choices=route.choices;
@@ -321,11 +323,11 @@ static final Comparator<Result>BY_TIME=COVERAGE.thenComparingDouble(Result::getT
 private static final Comparator<Result>BY_STYLE=COVERAGE.thenComparing(plan->plan.getRole()==null).thenComparingLong(plan->-rows(plan).filter(row->row.getPicked()!=null&&row.getPicked()==row.getTab()).count())
 	.thenComparingInt(plan->plan.getRole()==null?0:plan.getRole().getSwitches()).thenComparing(plan->plan.getRows().stream().noneMatch(row->row.getSearched().getEngine().crumble(row.getOutfit())));
 
-static Comparator<Result>byStyle(int party,boolean freeze){
+static Comparator<Result>byStyle(int party,FightChoices choices){
 	// Compare spellbooks using the same speed allowance for each player's share of 84 Nylocas per colour.
-	return BY_STYLE.thenComparingInt(p->freeze?rows(p).filter(r->Maiden.TARGET.equals(r.getMonster())&&r.getStats()!=null).mapToInt(r->Math.max(0,Maiden.minimum(r.getOutfit(),r.getSearched().getEngine())
+	return BY_STYLE.thenComparingInt(p->choices.isFreeze()?rows(p).filter(r->Maiden.TARGET.equals(r.getMonster())&&r.getStats()!=null).mapToInt(r->Math.max(0,Maiden.minimum(r.getOutfit(),r.getSearched().getEngine())
 			-Maiden.bonus(r.getOutfit()))).sum():0).thenComparingDouble(plan->plan.getTotalSeconds()+84.0/Math.max(1,party)*rows(plan).filter(r->r.getStats()!=null&&wave(r.getMonster()))
-				.mapToDouble(r->waveCost(r.getStats(),r.getSearched().getEngine().getTargetHitpoints())).sum());}
+				.mapToDouble(r->choices.weight(r.getMonster(),party)*waveCost(r.getStats(),r.getSearched().getEngine().getTargetHitpoints())).sum());}
 
 /** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 private static Set<Combat>classes(Fights.Fight fight,Fights.Target target){var classes=EnumSet.noneOf(Combat.class);
@@ -392,7 +394,7 @@ static Map<Combat,OffensivePrayer>prayers(Game data,Account account,boolean unlo
  * only if {@code unlockedPrayers}) and the boosts the mode allows: one search per result tab, as Best Gear Setup
  * makes them, and each class's best setups over its tabs.
  */
-static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account account,Limits limits,boolean onTask,boolean unlockedPrayers,boolean raidPotions,BooleanSupplier cancelled,DoubleConsumer progress){
+static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account account,Limits limits,boolean onTask,boolean unlockedPrayers,boolean raidPotions,int cluster,BooleanSupplier cancelled,DoubleConsumer progress){
 	var levels=account.getLevels();
 	var monster=MonsterStates.atHealth(scaled,0);
 	var owned=account.getOwned().getIds();
@@ -401,8 +403,7 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account 
 	int[] boosted=BoostAccess.boostedLevels(data,levels,monster,boosts);
 	var ctx=new Context(monster,levels,onTask,boosted[0],boosted[1],boosted[2],boosted[3],prayers(data,account,unlockedPrayers),account.isThrall()&&limits.getSpellbooks().contains("arceuus"))
 		.withModifiers(account.getModifiers()).withHealthStates(hp->MonsterStates.atHealth(scaled,hp));
-	var cluster=CLUSTERS.get(monster.getLowerName());
-	if(cluster!=null)ctx=ctx.withFightOptions(cluster,limits.getTargetDistance());
+	if(cluster>1)ctx=ctx.withFightOptions(cluster,limits.getTargetDistance());
 	// Include the relevant room pickups. The kept engine starts afresh: a search's optimizer holds every
 	// special attack it scored, too much to keep for a raid's targets.
 	var given=givenItems(data);

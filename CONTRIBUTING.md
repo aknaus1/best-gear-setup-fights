@@ -27,7 +27,8 @@ com.bestgearsetupfights
 ## The engine mirror
 
 The shared setup renderer and settings card live in `ui/SetupView` and `ui/SidebarCard`. The shared controls
-use `PanelParts` and call the local `SetupActions` adapter. Fights supplies its own monster catalog and
+use `PanelParts` and call the local `BestGearSetupPlugin` adapter directly. The sync omits the host-only
+comparison, single-setup bank and Field Guide actions. Fights supplies its own monster catalog and
 sidebar-specific controls. Each plan prepares a batch of target evaluations, preserving the order of
 each route while scaling only cache misses. `TargetSearch` runs the same per-style search as the host. Check the manifest for the full set of generated files.
 

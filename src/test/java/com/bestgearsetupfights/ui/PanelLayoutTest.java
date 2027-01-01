@@ -1459,6 +1459,41 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void theatreTeamControlsSaveByRoomAndLeaveManualChoicesEditable() throws Exception
+	{
+		Map<String, String> saved = new HashMap<>();
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(saved, data);
+			view.setFight(Fights.get("theatre of blood"), -1);
+			view.show(-1, 0);
+			var role = (javax.swing.JComboBox<?>) named(view, "tobRole");
+			role.setSelectedItem("Range DPS");
+			assertEquals(Style.Type.RANGED, view.choices().getStyles().get(1));
+			role.setSelectedItem("South freeze");
+			assertTrue(view.choices().isFreeze());
+			assertFalse(view.choices().getStyles().containsKey(1));
+			// The UI queues a redraw after each edit. Flush the new state before the next click.
+			view.render();
+			view.show(0, 1);
+			assertTrue(((AbstractButton) named(view, "freeze")).isSelected());
+			((AbstractButton) named(view, "freeze")).doClick();
+			assertFalse(view.choices().isFreeze());
+			view.render();
+			view.show(-1, 0);
+			((javax.swing.JComboBox<?>) named(view, "tobRole")).setSelectedItem("South freeze");
+			assertFalse(view.choices().isFreeze());
+			view.show(3, 0);
+			((AbstractButton) named(view, "teamSpecs")).doClick();
+			view.render();
+			((javax.swing.JSpinner) named(view, "team0")).setValue(2);
+			assertEquals(List.of(2, 0, 0, 0), view.choices().getTeam().get(3));
+			view.show(0, 0);
+			assertFalse(((AbstractButton) named(view, "teamSpecs")).isSelected());
+		});
+	}
+
+	@Test
 	public void anOmittedWaveStaysEditableWithoutHidingTheRoom() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();

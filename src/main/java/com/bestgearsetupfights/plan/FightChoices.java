@@ -18,6 +18,7 @@ import lombok.*;
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
  * The fifth field also holds Chambers settings (comma-separated key=value pairs). The sixth stores Tombs or Archive options.
  * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
+ * Theatre groups can append /mauls/hammers/BGS damage/extra damage. The fifth field stores the role.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
  * its targets' tokens, each named by its group and its own label, e.g.
@@ -28,8 +29,10 @@ import lombok.*;
 @Value
 @With(AccessLevel.PRIVATE)
 public class FightChoices{
+public static final Set<String> TEAM_ROOMS=Set.of("Maiden","Bloat","Sotetseg","Xarpus");
+public static final List<String> ROLES=List.of("Balanced","Melee DPS","Range DPS","North freeze","South freeze");
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,false,false,false,-1,-1,-1,Map.of(),Set.of());
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,false,false,false,-1,-1,-1,Map.of(),Set.of(),ROLES.get(0),Map.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -88,6 +91,26 @@ public int mutt(Fight fight){return includes(fight,"Muttadiles")?cox("Muttadiles
 public boolean includes(Fight fight,String label){
 	for(int i=0;i<fight.getGroups().size();i++)if(fight.getGroups().get(i).getLabel().equals(label))return!excluded.contains(i);
 	return false;}
+
+@With String role;
+/** Expected teammate contributions by room: landed mauls, hammers, BGS damage, extra damage. */
+@With Map<Integer,List<Integer>> team;
+
+/** Apply the role's Maiden defaults once. Later edits on the crab page take precedence. */
+public FightChoices preset(String name){
+	return withRole(name).withFreeze(name.endsWith("freeze")).withStyle(1,name.startsWith("Range")?Style.Type.RANGED:null);}
+
+public FightChoices withTeam(int room,List<Integer> hits){return withTeam(put(team,room,hits==null?null:List.copyOf(hits)));}
+
+/** Split the same total workload 2:1:1 in favour of the assigned colour. */
+double weight(String monster,int party){
+	if(party<2||role.equals("Balanced")||!FightSearch.wave(monster))return 1;
+	String colour=role.startsWith("Range")?"toxobolos":role.startsWith("South")?"hagios":"ischyros";
+	return monster.contains(colour)?1.5:0.75;}
+
+/** The ranged player and north freezer attack the stack after the three isolated crabs. */
+int stack(int party){
+	return role.startsWith("Range")||role.startsWith("North")?Math.max(1,2*Math.min(5,party)-3):1;}
 
 public FightChoices option(Toa option,boolean on){return withToa(toggle(toa,option,on));}
 
@@ -164,7 +187,7 @@ public FightChoices withRaidPotions(int group,boolean potions){return withPlain(
 
 public FightChoices withOrder(List<Integer> groups){
 	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,
-		dagonCaster,xarthFreezer,crystals,teamRalos,teamMaul,teamBgs,chambers,toa);}
+		dagonCaster,xarthFreezer,crystals,teamRalos,teamMaul,teamBgs,chambers,toa,role,team);}
 
 /**
  * The choices as the fight's layout allows them: one room in of each it has a choice of, and its rooms in an order
@@ -213,6 +236,7 @@ public static Map<String,FightChoices> parse(String text){
 		String key=entry.substring(0,colon).trim();
 		Fight fight=Fights.get(key);
 		Fight raid=fight!=null&&fight.isRaid()?fight:null;
+		boolean tob=raid!=null&&"tob".equals(raid.getRaid());
 		var groupKeys=raid==null?null:groupKeys(raid);
 		var targetKeys=fight==null?null:targetKeys(fight);
 		var parts=entry.substring(colon+1).split("\\|",-1);
@@ -223,6 +247,15 @@ public static Map<String,FightChoices> parse(String text){
 			String token=value(groups[g],groupKeys);
 			if(token!=null){
 				int index=raid==null?g:groupKeys.indexOf(name(groups[g]));
+				if(tob&&token.contains("/")){
+					var fields=token.split("/",-1);
+					token=fields[0];
+					if(fields.length==5&&TEAM_ROOMS.contains(raid.getGroups().get(index).getLabel())){
+						var hits=new ArrayList<Integer>();
+						for(int k=1;k<=4;k++){
+							Integer v=number(fields[k]);
+							if(v!=null&&v>=0&&v<=(k<3?8:999))hits.add(v);}
+						if(hits.size()==4)choices=choices.withTeam(index,hits);}}
 				boolean out=token.startsWith("x");
 				boolean required=raid!=null && "toa".equals(raid.getRaid())&& token.endsWith("s");
 				boolean freeze="maiden".equals(name(groups[g]))&& token.endsWith("f");
@@ -255,6 +288,7 @@ public static Map<String,FightChoices> parse(String text){
 				int at=setting.indexOf('=');
 				var value=number(setting.substring(at+1));
 				if(at>0 && value!=null && value>0 && value<=99)choices=choices.cox(setting.substring(0,at),value);}}
+		if(parts.length>4&&tob&&ROLES.contains(parts[4]))choices=choices.withRole(parts[4]);
 		if(parts.length>5&&raid!=null&&"tfa".equals(raid.getRaid())){
 			String flags=parts[5];
 			choices=choices.withDagonCaster(flags.contains("d")).withXarthFreezer(flags.contains("x")).withCrystals(flags.contains("v"));
@@ -290,6 +324,7 @@ public static String format(Map<String,FightChoices> all){
 			String name=groupKeys.get(g);
 			String token=(choices.excluded.contains(g)?"x":"")+Objects.toString(choices.groupMax.get(g),"")
 				+(choices.plain.contains(g)?"n":"")+(choices.requiredSalts.contains(g)?"s":choices.freeze&&"maiden".equals(name)?"f":"");
+			for(int v:choices.team.getOrDefault(g,List.of()))token+="/"+v;
 			if(!token.isEmpty())groups.add(name+"="+token);}
 		var order=new StringJoiner(",");
 		choices.order.stream().filter(g->g>=0&&g<groupKeys.size()).forEach(g->order.add(groupKeys.get(g)));
@@ -298,6 +333,7 @@ public static String format(Map<String,FightChoices> all){
 		if(!choices.toa.isEmpty())flags=String.join(",",choices.toa.stream().map(Enum::name).toArray(String[]::new));
 		var settings=new StringJoiner(",");
 		if(choices.manual)settings.add("manual");
+		else if(!choices.role.equals("Balanced"))settings.add(choices.role);
 		choices.chambers.forEach((k,v)->settings.add(k+"="+v));
 		boolean extra=settings.length()>0||!flags.isEmpty();
 		if(groups.length()+targets.length()+order.length()>0||extra){
