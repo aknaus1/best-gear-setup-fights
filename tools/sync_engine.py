@@ -267,7 +267,7 @@ VIEW_EDITS = {
     "calc/SpecialPlan.java": (("int unpricedItems;", "int unpricedItems;\npublic String energy;"),),
     "calc/Optimizer.java": (("extra,unpriced),", "extra,unpriced,null),"),),
     "ui/SetupView.java": (
-        ("special.getEnergy()", "(plan.energy==null ? special.getEnergy() : plan.energy)"),
+        ('" spec ("+special.getEnergy()', '"<br>Spec ("+(plan.energy==null ? special.getEnergy() : plan.energy)'),
         ('" DPS"+tabDetail(this,found)', '" DPS with "+itemName(found.getLoadout().getWeapon())'),
         ("plugin!=null && plugin.isSunfireRunes()", "plugin.isSunfireRunes()"),
         ("if(plugin!=null)\n\t\taddTripLines", "addTripLines"),

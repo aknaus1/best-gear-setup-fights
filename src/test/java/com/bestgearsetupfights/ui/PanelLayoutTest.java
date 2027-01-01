@@ -59,6 +59,37 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void adrenalineCostGetsItsOwnLineInTheHostedCorePanel() throws Exception
+	{
+		var held = new HashMap<Integer, Long>();
+		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462})
+			held.put(id, 1L);
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(held)).build();
+		var options = FightChoices.NONE.withManual(true).option(Toa.ADRENALINE, true);
+		var search = Panels.search();
+		try
+		{
+			var raid = Panels.plan(search, data, "tombs of amascut", gear, options);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(new HashMap<>(), data);
+				view.setHosted(true);
+				view.setFight(raid.getFight(), -1);
+				view.showResult(raid, Panels.job(gear).toBuilder().party(4).choices(options).build());
+				view.show(5, 3);
+				for (int i = 0; i < 3; i++) Panels.layOut(view, HOSTED_WIDTH);
+				assertTrue(said(view, "<br>Spec (12.5%)<br>"));
+				assertEquals(List.of(), Panels.overflow(view, HOSTED_WIDTH));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void baboonsKeepTheRaidAndFollowBothLevelsOfEachStyle() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
