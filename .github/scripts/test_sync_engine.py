@@ -31,22 +31,32 @@ class SyncEngineTest(unittest.TestCase):
     def test_literals_comments_indentation_and_statements_survive(self):
         literal = r'''String value = "\"// <tag> /* x = y */";'''
         body = "\t" + literal + "\n\t// x = y\n\tcount++;\n\t++other;\n"
-        self.assertEqual(body.replace("value = ", "value="), compact(body))
+        self.assertEqual(body.replace("value = ", "value=").replace("\t", ""), compact(body))
+
+    def test_indent_nested_blocks_with_tabs_in_comments_and_strings_preserved(self):
+        value = 'String name="a\tb";'
+        comment = "/* kept\n\t\tand preserved */"
+        source = "\t" + comment + "\n\t\t" + value + "\n"
+        self.assertEqual(comment + "\n " + value + "\n", compact(source))
+
+    def test_annotations_stay_with_their_declaration(self):
+        self.assertEqual("@Value @Builder(toBuilder=true) public class Row{\nint n;}\n",
+                         compact("@Value\n@Builder(toBuilder=true)\npublic class Row{\n\tint n;\n}\n"))
 
     def test_split_expression_and_short_method(self):
         self.assertEqual("int sum(){return a+b;}\n", compact("int sum(){\n\treturn a\n\t\t+ b;\n}\n"))
 
     def test_braces_fold_around_but_never_join_statements(self):
         body = "class Plan {\nvoid run(){\n\tif(ready){\n\t\tone();\n\t\ttwo();\n\t}\n\tdone();\n}\n}\n"
-        self.assertEqual("class Plan{\nvoid run(){if(ready){one();\n\t\ttwo();}\n\tdone();}}\n", compact(body))
-        self.assertEqual("void run(){\n\t// keep me\n\tdone();}\n",
+        self.assertEqual("class Plan{\nvoid run(){if(ready){one();\n two();}\ndone();}}\n", compact(body))
+        self.assertEqual("void run(){\n// keep me\ndone();}\n",
                          compact("void run(){\n\t// keep me\n\tdone();\n}\n"))
 
     def test_fold_annotations_and_closing_delimiters_without_changing_statements(self):
         text = '@Getter\n@Builder.Default\nprivate int n = 3;\nprivate int m;\n'
         self.assertEqual('@Getter @Builder.Default private int n=3;\nprivate int m;\n', compact(text))
         text = '@Override\n// reason\nvoid run(){\n\tcall(() -> {\n\t\tfirst();\n\t\tsecond();\n\t});\n}\n'
-        self.assertEqual('@Override\n// reason\nvoid run(){call(()->{first();\n\t\tsecond();});}\n', compact(text))
+        self.assertEqual('@Override\n// reason\nvoid run(){call(()->{first();\n second();});}\n', compact(text))
 
     def test_plan_adapter_is_only_used_by_the_shared_views(self):
         source = "final SetupActions plugin;\n"
@@ -54,7 +64,7 @@ class SyncEngineTest(unittest.TestCase):
             with self.subTest(name=name):
                 if name in ("SetupView", "EquipmentGrid"):
                     # A changed host view must fail before writing a partial mirror.
-                    with self.assertRaisesRegex(SystemExit, "review the host expression"):
+                    with self.assertRaisesRegex(SystemExit, "review the host (display )?expression"):
                         sync_engine.plan_view(f"ui/{name}.java", source)
                 else:
                     self.assertEqual("final BestGearSetupPlugin plugin;\n",
@@ -103,7 +113,7 @@ class SyncEngineTest(unittest.TestCase):
                   '// for(Gear item:items)\nString example="for(Gear item:items)";\n')
         self.assertEqual(source.replace("for(Gear item :", "for(var item :"), sync_engine.infer_loop_types(source))
 
-    @patch.dict(sync_engine.READ_FIELDS, {"calc/Dps.java": "dps"})
+    @patch.dict(sync_engine.VALUE_READS, {"calc/Dps.java": ("r", "dps")})
     def test_plain_getters_but_never_computed_thrall_damage(self):
         source = ('@Value\npublic class Dps {\ndouble dps;\n'
                   'String note="r.getDps()"; // r.getDps()\n'
@@ -113,9 +123,9 @@ class SyncEngineTest(unittest.TestCase):
         getter = "public double getDps(){return maxHit/2.0/2.4;}"
         self.assertEqual((getter, 0), sync_engine.direct_reads("calc/Thrall.java", getter))
         with self.assertRaisesRegex(SystemExit, "custom accessor"):
-            sync_engine.direct_reads("calc/Other.java", getter.replace("getDps()", "getDps ()"))
+            sync_engine.direct_reads("calc/Dps.java", source + getter.replace("getDps()", "getDps ()"))
 
-    @patch.dict(sync_engine.READ_FIELDS, {"calc/Context.java": "monster"})
+    @patch.dict(sync_engine.VALUE_READS, {"calc/Context.java": ("ctx", "monster")})
     def test_only_project_final_fields_of_the_declared_class(self):
         source = "@Getter public class Context {\nprivate final Monster monster;\n}\n"
         self.assertEqual((source.replace("private final", "public final"), 0),
@@ -130,14 +140,14 @@ class SyncEngineTest(unittest.TestCase):
         source = ("public final class Tools {\nprivate Tools(){}\nstatic {\n\tload();\n}\n"
                   'public static String label(){\n\treturn "{";\n}\n'
                   "static final class Nested {\n\tprivate int field;\n}\n}\n")
-        expected = (source.replace("public final class", "@lombok.experimental.UtilityClass\npublic class")
+        expected = (source.replace("public final class Tools {", "@lombok.experimental.UtilityClass\npublic class Tools{")
                     .replace("private Tools(){}\n", "").replace("public static String", "public String"))
-        self.assertEqual(expected, sync_engine.utility_class("Tools.java", source))
-        self.assertEqual(source, sync_engine.utility_class("Other.java", source))
+        self.assertEqual(expected, sync_engine.utility("Tools.java", source))
+        self.assertEqual(source, sync_engine.utility("Other.java", source))
         for change in ("private Tools(){init();}", "private Tools(){}\nint value;",
                        "private Tools(){}\n\tvoid instance(){}", "private Tools(){}\nstatic int added;"):
-            with self.subTest(change=change), self.assertRaisesRegex(SystemExit, "static helper"):
-                sync_engine.utility_class("Tools.java", source.replace("private Tools(){}", change))
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                sync_engine.utility("Tools.java", source.replace("private Tools(){}", change))
 
     def test_only_drop_selected_signatures_and_their_docs(self):
         used = "/** Keep. */\nvoid themed(JComponent c,String kind){}\n"
@@ -150,6 +160,76 @@ class SyncEngineTest(unittest.TestCase):
         for text in ("", "void current(){}\nvoid current(int value){}\n"):
             with self.subTest(text=text), self.assertRaisesRegex(SystemExit, "current"):
                 without_host_methods("ui/Theme.java", text)
+
+    @patch.dict(sync_engine.VIEW_EDITS, {"View.java": (("select(hold ? before : now)", "select(now)"),)})
+    def test_view_requires_each_edit_to_match_once(self):
+        view = "if(ready) select(hold ? before : now);"
+        self.assertEqual("if(ready) select(now);", sync_engine.plan_view("View.java", view))
+        for source in ("", view + view, view.replace("before", "previous")):
+            with self.subTest(source=source), self.assertRaisesRegex(SystemExit, "host display expression"):
+                sync_engine.plan_view("View.java", source)
+
+    def test_adapter_rewrite_preserves_text_and_other_types(self):
+        source = 'SetupActions plugin;\n// SetupActions\nString value="SetupActions";\nMySetupActions other;\n'
+        self.assertEqual(source.replace("SetupActions", "BestGearSetupPlugin", 1),
+                         sync_engine.plan_view("ui/ItemMenus.java", source))
+
+
+class ValueTest(unittest.TestCase):
+    def test_plain_fields_and_custom_getter_guard(self):
+        name = "calc/Style.java"
+        source = "@Value\npublic class Style {\nString name;\nType type;\nString stance;\n}\n"
+        expected = source.replace("String name;", "public String name;").replace("Type type;", "public Type type;").replace("String stance;", "public String stance;")
+        self.assertEqual(expected, sync_engine.value_declarations(name, source))
+        for changed in (source.replace("@Value", "@Getter"), source.replace("Type type;", "@NonFinal\nType type;"),
+                        source.replace("Type type;", "/*\nType type;\n*/"), source.replace("stance;", "stance, other;"),
+                        source.replace("}", "public Type getType(){return null;}\n}")):
+            with self.subTest(changed=changed), self.assertRaises(SystemExit):
+                sync_engine.value_declarations(name, changed)
+
+    def test_nested_value_fields_are_scoped_to_the_named_class(self):
+        source = ("@Value\npublic static class Blend {\n\tDps result;\n\tdouble specsPerKill;\n}\n"
+                  "static class Other {\n\tDps result;\n}\n")
+        expected = source.replace("Dps result;", "public Dps result;", 1).replace("double specs", "public double specs")
+        self.assertEqual(expected, sync_engine.value_declarations("calc/SpecialRotation.java", source))
+        with self.assertRaises(SystemExit):
+            sync_engine.value_declarations("calc/SpecialRotation.java", source.replace("Dps result;", "", 1))
+
+    def test_projected_reads_keep_computed_getters_other_receivers_and_literals(self):
+        text = ('return setup.getDps().getDps()+thrall.getDps()+other.getDps(); // r.getDps()\n'
+                'String s="settings.getMode()";\nvar t=kit.getStyle().getType();\n')
+        self.assertEqual(text.replace("setup.getDps().getDps()", "setup.dps.dps").replace("getType()", "type"),
+                         sync_engine.direct_reads("Example.java", text)[0])
+
+
+class UtilityTest(unittest.TestCase):
+    def setUp(self):
+        self.name = "calc/Rules.java"
+        self.header = "final class Rules {\nprivate Rules(){}\n"
+
+    @patch.dict(sync_engine.UTILITY, {"calc/Rules.java": 3})
+    def test_outer_static_members_only(self):
+        code = ('static final int[] IDS={2,4};\n'
+                'static final class Rule{\n\tstatic int index;\n\tvoid apply(){}\n}\n'
+                'public static String name(){return "static {";}\n}')
+        result = sync_engine.utility(self.name, self.header + code)
+        self.assertEqual('@lombok.experimental.UtilityClass\nclass Rules{\n'
+                         'final int[] IDS={2,4};\n'
+                         'static final class Rule{\n\tstatic int index;\n\tvoid apply(){}\n}\n'
+                         'public String name(){return "static {";}\n}', result)
+        self.assertEqual(self.header + code, sync_engine.utility("Other.java", self.header + code))
+
+    def test_instance_member_constructor_or_instance_initializer_stops_sync(self):
+        for member in ("int x;", "\tvoid run(){}", "Rules(int x){}", "{x=1;}"):
+            with self.subTest(member=member), self.assertRaises(SystemExit):
+                sync_engine.utility(self.name, self.header + member + "\n}")
+        with self.assertRaises(SystemExit):
+            sync_engine.utility(self.name, "final class Rules {}")
+
+    def test_named_static_imports_are_rejected(self):
+        sync_engine.check_imports("import static com.bestgearsetupfights.calc.Rules.*;")
+        with self.assertRaisesRegex(SystemExit, "wildcard"):
+            sync_engine.check_imports("import static com.bestgearsetupfights.calc.Rules.oneHit;")
 
 
 @patch.dict(sync_engine.HOST_DISPLAY, {"View.java": ("void picker(", "\tif(show){")})

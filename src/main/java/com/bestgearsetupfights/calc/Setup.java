@@ -19,6 +19,6 @@ public Set<SupportSpell> supportSpells;
 /** Special attack used during the kill and already counted in {@link #dps}; null when none helps. */
 public SpecialPlan special;
 /** Thrall tier whose runes this setup requires; null when no thrall is assumed. */
-Thrall thrall;
+public Thrall thrall;
 
 }

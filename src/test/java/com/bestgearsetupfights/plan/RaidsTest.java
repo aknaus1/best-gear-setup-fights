@@ -145,7 +145,19 @@ public class RaidsTest
 		assertEquals(akkha, target(toa, "Akkha", "Last stand").getBar());
 		assertEquals(Set.of(Combat.MELEE), target(toa, "Akkha", "Last stand").getStyles());
 		assertNotEquals(akkha, target(toa, "Zebak", "Zebak").getBar());
-		assertEquals("p3 warden", target(toa, "Wardens", "P3").getBar());
+		var p3 = target(toa, "Wardens", "P3");
+		var p4 = target(toa, "Wardens", "P4");
+		assertEquals("p3 warden", p3.getBar());
+		assertNotEquals(p3.getBar(), p4.getBar());
+		var base = monsters.monster(p3.getMonster());
+		var settings = Scaling.Settings.builder().toaRaidLevel(300).partySize(4).build();
+		var normal = p3.scale(base, settings);
+		var enraged = p4.scale(base, settings);
+		assertEquals(150, normal.getDefenceLevel());
+		assertEquals(180, enraged.getDefenceLevel());
+		assertEquals(normal.getHitpoints() / 4, enraged.getHitpoints());
+		assertEquals(0.95 * normal.getHitpoints() / 4, p3.work(4, normal.getHitpoints()), 1e-6);
+		assertEquals(enraged.getHitpoints() / 4.0, p4.work(4, enraged.getHitpoints()), 1e-6);
 	}
 
 	/** Styles follow the engine's rules for these targets, and Verzik's P1 is planned, with the Dawnbringer it hands out. */

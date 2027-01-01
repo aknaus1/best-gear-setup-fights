@@ -29,11 +29,11 @@ private final net.runelite.client.game.ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @lombok.Value public static class Snapshot{
-public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
-public Set<Integer> ids;
-public Map<Integer,Long> quantities;
+	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
+	public Set<Integer> ids;
+	public Map<Integer,Long> quantities;
 
-public static Snapshot of(Map<Integer,Long> quantities){return new Snapshot(expand(quantities.keySet()),Collections.unmodifiableMap(new HashMap<>(quantities)));}}
+	public static Snapshot of(Map<Integer,Long> quantities){return new Snapshot(expand(quantities.keySet()),Collections.unmodifiableMap(new HashMap<>(quantities)));}}
 
 /** Each container's stacks, by container id. Client thread. */
 private final Map<Integer,Map<Integer,Long>> containers=new HashMap<>();
@@ -62,7 +62,7 @@ public static Set<Integer> readable(Game game){Set<Integer> ids=new HashSet<>(Ow
 	for(var item:game.allItems()){ids.add(item.getId());
 		ids.addAll(item.getVariants());}
 	for(var skill:new String[]{"attack","strength","defence","ranged","magic"}){game.getPotions(skill).forEach(p->ids.add(p.getId()));}
-	for(var potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.itemId);
+	for(Antifire potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.itemId);
 		ids.add(potion.extendedId);}
 	return ids;}
 
@@ -149,8 +149,8 @@ public synchronized boolean settle(){if(!ready||!moved&&!unsettled)return false;
 	moved=false;
 	var total=combine(containers.keySet());
 	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
-	var ownedBefore=owned;
-	var carriedBefore=carried;
+	Snapshot ownedBefore=owned;
+	Snapshot carriedBefore=carried;
 	if(total.equals(pendingOwned)&&!total.equals(owned.quantities))owned=Snapshot.of(total);
 	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities()))carried=Snapshot.of(held);
 	pendingOwned=total;

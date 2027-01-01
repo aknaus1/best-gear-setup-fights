@@ -27,18 +27,18 @@ public void set(Slot slot,Gear item){items[slot.ordinal()]=item;}
 public Gear getWeapon(){return items[Slot.WEAPON.ordinal()];}
 
 public Outfit copy(){var l=new Outfit();
-	System.arraycopy(items,0,l.items,0,items.length);
-	l.style=style;
-	l.spell=spell;
-	l.loadedAmmo=loadedAmmo;
-	return l;}
+System.arraycopy(items,0,l.items,0,items.length);
+l.style=style;
+l.spell=spell;
+l.loadedAmmo=loadedAmmo;
+return l;}
 
 @Override public boolean equals(Object o){if(!(o instanceof Outfit))return false;
-	var other=(Outfit)o;
-	return java.util.Arrays.equals(items,other.items)&& java.util.Objects.equals(style,other.style)&& spell==other.spell&& loadedAmmo==other.loadedAmmo;}
+var other=(Outfit)o;
+return java.util.Arrays.equals(items,other.items)&& java.util.Objects.equals(style,other.style)&& spell==other.spell&& loadedAmmo==other.loadedAmmo;}
 
 @Override public int hashCode(){
-	// Item ids distinguish catalogue gear without hashing every bonus and variant. Equals still checks the full items.
-	int hash=1;
-	for(var item:items)hash=31*hash+(item==null?0:item.getId());
-	return hash;}}
+// Item ids distinguish catalogue gear without hashing every bonus and variant. Equals still checks the full items.
+int hash=1;
+for(var item:items)hash=31*hash+(item==null?0:item.getId());
+return hash;}}

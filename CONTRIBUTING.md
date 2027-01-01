@@ -27,8 +27,7 @@ com.bestgearsetupfights
 ## The engine mirror
 
 The shared setup renderer and settings card live in `ui/SetupView` and `ui/SidebarCard`. The shared controls
-use `PanelParts` and call the local `BestGearSetupPlugin` adapter directly. The sync omits the host-only
-comparison, single-setup bank and Field Guide actions. Fights supplies its own monster catalog and
+use `PanelParts` and call Fights' local `BestGearSetupPlugin` adapter directly. Fights supplies its own monster catalog and
 sidebar-specific controls. Each plan prepares a batch of target evaluations, preserving the order of
 each route while scaling only cache misses. `TargetSearch` runs the same per-style search as the host. Check the manifest for the full set of generated files.
 
@@ -42,8 +41,13 @@ which rewrites the package names, records the source commit in `ENGINE_VERSION` 
 `tools/engine-manifest.txt`. `EngineMirrorTest` fails if a mirrored file differs from that manifest, so fix engine
 bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
 left out to save size, so take a class off the list if new code needs it. `HOST_ONLY` omits unused methods.
-`HOST_DISPLAY` omits host-only fields and the God Wars and death-risk display blocks. Fights supplies neither
-of those display inputs. Its Wilderness risk limits still apply. The monster summary keeps names and variant IDs.
+`HOST_DISPLAY` omits host-only fields and display blocks. Fights supplies neither the God Wars nor death-risk
+display inputs. Its Wilderness risk limits still apply. `plan_view` binds the shared views to the local adapter
+in place of the host's `SetupActions` interface. The plan always supplies its own gear list, bank layout and
+phase time. The host's held comparison, custom button labels and item lookup callback aren't part of the fight
+view. What-if equipment swaps and shop prices remain available.
+
+The monster summary keeps names and variant IDs.
 The full monster record still supplies combat attributes. The sync also drops unused snapshot dates and button labels.
 `planner_settings` keeps enum names in order without labels for host-only selectors. Fights always uses the host's
 default fill mode and defence focus. The projection retains target defence and prayer tie-breaks and explicit
@@ -52,12 +56,19 @@ Forinthry Surge, Kourend Elite diary or optional Karuulm location setting. If an
 settings are added, restore those options in the sync first. The bundled `host-raid-keys.json` lists
 the host settings that invalidate a hosted plan, alongside the style settings handled by prefix.
 
-Sync stops if an expected declaration is missing,
-ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
-the Java tests after syncing. The generator projects static helpers with Lombok, infers local loop types and exposes selected
-final fields with plain Lombok accessors. Review the field lists when an accessor changes. Confirm
-that generated direct reads still match the original getters. The generator compacts Java spacing and checks that the sequence
-of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
+Sync stops if an expected declaration or view edit is missing, ambiguous or no longer fits the host's
+formatting. Review the host change before updating an omission and run the Java tests after syncing.
+For the Lombok `@Value` and `@Getter` types in `VALUE_READS`, the generator exposes selected fields as public final
+and keeps their getters. It shortens direct reads only for the listed receiver and field combinations.
+Review these pairs when updating the engine. Computed getters such as `Thrall.getDps()` must remain calls.
+For the static helpers listed in `UTILITY`, Lombok's `@UtilityClass` supplies the final class,
+private constructor and static member modifiers. Sync rejects instance members, instance initializer blocks and named
+static imports of those classes. Use a qualified call or a wildcard static import for those helpers so
+javac can resolve them with Lombok. Keep nested class declarations explicitly static.
+The generator qualifies single-use imports and infers the types of reviewed reference variables in enhanced loops.
+It preserves static initializers and checks the counts of helper declarations and field reads on each sync.
+Generated Java aligns method bodies with their declarations and uses one space per nested level. Sync checks that formatting preserves
+the sequence of Java tokens. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 
 ## Before you open a pull request

@@ -9,12 +9,15 @@ import lombok.Builder;
  * What a plan reads from the account, captured on the client thread when it starts: levels, the items it may use,
  * prices, and the mode, budget, locks and exclusions (Best Gear Setup's own when shown inside it).
  */
-@lombok.Value @Builder(toBuilder=true) public class Account{
+@lombok.Value
+@Builder(toBuilder=true)
+public class Account{
 	/** The account's base levels; 99s when not logged in. */
 	@Builder.Default public Levels levels=Levels.maxed();
 	public boolean levelsKnown;
 	/** Enabled and A Kingdom Divided is not known to be incomplete. */
 	public boolean thrall;
+	public boolean kingdomLocked;
 	@Builder.Default public SearchMode mode=SearchMode.OWNED_ONLY;
 	public long budget;
 	public int ammoCount;

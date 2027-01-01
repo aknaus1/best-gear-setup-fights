@@ -69,20 +69,20 @@ private long kept;
 
 /** Best Gear Setup's owned items and search settings. */
 @Value public static class Shared{
-/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
-@With Map<Integer,Long>owned;
-SearchMode mode;
-long budget;
-String locks;
-Set<Integer>excluded;
-/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
-String target;
-/** Whether its Slayer task setting puts that monster on task. */
-boolean onTask;
-ShopStock shops;
-boolean shopSettingKnown;
-/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
-boolean tradeableOnly;}
+	/** Stacks by canonical item id, Long.MAX_VALUE for items marked owned by hand. */
+	@With Map<Integer,Long>owned;
+	SearchMode mode;
+	long budget;
+	String locks;
+	Set<Integer>excluded;
+	/** The monster Best Gear Setup last searched, or the one of this plugin's own search items, or empty. */
+	String target;
+	/** Whether its Slayer task setting puts that monster on task. */
+	boolean onTask;
+	ShopStock shops;
+	boolean shopSettingKnown;
+	/** Its search's effective Tradeable only: on in Best in slot unless No GE replaces it; false from an older host. */
+	boolean tradeableOnly;}
 
 public Shared getAccount(){return hosted?account:null;}
 
@@ -92,8 +92,7 @@ public void offer(){offered=true;
 	eventBus.post(new PluginMessage(HOST,"account",Map.of("version",1,"reply",ID)));}
 
 /** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
-public void entry(String label){if(label==null){send("offer");
-	}else{send("offer","entry",label);}}
+public void entry(String label){if(label==null){send("offer");}else{send("offer","entry",label);}}
 
 /**
  * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
@@ -102,8 +101,7 @@ public void entry(String label){if(label==null){send("offer");
  * special-only gear. Only phaseGear is outlined as ordinary gear in inventory.
  * Preparation uses the same cell format for pouch runes and items used before entry (pre-pots and loaded darts).
  */
-public void layout(Map<String,Integer>worn,List<List<Integer>>inventory,List<Integer>specItems,List<List<Integer>>preparation,List<Integer>phaseGear){if(hosted&&selected){
-		post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",inventory,"specItems",specItems,"preparation",preparation,"phaseGear",phaseGear);}}
+public void layout(Map<String,Integer>worn,List<List<Integer>>inventory,List<Integer>specItems,List<List<Integer>>preparation,List<Integer>phaseGear){if(hosted&&selected){post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",inventory,"specItems",specItems,"preparation",preparation,"phaseGear",phaseGear);}}
 
 /** While hosted: ask Best Gear Setup to store a rule setting of its own that the shown result changed. */
 public void set(String key,String value){send("set","key",key,"value",value);}
@@ -160,18 +158,16 @@ public void restyle(){send("restyle");}
 				hosted=true;
 				// What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
 				followed=account;
-				onHosted.run();}});
-	}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
+				onHosted.run();}
+		});}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
 			drop();
-			if(was)onUnhosted.run();});
-	}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
+			if(was)onUnhosted.run();
+		});}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
 		swing(()->{if(hosted&&selected!=now){selected=now;
 				onSelected.run();}
 		});}
 	// The host falls back to a monster search as soon as this Swing-thread message returns.
-	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){
-		((AtomicBoolean)data.get("handled")).set(true);
-	}else if("account".equals(name)){
+	else if("encounter".equals(name)&&SwingUtilities.isEventDispatchThread()&&hosted&&selected&&data.get("monsters")instanceof List&&data.get("handled")instanceof AtomicBoolean&&follow.test(data)){((AtomicBoolean)data.get("handled")).set(true);}else if("account".equals(name)){
 		// Counted before it is read, so one read more slowly can't replace a later one.
 		keep(arrivals.incrementAndGet(),parse(data));}}
 
@@ -187,8 +183,7 @@ private void follow(){var now=account;
 
 private Shared seen(Shared shared){return shared.withOwned(relevant.apply(shared.getOwned()));}
 
-private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread()){r.run();
-	}else{SwingUtilities.invokeLater(r);}}
+private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread()){r.run();}else{SwingUtilities.invokeLater(r);}}
 
 /** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
 static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=data.get("mode"),budget=data.get("budget"),locks=data.get("locks"),excluded=data.get("excluded"),target=data.get("target");
@@ -205,5 +200,4 @@ static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=
 		@SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
 		if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
 			if(shops==null){return null;}}}
-	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));
-	}catch(IllegalArgumentException e){return null;}}}
+	try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));}catch(IllegalArgumentException e){return null;}}}

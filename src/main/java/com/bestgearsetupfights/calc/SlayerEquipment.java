@@ -18,20 +18,20 @@ private final List<Rule> RULES=rules();
 
 
 private List<Rule> rules(){List<Rule> rules=new ArrayList<>();
-	for(var element:Names.rows("slayer equipment")){var row=element.getAsJsonObject();
-		// A row names its monsters, or other lists of this file under "monsterLists".
-		var monsters=new JsonArray();
-		if(row.has("monsters"))monsters.addAll(row.getAsJsonArray("monsters"));
-		if(row.has("monsterLists"))
-			for(var list:row.getAsJsonArray("monsterLists"))monsters.addAll(Names.rows(list.getAsString()));
-		rules.add(new Rule(Slot.valueOf(row.get("slot").getAsString()),row.get("items").getAsString(),row.has("karuulm")&& row.get("karuulm").getAsBoolean(),Names.NameList.of(monsters),Names.NameList.of(row.get("gear"))));}
-	return Collections.unmodifiableList(rules);}
+for(var element:Names.rows("slayer equipment")){var row=element.getAsJsonObject();
+ // A row names its monsters, or other lists of this file under "monsterLists".
+ var monsters=new JsonArray();
+ if(row.has("monsters"))monsters.addAll(row.getAsJsonArray("monsters"));
+ if(row.has("monsterLists"))
+  for(var list:row.getAsJsonArray("monsterLists"))monsters.addAll(Names.rows(list.getAsString()));
+ rules.add(new Rule(Slot.valueOf(row.get("slot").getAsString()),row.get("items").getAsString(),row.has("karuulm")&& row.get("karuulm").getAsBoolean(),Names.NameList.of(monsters),Names.NameList.of(row.get("gear"))));}
+return Collections.unmodifiableList(rules);}
 
 /** The rules this target imposes under these settings. */
 private List<Rule> rules(Monster monster,Limits settings){String name=monster.getLowerName();
-	List<Rule> out=new ArrayList<>();
-	for(var rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&!inKaruulm(monster)))out.add(rule);}
-	return out;}
+List<Rule> out=new ArrayList<>();
+for(var rule:RULES){if(rule.monster.matches(name)&&!(rule.karuulm&&!inKaruulm(monster)))out.add(rule);}
+return out;}
 
 /** Whether the target lives only inside the Karuulm Slayer Dungeon, where heat-protection boots apply. */
 public boolean inKaruulm(Monster monster){return KARUULM_ONLY.matches(monster.getLowerName());}
@@ -41,12 +41,12 @@ public boolean applies(Monster monster,Limits settings){return!rules(monster,set
 
 /** Whether the item satisfies one of this target's requirements, so it must stay a search candidate. */
 boolean isRequired(Monster monster,Limits settings,Gear item){for(var rule:rules(monster,settings))if(rule.satisfiedBy(item))return true;
-	return false;}
+return false;}
 
 boolean allowed(Monster monster,Limits settings,Outfit loadout){for(var rule:rules(monster,settings)){var worn=loadout.get(rule.slot);
-		if(rule.slot==Slot.SHIELD&& loadout.getWeapon()!=null&& loadout.getWeapon().isTwoHanded())worn=null;
-		if(!rule.satisfiedBy(worn))return false;}
-	return true;}
+ if(rule.slot==Slot.SHIELD&& loadout.getWeapon()!=null&& loadout.getWeapon().isTwoHanded())worn=null;
+ if(!rule.satisfiedBy(worn))return false;}
+return true;}
 
 /**
  * Why a slot lock leaves out required equipment, or null if it doesn't.
@@ -54,8 +54,8 @@ boolean allowed(Monster monster,Limits settings,Outfit loadout){for(var rule:rul
  * @param item the locked item, or null for an empty / fill lock
  */
 String lockConflict(Monster monster,Limits settings,Slot slot,Gear item){for(var rule:rules(monster,settings)){if(rule.slot==slot&&!rule.satisfiedBy(item))
-			return monster.getDisplayName()+" requires "+rule.items+" in the "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot";}
-	return null;}
+  return monster.getDisplayName()+" requires "+rule.items+" in the "+slot.displayName.toLowerCase(Locale.ROOT)+" slot";}
+return null;}
 
 @lombok.RequiredArgsConstructor private static final class Rule{
 private final Slot slot;

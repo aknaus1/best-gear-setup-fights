@@ -346,30 +346,61 @@ and [room mechanics, Blade conversion and censer effects](https://tonsofxp.com/b
 ### Tombs of Amascut
 
 Choose your [invocations and tactics](https://oldschool.runescape.wiki/w/Tombs_of_Amascut/Strategies)
-on **Layout**. All boxes below are optional. Set your total raid level separately.
+on **Layout**. Set your total raid level separately. These options are off by default.
+
+- **Prioritize completion** frees up to three more inventory slots for supplies and limits default
+  switches to two. Your explicit fight, room and target limits still take precedence.
+- **Compare Lightbearer** tries the ring for individual rooms and the whole raid. It keeps your
+  ordinary setup on a tie and respects ring locks, budget and switch space.
+- **Rank upgrades** needs Budget mode and a known bank. It compares the owned kit with one purchase
+  at a time from the suggested gear on the same route. **Going in** shows up to five purchases by
+  combat time saved, with seconds saved per million GP. Each purchase needs a separate search, so ranking can take longer. Combinations can have different results.
+- **Allow missed ticks** adds one tick per attack, including specials and exposed core swings.
+- **Assign team specials** lets you set how many teammates open with Tonalztics, an elder maul
+  or a Bandos godsword on eligible health bars. Zero leaves the opener to you. The estimates use
+  your levels for teammates and give each one at most one opener per bar.
+- **More Overlords** adds a soldier and a spitting scarab. **Medic!** estimates eight extra
+  swarms and includes swarm duty unless you select **Teammate on swarms** in a group.
+- **Need Some Help?**, **Need Less Help?** and **No Help Needed** are mutually exclusive.
+  **Going in** suggests Life, Power or Chaos at each [Helpful Spirit](https://oldschool.runescape.wiki/w/Helpful_Spirit)
+  based on your packed food, restores and expected salt use. It allows eight minutes of combat
+  per dose and assumes four doses from Power, two with reduced supplies. Check the offered bundle,
+  especially for Chaos. The estimate excludes puzzle time.
+- Check the **Going in** notes for puzzle items and [Path of Het](https://oldschool.runescape.wiki/w/Het%27s_Seal)
+  Mining thresholds. The bank can suggest a pickaxe but cannot tell which one you stored.
+- **Try Death Charge** compares an Arceuus route with [Death Charge](https://oldschool.runescape.wiki/w/Death_Charge)
+  against the ordinary plan. It assumes one 15% return at the first core retraction and budgets
+  one death, blood and soul rune if that route wins. Check spell access if quest progress is unknown.
 
 - **Overly Draining** makes specials cost 100% energy. **Adrenaline at core** assumes one dose of
   [liquid adrenaline](https://oldschool.runescape.wiki/w/Liquid_adrenaline) at the first ejection.
   Specials cost half for 150 seconds, including eligible P3 openers.
 - **On a Diet** removes solid food and **Dehydration** removes healing potions. Together they leave
   spare food slots empty. **Reserve sun keris heal** packs the [yellow keris](https://oldschool.runescape.wiki/w/Keris_partisan_of_the_sun)
-  and budgets 50 Prayer and the special energy for one heal at Wardens. Check warnings for missing gear or slots.
+  and budgets 50 Prayer and special energy for one heal at Wardens. **Second keris heal** also
+  reserves a heal at Akkha, for 100 Prayer in total. Check warnings for missing gear or slots.
 - **Plan Ba-Ba boulders** checks your ranged max against [cracked boulder HP](https://oldschool.runescape.wiki/w/Boulder_(Tombs_of_Amascut))
   at your team size and highest possible path level. **Clear Kephri swarms** compares fast ranged setups.
   The estimates use four boulders and sixteen swarms shared across the team. They exclude movement, grouping,
   shield recovery and boulder skips.
 - **Butterfly Akkha** assumes you maintain the opening melee prayer phase until Last stand.
   Choose ranged or magic on **Praying melee** to compare your weapons. Both strategies count four
-  shadows before Last stand. They do not predict prayer changes or missed ticks.
+  shadows before Last stand. The timing assumes no unplanned prayer changes.
 - **Show switch savings** estimates the extra combat time if you drop each carried item separately.
   Hover over a carried item on **Going in** or open **Search details**. The planner uses replacements
-  from the existing kit and reconsiders remaining specials. Estimates overlap and cannot be added together.
+  from the winning layout and reconsiders remaining specials. Estimates overlap and cannot be added together.
+
+The planner compares spending specials in the monkey puzzle with saving the full bar for Ba-Ba.
+It also checks saving specials for Akkha's Last stand and [Warden enrage](https://oldschool.runescape.wiki/w/Tumeken%27s_Warden).
+P3 covers the first 95% of the bar. P4 uses the remaining 5% plus the 20% heal and resets Defence
+to 180. Select P4 manually. The panel keeps your choice across the four shared Warden forms. It ignores drains tracked before the reset.
 
 **Going in** estimates [core exposures](https://oldschool.runescape.wiki/w/Core) and attacks per exposure.
 It assumes equal damage shares and 21, 29 or 37 ticks according to remaining HP. Specials come first.
 A stronger final swing can use another regular melee weapon in the kit within your switch limit.
 The initial gear comparison allows 20 seconds per extra shield break. The final estimate uses the average
-of the planned shield times. These are pre-raid estimates and assume no lost ticks or Death Charge.
+of the planned shield times. An in-raid core page starts with an open window and allows 20 seconds
+for later shield breaks. These are estimates based on the gear and settings you selected.
 
 ## Settings
 

@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.ui;
 
 import com.bestgearsetupfights.FightsConfig;
-import com.bestgearsetupfights.plan.Fights;
 import static com.bestgearsetupfights.plan.FightPlanner.*;
 import java.util.*;
 import javax.swing.*;
@@ -24,27 +23,27 @@ public FightSettings(FightsConfig config,FightSection.Actions actions,boolean ow
 	this.actions=actions;
 	setName("fightSettings");
 	PanelParts.clearColumn(this);
-	add("maxSwitches","Max switches",0,11,config::maxSwitches,DEFAULT_MAX_SWITCHES,Fights.tip("switches"));
-	add("switchSlots","Switch slots",0,27,config::switchSlots,DEFAULT_SWITCH_SLOTS,Fights.tip("bossSlots"));
-	add("raidSwitchSlots","Raid switch slots",0,27,config::raidSwitchSlots,DEFAULT_RAID_SLOTS,Fights.tip("allSlots"));
+	add("maxSwitches","Max switches",0,11,config::maxSwitches,DEFAULT_MAX_SWITCHES,Sidebar.tip("switches"));
+	add("switchSlots","Switch slots",0,27,config::switchSlots,DEFAULT_SWITCH_SLOTS,Sidebar.tip("bossSlots"));
+	add("raidSwitchSlots","Raid switch slots",0,27,config::raidSwitchSlots,DEFAULT_RAID_SLOTS,Sidebar.tip("allSlots"));
 	if(own){add("partySize","Party size",1,100,config::partySize,1,"Players sharing a scaling encounter");
 		add("raidLevel","ToA raid level",0,600,config::raidLevel,300,"The Tombs of Amascut raid level");
 		add("pathLevel","ToA path level",0,6,config::pathLevel,0,"The Tombs of Amascut path level");
-		challengeMode=Sidebar.check("challengeMode","CoX Challenge Mode",config.challengeMode(),Fights.tip("scaling"),v-> actions.save("challengeMode",v.toString()));
+		challengeMode=Sidebar.check("challengeMode","CoX Challenge Mode",config.challengeMode(),Sidebar.tip("scaling"),v-> actions.save("challengeMode",v.toString()));
 		add(Sidebar.clear(challengeMode));}}
 
-private void add(String key,String label,int min,int max,java.util.function.IntSupplier value,int normal,String tip){var spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v->{
+private void add(String key,String label,int min,int max,java.util.function.IntSupplier value,int normal,String tip){JSpinner spinner=Sidebar.spinner(key,min,max,value.getAsInt(),v->{
 		if(!syncing){actions.save(key,String.valueOf(v));}
 	});
 	saved.add(()-> spinner.setValue(Math.max(min,Math.min(max,value.getAsInt()))));
 	defaults.put(spinner,normal);
-	var row=Sidebar.inline(label,spinner,tip);
+	JPanel row=Sidebar.inline(label,spinner,tip);
 	row.setName(key+"Row");
 	add(row);}
 
 /** How many settings are not at their defaults. */
 public int changed(){int changed=challengeMode!=null&&challengeMode.isSelected()?1:0;
-	for(var e:defaults.entrySet()){changed+=e.getValue().equals(e.getKey().getValue())?0:1;}
+	for(Map.Entry<JSpinner,Integer>e:defaults.entrySet()){changed+=e.getValue().equals(e.getKey().getValue())?0:1;}
 	return changed;}
 
 /** Settings saved elsewhere (RuneLite's config panel): show them without saving them again. */

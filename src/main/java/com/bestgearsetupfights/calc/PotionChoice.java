@@ -14,15 +14,15 @@ private PotionChoice(){}
 /** Boosted level for one skill from the best potion {@code available} accepts, plus raid supplies usable against
  * {@code target} (null for none). */
 public static int boostedLevel(Game data,String skill,int level,Predicate<Potion> available,Monster target){Potion p=resolve(data,skill,level,available,target);
-	return p==null?level:p.boost(level);}
+return p==null?level:p.boost(level);}
 
 /** The best potion for a skill, or null for no boost; only potions {@code available} accepts, plus raid supplies
  * usable against {@code target} (null for none). */
 public static Potion resolve(Game data,String skill,int level,Predicate<Potion> available,Monster target){Potion best=null;
-	int bestLevel=level;
-	for(var p:data.getPotions(skill)){if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){best=p;
-			bestLevel=p.boost(level);}}
-	return best;}
+int bestLevel=level;
+for(var p:data.getPotions(skill)){if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){best=p;
+  bestLevel=p.boost(level);}}
+return best;}
 
 private static boolean bestCandidate(Potion p,Monster target){return p.isUnrestricted()|| target!=null&& p.isRaidSupply()&& restriction(p,target)==null;}
 
@@ -31,10 +31,10 @@ private static boolean bestCandidate(Potion p,Monster target){return p.isUnrestr
  * Amascut), or null when it applies to this fight.
  */
 static String restriction(Potion potion,Monster target){for(var attribute:potion.getAttributes()){switch(attribute.toLowerCase(java.util.Locale.ROOT)){case "tombs of amascut":if(!Rules.toa(target))return "only usable in the Tombs of Amascut";
-				break;
-			case "xerician":if(!target.hasAttribute("xerician"))return "only usable in the Chambers of Xeric";
-				break;
-			case "nmz":return "only usable in Nightmare Zone";
-			case "deadman":return "only usable in Deadman mode";
-			default:return "restricted ("+attribute+")";}}
-	return null;}}
+   break;
+  case "xerician":if(!target.hasAttribute("xerician"))return "only usable in the Chambers of Xeric";
+   break;
+  case "nmz":return "only usable in Nightmare Zone";
+  case "deadman":return "only usable in Deadman mode";
+  default:return "restricted ("+attribute+")";}}
+return null;}}

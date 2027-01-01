@@ -13,9 +13,9 @@ import java.util.function.*;
 /** The target after any pre-fight stat drains. */
 public Monster monster;
 /** Effective starting HP used by the calculator, which may be below the target's maximum. */
-int startingHitpoints;
+public int startingHitpoints;
 /** Best setups per attack type (stab, slash, crush, ranged, magic), best first. */
-Map<Style.Type,List<Setup>> byType;
+public Map<Style.Type,List<Setup>> byType;
 public Map<Combat,OffensivePrayer> prayers;
 /** Potions used per combat class (melee may use one for Attack and another for Strength). */
 public Map<Combat,List<Potion>> potions;
@@ -24,11 +24,11 @@ public List<LockStatus> locks;
 /** Mark of Darkness is assumed for demonbane spells. */
 public boolean markOfDarkness;
 /** The thrall added to setups that can cast one, or null when none is. */
-Thrall thrall;
+public Thrall thrall;
 /** Base Magic level used to time Mark of Darkness. */
-int baseMagic;
+public int baseMagic;
 /** Boosted Magic level used to time thralls. */
-int boostedMagic;
+public int boostedMagic;
 /** Base levels searched with, which time a trip's boost and prayer restore doses; null when not known. */
 public Levels levels;
 /** Lower-case names of the prayers excluded in Rules. */
@@ -39,6 +39,6 @@ public Antifire antifire;
 public Function<Style.Type,Optimizer> recalculators;
 /** The target's overhead advice for a setup of this class without excluded prayers, or null when it has none. */
 public Overheads.Advice overhead(Combat cls){var advice=monster==null?null:Overheads.recommend(monster,cls);
-	return advice==null?null:advice.without(excludedPrayers);}
+return advice==null?null:advice.without(excludedPrayers);}
 
 }

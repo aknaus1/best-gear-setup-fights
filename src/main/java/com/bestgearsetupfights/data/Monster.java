@@ -58,38 +58,37 @@ private double weighting;
 private boolean typeless;}
 
 /** Shallow copy, used to apply stat drains without touching the cached monster. */
-public Monster copy(){try{return(Monster)clone();
-	}catch(CloneNotSupportedException e){throw new IllegalStateException(e);}}
+public Monster copy(){try{return(Monster)clone();}catch(CloneNotSupportedException e){throw new IllegalStateException(e);}}
 
 public String getName(){return name==null?"":name;}
 
 public void setName(String name){this.name=name;
-	lowerName=null;}
+lowerName=null;}
 
 /** {@link #getName()} in lower case; encounter rules match it for every setup the search scores. */
 public String getLowerName(){String lower=lowerName;
-	if(lower==null){lower=getName().toLowerCase(Locale.ROOT);
-		lowerName=lower;}
-	return lower;}
+if(lower==null){lower=getName().toLowerCase(Locale.ROOT);
+ lowerName=lower;}
+return lower;}
 
 public Phase getPhase(){return phase==null?Phase.STANDARD:phase;}
 
 public String getDisplayName(){return Game.titleCase(getName());}
 
 public boolean hasAttribute(String attribute){Map<String,Boolean> answers=attributeAnswers;
-	if(answers==null){answers=new java.util.concurrent.ConcurrentHashMap<>();
-		for(var a:attributes==null?Collections.<Attribute>emptyList():attributes){if(a!=null&& a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
-		attributeAnswers=answers;}
-	Boolean known=answers.get(attribute);
-	if(known==null){
-		// Every name is in the map, so a lower-case query that is missing is not an attribute.
-		known=Boolean.TRUE.equals(answers.get(attribute.toLowerCase(Locale.ROOT)));
-		answers.put(attribute,known);}
-	return known;}
+if(answers==null){answers=new java.util.concurrent.ConcurrentHashMap<>();
+ for(var a:attributes==null?Collections.<Attribute>emptyList():attributes){if(a!=null&& a.getName()!=null)answers.put(a.getName().toLowerCase(Locale.ROOT),Boolean.TRUE);}
+ attributeAnswers=answers;}
+Boolean known=answers.get(attribute);
+if(known==null){
+ // Every name is in the map, so a lower-case query that is missing is not an attribute.
+ known=Boolean.TRUE.equals(answers.get(attribute.toLowerCase(Locale.ROOT)));
+ answers.put(attribute,known);}
+return known;}
 
 /** Invalidate the derived tag cache when reference data is replaced. */
 public void setAttributes(List<Attribute> attributes){this.attributes=attributes;
-	attributeAnswers=null;}
+attributeAnswers=null;}
 
 public int getDefLightOrStandard(){return defLight==null?defRanged:defLight;}
 

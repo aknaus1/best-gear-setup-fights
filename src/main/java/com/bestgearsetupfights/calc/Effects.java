@@ -15,8 +15,8 @@ private final Names.NameTable VAMPYREBANE_DAMAGE=Names.table("vampyrebane damage
 boolean named(Outfit l,Slot slot,String name){return namedWeapon(l.get(slot),name);}
 
 boolean namedWeapon(Gear item,String name){String actual=lower(item);
-	// "name (" is a case of "name ": test the prefix first, without building strings.
-	return actual.startsWith(name)&&(actual.length()==name.length()|| actual.charAt(name.length())==' ')&&!actual.contains("uncharged")&&!actual.contains("inactive")&&!actual.contains("broken");}
+// "name (" is a case of "name ": test the prefix first, without building strings.
+return actual.startsWith(name)&&(actual.length()==name.length()|| actual.charAt(name.length())==' ')&&!actual.contains("uncharged")&&!actual.contains("inactive")&&!actual.contains("broken");}
 
 boolean set(Outfit l,String head,String body,String legs,String weapon){return named(l,HEAD,head)&& named(l,BODY,body)&& named(l,LEGS,legs)&& named(l,WEAPON,weapon);}
 
@@ -37,40 +37,40 @@ boolean twoHit(Gear w){return TWO_HIT.matches(lower(w));}
 boolean ratWeapon(Gear w){return RAT_WEAPONS.matches(lower(w));}
 
 boolean wildernessWeapon(Outfit l,Context ctx){String name=lower(l.getWeapon());
-	if(!ctx.modifiers.isWilderness()|| name.contains("uncharged")|| name.endsWith("(u)"))return false;
-	var cls=Weapons.classOf(l.getStyle());
-	return(cls==Combat.MELEE?WILDERNESS_MELEE:cls==Combat.RANGED?WILDERNESS_RANGED:WILDERNESS_MAGIC).matches(name);}
+if(!ctx.modifiers.wilderness|| name.contains("uncharged")|| name.endsWith("(u)"))return false;
+var cls=Weapons.classOf(l.getStyle());
+return(cls==Combat.MELEE?WILDERNESS_MELEE:cls==Combat.RANGED?WILDERNESS_RANGED:WILDERNESS_MAGIC).matches(name);}
 
 boolean vampyre(Context ctx){return ctx.monster.hasAttribute("vampyre (t1)")|| ctx.monster.hasAttribute("vampyre (t2)")|| ctx.monster.hasAttribute("vampyre (t3)");}
 
 /** Effects that scale each rolled hit, rather than increasing the roll's maximum. */
 long damage(Outfit l,Context ctx,long hit){String weapon=lower(l.getWeapon());
-	if(l.getStyle().isMelee()){if(dharok(l)){int hp=ctx.levels.getHitpoints();
-			hit=hit*(10000L+(hp-ctx.modifiers.playerHp(ctx.levels))*hp)/10000;}
-		if(tzhaar(weapon)&& named(l,NECK,"berserker necklace"))hit=hit*6/5;
-		if(guardian(ctx.monster)){int pick=PICKAXE_BONUS.get(weapon,61);
-			hit=hit*(50+Math.max(1,Math.min(99,ctx.modifiers.getMiningLevel()))+pick)/150;}}
-	if(vampyre(ctx)){int percent=VAMPYREBANE_DAMAGE.get(weapon,ctx.monster.hasAttribute("vampyre (t1)")&& EncounterImmunities.silver(l)?110:100);
-		if(percent!=100){if(named(l,RING,"efaritay's aid"))hit=hit*11/10;
-			hit=hit*percent/100;}}
-	if(Rules.tormentedBonus(ctx.monster,l)){int speed=l.getSpell()!=null?castSpeed(l):Weapons.attackSpeed(l.getWeapon(),l.getStyle());
-		hit+=Math.max(0,speed*speed-16);}
-	if(seeking(l)){
-		// Seeking broad arrows raise successful hits to at least 3.
-		hit=Math.max(3,hit);}
-	return hit;}
+if(l.getStyle().isMelee()){if(dharok(l)){int hp=ctx.levels.getHitpoints();
+  hit=hit*(10000L+(hp-ctx.modifiers.playerHp(ctx.levels))*hp)/10000;}
+ if(tzhaar(weapon)&& named(l,NECK,"berserker necklace"))hit=hit*6/5;
+ if(guardian(ctx.monster)){int pick=PICKAXE_BONUS.get(weapon,61);
+  hit=hit*(50+Math.max(1,Math.min(99,ctx.modifiers.miningLevel))+pick)/150;}}
+if(vampyre(ctx)){int percent=VAMPYREBANE_DAMAGE.get(weapon,ctx.monster.hasAttribute("vampyre (t1)")&& EncounterImmunities.silver(l)?110:100);
+ if(percent!=100){if(named(l,RING,"efaritay's aid"))hit=hit*11/10;
+  hit=hit*percent/100;}}
+if(Rules.tormentedBonus(ctx.monster,l)){int speed=l.getSpell()!=null?castSpeed(l):Weapons.attackSpeed(l.getWeapon(),l.getStyle());
+ hit+=Math.max(0,speed*speed-16);}
+if(seeking(l)){
+ // Seeking broad arrows raise successful hits to at least 3.
+ hit=Math.max(3,hit);}
+return hit;}
 
 boolean tzhaar(String weapon){return weapon.startsWith("toktz-")|| weapon.startsWith("tzhaar-ket-");}
 
 /** Ticks between casts: the harmonised staff's faster casts apply to autocast standard spells only (OSRS Wiki). */
 int castSpeed(Outfit l){String weapon=lower(l.getWeapon());
-	if(weapon.startsWith("harmonised nightmare staff")&&!l.getStyle().isManualCast()&& "standard".equalsIgnoreCase(l.getSpell().getSpellbook()))return 4;
-	return weapon.startsWith("twinflame staff")?6:l.getSpell().getAttackSpeed();}
+if(weapon.startsWith("harmonised nightmare staff")&&!l.getStyle().isManualCast()&& "standard".equalsIgnoreCase(l.getSpell().getSpellbook()))return 4;
+return weapon.startsWith("twinflame staff")?6:l.getSpell().getAttackSpeed();}
 
 boolean seeking(Outfit l){return l.getStyle().type==Style.Type.RANGED&& Weapons.firesAmmoSlot(l.getWeapon())&& lower(l.get(AMMO)).startsWith("seeking broad");}
 
 boolean rolledEffect(Outfit l,Context ctx){String weapon=lower(l.getWeapon());
-	return vampyre(ctx)|| Rules.tormentedBonus(ctx.monster,l)|| seeking(l)|| l.getStyle().isMelee()&&(dharok(l)|| guardian(ctx.monster)|| tzhaar(weapon)&& named(l,NECK,"berserker necklace"));}
+return vampyre(ctx)|| Rules.tormentedBonus(ctx.monster,l)|| seeking(l)|| l.getStyle().isMelee()&&(dharok(l)|| guardian(ctx.monster)|| tzhaar(weapon)&& named(l,NECK,"berserker necklace"));}
 
 double average(Rule rule,Outfit l,Context ctx,long min,long max){return rolledEffect(l,ctx)?HitDamage.average(rule,min,max,h-> damage(l,ctx,h)):HitDamage.average(rule,min,max);}
 

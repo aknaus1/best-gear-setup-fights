@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import static com.bestgearsetupfights.plan.FightPlanner.EngineModel.cycleTicks;
+import static com.bestgearsetupfights.plan.FightPlanner.EngineModel.theatreTicks;
 import static com.bestgearsetupfights.plan.FightPlanner.EngineModel.dawn;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -19,17 +19,17 @@ public class TheatreCyclesTest
 	{
 		var normal = FightChoices.NONE;
 		var advanced = normal.cox("Xarpus", 1).cox("Verzik", 1);
-		assertEquals(16.0 / 3, cycleTicks("xarpus", 3, normal, 5, true), 0);
-		assertEquals(5, cycleTicks("xarpus", 3, advanced, 5, true), 0);
-		assertEquals(5 + 1.0 / 12, cycleTicks("xarpus", 3, normal, 5, false), 1e-6);
-		assertEquals(2, cycleTicks("xarpus", 3, normal, 2, false), 0);
-		assertEquals(4, cycleTicks("xarpus", 3, normal, 4, true), 0);
+		assertEquals(16.0 / 3, theatreTicks("xarpus", normal, 5, true, 5), 0);
+		assertEquals(5, theatreTicks("xarpus", advanced, 5, true, 5), 0);
+		assertEquals(5 + 1.0 / 12, theatreTicks("xarpus", normal, 5, false, 5), 1e-6);
+		assertEquals(2, theatreTicks("xarpus", normal, 2, false, 2), 0);
+		assertEquals(4, theatreTicks("xarpus", normal, 4, true, 4), 0);
 		String p2 = "verzik vitur (phase 2)";
-		assertEquals(8, cycleTicks(p2, 5, normal, 5, true), 0);
-		assertEquals(16.0 / 3, cycleTicks(p2, 5, advanced, 5, true), 0);
-		assertEquals(4, cycleTicks(p2, 5, normal, 4, true), 0);
-		assertEquals(5, cycleTicks(p2, 5, normal, 5, false), 0);
-		assertEquals(5, cycleTicks("verzik vitur (phase 3)", 5, normal, 5, true), 0);
+		assertEquals(8, theatreTicks(p2, normal, 5, true, 5), 0);
+		assertEquals(16.0 / 3, theatreTicks(p2, advanced, 5, true, 5), 0);
+		assertEquals(4, theatreTicks(p2, normal, 4, true, 4), 0);
+		assertEquals(5, theatreTicks(p2, normal, 5, false, 5), 0);
+		assertEquals(5, theatreTicks("verzik vitur (phase 3)", normal, 5, true, 5), 0);
 	}
 
 	@Test
@@ -38,12 +38,23 @@ public class TheatreCyclesTest
 		var normal = FightChoices.NONE;
 		var slow = normal.cox("Delay", 2);
 		String name = "nylocas vasilias (ranged) (normal)";
-		assertEquals(4, cycleTicks(name, 4, normal, 4, false), 0);
-		assertEquals(5, cycleTicks(name, 4, slow, 4, false), 0);
-		assertEquals(5, cycleTicks(name, 4, slow, 5, false), 0);
-		assertEquals(2.5, cycleTicks(name, 4, slow, 2, false), 0);
-		assertEquals(10.0 / 3, cycleTicks(name, 4, normal.cox("Delay", 1), 3, false), 0);
-		assertEquals(2, cycleTicks("nylocas toxobolos (normal)", 4, slow, 2, false), 0);
+		assertEquals(4, theatreTicks(name, normal, 4, false, 4), 0);
+		assertEquals(5, theatreTicks(name, slow, 4, false, 4), 0);
+		assertEquals(5, theatreTicks(name, slow, 5, false, 5), 0);
+		assertEquals(2.5, theatreTicks(name, slow, 2, false, 2), 0);
+		assertEquals(10.0 / 3, theatreTicks(name, normal.cox("Delay", 1), 3, false, 3), 0);
+		assertEquals(2, theatreTicks("nylocas toxobolos (normal)", slow, 2, false, 2), 0);
+	}
+
+	@Test
+	public void bloodMoonKeepsItsExpectedSpeedWhenMovementAddsTime()
+	{
+		var standard = FightChoices.NONE;
+		var slow = standard.cox("Delay", 2);
+		double expected = 3.7;
+		assertEquals(expected, theatreTicks("xarpus", standard, 4, true, expected), 0);
+		assertEquals(expected, theatreTicks("verzik vitur (phase 2)", standard, 4, true, expected), 0);
+		assertEquals(expected + 1, theatreTicks("nylocas vasilias (melee) (normal)", slow, 4, true, expected), 1e-6);
 	}
 
 	@Test

@@ -105,7 +105,7 @@ public class RaidPlannerTest
 	@Test
 	public void toaOptionsSurviveLayoutAndUseRealGear() throws Exception
 	{
-		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
+		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.complementOf(EnumSet.of(Toa.SOME, Toa.LESS, Toa.PARTNER, Toa.MEDIC, Toa.SAFE, Toa.UPGRADES)));
 		var saved = Map.of(TOA.getKey(), options);
 		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
 		assertEquals(options, options.in(TOA));
@@ -115,7 +115,7 @@ public class RaidPlannerTest
 		assertEquals(106, FightSearch.boulder(8, 4));
 		Map<Integer, Long> gear = new HashMap<>();
 		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
-			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291})
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291, net.runelite.api.gameval.ItemID.LIGHTBEARER})
 			gear.put(id, 1L);
 		var owned = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
 		var job = FightSearch.Job.builder().fight(TOA).account(owned).raidLevel(400)
@@ -136,11 +136,57 @@ public class RaidPlannerTest
 		assertEquals("Shadows", akkha.get(1).getLabel());
 		assertEquals("Last stand", akkha.get(2).getLabel());
 		assertEquals(Combat.MELEE, akkha.get(2).getStyle());
-		var normal = plan(job.choices(FightChoices.NONE.withManual(true)));
+		var baseline = plan(job.choices(options.option(Toa.RINGS, false)));
+		assertTrue(raid.getTotalSeconds() <= baseline.getTotalSeconds() + 1e-6);
+		var locks = Map.of(Slot.RING, Lock.item(11773));
+		var locked = plan(job.choices(options).account(owned.toBuilder().locks(locks).build()));
+		check(locked, 16, Map.of());
+		assertTrue(locked.getGroups().stream().flatMap(g -> g.getRows().stream())
+			.allMatch(row -> row.getOutfit().get(Slot.RING).getId() == 11773));
+		var normal = plan(job.account(owned).choices(FightChoices.NONE.withManual(true)));
 		assertTrue(normal.getSavings().isEmpty());
 		assertEquals(1, normal.getGroups().get(1).getRows().size());
 		assertEquals(5, normal.getGroups().get(2).getRows().size());
 		assertEquals(5, normal.getGroups().get(3).getRows().size());
+	}
+
+	@Test
+	public void toaRankingsUseOnlyTheProposedPurchaseAndRespectTheCap() throws Exception
+	{
+		var held = new HashMap<>(account(Map.of()).getOwned().getQuantities());
+		held.put(11907, 1L);
+		var bank = Account.builder().mode(SearchMode.BUDGET).owned(OwnedItems.Snapshot.of(held))
+			.budget(50_000_000L).prices(Map.of(26219, 50_000_000L, 27275, 51_000_000L))
+			.filters(Limits.builder().killSpecials(false).build());
+		var settings = FightChoices.NONE.withManual(true).option(Toa.UPGRADES, true);
+		var job = FightSearch.Job.builder().fight(TOA).raidLevel(350).choices(settings).account(bank.build());
+		var ranked = plan(job);
+		var lines = ranked.getTips().toString().toLowerCase(Locale.ROOT);
+		assertTrue(lines, lines.contains("fang (50m)") && lines.contains("s/m"));
+		assertFalse(lines.contains("51m"));
+		assertFalse(held.containsKey(26219));
+		var cheap = plan(job.account(bank.budget(49_999_999L).build()));
+		assertFalse(cheap.getTips().toString().contains("50m"));
+	}
+
+	@Test
+	public void toaSafetySupplyAndTeammateChoices() throws Exception
+	{
+		var settings = FightChoices.NONE.withManual(true).withTeamBgs(1).withTeamRalos(0).withTeamMaul(0)
+			.option(Toa.SOME, true).option(Toa.LESS, true).option(Toa.MEDIC, true)
+			.option(Toa.PARTNER, true).option(Toa.SAFE, true).option(Toa.EXTRA, true);
+		assertFalse(settings.getToa().contains(Toa.SOME));
+		assertTrue(settings.getToa().contains(Toa.HEAL));
+		assertFalse(settings.option(Toa.HEAL, false).getToa().contains(Toa.EXTRA));
+		var saved = Map.of(TOA.getKey(), settings);
+		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		var job = FightSearch.Job.builder().fight(TOA).account(account(Map.of())).choices(settings)
+			.party(2).switchSlots(12).maxSwitches(5).raidLevel(200);
+		var team = plan(job);
+		assertEquals(9, team.getSlotLimit());
+		assertTrue(team.getGroups().stream().flatMap(g -> g.getRows().stream()).allMatch(row -> row.getMaxSwitches() <= 2));
+		assertEquals(5, team.getGroups().get(2).getRows().size());
+		assertEquals(6, plan(job.party(1)).getGroups().get(2).getRows().size());
 	}
 
 	@BeforeClass
@@ -1051,8 +1097,10 @@ public class RaidPlannerTest
 			if ("toa".equals(fight.getRaid()))
 			{
 				var puzzle = specs.getGroups().get(0);
-				assertFalse(puzzle.getSpecs().isEmpty());
-				assertTrue(specs.getGroups().get(1).getEnergy() < 100);
+				// The stronger opener beats using claws on the puzzle with this kit.
+				assertTrue(puzzle.getSpecs().isEmpty());
+				assertEquals(100, specs.getGroups().get(1).getEnergy(), 0);
+				assertFalse(specs.getGroups().get(1).getSpecs().isEmpty());
 			}
 			assertTrue(name, specs.specItems().contains(21003) || specs.specItems().contains(13652));
 			assertTrue(name, specs.getTotalSeconds() < regular.getTotalSeconds());
