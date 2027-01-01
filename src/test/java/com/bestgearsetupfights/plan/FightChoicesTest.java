@@ -136,6 +136,30 @@ public class FightChoicesTest
 		assertTrue("other raids hand out none", FightChoices.NONE.raidPotions(Fights.get("theatre of blood"), 0));
 	}
 
+	@Test
+	public void overloadsFollowIncludedRoomsInScoutOrder()
+	{
+		var cox = Fights.get("chambers of xeric");
+		int mystics = LayoutTest.room(cox, "Mystics");
+		int shamans = LayoutTest.room(cox, "Shamans");
+		int olm = LayoutTest.room(cox, "Great Olm");
+		for (String name : List.of("Vanguards", "Vespula", "Tekton", "Vasa", "Muttadiles"))
+		{
+			int drop = LayoutTest.room(cox, name);
+			var route = FightChoices.NONE.withOrder(List.of(shamans, drop, mystics)).in(cox);
+			assertFalse(route.raidPotions(cox, shamans));
+			assertFalse(route.raidPotions(cox, drop));
+			assertTrue(name, route.raidPotions(cox, mystics));
+			assertFalse(route.withRaidPotions(mystics, false).raidPotions(cox, mystics));
+			assertFalse(route.withIncluded(drop, false).raidPotions(cox, mystics));
+			assertFalse(route.withOrder(List.of(mystics, drop)).raidPotions(cox, mystics));
+		}
+		var prep = FightChoices.NONE;
+		for (int i : prep.order(cox)) prep = prep.withIncluded(i, i == olm);
+		assertTrue(prep.raidPotions(cox, olm));
+		assertFalse(prep.withRaidPotions(olm, false).raidPotions(cox, olm));
+	}
+
 	/** Raid choices follow their rooms and targets by name, whatever their order, and names nothing else. */
 	@Test
 	public void raidChoicesAreKeptByName()

@@ -361,9 +361,37 @@ public class RaidPlannerTest
 		raid.getGroups().get(5).getRows().forEach(row -> assertTrue(row.getSwitchedIn().isEmpty()));
 	}
 
-	/**
-	 * All switch slots are available for gear, even with a defender worn and a two-hander carried.
-	 */
+	/** A scout with no overload drop still allows prep at Olm. */
+	@Test
+	public void chambersOpeners() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var held = new HashMap<Integer, Long>();
+		for (int id : new int[]{22978, 12954, 10551, 13576, 9185, 9144, 11920, 2503, 12899, 4091, 4093, 1712, 6737})
+			held.put(id, 1L);
+		var gear = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(held)).build();
+		var route = FightChoices.NONE;
+		for (var room : cox.getGroups())
+			if (!Set.of("Guardians", "Mystics", "Great Olm").contains(room.getLabel()))
+				route = route.withIncluded(cox.getGroups().indexOf(room), false);
+		for (int players : new int[]{1, 3, 8})
+		{
+			var raid = plan(FightSearch.Job.builder().fight(cox).choices(route).party(players).switchSlots(8).account(gear));
+			assertTrue(raid.getSlots() <= 8);
+			var rooms = raid.getGroups();
+			assertEquals(11920, rooms.get(0).getRows().get(0).getOutfit().getWeapon().getId());
+			assertFalse(rooms.get(1).getRows().get(0).getSearched().isRaidPotions());
+			var olm = rooms.get(2);
+			assertTrue(olm.getRows().get(0).getSearched().isRaidPotions());
+			assertEquals(22978, olm.getRows().get(0).getOutfit().getWeapon().getId());
+			assertEquals(12899, olm.getRows().get(1).getOutfit().getWeapon().getId());
+			assertEquals(9185, olm.getRows().get(2).getOutfit().getWeapon().getId());
+			assertTrue(olm.getSpecs().stream().anyMatch(spec -> spec.isDrain() && spec.getRow() == 0
+				&& spec.getHeld().getWeapon().getId() == 13576));
+		}
+	}
+
+	/** All switch slots are available for gear, even with a defender worn and a two-hander carried. */
 	@Test
 	public void aRaidCarriesWhatItsSlotsAllow() throws Exception
 	{

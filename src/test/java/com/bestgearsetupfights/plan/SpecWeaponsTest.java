@@ -82,6 +82,32 @@ public class SpecWeaponsTest
 	}
 
 	@Test
+	public void tektonGuaranteesOnlyTheHammerAndMaul() throws Exception
+	{
+		var cox = Fights.get("chambers of xeric");
+		var targets = cox.getGroups().get(LayoutTest.room(cox, "Tekton")).getTargets();
+		var engines = new ArrayList<FightPlanner.Searched>();
+		var weapons = Set.of(HAMMER, 21003, 11804);
+		for (var target : targets)
+		{
+			var monster = Monsters.get(RuneLiteAPI.GSON).monster(target.getMonster());
+			var ctx = TestFactories.combatContext(monster, Levels.maxed(), false, true, null);
+			var optimizer = Optimizers.of(data, ctx, LIMITS, weapons::contains, item -> PRICE);
+			engines.add(new FightPlanner.Searched(new EngineAccess(data, ctx, LIMITS, optimizer), Map.of(), Map.of(), false));
+		}
+		var model = new FightPlanner.EngineModel(targets, engines, null, LIMITS, List.of(), () -> false);
+		var found = new HashSet<Integer>();
+		for (var held : model.specs(new Outfit()))
+		{
+			int id = held.getWeapon().getId();
+			found.add(id);
+			assertEquals(id != 11804, model.guaranteed(held, 0));
+			assertEquals(id != 11804, model.guaranteed(held, 1));
+		}
+		assertEquals(weapons, found);
+	}
+
+	@Test
 	public void chargedRalosRollsTheSecondThrowAgainstLoweredDefence() throws Exception
 	{
 		Monster moia = Monsters.get(RuneLiteAPI.GSON).monster("moia");
