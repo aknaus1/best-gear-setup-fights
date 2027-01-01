@@ -100,7 +100,7 @@ static Collection<Gear> gear(Result plan){var all=new LinkedHashMap<Integer,Gear
 private static Map<Integer,Gear> loaded(Result plan){var ammo=new LinkedHashMap<Integer,Gear>();
 	add(ammo,plan.quiverAmmo());
 	if(plan.initial!=null)add(ammo,plan.initial.getLoadedAmmo());
-	for(Result part:plan.parts()){for(var row:part.rows)if(row.outfit!=null&& Double.isFinite(row.seconds))add(ammo,row.outfit.getLoadedAmmo());
+	for(Result part:plan.parts()){for(var row:part.rows)if(row.getOutfit()!=null&&Double.isFinite(row.getSeconds()))add(ammo,row.getOutfit().getLoadedAmmo());
 		for(var spec:part.specs)add(ammo,spec.held.getLoadedAmmo());}
 	// A stack also thrown already has a gear cell and a price.
 	plan.carried.forEach(item-> ammo.remove(item.getId()));
