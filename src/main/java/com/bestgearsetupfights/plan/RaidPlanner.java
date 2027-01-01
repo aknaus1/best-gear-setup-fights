@@ -23,7 +23,7 @@ import static java.util.stream.Collectors.toList;
 final class RaidPlanner {
 /** Group bases tried as the going-in setup: those sharing the most items with the other bases. */
 private static final int WORN_TRIED=6;
-/** Spec weapons kept per group, the most seconds saved alone first, so the raid-wide choice stays quick. */
+/** Spec weapons kept per role per group, so damage specials cannot crowd drains out of the shortlist or vice versa. */
 private static final int SPECS_KEPT=4;
 /** At or above this, a target's seconds are FightPlan's placeholder for "nothing damages it". */
 private static final double NEVER=1e8;
@@ -87,7 +87,7 @@ private static final class State {
 static Result plan(Request request,BooleanSupplier cancelled){
 	// A full kit can crowd out a spec that saves more than the weakest regular switches.
 	// Replan each smaller kit independently so a failed trial cannot release a pick in another.
-	int trials=request.getLimits().isKillSpecials() && "tob".equals(request.getFight().getRaid())
+	int trials=request.getLimits().isKillSpecials()
 		? Math.min(2,request.getSwitchSlots()) : 0;
 	Result best=null;
 	var order=FightSearch.byStyle(request.getParty(),request.getChoices().isFreeze());
@@ -592,7 +592,10 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			}
 		}
 		held.add(mine);
-		mine.keySet().stream().sorted(Comparator.comparing(saved::get).reversed()).limit(SPECS_KEPT).forEach(weapons::add);
+		for(boolean drain : new boolean[]{true,false}){
+			mine.keySet().stream().filter(w -> group.model.landed(mine.get(w),Specials.NONE,1).isAny()==drain)
+				.sorted(Comparator.comparing(saved::get).reversed()).limit(SPECS_KEPT).forEach(weapons::add);
+		}
 	}
 	var chosen=new ArrayList<Gear>();
 	double total=state.total();

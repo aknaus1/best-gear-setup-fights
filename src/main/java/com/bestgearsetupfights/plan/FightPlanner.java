@@ -60,6 +60,9 @@ public static class Request {
 	List<Searched> targets;
 	/** The limits the searches used: mode and budget, Wilderness limit, locks, special attack settings. */
 	Limits limits;
+	/** Undrained rates shared by this search's layouts and slot trials, after checking each room's restrictions. */
+	@Builder.Default
+	Map<EngineAccess,Map<Outfit,Double>> rates=new HashMap<>();
 	@Builder.Default
 	int party=1;
 	/** Inventory slots the whole fight's switch items may take, a raid's included. */
@@ -448,7 +451,10 @@ static final class EngineModel implements FightPlan.Model {
 			double hp=group.cap[i],rate=hit.getPrimaryDps();
 			return rate/(1+rate*FightSearch.waveCost(hit,hp)/hp);
 		}
-		return freeze(i) ? Maiden.rate(outfit,engine,specsOff) : engine.dps(outfit,drains);
+		if(freeze(i)) return Maiden.rate(outfit,engine,specsOff);
+		if(drains.isAny()) return engine.dps(outfit,drains);
+		return group.request.rates.computeIfAbsent(engine,k -> new HashMap<>())
+			.computeIfAbsent(outfit,o -> engine.dps(o,drains));
 	}
 
 	@Override

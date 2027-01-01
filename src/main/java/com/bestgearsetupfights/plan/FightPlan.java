@@ -92,7 +92,7 @@ public interface Model {
 	/** A setup's DPS in a phase after these drains landed; 0 when it may not attack it. */
 	double dps(Outfit outfit,int phase,Specials drains);
 
-	/** Seconds, expected weapon damage, accuracy and optionally independent damage during the attack. */
+	/** Seconds, expected weapon damage, chance of any hit, then optional independent damage and chance of two drains. */
 	double[] spec(Outfit held,int phase,Specials drains);
 
 	/** The spec weapons to consider, each held with the worn setup's armour. */
@@ -286,21 +286,30 @@ static final class Specs {
 						seconds[i]+=chance*hit[0];
 						double independent=hit.length > 3 ? hit[3] : 0;
 						double p=Math.max(0,Math.min(1,hit[2]));
-						double landed=p > 0 ? Math.min(cap[i],hit[1]/p) : 0;
+						double both=hit.length>4 ? Math.min(p,hit[4]) : 0;
+						double landed=p>0 ? Math.min(cap[i],hit[1]/(p+both)) : 0;
 						// Simultaneous drain attempts roll independently against the same starting defence.
 						// Apply each hit, but average damage across players to match the phase's share of HP.
 						int n=spec.drain ? model.players(i) : 1;
 						Specials drains=before.drains;
-						double combinations=1;
-						for(int k=0;k<=n;k++){
+						// Each player lands zero, one or two throws. Update high counts first to keep
+						// this player's rolls separate from the rest of the team's.
+						int hits=both>0 ? 2 : 1;
+						double[] odds=new double[n*hits+1];
+						odds[0]=chance;
+						for(int player=1;player<=n;player++){
+							for(int k=player*hits;k>=0;k--){
+								odds[k]=odds[k]*(1-p)+(k>0 ? odds[k-1]*(p-both) : 0)+(k>1 ? odds[k-2]*both : 0);
+							}
+						}
+						for(int k=0;k<odds.length;k++){
 							if(k>0 && spec.drain) drains=model.landed(spec.held,drains,landed);
-							double weight=chance*combinations*Math.pow(p,k)*Math.pow(1-p,n-k);
+							double weight=odds[k];
 							// Bound the number of outcomes for large teams with repeated drains.
 							if(weight>(n==1 ? 0 : 1e-12)){
 								double damage=Math.min(cap[i],independent+landed*k/n);
 								next.merge(new Outcome(drains,before.damage+damage),weight,Double::sum);
 							}
-							combinations*=(double)(n-k)/(k+1);
 						}
 					}
 					states=next;

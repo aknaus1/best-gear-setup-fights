@@ -208,21 +208,26 @@ public final class EngineAccess {
 			hit.getAccuracy(), hit.getAttackSpeedTicks(), "Crumble Undead kills the spawn on hit") : hit;
 	}
 
-	/** Seconds, expected weapon damage, chance of landing a hit and independent thrall damage. */
+	/** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains. */
 	public double[] spec(Outfit held, Specials drains){
 		SpecialAttack attack = special(held);
-		if(attack == null || !protectedEquipment(held)) return new double[4];
+		if(attack == null || !protectedEquipment(held)) return new double[5];
 		Context context = specCtx.withDrains(drains);
 		Dps spec = Calc.calculate(held, context);
 		double seconds = spec.getExpectedSpeedTicks() * 0.6;
 		double thrall = spec.getPrimaryDps() > 0 && SupportSpell.thrall(held, context) ? context.getThrall().getDps() : 0;
 		double accuracy = spec.getAccuracy();
+		double both = 0;
 		switch(attack.getKind()){
+			case TONALZTICS:
+				// A miss leaves the second throw unchanged. A hit lowers Defence before its roll.
+				Context lowered = specCtx.withDrains(drains.landed(attack.getDrain(), 0));
+				both = accuracy * Calc.calculate(held, lowered).getAccuracy();
+				accuracy = 1 - Math.pow(1 - accuracy, 2);
+				break;
 			case MULTI:
 			case WEBWEAVER:
 			case ARROW_FORMULA:
-			case TONALZTICS:
-				// All rolls must miss. Tonalztics only changes the second roll if the first lands.
 				accuracy = 1 - Math.pow(1 - accuracy, attack.getHits());
 				break;
 			case DARK_BOW:
@@ -234,7 +239,7 @@ public final class EngineAccess {
 				break;
 		}
 		double weapon = Math.max(0, spec.getPrimaryDps() - thrall) * seconds;
-		return new double[]{seconds, weapon, accuracy, thrall * seconds};
+		return new double[]{seconds, weapon, accuracy, thrall * seconds, both};
 	}
 
 	/**

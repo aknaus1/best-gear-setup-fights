@@ -5,6 +5,10 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Compare regular gear with room for special weapons in every raid, considering both opening drains and damage specials for each boss.
+- Count both hits of charged Tonalztics of Ralos when forecasting Defence drains, including teammates' throws.
+- Reuse the same target and outfit damage estimates across layouts and inventory choices in a single search.
+
 - Show each Fractured Archive boss's portrait on the Layout page, including rooms selected from a dropdown.
 - Keep raid suggestions on one spellbook. In the raid, use the active spellbook and flag any difference from the plan.
 - Recalculate the current raid page in the background from equipment and inventory, including tracked stat drains when available. Keep the original raid plan and bank layout.
