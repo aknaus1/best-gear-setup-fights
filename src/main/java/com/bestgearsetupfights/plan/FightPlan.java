@@ -98,6 +98,9 @@ public interface Model {
 	/** The spec weapons to consider, each held with the worn setup's armour. */
 	List<Outfit> specs(Outfit worn);
 
+	/** Alternative special attack outfits from gear already packed for this phase. */
+	default List<Outfit> variants(int phase,Outfit used,Outfit held){return List.of(held);}
+
 	/** Percent of energy one special attack costs. */
 	int energy(Outfit held);
 
@@ -369,30 +372,29 @@ static final class Specs {
 		double total=plan.getTotal();
 		while(true){
 			var current=best;
-			for(Outfit weapon : held){
-				int switches=plan.switches(weapon).size();
-				for(int i=0;i<work.length;i++){
-					if(switches>maxSwitches[i]) continue;
-					var tried=new ArrayList<>(current);
-					int uses=1;
-					for(Spec spec : current){
-						if(spec.phase==i && spec.held.equals(weapon)){
-							tried.remove(spec);
-							uses+=spec.uses;
+			for(var base : held)
+				for(int i=0;i<work.length;i++)
+					for(var weapon : model.variants(i,plan.used.get(i),base)){
+						if(plan.switches(weapon).size()>maxSwitches[i]) continue;
+						var tried=new ArrayList<>(current);
+						int uses=1;
+						for(Spec spec : current){
+							if(spec.phase==i && spec.held.equals(weapon)){
+								tried.remove(spec);
+								uses+=spec.uses;
+							}
+						}
+						boolean drain=bar[i]!=null && model.landed(weapon,Specials.NONE,1).isAny();
+						if(drain && uses*model.energy(weapon)>100) continue;
+						tried.add(new Spec(weapon,i,uses,drain));
+						tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparing(s -> !s.drain));
+						double[] seconds=seconds(plan.used,tried);
+						double sum=Arrays.stream(seconds).sum();
+						if(sum<total-1e-9 && affordable(plan,tried,seconds)){
+							total=sum;
+							best=tried;
 						}
 					}
-					boolean drain=bar[i]!=null && model.landed(weapon,Specials.NONE,1).isAny();
-					if(drain && uses*model.energy(weapon)>100) continue;
-					tried.add(new Spec(weapon,i,uses,drain));
-					tried.sort(Comparator.comparingInt(Spec::getPhase).thenComparing(s -> !s.drain));
-					double[] seconds=seconds(plan.used,tried);
-					double sum=Arrays.stream(seconds).sum();
-					if(sum<total-1e-9 && affordable(plan,tried,seconds)){
-						total=sum;
-						best=tried;
-					}
-				}
-			}
 			if(best==current) return best;
 		}
 	}

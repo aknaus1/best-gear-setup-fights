@@ -324,7 +324,7 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	}
 	room.model.specsOff=true;
 	var times=new FightPlan.Specs(room.work,room.bar,room.cap,room.model,false,room.maxSwitches);
-	var search=new FightPlan.Search(new ArrayList<>(room.candidates.keySet()),times::alone,room.maxSwitches,
+	var search=new FightPlan.Search(new ArrayList<>(room.candidates),times::alone,room.maxSwitches,
 		limits.getLocks().keySet(),cancelled,null);
 	var plan=search.best(worn,28,FightPlan.ANY);
 	if(cancelled.getAsBoolean()) return null;
@@ -384,8 +384,7 @@ private void run(int gen,Job job,Listener listener){
 }
 
 private static Stream<Row> rows(Result plan){
-	return plan.getGroups().isEmpty() ? plan.getRows().stream()
-		: plan.getGroups().stream().flatMap(group -> group.getRows().stream());
+	return plan.parts().stream().flatMap(group -> group.getRows().stream());
 }
 
 // Total seconds omits impossible targets. Compare spellbooks for the same route by the picks they honour,

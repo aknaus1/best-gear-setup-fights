@@ -84,14 +84,24 @@ Changing into a room's setup isn't limited by Max switches; switching within the
 In the Theatre of Blood, select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
 Magicks. The planner first aims for the [guaranteed freeze threshold](https://oldschool.runescape.wiki/w/Nylocas_Matomenos#Freezing_Nylocas_Matomenos)
 with your boosts and prayer, then uses the remaining switches for damage. **Target max** counts changes
-from the setup used against Maiden. Check the displayed Magic attack bonus before relying on a freeze.
+from the setup used against Maiden. The planner favours Ice Barrage or Ice Burst for
+[grouped Nylocas](https://oldschool.runescape.wiki/w/The_Maiden_of_Sugadinti#Mechanics). If your only
+option is Ice Blitz or Ice Rush, the page flags that it freezes one crab. Check the displayed Magic
+attack bonus before relying on a freeze.
 
 In **Nylocas**, untick a wave style on its page to leave those enemies to teammates. The page stays
 available to turn it back on. **Include room** controls the entire room, including Vasilias.
 For waves, the planner favours attacks of three ticks or faster, then four ticks. It weighs accuracy and
 damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
-first if they cost at most one extra attack in total across your share of that colour. Vasilias uses
-normal damage ranking.
+first if they cost at most one extra attack in total across your share of that colour.
+[Vasilias changes colour every ten ticks](https://oldschool.runescape.wiki/w/Nylocas_Vasilias).
+The planner keeps each form's weapon and trims other switches if dropping them together adds at most
+one tick (0.6 seconds) across your share of that form, before specials.
+
+If your team assigns you [Verzik's purple Nylocas](https://oldschool.runescape.wiki/w/Nylocas_Athanatos),
+check the plan for a poison or venom option, such as a toxic blowpipe or a charged serpentine helm.
+The planner warns when it finds none in the selected kits. It respects your weapon poison setting
+and leaves the choice of an extra item to you.
 
 With specials enabled, every raid compares the full gear plan against plans that reserve one or two
 inventory slots for special attacks. Each boss can use a stat drain followed by damage specials when
@@ -215,7 +225,7 @@ ammunition. Raids are planned as before.
   Phase shares come from each boss's Wiki page and are listed in the fight's note.
 - For [ToA baboons](https://oldschool.runescape.wiki/w/Tombs_of_Amascut/Strategies#Path_of_Apmeken), guaranteed
   max hits count as whole attacks per enemy. A faster weapon can win even with lower DPS. The plan uses the smaller
-  brawlers, throwers and mages as representatives. For Warden specials, the planner also tries the core's melee gear
+  brawlers, throwers and mages as representatives. For melee specials on the exposed Warden core, the planner also tries the core's gear
   within the same switch limits.
 - Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
