@@ -11,7 +11,8 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
-wrote that the source no longer has are deleted. The host-only classes in UNUSED are left out, with the resources only they load.
+wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out.
+The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
 """
 
 import hashlib
@@ -51,14 +52,95 @@ def rewrite(text):
     return SOURCE_PACKAGE.sub("com.bestgearsetupfights", text.replace(SOURCE_PATH, TARGET_PATH))
 
 
+# Omit the host's monster picker, comparison and explanation methods. Include the first
+# parameter type for overloaded methods. These top-level members start in column 1.
+HOST_ONLY = {
+    "account/BoostAccess.java": ("allowed", "owns"),
+    "calc/Access.java": ("lostOnDeath(Outfit", "lostOnDeath(Setup"),
+    "calc/Antifire.java": ("of",),
+    "calc/AttackReach.java": ("restrictionNote",),
+    "calc/EncounterPhases.java": ("applies",),
+    "calc/Mitigation.java": ("encounterNote",),
+    "calc/Optimizer.java": ("keepingTies", "scoreWithBestOption"),
+    "calc/SlayerEquipment.java": ("notes",),
+    "calc/SpecialPlan.java": ("isSwitch",),
+    "calc/SpellFilter.java": ("isEmpty",),
+    "data/Budget.java": ("floorShown",),
+    "data/Game.java": ("findPotion", "searchItems"),
+    "data/Gear.java": ("decorations",),
+    "data/Summary.java": ("asMonster",),
+    "supplies/RuneUse.java": ("isEmpty",),
+    "ui/Controls.java": ("builtFont", "label", "themed(JComponent c,ExtraStyle"),
+    "ui/EquipmentGrid.java": ("setCorner",),
+    "ui/SetupView.java": ("refreshComparison",),
+    "ui/SidebarCard.java": ("setToolTip",),
+    "ui/Theme.java": ("current",),
+}
+
+
+def without_host_methods(name, text):
+    for member in HOST_ONLY.get(name, ()):
+        prefix = member if "(" in member else member + "("
+        # Refuse an ambiguous or reformatted declaration instead of guessing where to cut.
+        pattern = (r"(?m)^(?:/\*\*(?:(?!\*/)[\s\S])*\*/\n)?"
+                   r"[a-zA-Z][\w <>.,]* " + re.escape(prefix) +
+                   r"[^;{\n]*\)\{(?:[^\n{}]*\}|\n(?:[\t ][^\n]*\n|\n)*\})\n\n?")
+        text, count = re.subn(pattern, "", text)
+        if count != 1:
+            sys.exit(f"{name}: review the host-only method {member} before syncing")
+    if name == "data/Summary.java":
+        text = text.replace("import java.util.stream.Collectors;\n", "")
+    return text
+
+
+# Check Java 11 literals, comments, names and operators before and after formatting.
+# Leave a future source revision untouched on disk if two operators would fuse.
+QUOTED = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/'
+TOKEN = re.compile(QUOTED + r'|[\w$]+|>>>=|>>>|>>=|<<=|\.\.\.|::|->|\+\+|--|&&|\|\||<<|>>|[!<>=+*/%&|^-]=|\S', re.S)
+SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
+
+
+def joins(before, tail):
+    """Fold expression continuations, short conditionals and adjacent closing braces."""
+    if not before or not tail or before.endswith(";") or len(before) + len(tail) > 170:
+        return False
+    if any(marker in before + tail for marker in ("//", "/*", "*/")):
+        return False
+    if tail.startswith("*") or before.lstrip().startswith("*"):
+        return False
+    return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
+            before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
+            before.endswith(")") and tail.endswith(";") or
+            tail == "}" and before.strip() == "}")
+
+
+def compact(text):
+    """Keep indentation and one statement per line. Never rewrite comments or literals."""
+    plain = SPACES.sub(lambda m: "" if m[0].startswith(" ") else m[0], text)
+    out = []
+    for line in plain.splitlines():
+        tail = line.lstrip()
+        if out and joins(out[-1], tail):
+            out[-1] += tail
+        elif (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
+              and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
+            out[-2:] = [out[-2] + out[-1].lstrip() + "}"]
+        else:
+            out.append(line)
+    result = "\n".join(out) + "\n"
+    if TOKEN.findall(result) != TOKEN.findall(text):
+        sys.exit("Compacting the mirror would change Java tokens. Review the formatting rules before syncing.")
+    return result
+
+
 def mirrored(source):
     """Each mirrored file as (path in this repo, bytes), after the rewrite; stops on a dependency outside the engine."""
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in UNUSED:
+    for name in (*UNUSED, *HOST_ONLY):
         if not (java / name).is_file():
-            sys.exit(f"UNUSED names {name}, which the checkout doesn't have: correct or remove it")
+            sys.exit(f"Missing source {name}: review UNUSED and HOST_ONLY before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
     for path in sources + [java / name for name in UI_FILES + VIEW_FILES]:
         name = path.relative_to(java).as_posix()
@@ -69,8 +151,9 @@ def mirrored(source):
         if outside and name not in VIEW_FILES:
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
+        text = without_host_methods(name, text)
         resources.update(RESOURCE_REF.findall(text))
-        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(text).encode("utf-8")
+        files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"
     for folder in sorted(name for name in resources if name.endswith("/")):
         resources.remove(folder)

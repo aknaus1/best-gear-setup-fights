@@ -28,7 +28,7 @@ import lombok.*;
 @With(AccessLevel.PRIVATE)
 public class FightChoices {
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false);
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,Set.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -60,6 +60,21 @@ Set<Integer> requiredSalts;
 Set<Integer> skipped;
 @With
 boolean freeze;
+@With
+Set<Toa> toa;
+
+public FightChoices option(Toa option,boolean on){return withToa(toggle(toa,option,on));}
+
+/** Keep catalog indices stable while planning only the chosen tactics. */
+public boolean omit(Fights.Target t){
+	switch(t.getLabel()){
+		case "Boulders": return !toa.contains(Toa.BOULDERS);
+		case "Swarms": return !toa.contains(Toa.SWARM);
+		case "Praying ranged":
+		case "Praying magic": return toa.contains(Toa.BUTTERFLY) && t.getMonster().equals("akkha");
+		default: return false;
+	}
+}
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
 
@@ -83,8 +98,8 @@ public FightChoices withMaxSwitches(int target,Integer max){return withMaxSwitch
 
 public FightChoices withGroupMax(int group,Integer max){return withGroupMax(put(groupMax,group,max));}
 
-private static Set<Integer> toggle(Set<Integer> set,int key,boolean add){
-	Set<Integer> next=new TreeSet<>(set);
+private static <T> Set<T> toggle(Set<T> set,T key,boolean add){
+	Set<T> next=new TreeSet<>(set);
 	if(add) next.add(key);
 	else next.remove(key);
 	return Collections.unmodifiableSet(next);
@@ -136,7 +151,7 @@ public boolean canRequireSalts(Fight fight,int group){
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}
 
 public FightChoices withOrder(List<Integer> groups){
-	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze);
+	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,toa);
 }
 
 /**
@@ -242,6 +257,10 @@ public static Map<String,FightChoices> parse(String text){
 			choices=choices.withOrder(order).in(raid);
 		}
 		if(parts.length > 4 && "manual".equals(parts[4])){choices=choices.withManual(true);}
+		if(parts.length>5 && raid!=null && "toa".equals(raid.getRaid())){
+			var selected=Arrays.asList(parts[5].split(","));
+			for(var option:Toa.values()) if(selected.contains(option.name())) choices=choices.option(option,true);
+		}
 		if(!choices.equals(NONE)){all.put(key,choices);}
 	}
 	return all;
@@ -278,9 +297,11 @@ public static String format(Map<String,FightChoices> all){
 		}
 		StringJoiner order=new StringJoiner(",");
 		choices.order.stream().filter(g -> g>=0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
-		if(groups.length() > 0 || targets.length() > 0 || order.length() > 0 || choices.manual){
-			entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || choices.manual ? "|" : "").append(order);
-			if(choices.manual){entry.append("|manual");}
+		boolean options=!choices.toa.isEmpty();
+		if(groups.length()>0 || targets.length()>0 || order.length()>0 || choices.manual || options){
+			entry.append('|').append(groups).append('|').append(targets).append(order.length()>0 || choices.manual || options ? "|" : "").append(order);
+			if(choices.manual || options) entry.append(choices.manual ? "|manual" : "|");
+			if(options) entry.append('|').append(String.join(",",choices.toa.stream().map(Enum::name).toArray(String[]::new)));
 		}
 		out.add(entry);
 	});

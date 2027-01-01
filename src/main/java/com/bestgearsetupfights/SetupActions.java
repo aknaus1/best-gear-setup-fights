@@ -6,7 +6,7 @@ import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
 
 /** Reads and edits available to the common equipment view. */
-public interface SetupActions {
+public interface SetupActions{
 
 // Data for the displayed setup, including live ownership in equipment markers.
 Game getGameData();

@@ -12,13 +12,13 @@ import lombok.Value;
  * A setup already wearing one (or carrying one for its special) covers that god; otherwise the trip carries one to
  * wear on the way in. The gear search itself never trades DPS for a god item.
  */
-public final class GodWarsProtection {
+public final class GodWarsProtection{
 
 private GodWarsProtection(){}
 
 /** One god a trip needs and the items that can cover it, owned first then cheapest; none when no item can. */
 @Value
-public static class Need {
+public static class Need{
 	String god;
 	List<Gear> items;
 	Names.NameList names;
@@ -29,11 +29,10 @@ public static class Need {
 	public boolean covered(Setup setup){
 		Outfit worn=setup.getLoadout();
 		Gear weapon=worn.getWeapon();
-		for(Slot slot : Slot.values())
-			if(!(slot==Slot.SHIELD && weapon!=null && weapon.isTwoHanded()) && isItem(worn.get(slot)))
-				return true;
+		for(Slot slot:Slot.values())
+			if(!(slot==Slot.SHIELD && weapon!=null && weapon.isTwoHanded())&& isItem(worn.get(slot)))return true;
 		var special=setup.getSpecial();
-		return special!=null && (isItem(special.getWeapon()) || isItem(special.getOffhand()));
+		return special!=null &&(isItem(special.getWeapon())|| isItem(special.getOffhand()));
 	}
 
 	/**
@@ -42,13 +41,10 @@ public static class Need {
 	 * god (a staff of light is both Saradomin's and Zamorak's). The item carried is added to {@code carried}.
 	 */
 	public Supplies.Supply supply(Setup setup,List<Gear> carried){
-		if(items.isEmpty() || covered(setup) || carried.stream().anyMatch(this::isItem)) return null;
+		if(items.isEmpty()|| covered(setup)|| carried.stream().anyMatch(this::isItem))return null;
 		carried.add(items.get(0));
 		List<Integer> ids=new ArrayList<>();
-		for(Gear item : items.subList(0,Math.min(items.size(),1+Supplies.ALTERNATIVES)))
-			ids.add(item.getId());
-		return new Supplies.Supply(Game.titleCase(items.get(0).getName())+" ("+Game.titleCase(god)+" item)",
-			ids,1);
-	}
-}
+		for(Gear item:items.subList(0,Math.min(items.size(),1+Supplies.ALTERNATIVES)))ids.add(item.getId());
+		return new Supplies.Supply(Game.titleCase(items.get(0).getName())+" ("+Game.titleCase(god)+" item)",ids,1);
+	}}
 }

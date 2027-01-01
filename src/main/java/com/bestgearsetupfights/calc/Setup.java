@@ -5,7 +5,7 @@ import java.util.Set;
 import lombok.Value;
 
 @Value
-public class Setup {
+public class Setup{
 
 Combat combatClass;
 Outfit loadout;

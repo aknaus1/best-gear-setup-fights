@@ -6,7 +6,7 @@ import javax.swing.border.*;
 import net.runelite.client.ui.FontManager;
 
 /** Related controls, drawn as a raised card with a collapsible header that shows a chevron. */
-class SidebarCard extends JPanel {
+class SidebarCard extends JPanel{
 
 /** Space below each card, outside its outline. */
 static final int GAP=4;
@@ -15,7 +15,7 @@ private final String title;
 private final JButton toggle=new JButton(){
 	@Override protected void paintComponent(Graphics g){
 		super.paintComponent(g);
-		if(unseen()) Controls.dot(g,this);
+		if(unseen())Controls.dot(g,this);
 	}
 };
 private final JPanel content=new JPanel();
@@ -32,7 +32,7 @@ SidebarCard(String key,String title){
 	setBorder(new CardBorder());
 	toggle.setName(key+"Toggle");
 	Controls.cardHeader(toggle);
-	toggle.addActionListener(e -> setExpanded(!content.isVisible()));
+	toggle.addActionListener(e-> setExpanded(!content.isVisible()));
 	add(toggle,BorderLayout.NORTH);
 	content.setName(key+"Content");
 	PanelParts.clearColumn(content);
@@ -60,11 +60,6 @@ boolean inView(){return getParent()!=null && getParent().isVisible();}
 /** A standalone card marks changed settings. An editor can clear the mark as its changes are seen. */
 boolean unseen(){return count>0 && inView();}
 
-void setToolTip(String description){
-	this.description=description;
-	updateToggle();
-}
-
 void setExpanded(boolean expanded){
 	content.setVisible(expanded);
 	updateToggle();
@@ -74,26 +69,23 @@ void setExpanded(boolean expanded){
 
 private void updateToggle(){
 	boolean open=content.isVisible();
-	toggle.setText(title+(count>0 ? " ("+count+")" : ""));
-	toggle.setIcon(new Controls.Chevron(open ? Controls.Chevron.DOWN : Controls.Chevron.RIGHT,
-		open ? "cardEdge" : "chevron"));
-	toggle.setFont(Controls.plain(open ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeFont()));
-	String hint=(open ? "Collapse " : "Expand ")+title;
-	toggle.setToolTipText(description==null ? hint : description);
-	toggle.getAccessibleContext().setAccessibleDescription(open ? "Expanded" : "Collapsed");
+	toggle.setText(title+(count>0?" ("+count+")":""));
+	toggle.setIcon(new Controls.Chevron(open?Controls.Chevron.DOWN:Controls.Chevron.RIGHT,open?"cardEdge":"chevron"));
+	toggle.setFont(Controls.plain(open?FontManager.getRunescapeBoldFont():FontManager.getRunescapeFont()));
+	String hint=(open?"Collapse ":"Expand ")+title;
+	toggle.setToolTipText(description==null?hint:description);
+	toggle.getAccessibleContext().setAccessibleDescription(open?"Expanded":"Collapsed");
 }
 
 /** An orange strip down the left of the open card (the outline is part of the frame), and the gap below it. */
-private final class CardBorder extends AbstractBorder {
+private final class CardBorder extends AbstractBorder{
 	@Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){
 		if(content.isVisible()){
 			// Inside the chamfer's cut corners when there are any
-			int inset=Theme.style("frame").equals("chamfer") ? Controls.corner() : 0;
+			int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
 			g.setColor(Theme.color("cardEdge"));
 			g.fillRect(x+inset/3,y+inset,2,height-GAP-2*inset);
-		}
-	}
+		}}
 
 	@Override public Insets getBorderInsets(Component c){return new Insets(1,2,1+GAP,1);}
-}
-}
+}}

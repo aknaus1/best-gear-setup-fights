@@ -645,7 +645,7 @@ private static JPanel tick(String key,String text,boolean value,String tip,Consu
 	box.setFont(FontManager.getRunescapeSmallFont());
 	box.setForeground(Color.WHITE);
 	box.setOpaque(false);
-	box.setFocusable(false);
+	box.setFocusable(key.startsWith("toa"));
 	box.setToolTipText(tip);
 	box.addActionListener(e -> onChange.accept(box.isSelected()));
 	return clear(box);
@@ -959,6 +959,7 @@ private void goingIn(JPanel into,FightChoices choices){
 			+ ". Assumes the strongest prayers your levels "+(!job.isUnlockedPrayers() ? "allow without unlocks"
 			: account.getLockedPrayers().isEmpty() ? "allow" : "and unlocks allow")+", and the best potions"+(mode.isHeldOnly() ? " you have." : "."));
 	}
+	result.getTips().forEach(tip -> into.add(note(tip)));
 	pageLines.add("Switch slots: "+result.getSlots()+" of "+result.getSlotLimit());
 	pageLines.add("Figures against "+against.getLabel()+".");
 	EngineAccess engine=against.getSearched().getEngine();
@@ -1016,7 +1017,10 @@ private void goingIn(JPanel into,FightChoices choices){
 		JPanel strip=iconStrip("carried");
 		for(Gear item : carried){
 			// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
-			JLabel cell=icon(item.getId(),"<html>"+Game.titleCase(item.getName())+"<br><i>Right-click: options</i></html>");
+			String value=result.getSavings().get(item.getId());
+			String name=Game.titleCase(item.getName());
+			if(value!=null) pageLines.add(name+" - "+value);
+			JLabel cell=icon(item.getId(),"<html>"+name+(value==null ? "" : "<br>"+value)+"<br><i>Right-click: options</i></html>");
 			cell.setComponentPopupMenu(ItemMenus.create(item,null,false,view));
 			strip.add(cell);
 		}
@@ -1095,6 +1099,7 @@ private List<Page> pages(FightChoices choices){
 		}
 		// A skipped room is one page, whatever it holds.
 		for(int i=0; i < (skipped ? 1 : targets.size()); i++){
+			if(!skipped && choices.omit(targets.get(i))) continue;
 			String label=targets.get(i).getLabel();
 			all.add(new Page(g,i,targets.get(i),offsets[g]+i,!fight.isRaid() ? label
 				: skipped || label.equals(group.getLabel()) ? group.getLabel() : group.getLabel()+" · "+label));
@@ -1125,7 +1130,7 @@ private void layout(JPanel into,FightChoices choices){
 	}
 	into.add(note(auto ? (result==null || !job.getChoices().in(fight).automatic(fight) ? "Plan to find the fastest layout for your gear."
 		: "Estimated combat time: "+combatTime(result)+".")+(paths ? " Drag to set a manual order." : " Pick a boss to switch to manual.")
-		: paths ? "Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
+		: paths ? "Drag paths into your raid order."
 		: layout.isRemovable() ? "Clear rooms, then click in scout order. Click again to remove or drag rows to reorder."
 		: "The boss you fight of each pair."));
 	if("cox".equals(fight.getRaid())){
@@ -1134,6 +1139,14 @@ private void layout(JPanel into,FightChoices choices){
 			"Plan the raid with Challenge Mode scaling",actions::challengeMode));
 	}
 	into.add(spacer(4));
+	if(paths){
+		for(var option:Toa.values()){
+			into.add(tick("toa"+option,option.label,choices.getToa().contains(option),option.tip,
+				on -> choose(c -> c.option(option,on),true)));
+		}
+		into.add(note(choices.getToa().contains(Toa.WALK) ? "Path ranges show possible levels. Times use average HP."
+			: "All paths use the starting level."));
+	}
 	if(layout.isRemovable()){
 		roomPicker(into,choices,order);
 	}
@@ -1196,7 +1209,9 @@ private void layout(JPanel into,FightChoices choices){
 		name.setMinimumSize(new Dimension(0,0));
 		if(paths && moves){
 			int position=layout.place(order,g,out);
-			name.setText(names+(position < 0 ? " (skipped)" : " (level "+FightSearch.pathLevel(pathLevel(),position)+")"));
+			int low=FightSearch.pathLevel(pathLevel(),position==3 && choices.getToa().contains(Toa.WALK) ? 1 : 0);
+			int high=choices.getToa().contains(Toa.WALK) ? FightSearch.pathLevel(pathLevel(),position) : low;
+			name.setText(names+(position<0 ? " (skipped)" : " (level "+low+(high>low ? "-"+high : "")+")"));
 		}
 		row.add(name);
 		if(moves){
@@ -1659,6 +1674,11 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 	into.add(roomRow!=null ? pair(roomRow,maxRow) : maxRow);
 	into.add(spacer(4));
 	boolean freezing=choices.isFreeze() && Maiden.TARGET.equals(target.getMonster());
+	if(row!=null && row.getStats()!=null && target.getLabel().equals("Boulders")){
+		int hp=row.getSearched().getEngine().getTargetHitpoints();
+		int hit=row.getStats().getMaxHit();
+		into.add(note("Max hit "+hit+" vs "+hp+" HP. "+(hit>=hp ? "One hit." : "Needs "+(hp-hit)+" more to one-hit.")));
+	}
 	if(freezing && row!=null)
 		into.add(note(Maiden.summary(row)));
 	if(row==null){
@@ -1734,8 +1754,9 @@ private void details(JPanel into,Result planned){
 			lines.add("Special attack: "+spec.getUses()+" x "+spec.getSpecial()+" on "
 				+ planned.getRows().get(spec.getRow()).getLabel()+(spec.isDrain() ? "; its stat drain is counted." : "."));
 		}
-		// Below a full bar, the specials are paid only from what one kill regenerates.
-		if(!planned.getSpecs().isEmpty() && planned.getEnergy() < 100){
+		if(fight.isRaid() && planned.getGroup()!=null && planned.getGroup().getLabel().equals("Ba-Ba"))
+			lines.add(Math.round(planned.getEnergy())+"% starting special energy after Baboons.");
+		else if(!planned.getSpecs().isEmpty() && planned.getEnergy() < 100){
 			lines.add("Special attacks planned from "+Math.round(planned.getEnergy())+"% energy, what one kill regenerates.");
 		}
 	}
@@ -1848,7 +1869,7 @@ private boolean follow(List<?> monsters,Object id,Map<String,Object> data){
 	Page match=null;
 	Set<Integer> skipped="tob".equals(fight.getRaid()) ? displayedChoices().getSkipped() : Set.of();
 	for(Page page : pages){
-		if(page.phase==null || skipped.contains(page.index)){ continue; }
+		if(page.phase==null || page.phase.getLabel().equals("Boulders") || skipped.contains(page.index)){ continue; }
 		if(id instanceof Integer && page.phase.getForms().contains(id)){
 			match=page;
 			break;

@@ -1222,7 +1222,12 @@ public class PanelLayoutTest
 			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
-			assertEquals("Zebak (level 5)", text(view[0], "layoutName4"));
+			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
+			((JCheckBox) named(view[0], "toaWALK")).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals("Zebak (level 3-5)", text(view[0], "layoutName4"));
 			assertEquals("Wardens", text(view[0], "layoutName5"));
 			// Each row has its boss's icon, the path's puzzle none of its own.
 			assertNotNull(((JLabel) named(view[0], "layoutName0")).getIcon());
@@ -1243,7 +1248,7 @@ public class PanelLayoutTest
 			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
 			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
-			assertEquals("Baboons \u00b7 Ba-Ba (level 5)", text(view[0], "layoutName0"));
+			assertEquals("Baboons \u00b7 Ba-Ba (level 3-5)", text(view[0], "layoutName0"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
 			view[0].setHosted(true);
 			assertEquals(Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));

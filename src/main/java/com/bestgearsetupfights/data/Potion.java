@@ -7,7 +7,7 @@ import lombok.Data;
  * A stat boost for one skill: level + base + floor(level * percent / 100).
  */
 @Data
-public class Potion {
+public class Potion{
 
 private int id;
 private String name;
@@ -16,9 +16,9 @@ private String skill;
 /** e.g. "xerician" (Chambers of Xeric), "tombs of amascut", "nmz", "deadman". */
 private List<String> attributes;
 
-public List<String> getAttributes(){return attributes==null ? Collections.emptyList() : attributes;}
+public List<String> getAttributes(){return attributes==null?Collections.emptyList():attributes;}
 
-public String getName(){return name==null ? "" : name;}
+public String getName(){return name==null?"":name;}
 
 public int boost(int level){return Math.max(0,level+baseIncrease+level*percentageIncrease/100);}
 
@@ -28,7 +28,7 @@ public int boost(int level){return Math.max(0,level+baseIncrease+level*percentag
  */
 public boolean isUnrestricted(){
 	String n=getName().toLowerCase(java.util.Locale.ROOT);
-	return getAttributes().isEmpty() && !n.equals("zamorak brew") && !n.equals("saradomin brew");
+	return getAttributes().isEmpty()&&!n.equals("zamorak brew")&&!n.equals("saradomin brew");
 }
 
 /**
@@ -36,10 +36,9 @@ public boolean isUnrestricted(){
  * ownership doesn't apply, and only usable against that raid's monsters.
  */
 public boolean isRaidSupply(){
-	for(String attribute : getAttributes()){
+	for(String attribute:getAttributes()){
 		String a=attribute.toLowerCase(java.util.Locale.ROOT);
-		if(a.equals("xerician") || a.equals("tombs of amascut")) return true;
+		if(a.equals("xerician")|| a.equals("tombs of amascut"))return true;
 	}
 	return false;
-}
-}
+}}

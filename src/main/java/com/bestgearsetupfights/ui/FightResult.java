@@ -454,7 +454,7 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 		}
 	}
 	if(plugin!=null && plan.getFight().isRaid() && plugin.fillFood() && free > 0){
-		for(Supply food : RaidFood.forSlots(free,account,rows(plan),restores))
+		for(Supply food : RaidFood.forSlots(free,account,rows(plan),restores,plan.getToa()))
 			at=fill(cells,at,food.getCount(),bankCell(FOOD,food.getIds()));
 	}
 	while(!cells.isEmpty() && cells.get(cells.size()-1).isEmpty()){
