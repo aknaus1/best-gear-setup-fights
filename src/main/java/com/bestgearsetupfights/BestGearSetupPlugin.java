@@ -16,9 +16,9 @@ import lombok.Setter;
  * Adapts the shared setup controls to a fight plan. Prices and ownership come from its account.
  * While hosted, changes to rules and supplies are sent to the host through its message protocol.
  */
-public class BestGearSetupPlugin implements SetupActions {
+public class BestGearSetupPlugin implements SetupActions{
 /** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
-public interface Host {
+public interface Host{
 	/** Run a what-if calculation off the Swing thread. */
 	default void offThread(Runnable work){
 	}
@@ -72,14 +72,12 @@ public void setBankHighlightedSetup(Setup setup,List<Potion> potions,List<Suppli
 }
 
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){
-	if(raid)
-		return List.of();
+	if(raid)return List.of();
 	var owned=account.getHeld().getIds();
-	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),
-		owned::contains,results.getAntifire(),getExcluded()::contains);}
+	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.getAntifire(),getExcluded()::contains);}
 
 /** Whether the bank fills remaining inventory slots with food. */
-public boolean fillFood(){return !"false".equals(host.setting("fillFood"));}
+public boolean fillFood(){return!"false".equals(host.setting("fillFood"));}
 
 public boolean isSunfireRunes(){return "true".equals(host.setting("sunfireRunes"));}
 
@@ -89,9 +87,9 @@ public int getKillsPerTrip(){return number("killsPerTrip",1);}
 public int getAmmoCount(){return account.getAmmoCount();}
 
 private int number(String key,int fallback){
-	try {
+	try{
 		String value=host.setting(key);
-		return value==null?fallback:Integer.parseInt(value.trim());} catch(NumberFormatException e){return fallback;}
+		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}
 }
 
 public static int spellSprite(String name){return Runes.sprite(name);}
@@ -104,7 +102,7 @@ public void setSpellRule(String name,SpellRule rule){
 /** Exclude this book alongside the player's existing spellbook exclusions. */
 public void excludeSpellbook(String book){
 	var books=names(host.setting("excludedSpellbooks"));
-	if(books.add(book)) host.set("excludedSpellbooks",String.join(",",books));}
+	if(books.add(book))host.set("excludedSpellbooks",String.join(",",books));}
 
 public void setPrayerExcluded(String name,boolean excluded){
 	var names=names(host.setting("excludedPrayers"));
@@ -116,12 +114,12 @@ public void setPrayerExcluded(String name,boolean excluded){
 public static Set<String> names(String csv){
 	Set<String> names=new LinkedHashSet<>();
 	for(String part:csv==null?new String[0]:csv.split(",")){
-		if(!part.trim().isEmpty()) names.add(part.trim().toLowerCase(Locale.ROOT));}
+		if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
 	return names;}
 
 /** The result's thrall icon can turn off thralls. */
 public void setConfig(String key,Object value){
-	if("thrall".equals(key)) host.set(key,String.valueOf(value));}
+	if("thrall".equals(key))host.set(key,String.valueOf(value));}
 
 /**
  * A rule setting as last asked for, until what is stored changes since: a change asked of Best Gear Setup may not be
@@ -130,7 +128,7 @@ public void setConfig(String key,Object value){
 private String latest(String key){
 	String stored=host.setting(key);
 	var mine=asked.get(key);
-	if(mine!=null&&Objects.equals(mine[1],stored)) return mine[0];
+	if(mine!=null&&Objects.equals(mine[1],stored))return mine[0];
 	asked.remove(key);
 	return stored;}
 
@@ -138,19 +136,19 @@ private void ask(String key,String value){
 	String before=host.setting(key);
 	host.set(key,value);
 	// Kept only until it is stored: standalone that is at once.
-	if(Objects.equals(host.setting(key),value)){asked.remove(key);} else {asked.put(key,new String[]{value,before});}
+	if(Objects.equals(host.setting(key),value)){asked.remove(key);}else{asked.put(key,new String[]{value,before});}
 }
 
 public void setLock(Slot slot,Lock lock){
 	var locks=Lock.parse(latest("locks"));
-	if(lock==null){locks.remove(slot);} else {locks.put(slot,lock);}
+	if(lock==null){locks.remove(slot);}else{locks.put(slot,lock);}
 	ask("locks",Lock.format(locks));}
 
 /** Best Gear Setup's item search, else a list of the slot's items. */
 public void chooseLockItem(Slot slot){
 	if(host.chooseLock(slot)){return;}
 	Map<String,Integer> items=new TreeMap<>();
-	data.getItems(slot).forEach(item -> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
+	data.getItems(slot).forEach(item-> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
 	JComboBox<String> box=new JComboBox<>(items.keySet().toArray(new String[0]));
 	if(JOptionPane.showConfirmDialog(null,box,"Lock "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot to",
 		JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&box.getSelectedItem()!=null){
@@ -198,7 +196,7 @@ public long heldQuantity(Gear item){
 	var quantities=account.getHeld().getQuantities();
 	long held=quantities.getOrDefault(item.getId(),0L);
 	for(int variant:item.getOwnershipVariants()){
-		if(variant!=item.getId()) held=OwnedItems.add(held,quantities.getOrDefault(variant,0L));}
+		if(variant!=item.getId())held=OwnedItems.add(held,quantities.getOrDefault(variant,0L));}
 	return held;}
 
 public long price(Gear item){return Account.price(item,account.getShops(),account.getPrices());}

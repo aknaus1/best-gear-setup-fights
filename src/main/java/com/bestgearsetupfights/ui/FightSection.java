@@ -41,9 +41,9 @@ import static com.bestgearsetupfights.ui.Controls.*;
  * picked in its Version picker; this plugin's own panel shows it under its fight picker. Swing thread only.
  */
 @lombok.extern.slf4j.Slf4j
-public class FightSection extends JPanel {
+public class FightSection extends JPanel{
 /** What the section asks of the plugin. */
-public interface Actions extends BestGearSetupPlugin.Host {
+public interface Actions extends BestGearSetupPlugin.Host{
 	/** Whether the host can put pouch runes outside inventory cells. */
 	default boolean bankSections(){return false;}
 
@@ -73,8 +73,7 @@ public interface Actions extends BestGearSetupPlugin.Host {
 
 	/** The section changed its components, e.g. so Best Gear Setup can theme them while it shows them. */
 	default void redrawn(){
-	}
-}
+	}}
 
 private static final int CARRY_COLUMNS=5;
 /** The width small text wraps at, in the px of Swing's HTML, to fit where Best Gear Setup shows the section. */
@@ -172,7 +171,7 @@ public FightSection(FightsConfig config,ItemManager items,SpriteManager spriteMa
 
 /** Whether Best Gear Setup shows the section: its target is the fight, and its settings the raid's. */
 public void setHosted(boolean hosted){
-	if(!hosted) observed=-1;
+	if(!hosted)observed=-1;
 	this.hosted=hosted;
 	packed=null;
 	// A Best Gear Setup started again answers afresh the pictures still asked of it.
@@ -181,7 +180,7 @@ public void setHosted(boolean hosted){
 
 /** Show this fight, or nothing for null; another fight than the one shown starts without a plan. */
 public void setFight(Fights.Fight shown,int room){
-	if(shown==null||fight==null||!shown.getKey().equals(fight.getKey())) reset();
+	if(shown==null||fight==null||!shown.getKey().equals(fight.getKey()))reset();
 	if(fight!=shown||focus!=room){
 		packed=null;
 		pageGroup=UNSET;
@@ -192,13 +191,11 @@ public void setFight(Fights.Fight shown,int room){
 
 /** The choices saved for the shown fight. */
 public FightChoices choices(){
-	return fight==null?FightChoices.NONE
-		:FightChoices.parse(saved()).getOrDefault(fight.getKey(),FightChoices.NONE).in(fight);}
+	return fight==null?FightChoices.NONE:FightChoices.parse(saved()).getOrDefault(fight.getKey(),FightChoices.NONE).in(fight);}
 
 private FightChoices displayedChoices(){
 	var saved=choices();
-	return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.getChoices().in(fight))
-		?recommendation:saved;}
+	return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.getChoices().in(fight))?recommendation:saved;}
 
 private String saved(){
 	String saved=actions.choices();
@@ -206,7 +203,7 @@ private String saved(){
 
 /** Plan the shown fight. */
 public void plan(){
-	if(fight==null) return;
+	if(fight==null)return;
 	active=true;
 	// A plan this one replaces may have been searching.
 	searching=null;
@@ -215,7 +212,7 @@ public void plan(){
 
 /** Plan the shown fight again if a plan was asked for it, e.g. with new items or settings. */
 public void replan(){
-	if(active) plan();}
+	if(active)plan();}
 
 /** Another account's profile loaded: its plan is no longer shown, nor made again on a change. */
 public void forget(){
@@ -245,7 +242,7 @@ private void reset(){
 
 /** Packing also depends on choices and supply settings that can change without replacing the plan. */
 @Value
-private static class PackingOptions {
+private static class PackingOptions{
 	boolean sections;
 	List<Integer> order;
 	Set<Integer> excluded;
@@ -256,7 +253,7 @@ private static class PackingOptions {
 
 /** An immutable bank layout for the whole plan, shared with Going in. Only the phase outlines change per page. */
 @RequiredArgsConstructor(access=AccessLevel.PRIVATE)
-public static final class PackedPlan {
+public static final class PackedPlan{
 	private final PackingOptions options;
 	private final Row against;
 	private final List<Potion> prepots;
@@ -273,62 +270,55 @@ public PackedPlan layout(boolean sections){
 
 /** The bank inventory, with separate preparation cells when the host supports them. */
 public List<List<Integer>> inventory(List<List<Integer>> preparation){
-	if(result==null)
-		return List.of();
+	if(result==null)return List.of();
 	PackedPlan plan=pack(displayedChoices(),preparation!=null);
-	if(preparation!=null)
-		preparation.addAll(plan.preparation);
+	if(preparation!=null)preparation.addAll(plan.preparation);
 	return plan.inventory;}
 
 private PackedPlan pack(FightChoices choices,boolean sections){
 	List<Integer> order=fight.isRaid()?choices.order(fight):List.of();
 	PackingOptions options=new PackingOptions(sections,order,view==null?Set.of():view.getExcluded(),
 		view!=null&&view.fillFood(),view==null?0:view.getKillsPerTrip(),view!=null&&view.isSunfireRunes());
-	if(packed!=null&&packed.options.equals(options))
-		return packed;
+	if(packed!=null&&packed.options.equals(options))return packed;
 
 	List<Row> drunk=new ArrayList<>();
 	Row against=opening(order,drunk);
 	List<Potion> prepots=view==null?List.of():FightResult.prepots(drunk,account);
 	List<List<Integer>> preparation=new ArrayList<>();
-	if(sections)
-		prepots.forEach(p -> preparation.add(FightResult.bankCell(FightResult.BOOST,BoostAccess.itemIds(p))));
+	if(sections)prepots.forEach(p-> preparation.add(FightResult.bankCell(FightResult.BOOST,BoostAccess.itemIds(p))));
 	Map<Integer,String> bring=new LinkedHashMap<>();
-	List<List<Integer>> inventory=FightResult.inventory(view,account,result,sections ? preparation : null,
-		restores,laterBoosts(drunk),bring);
+	List<List<Integer>> inventory=FightResult.inventory(view,account,result,sections?preparation:null,restores,laterBoosts(drunk),bring);
 	Map<String,Integer> worn=new LinkedHashMap<>();
 	if(result.getWorn()!=null){
-		for(Slot slot : Slot.values()){
+		for(Slot slot:Slot.values()){
 			Gear item=result.getWorn().get(slot);
 			if(item!=null)
-				worn.put(slot.name(),item.getId());}
-	}
+				worn.put(slot.name(),item.getId());}}
 	packed=new PackedPlan(options,against,List.copyOf(prepots),Collections.unmodifiableMap(bring),
 		Collections.unmodifiableMap(worn),List.copyOf(result.specItems()),List.copyOf(preparation),inventory);
 	return packed;}
 
 /** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
 private List<Potion> laterBoosts(List<Row> drunk){
-	if(view==null || !fight.isRaid())
-		return List.of();
+	if(view==null ||!fight.isRaid())return List.of();
 	var later=FightResult.rows(result);
 	later.removeAll(drunk);
 	return FightResult.prepots(later,account);}
 
 /** Pre-pot for every phase of the first playable room, including a puzzle on the same path. */
 private Row opening(List<Integer> order,List<Row> drunk){
-	if(result==null || result.getWorn()==null) return null;
+	if(result==null || result.getWorn()==null)return null;
 	if(!fight.isRaid()){
 		drunk.addAll(FightResult.rows(result));
 		return drunk.isEmpty()?null:drunk.get(0);}
 	for(int g:order){
 		var room=planned(g);
-		if(room==null) continue;
+		if(room==null)continue;
 		var rows=FightResult.rows(room);
-		if(rows.isEmpty()) continue;
-		for(int member : fight.getLayout().unit(g)){
+		if(rows.isEmpty())continue;
+		for(int member:fight.getLayout().unit(g)){
 			var part=planned(member);
-			if(part!=null) drunk.addAll(FightResult.rows(part));}
+			if(part!=null)drunk.addAll(FightResult.rows(part));}
 		return rows.get(0);}
 	return null;}
 
@@ -336,7 +326,7 @@ public void showLoading(){status("Loading game data...",-1,false);}
 
 public void showProgress(double fraction){
 	String text=searching==null?"Searching the targets":searching;
-	int progress=(int) Math.round(fraction*100);
+	int progress=(int)Math.round(fraction*100);
 	if(percent>=0 && text.equals(status)){
 		percent=progress;
 		bar.setValue(progress);
@@ -352,7 +342,7 @@ public void showSearching(int search,int searches){
 public void showPlanning(int layout,int layouts,double fraction){
 	searching=null;
 	String label=pageGroup==LAYOUT?"Planning...":"Planning from the searches...";
-	status(layouts>1?"Layout "+layout+"/"+layouts:label,(int) (fraction*100),false);}
+	status(layouts>1?"Layout "+layout+"/"+layouts:label,(int)(fraction*100),false);}
 
 public void showError(String message){
 	searching=null;
@@ -362,13 +352,13 @@ public void showResult(Result planned,FightSearch.Job plannedWith){
 	showResult(planned,plannedWith,plannedWith.getChoices());}
 
 public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices resolved){
-	if(fight==null||!planned.getFight().getKey().equals(fight.getKey())) return;
+	if(fight==null||!planned.getFight().getKey().equals(fight.getKey()))return;
 	result=planned;
 	plannedBook=fight.isRaid()?FightResult.book(planned):null;
 	recommendation=resolved;
 	job=plannedWith;
 	view=null;
-	for(Row row : FightResult.rows(planned)){
+	for(Row row:FightResult.rows(planned)){
 		view=new BestGearSetupPlugin(row.getSearched().getEngine().getData(),actions);
 		view.setRaid(fight.isRaid());
 		break;}
@@ -381,31 +371,29 @@ public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices r
 /** A search can finish after a supply change. Keep its gear inputs and pack from the newest stacks. */
 private Account latest(Account source){
 	Map<Integer,Long> held=hosted&&source.isShared()?actions.held():null;
-	return held==null||held.equals(source.getHeld().getQuantities())?source
-		:source.toBuilder().held(OwnedItems.Snapshot.of(held)).build();}
+	return held==null||held.equals(source.getHeld().getQuantities())?source:source.toBuilder().held(OwnedItems.Snapshot.of(held)).build();}
 
 private void stock(Account updated){
 	account=updated;
-	if(view!=null) view.setAccount(account);
+	if(view!=null)view.setAccount(account);
 	restores=FightResult.raidRestores(result,account);
 	packed=null;}
 
 /** Redraw the current page and bank without restarting a search or resetting its progress. */
 public void refreshHeld(){
-	if(account==null) return;
+	if(account==null)return;
 	Account updated=latest(account);
-	if(updated==account) return;
+	if(updated==account)return;
 	boolean counted=account.getAmmoCount()>0&&account.getOwned().getIds().stream().anyMatch(id->
 		!Objects.equals(account.getHeld().getQuantities().get(id),updated.getHeld().getQuantities().get(id)));
 	if(!counted && account.getHeld().getIds().equals(updated.getHeld().getIds())){
 		account=updated;
-		if(view!=null) view.setAccount(account);
+		if(view!=null)view.setAccount(account);
 		return;}
 	PackedPlan previous=packed;
 	List<Supplies.Supply> before=restores;
 	stock(updated);
-	if(!counted&&before.equals(restores)&&previous!=null&&result.getWorn()!=null
-		&&previous.inventory.equals(layout(previous.options.sections).inventory)) return;
+	if(!counted&&before.equals(restores)&&previous!=null&&result.getWorn()!=null&&previous.inventory.equals(layout(previous.options.sections).inventory))return;
 	render();
 	actions.publishLayout();}
 
@@ -434,8 +422,8 @@ private void awaited(){
 	for(JLabel[] card:waiting){
 		card[0].setText(busy?"Planning...":"No plan yet");
 		card[1].setText("<html><div style='text-align:center;width:118px'>"+(busy?"The gear, the carried items and the switches"
-			+ " show here as soon as the search is done.":"Starting gear, carried items and phase setups appear once the "
-			+ (fight!=null&&fight.isRaid()?"raid":"fight")+" is planned.")+"</div></html>");}
+			+" show here as soon as the search is done.":"Starting gear, carried items and phase setups appear once the "
+			+(fight!=null&&fight.isRaid()?"raid":"fight")+" is planned.")+"</div></html>");}
 }
 
 /** Rebuild everything from the saved settings and the plan; new components also carry no theme's colours. */
@@ -463,7 +451,7 @@ public void render(){
 	statusRow.setAlignmentX(LEFT_ALIGNMENT);
 	statusRow.add(statusText);
 	setVisible(fight!=null);
-	if(fight!=null) build();
+	if(fight!=null)build();
 	actions.redrawn();}
 
 private void build(){
@@ -478,7 +466,7 @@ private void build(){
 		heading.add(name,BorderLayout.EAST);
 		body.add(heading);}
 	body.add(statusRow);
-	if(result!=null) addWarnings();
+	if(result!=null)addWarnings();
 	pages=pages(choices);
 	pagerRow=clearPanel(new BorderLayout());
 	pagerRow.setName("pager");
@@ -497,14 +485,14 @@ private void build(){
 	content.setName("pageContent");
 	content.setAlignmentX(LEFT_ALIGNMENT);
 	int fallback=choices.getBoss()!=null?choices.getBoss():config.maxSwitches();
-	for(int i=0; i<(layoutOnly?1:pages.size()); i++){
+	for(int i=0;i<(layoutOnly?1:pages.size());i++){
 		Page page=pages.get(i);
 		JPanel column=new JPanel();
 		clearColumn(column);
 		pageLines.clear();
-		if(page.group==LAYOUT){layout(column,choices);} else if(page.group==GOING_IN){
+		if(page.group==LAYOUT){layout(column,choices);}else if(page.group==GOING_IN){
 			goingIn(column,choices);
-			details(column,result);} else {
+			details(column,result);}else{
 			target(column,page,choices,fallback,null);
 			details(column,planned(page.group));}
 		// At the top of the room the tallest page takes.
@@ -521,14 +509,14 @@ private void addWarnings(){
 	boolean bank=!account.isBankKnown()&&(mode==SearchMode.OWNED_ONLY||mode==SearchMode.BUDGET);
 	Set<String> issues=new LinkedHashSet<>(result.getNotes());
 	String summary;
-	if(account.isShopsUnavailable()){summary="No GE is on. Update Best Gear Setup to include shop purchases.";} else if(fight.isRaid()&&result.getGroups().isEmpty()){
-		summary="Every room is left out. Include a room to plan the raid.";} else if(result.getWorn()==null||view==null||mode.isHeldOnly()
+	if(account.isShopsUnavailable()){summary="No GE is on. Update Best Gear Setup to include shop purchases.";}else if(fight.isRaid()&&result.getGroups().isEmpty()){
+		summary="Every room is left out. Include a room to plan the raid.";}else if(result.getWorn()==null||view==null||mode.isHeldOnly()
 		&&account.getOwned().getIds().isEmpty()&&!issues.isEmpty()){
-		if(mode==SearchMode.INVENTORY_ONLY){summary="Equip or carry gear for this fight, or change search mode.";} else if(bank||mode==SearchMode.OWNED_ONLY&&account.getOwned().getIds().isEmpty()){
-			summary="No usable gear found. Open your bank or change search mode.";} else {summary="No usable setup found. Check your gear and restrictions.";}
-	} else {
-		if(bank) issues.add("Open your bank once so plans can use what's in it.");
-		if(issues.isEmpty()) return;
+		if(mode==SearchMode.INVENTORY_ONLY){summary="Equip or carry gear for this fight, or change search mode.";}else if(bank||mode==SearchMode.OWNED_ONLY&&account.getOwned().getIds().isEmpty()){
+			summary="No usable gear found. Open your bank or change search mode.";}else{summary="No usable setup found. Check your gear and restrictions.";}
+	}else{
+		if(bank)issues.add("Open your bank once so plans can use what's in it.");
+		if(issues.isEmpty())return;
 		summary=issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 	issues.remove(summary);
 	String brief=html(escape(summary)+(issues.isEmpty()?"":" Show details"),TEXT_WIDTH);
@@ -550,8 +538,7 @@ public static int party(Fights.Fight fight,int size){
 
 /** Targets nothing the plan may use damages, in its rooms too. */
 private static long undamaged(Result plan){
-	return plan.getRows().stream().filter(r->!Double.isFinite(r.getSeconds())).count()
-		+ plan.getGroups().stream().mapToLong(FightSection::undamaged).sum();}
+	return plan.getRows().stream().filter(r->!Double.isFinite(r.getSeconds())).count()+plan.getGroups().stream().mapToLong(FightSection::undamaged).sum();}
 
 /** A tick box saved as one of this plugin's settings, which plans again. */
 private JPanel tick(String key,String text,boolean value,String tip){
@@ -582,8 +569,8 @@ private int at(){
 	int room=pageGroup!=UNSET?pageGroup:focus>=0?focus:LAYOUT;
 	int at=-1;
 	int goingIn=0;
-	for(int i=0; i<pages.size(); i++){
-		if(pages.get(i).group==room&&(at<0||pages.get(i).target==pageTarget)) at=i;
+	for(int i=0;i<pages.size();i++){
+		if(pages.get(i).group==room&&(at<0||pages.get(i).target==pageTarget))at=i;
 		goingIn=pages.get(i).group==GOING_IN?i:goingIn;}
 	return at<0?goingIn:at;}
 
@@ -599,8 +586,7 @@ private void turn(){
 	var choices=displayedChoices();
 	boolean skipped=skipped(page,choices);
 	Row row=row(page,choices);
-	String time=page.group==LAYOUT?"":page.group==GOING_IN?result==null?"":" · "+combatTime(result)
-		:skipped?" · skipped":row==null?"":" · "+time(row.getSeconds());
+	String time=page.group==LAYOUT?"":page.group==GOING_IN?result==null?"":" · "+combatTime(result):skipped?" · skipped":row==null?"":" · "+time(row.getSeconds());
 	var position=caption(at+1+" of "+pages.size()+time);
 	pagePosition=position;
 	planPosition=position.getText();
@@ -620,7 +606,7 @@ private void turn(){
 		Component cell=plain.getListCellRendererComponent(list,value,index,isSelected,cellHasFocus);
 		int shown=index<0?title.getSelectedIndex():index;
 		if(cell instanceof JLabel){
-			((JLabel) cell).setIcon(picture(shown>=0&&shown<pages.size()?pages.get(shown):null,index>=0));}
+			((JLabel)cell).setIcon(picture(shown>=0&&shown<pages.size()?pages.get(shown):null,index>=0));}
 		return cell;});
 	title.addActionListener(e->{
 		Page to=pages.get(Math.max(0,title.getSelectedIndex()));
@@ -640,7 +626,7 @@ private void turn(){
 	picker.add(arrow("pageNext",Chevron.RIGHT,at+1<pages.size()?pages.get(at+1):null),BorderLayout.EAST);
 	pagerRow.removeAll();
 	pagerRow.add(picker);
-	((CardLayout) content.getLayout()).show(content,"page"+at);
+	((CardLayout)content.getLayout()).show(content,"page"+at);
 	recalculate();}
 
 /** A settled inventory and worn kit from the matching raid, never the host's bank snapshot. */
@@ -649,7 +635,7 @@ public void raid(String key,OwnedItems.Snapshot held,FightSearch search,String b
 	raid=key;
 	kit=held;
 	worker=search;
-	if(key==null||!key.equals(fight==null?null:fight.getRaid())) observed=-1;
+	if(key==null||!key.equals(fight==null?null:fight.getRaid()))observed=-1;
 	recalculate();}
 
 /** Replace just the visible card. A page turn, new plan, inventory change or raid exit invalidates pending work. */
@@ -660,16 +646,16 @@ private void recalculate(){
 		overlay=null;
 		current=null;
 		pagePosition.setText(planPosition);
-		((CardLayout) content.getLayout()).show(content,"page"+at());
+		((CardLayout)content.getLayout()).show(content,"page"+at());
 		revalidate();
 		repaint();
 		actions.publishLayout();}
-	if(kit==null||worker==null||job==null||!raid.equals(fight.getRaid())||pages.isEmpty()) return;
+	if(kit==null||worker==null||job==null||!raid.equals(fight.getRaid())||pages.isEmpty())return;
 	Page page=pages.get(at());
-	if(page.phase==null) return;
+	if(page.phase==null)return;
 	var choices=displayedChoices();
 	Row original=row(page,choices);
-	if(original==null || original.getSearched()==null) return;
+	if(original==null || original.getSearched()==null)return;
 	var held=kit;
 	var locks=new HashMap<>(account.getLocks());
 	locks.values().removeIf(l->l.getKind()==Lock.Kind.ITEM&&!held.getIds().contains(l.getItemId()));
@@ -679,44 +665,42 @@ private void recalculate(){
 	var book=activeBook;
 	var request=job.toBuilder().account(local).choices(choices).build();
 	var entry=result.getWorn();
-	var landed=observed==page.index && !page.phase.finalQuadrant() ? drains : Specials.NONE;
+	var landed=observed==page.index &&!page.phase.finalQuadrant()?drains:Specials.NONE;
 	Object ticket=new Object();
 	pending=ticket;
-	worker.submit(() -> {
-		if(pending!=ticket) return;
+	worker.submit(()->{
+		if(pending!=ticket)return;
 		Row updated;
-		try {updated=FightSearch.current(request,original,page.group,page.index,entry,landed,book,()->pending!=ticket);} catch(RuntimeException e){
-			if(pending==ticket) log.warn("Unable to recalculate raid gear",e);
+		try{updated=FightSearch.current(request,original,page.group,page.index,entry,landed,book,()->pending!=ticket);}catch(RuntimeException e){
+			if(pending==ticket)log.warn("Unable to recalculate raid gear",e);
 			return;}
 		SwingUtilities.invokeLater(()->{
-			if(pending!=ticket||updated==null) return;
+			if(pending!=ticket||updated==null)return;
 			current=updated;
 			pagePosition.setText(at()+1+" of "+pages.size()+" · "+time(updated.getSeconds()));
 			JPanel column=new JPanel();
 			clearColumn(column);
 			column.add(note("In raid · Equipment and inventory"+(landed.isAny()?" · Tracked drains":"")));
-			column.add(note(Game.titleCase(book)+" spellbook"+(plannedBook!=null&&!plannedBook.equals(book)
-				?" · Planned "+Game.titleCase(plannedBook):"")));
+			column.add(note(Game.titleCase(book)+" spellbook"+(plannedBook!=null&&!plannedBook.equals(book)?" · Planned "+Game.titleCase(plannedBook):"")));
 			pageLines.clear();
 			target(column,page,choices,choices.getBoss()==null?config.maxSwitches():choices.getBoss(),local);
 			var room=planned(page.group);
-			for(var spec : room.getSpecs()){
-				if(room.getRows().get(spec.getRow())==original
-					&&FightPlan.items(spec.getHeld()).stream().allMatch(i->held.getIds().contains(i.getId())))
+			for(var spec:room.getSpecs()){
+				if(room.getRows().get(spec.getRow())==original&&FightPlan.items(spec.getHeld()).stream().allMatch(i->held.getIds().contains(i.getId())))
 					column.add(note("Planned special: "+spec.getUses()+" x "+spec.getSpecial()));}
 			pageLines.forEach(line->column.add(note(line)));
 			overlay=clearPanel(new BorderLayout());
 			overlay.setName("inRaid");
 			overlay.add(column,BorderLayout.NORTH);
 			content.add(overlay,"current");
-			((CardLayout) content.getLayout()).show(content,"current");
+			((CardLayout)content.getLayout()).show(content,"current");
 			actions.redrawn();
 			actions.publishLayout();
 			revalidate();
 			repaint();});});}
 
 /** A mark for each page over the pager, the shown page's in the accent: where it is in the fight. A click turns to a page. */
-private final class Marks extends JComponent {
+private final class Marks extends JComponent{
 	private final int shown;
 
 	Marks(int shown){
@@ -730,8 +714,7 @@ private final class Marks extends JComponent {
 			public void mousePressed(MouseEvent e){
 				Page to=pages.get(page(e.getX()));
 				SwingUtilities.invokeLater(()->FightSection.this.show(to.group,to.target));}
-		});
-	}
+		});}
 
 	private int page(int x){return Math.max(0,Math.min(pages.size()-1,x*pages.size()/Math.max(1,getWidth())));}
 
@@ -741,12 +724,11 @@ private final class Marks extends JComponent {
 	@Override
 	protected void paintComponent(Graphics g){
 		int count=pages.size();
-		for(int i=0; i<count; i++){
+		for(int i=0;i<count;i++){
 			int from=i*getWidth()/count;
 			g.setColor(Theme.color(i==shown?"accent":"cardRim"));
 			g.fillRect(from,0,(i+1)*getWidth()/count-from-(i+1<count?2:0),getHeight());}
-	}
-}
+	}}
 
 /** The picture of a page's monster for the page picker; none drawn is an empty one in its list, so the names line up. */
 private Icon picture(Page page,boolean listed){
@@ -760,8 +742,7 @@ private Icon picture(Page page,boolean listed){
 /** The target's Defence in small text, in the place and colour of Best Gear Setup's line over its result. */
 private void defence(JPanel into,EngineAccess engine){
 	JLabel label=small(html("Defence: <b>"+engine.getMonster().getDefenceLevel()+"</b>"
-		+ (account!=null && !account.isLevelsKnown() ? "<br>Not logged in: assuming 99 in all combat stats." : ""),TEXT_WIDTH),
-		Theme.color("muted"));
+		+(account!=null &&!account.isLevelsKnown()?"<br>Not logged in: assuming 99 in all combat stats.":""),TEXT_WIDTH),Theme.color("muted"));
 	label.setName("defence");
 	ownColours(label);
 	into.add(clear(label));
@@ -799,22 +780,18 @@ private void goingIn(JPanel into,FightChoices choices){
 	boolean raid=fight.isRaid();
 	var fightMax=maxCombo("fightMax",config.maxSwitches(),choices.getBoss());
 	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
-	var max=captioned("Max switches",fightMax,
-		"Max switches for this "+(raid?"raid":"fight")+"; Default is the Max switches setting");
+	var max=captioned("Max switches",fightMax,"Max switches for this "+(raid?"raid":"fight")+"; Default is the Max switches setting");
 	String slots=raid?"raidSwitchSlots":"switchSlots";
-	into.add(pair(max,captioned("Switch slots",
-		spinner(slots,0,27,raid?config.raidSwitchSlots():config.switchSlots(),v->actions.save(slots,String.valueOf(v))),
+	into.add(pair(max,captioned("Switch slots",spinner(slots,0,27,raid?config.raidSwitchSlots():config.switchSlots(),v->actions.save(slots,String.valueOf(v))),
 		raid?"Inventory slots the raid's carried items may take":"Inventory slots the fight's switches may take")));
 	if(hosted&&!raid&&fight.isPartySized()){
-		into.add(captioned("Party size",
-			spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),
+		into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),
 			"Players in the fight, which scales with them"));}
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!raid&&!fight.isTask()&&!hosted){
 		into.add(tick("onTask","On a Slayer task",config.onTask(),"Plan with the slayer helmet's task bonus"));}
 	if(fight.isWilderness()&&!hosted){
-		into.add(captioned("Wilderness items risked",spinner("wildernessItems",0,28,config.wildernessItems(),
-			v->actions.save("wildernessItems",String.valueOf(v))),
+		into.add(captioned("Wilderness items risked",spinner("wildernessItems",0,28,config.wildernessItems(),v->actions.save("wildernessItems",String.valueOf(v))),
 			"Most items worth 1m or more the plan may take; 0 for no limit"));}
 	into.add(spacer(4));
 	if(result==null){
@@ -822,22 +799,19 @@ private void goingIn(JPanel into,FightChoices choices){
 		into.add(unplanned());
 		return;}
 	var worn=result.getWorn();
-	if(worn==null||view==null)
-		return;
+	if(worn==null||view==null)return;
 	var plan=pack(choices,!hosted||actions.bankSections());
 	Row against=plan.against;
-	if(against==null)
-		return;
+	if(against==null)return;
 	long undamaged=undamaged(result);
-	if(undamaged==0) addDuration(into);
-	pageLines.add("Combat: "+combatTime(result)
-		+ (undamaged>0?", leaving out "+undamaged+" target"+(undamaged>1?"s":"")+" nothing damages":""));
+	if(undamaged==0)addDuration(into);
+	pageLines.add("Combat: "+combatTime(result)+(undamaged>0?", leaving out "+undamaged+" target"+(undamaged>1?"s":"")+" nothing damages":""));
 	if(job!=null){
 		var mode=account.getMode();
 		pageLines.add("Mode: "+mode+(fight.isTask()||job.isOnTask()?"; on a Slayer task":"")
-			+ ". Assumes the strongest prayers your levels "+(!job.isUnlockedPrayers()?"allow without unlocks"
-			:account.getLockedPrayers().isEmpty()?"allow":"and unlocks allow")+", and the best potions"+(mode.isHeldOnly()?" you have.":"."));
-	}
+			+". Assumes the strongest prayers your levels "+(!job.isUnlockedPrayers()?"allow without unlocks"
+			:account.getLockedPrayers().isEmpty()?"allow":"and unlocks allow")+", and the best potions"+(mode.isHeldOnly()?" you have.":"."));}
+	result.getTips().forEach(tip->into.add(note(tip)));
 	pageLines.add("Switch slots: "+result.getSlots()+" of "+result.getSlotLimit());
 	pageLines.add("Figures against "+against.getLabel()+".");
 	var engine=against.getSearched().getEngine();
@@ -848,39 +822,33 @@ private void goingIn(JPanel into,FightChoices choices){
 		view,items,sprites,skillIcons,null,(type,id)->{
 		},FightResult.gear(result),"Plan: "+combatTime(result),FightResult.overheads(result,account))));
 	Map<Integer,String> before=new LinkedHashMap<>();
-	prepots.forEach(p -> before.put(p.getId(),Game.titleCase(p.getName())));
+	prepots.forEach(p-> before.put(p.getId(),Game.titleCase(p.getName())));
 	potionRow(into,"Pre pot",before);
 	potionRow(into,"Bring in",plan.bring);
 	var prayer=RaidPrayer.forPlan(result);
 	if(prayer!=null){
 		String amount=restores.isEmpty()?"starting points cover planned combat":Supplies.summary(restores);
 		if(!restores.isEmpty()){
-			long bottles=plan.inventory.stream()
-				.filter(cell -> !cell.isEmpty() && cell.get(0)==FightResult.RESTORE).count();
+			long bottles=plan.inventory.stream().filter(cell->!cell.isEmpty()&& cell.get(0)==FightResult.RESTORE).count();
 			long missing=restores.get(0).getCount()-bottles;
 			if(missing>0)
 				amount+=". Free "+missing+" more inventory slot"+(missing==1?"":"s")+" to fit all restores.";}
 		var label=text("Prayer to "+prayer.getStop()+": "+amount,Color.WHITE);
 		label.setName("raidPrayer");
 		into.add(left(label));}
-	if(result.getRole()!=null) into.add(note(result.getRole().getSummary()));
+	if(result.getRole()!=null)into.add(note(result.getRole().getSummary()));
 	var spells=FightResult.spells(result);
 	var summons=FightResult.summons(result);
 	if(!spells.isEmpty()||!summons.isEmpty()){
-		if(plannedBook!=null) into.add(note(Game.titleCase(plannedBook)+" spellbook"));
+		if(plannedBook!=null)into.add(note(Game.titleCase(plannedBook)+" spellbook"));
 		var strip=iconRow(into,"Spells");
-		summons.forEach((name,type)->strip.add(spellCell("plannedThrall",name,
-			type==Thrall.Type.GHOSTLY?SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
-				:type==Thrall.Type.SKELETAL?SpriteID.MagicNecroOn.RESURRECT_SUPERIOR_SKELETON
-				:SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE,
+		summons.forEach((name,type)->strip.add(spellCell("plannedThrall",name,type==Thrall.Type.GHOSTLY?SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
+				:type==Thrall.Type.SKELETAL?SpriteID.MagicNecroOn.RESURRECT_SUPERIOR_SKELETON:SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE,
 			spellMenu("Turn off thralls",()->actions.set("thrall","false"),"arceuus"))));
-		spells.forEach((spell,targets)->strip.add(spellCell("plannedSpell",
-			spell+": "+String.join(", ",targets),BestGearSetupPlugin.spellSprite(spell.getName()),
-			spellMenu("Exclude "+spell,()->view.setSpellRule(spell.getLowerName(),SpellRule.BLOCK),
-				spell.getSpellbook()))));}
+		spells.forEach((spell,targets)->strip.add(spellCell("plannedSpell",spell+": "+String.join(", ",targets),BestGearSetupPlugin.spellSprite(spell.getName()),
+			spellMenu("Exclude "+spell,()->view.setSpellRule(spell.getLowerName(),SpellRule.BLOCK),spell.getSpellbook()))));}
 	Gear quiver=result.quiverAmmo();
-	if(quiver!=null)
-		into.add(note("In quiver: "+Game.titleCase(quiver.getName())));
+	if(quiver!=null)into.add(note("In quiver: "+Game.titleCase(quiver.getName())));
 	var carried=result.getCarried();
 	if(!carried.isEmpty()){
 		JPanel heading=heading("Carried");
@@ -891,28 +859,28 @@ private void goingIn(JPanel into,FightChoices choices){
 		heading.add(used,BorderLayout.EAST);
 		into.add(heading);
 		JPanel strip=iconStrip("carried");
-		for(Gear item : carried){
+		for(Gear item:carried){
 			// Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
-			JLabel cell=icon(item.getId(),"<html>"+Game.titleCase(item.getName())+"<br><i>Right-click: options</i></html>");
+			String value=result.getSavings().get(item.getId());
+			String name=Game.titleCase(item.getName());
+			if(value!=null)pageLines.add(name+" - "+value);
+			JLabel cell=icon(item.getId(),"<html>"+name+(value==null?"":"<br>"+value)+"<br><i>Right-click: options</i></html>");
 			cell.setComponentPopupMenu(ItemMenus.create(item,null,false,view));
 			strip.add(cell);}
-		for(int i=carried.size(); i%CARRY_COLUMNS!=0; i++){strip.add(new JLabel());}
+		for(int i=carried.size();i%CARRY_COLUMNS!=0;i++){strip.add(new JLabel());}
 		var wrap=clear(strip);
 		wrap.setBorder(new EmptyBorder(1,0,3,0));
 		into.add(wrap);}
 }
 
 private void potionRow(JPanel into,String title,Map<Integer,String> potions){
-	if(potions.isEmpty())
-		return;
+	if(potions.isEmpty())return;
 	var strip=iconRow(into,title);
 	potions.forEach((id,name)->{
 		var icon=icon(id,title+": "+name);
 		// Restores and brews are chosen from ownership, without an exclusion setting.
-		if(id!=ItemID._4DOSEPRAYERRESTORE && id!=ItemID._4DOSE2RESTORE && id!=ItemID.SANFEW_SALVE_4_DOSE
-			&& id!=ItemID._4DOSEPOTIONOFSARADOMIN){
-			icon.setComponentPopupMenu(ItemMenus.withFieldGuide(ItemMenus.of("Exclude "+name,
-				()->view.setExcluded(id,true)),id,view));}
+		if(id!=ItemID._4DOSEPRAYERRESTORE && id!=ItemID._4DOSE2RESTORE && id!=ItemID.SANFEW_SALVE_4_DOSE&& id!=ItemID._4DOSEPOTIONOFSARADOMIN){
+			icon.setComponentPopupMenu(ItemMenus.withFieldGuide(ItemMenus.of("Exclude "+name,()->view.setExcluded(id,true)),id,view));}
 		strip.add(icon);});}
 
 private static JPanel iconRow(JPanel into,String title){
@@ -930,7 +898,7 @@ private static JPanel iconStrip(String name){
 
 /** A page of the pager: the going-in gear, a phase, or one target of a raid's room. */
 @Value
-private static class Page {
+private static class Page{
 	/** The room, or {@link #GOING_IN}. */
 	int group;
 	int target;
@@ -944,26 +912,25 @@ private Fights.Group group(int index){return fight.getGroups().get(index);}
 
 private List<Page> pages(FightChoices choices){
 	List<Page> all=new ArrayList<>();
-	if(fight.getLayout().isEditable()) all.add(new Page(LAYOUT,0,null,-1,"Layout"));
+	if(fight.getLayout().isEditable())all.add(new Page(LAYOUT,0,null,-1,"Layout"));
 	all.add(new Page(GOING_IN,0,null,-1,"Going in"));
 	var offsets=new int[fight.getGroups().size()];
-	for(int g=1; g<offsets.length; g++){offsets[g]=offsets[g-1]+group(g-1).getTargets().size();}
+	for(int g=1;g<offsets.length;g++){offsets[g]=offsets[g-1]+group(g-1).getTargets().size();}
 	for(int g:choices.order(fight)){
 		var group=group(g);
 		var targets=group.getTargets();
 		boolean skipped=fight.isRaid()&&choices.getExcluded().contains(g);
-		if(skipped&&!ticked(g)) continue;
+		if(skipped&&!ticked(g))continue;
 		// A skipped room is one page, whatever it holds.
-		for(int i=0; i<(skipped?1:targets.size()); i++){
-			if(!skipped&&!choices.isCrystals()&&targets.get(i).crystal()) continue;
+		for(int i=0;i<(skipped?1:targets.size());i++){
+			if(!skipped&&choices.omit(targets.get(i)))continue;
 			String label=targets.get(i).getLabel();
-			all.add(new Page(g,i,targets.get(i),offsets[g]+i,!fight.isRaid()?label
-				:skipped||label.equals(group.getLabel())?group.getLabel():group.getLabel()+" · "+label));}
+			all.add(new Page(g,i,targets.get(i),offsets[g]+i,!fight.isRaid()?label:skipped||label.equals(group.getLabel())?group.getLabel():group.getLabel()+" · "+label));}
 	}
 	return all;}
 
 /** Whether a room is left out and put back with the tick on its own page; the others on the Layout page, with no page while left out. */
-private boolean ticked(int group){return !fight.getLayout().isRemovable()&&fight.getLayout().pick(group)==null;}
+private boolean ticked(int group){return!fight.getLayout().isRemovable()&&fight.getLayout().pick(group)==null;}
 
 /**
 	 * A raid's Layout page: its rooms in the order they are met, each dragged to its place where the raid lets rooms
@@ -977,19 +944,20 @@ private void layout(JPanel into,FightChoices choices){
 	IntPredicate shown=g->ticked(g)||!out.contains(g);
 	boolean auto=choices().automatic(fight);
 	if(FightChoices.supportsAuto(fight)){
-		into.add(tick("autoLayout","Auto",auto,"Compare estimated combat time across all layouts",
-			on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
+		into.add(tick("autoLayout","Auto",auto,"Compare estimated combat time across all layouts",on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
 	into.add(note(auto?(result==null||!job.getChoices().in(fight).automatic(fight)?"Plan to find the fastest layout for your gear."
-		:"Estimated combat time: "+combatTime(result)+".")+(paths?" Drag to set a manual order.":" Pick a boss to switch to manual.")
-		:paths?"Drag the paths into the order you take them. The first is planned at the path level setting, each later one a level higher."
-		:layout.isRemovable()?"Clear rooms, then click in scout order. Click again to remove or drag rows to reorder."
-		:"The boss you fight of each pair."));
+		:"Estimated combat time: "+combatTime(result)+".")+(paths?" Drag to set a manual order.":" Pick a boss to switch to manual."):paths?"Drag paths into your raid order."
+		:layout.isRemovable()?"Clear rooms, then click in scout order. Click again to remove or drag rows to reorder.":"The boss you fight of each pair."));
 	if("cox".equals(fight.getRaid())){
 		String theirs=hosted?actions.setting("coxChallengeMode"):null;
 		into.add(tick("challengeMode","Challenge Mode",theirs==null?config.challengeMode():Boolean.parseBoolean(theirs),
 			"Plan the raid with Challenge Mode scaling",actions::challengeMode));}
 	into.add(spacer(4));
-	if(layout.isRemovable()) roomPicker(into,choices,order);
+	if(paths){
+		for(var option:Toa.values()){
+			into.add(tick("toa"+option,option.label,choices.getToa().contains(option),option.tip,on->choose(c->c.option(option,on),true)));}
+		into.add(note(choices.getToa().contains(Toa.WALK)?"Path ranges show possible levels. Times use average HP.":"All paths use the starting level."));}
+	if(layout.isRemovable())roomPicker(into,choices,order);
 	Rows rows=new Rows(fight,laidOut!=null&&laidOut.fight==fight?laidOut.at:Map.of());
 	laidOut=rows;
 	rows.setName("layoutRows");
@@ -1001,13 +969,13 @@ private void layout(JPanel into,FightChoices choices){
 		var unit=layout.unit(g);
 		var pick=layout.pick(g);
 		// Rooms that move together are one row, at the first of them.
-		if(unit.get(0)!=g||!shown.test(g)) continue;
+		if(unit.get(0)!=g||!shown.test(g))continue;
 		place++;
 		Tile row=new Tile();
 		row.setName("layoutRow"+g);
 		var number=small(place+".",Theme.color("muted"));
 		boolean moves=layout.isOrdered()&&!layout.getFixed().contains(g);
-		if(layout.isOrdered()) number.setIcon(new Grip(moves));
+		if(layout.isOrdered())number.setIcon(new Grip(moves));
 		// The icons start in line, whatever the rows have for numbers.
 		number.setPreferredSize(new Dimension(numbers,number.getPreferredSize().height));
 		row.add(number,BorderLayout.WEST);
@@ -1021,7 +989,7 @@ private void layout(JPanel into,FightChoices choices){
 			choice.setOpaque(false);
 			choice.add(icon,BorderLayout.WEST);
 			choice.add(picked);
-			picked.addActionListener(e -> {
+			picked.addActionListener(e->{
 				int in=pick.get(Math.max(0,picked.getSelectedIndex()));
 				choose(c->{
 					var next=choices.withManual(true);
@@ -1035,12 +1003,13 @@ private void layout(JPanel into,FightChoices choices){
 		var name=small(names.toString(),Color.WHITE);
 		name.setName("layoutName"+g);
 		// A path's row has its boss's icon, the puzzle having none.
-		unit.stream().map(this::group).filter(room -> room.getIcon()>0 || room.getSprite()>0)
-			.findFirst().ifPresent(room -> roomIcon(name,room));
+		unit.stream().map(this::group).filter(room-> room.getIcon()>0 || room.getSprite()>0).findFirst().ifPresent(room-> roomIcon(name,room));
 		name.setMinimumSize(new Dimension(0,0));
 		if(paths && moves){
 			int position=layout.place(order,g,out);
-			name.setText(names+(position<0?" (skipped)":" (level "+FightSearch.pathLevel(pathLevel(),position)+")"));}
+			int low=FightSearch.pathLevel(pathLevel(),position==3&&choices.getToa().contains(Toa.WALK)?1:0);
+			int high=choices.getToa().contains(Toa.WALK)?FightSearch.pathLevel(pathLevel(),position):low;
+			name.setText(names+(position<0?" (skipped)":" (level "+low+(high>low?"-"+high:"")+")"));}
 		row.add(name);
 		if(moves){
 			var drag=drag(rows,row,g,order);
@@ -1048,8 +1017,7 @@ private void layout(JPanel into,FightChoices choices){
 				part.setToolTipText("Drag to move "+names);
 				part.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
 				part.addMouseListener(drag);
-				part.addMouseMotionListener(drag);}
-		}
+				part.addMouseMotionListener(drag);}}
 		if(layout.isRemovable()&&!layout.getFixed().contains(g)){
 			// Quiet until pointed at: a row of bright buttons would outweigh the rooms' names.
 			JButton remove=new JButton(new Chevron(Chevron.CLOSE,null));
@@ -1063,26 +1031,24 @@ private void layout(JPanel into,FightChoices choices){
 		rows.add(row,g,moves);}
 	rows.at.keySet().retainAll(rows.rooms);
 	into.add(rows);
-	if("tfa".equals(fight.getRaid())) archive(into,choices);
+	if("tfa".equals(fight.getRaid()))archive(into,choices);
 	if(!auto&&!layout.isRemovable()&&!choices.getOrder().isEmpty()){
 		into.add(spacer(4));
-		into.add(left(layoutAction("layoutReset","Reset layout","Restore the usual order",
-			c->c.withOrder(List.of()),false)));}
+		into.add(left(layoutAction("layoutReset","Reset layout","Restore the usual order",c->c.withOrder(List.of()),false)));}
 }
 
 private void archive(JPanel into,FightChoices choices){
 	into.add(spacer(4));
 	into.add(tick("dagonCaster","Dagon'hai caster",choices.isDagonCaster(),
-		"Bring four elements and +75 Magic attack on Standard, without thralls",on -> choose(c -> c.withDagonCaster(on),true)));
+		"Bring four elements and +75 Magic attack on Standard, without thralls",on-> choose(c-> c.withDagonCaster(on),true)));
 	into.add(tick("xarthFreezer","Xarth freezer",choices.isXarthFreezer(),
-		"Bring a guaranteed corpse freeze with minimal gear changes",on -> choose(c -> c.withXarthFreezer(on),true)));
-	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),
-		"Plan one Rift, Siphon and Augmenter per team",on -> choose(c -> c.withCrystals(on),true)));
+		"Bring a guaranteed corpse freeze with minimal gear changes",on-> choose(c-> c.withXarthFreezer(on),true)));
+	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),"Plan one Rift, Siphon and Augmenter per team",on-> choose(c-> c.withCrystals(on),true)));
 	String tip="One opener per teammate per boss health bar. Off assumes teammates use your drain.";
 	into.add(tick("teamSpecs","Assign team specials",!choices.teamAuto(),tip,on->choose(c->{
 		int n=on?0:-1;
 		return c.withTeamRalos(n).withTeamMaul(n).withTeamBgs(n);},true)));
-	if(choices.teamAuto()) return;
+	if(choices.teamAuto())return;
 	int r=choices.getTeamRalos(),m=choices.getTeamMaul(),b=choices.getTeamBgs();
 	int spare=Math.max(0,7-r-m-b);
 	into.add(note("Teammates only, one opener each. Limited to party size, in this order."));
@@ -1099,22 +1065,19 @@ private void roomPicker(JPanel into,FightChoices choices,List<Integer> order){
 	JButton clear=layoutAction("layoutClear","Clear rooms","Keep only Great Olm",c->allRooms(c,false),true);
 	clear.setEnabled(route.size()>layout.getFixed().size());
 	tools.add(clear);
-	JButton reset=layoutAction("layoutReset","Reset layout","Restore all rooms in the usual order",c -> allRooms(c,true),true);
-	reset.setEnabled(!choices.getOrder().isEmpty() || !choices.getExcluded().isEmpty());
+	JButton reset=layoutAction("layoutReset","Reset layout","Restore all rooms in the usual order",c-> allRooms(c,true),true);
+	reset.setEnabled(!choices.getOrder().isEmpty()||!choices.getExcluded().isEmpty());
 	tools.add(reset);
 	into.add(left(tools));
 	into.add(spacer(8));
 	var grid=clearPanel(new GridLayout(0,2,4,3));
-	for(int g=0; g<order.size(); g++){
-		if(layout.getFixed().contains(g)) continue;
+	for(int g=0;g<order.size();g++){
+		if(layout.getFixed().contains(g))continue;
 		int room=g;
 		String name=group(g).getLabel();
 		int position=route.indexOf(g)+1;
-		JButton button=layoutAction("roomPick"+g,(position==0?"+ ":position+". ")+name,
-			position==0?"Add "+name+" before Great Olm":"Remove "+name,
-			c->c.getExcluded().contains(room)
-				?c.withIncluded(room,true).withOrder(layout.before(c.order(fight),room,-1))
-				:c.withIncluded(room,false),false);
+		JButton button=layoutAction("roomPick"+g,(position==0?"+ ":position+". ")+name,position==0?"Add "+name+" before Great Olm":"Remove "+name,
+			c->c.getExcluded().contains(room)?c.withIncluded(room,true).withOrder(layout.before(c.order(fight),room,-1)):c.withIncluded(room,false),false);
 		button.setHorizontalAlignment(SwingConstants.LEFT);
 		grid.add(button);}
 	into.add(left(grid));
@@ -1122,13 +1085,13 @@ private void roomPicker(JPanel into,FightChoices choices,List<Integer> order){
 
 private FightChoices allRooms(FightChoices choices,boolean include){
 	var next=choices.withOrder(List.of());
-	for(int g=0; g<fight.getGroups().size(); g++){
+	for(int g=0;g<fight.getGroups().size();g++){
 		next=next.withIncluded(g,include||fight.getLayout().getFixed().contains(g));}
 	return next;}
 
 private JButton layoutAction(String key,String text,String tip,UnaryOperator<FightChoices> change,boolean primary){
 	var button=new JButton(text);
-	if(primary){primary(button);} else {secondary(button);}
+	if(primary){primary(button);}else{secondary(button);}
 	button.setMargin(new Insets(2,3,2,3));
 	button.setName(key);
 	button.setToolTipText(tip);
@@ -1143,7 +1106,7 @@ private void roomIcon(JLabel label,Fights.Group room){
 		var portrait=sprites.get(room.getSprite(),()->roomIcon(label,room));
 		label.setIcon(portrait==null?ROOM_SPACE:new ImageIcon(ImageUtil.resizeImage(portrait,18,18)));
 		return;}
-	if(room.getIcon()<=0) return;
+	if(room.getIcon()<=0)return;
 	var image=items.getImage(room.getIcon());
 	Runnable show=()->label.setIcon(new ImageIcon(ImageUtil.resizeImage(image,18,16)));
 	image.onLoaded(show);
@@ -1152,7 +1115,7 @@ private void roomIcon(JLabel label,Fights.Group room){
 /** The first path's level: Best Gear Setup's setting where it shows the plan, else this plugin's. */
 private int pathLevel(){
 	String theirs=hosted?actions.setting("toaPathLevel"):null;
-	try {return theirs==null?config.pathLevel():Integer.parseInt(theirs.trim());} catch(NumberFormatException e){return 0;}
+	try{return theirs==null?config.pathLevel():Integer.parseInt(theirs.trim());}catch(NumberFormatException e){return 0;}
 }
 
 /**
@@ -1179,20 +1142,18 @@ private MouseAdapter drag(Rows rows,Tile row,int group,List<Integer> order){
 			int slot=rows.drop();
 			if(slot>=0){
 				List<Integer> next=fight.getLayout().before(order,group,slot<rows.groups.size()?rows.groups.get(slot):-1);
-				if(!next.equals(order)) choose(c->c.withOrder(next).withManual(FightChoices.supportsAuto(fight)),true);}
-		}
+				if(!next.equals(order))choose(c->c.withOrder(next).withManual(FightChoices.supportsAuto(fight)),true);}}
 	};}
 
 /** A Layout row: a rounded tile, lit under the pointer where it can be dragged and outlined while it is. */
-private static final class Tile extends JPanel {
+private static final class Tile extends JPanel{
 	private boolean lit;
 	private boolean lifted;
 
 	Tile(){
 		super(new BorderLayout(4,0));
 		setOpaque(false);
-		setBorder(new EmptyBorder(3,6,3,3));
-	}
+		setBorder(new EmptyBorder(3,6,3,3));}
 
 	void light(boolean on){
 		lit=on;
@@ -1200,9 +1161,9 @@ private static final class Tile extends JPanel {
 
 	@Override
 	protected void paintComponent(Graphics g){
-		var smooth=(Graphics2D) g.create();
+		var smooth=(Graphics2D)g.create();
 		smooth.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-		smooth.setColor(lifted || lit ? ColorScheme.DARKER_GRAY_HOVER_COLOR : ColorScheme.DARKER_GRAY_COLOR);
+		smooth.setColor(lifted || lit?ColorScheme.DARKER_GRAY_HOVER_COLOR:ColorScheme.DARKER_GRAY_COLOR);
 		smooth.fillRoundRect(0,0,getWidth(),getHeight(),8,8);
 		if(lifted){
 			smooth.setColor(Theme.color("accent"));
@@ -1214,7 +1175,7 @@ private static final class Tile extends JPanel {
 	 * The Layout page's rows, one under another. A row slides to its place from wherever it last was, so the rows
 	 * part around one being dragged and close up after one that left.
 	 */
-private static final class Rows extends JPanel {
+private static final class Rows extends JPanel{
 	private static final int GAP=3;
 	private final transient Fights.Fight fight;
 	private final List<Tile> tiles=new ArrayList<>();
@@ -1224,7 +1185,7 @@ private static final class Rows extends JPanel {
 	private final List<Integer> groups=new ArrayList<>();
 	/** How far down each room's row is drawn. */
 	private final Map<Integer,Double> at=new HashMap<>();
-	private final javax.swing.Timer slide=new javax.swing.Timer(15,e -> step());
+	private final javax.swing.Timer slide=new javax.swing.Timer(15,e-> step());
 	/** The row being dragged, or -1. */
 	private int dragged=-1;
 	/** The row a dragged one would be dropped before, the row count for after the last, or -1 when none is dragged. */
@@ -1237,8 +1198,7 @@ private static final class Rows extends JPanel {
 		super(null);
 		this.fight=fight;
 		at.putAll(from);
-		setOpaque(false);
-	}
+		setOpaque(false);}
 
 	void add(Tile tile,int room,boolean moves){
 		tiles.add(tile);
@@ -1277,18 +1237,18 @@ private static final class Rows extends JPanel {
 	public void doLayout(){
 		boolean settled=true;
 		int height=tile();
-		for(int row=0; row<tiles.size(); row++){
+		for(int row=0;row<tiles.size();row++){
 			double to=row==dragged?hold:place(row,height);
 			double y=isShowing()&&row!=dragged?at.getOrDefault(rooms.get(row),to):to;
 			at.put(rooms.get(row),y);
-			settled &= y==to;
-			tiles.get(row).setBounds(0,(int) Math.round(y),getWidth(),height);}
-		if(settled){slide.stop();} else if(!slide.isRunning()) slide.start();}
+			settled &=y==to;
+			tiles.get(row).setBounds(0,(int)Math.round(y),getWidth(),height);}
+		if(settled){slide.stop();}else if(!slide.isRunning())slide.start();}
 
 	/** Moves each row some of the way to where it belongs. */
 	private void step(){
 		int height=tile();
-		for(int row=0; row < tiles.size(); row++){
+		for(int row=0;row < tiles.size();row++){
 			double to=place(row,height);
 			double y=at.getOrDefault(rooms.get(row),to);
 			at.put(rooms.get(row),Math.abs(to-y)<1?to:y+(to-y)*0.3);}
@@ -1309,7 +1269,7 @@ private static final class Rows extends JPanel {
 	/** Lets the dragged row go, to slide to its place from where it was held; the slot it was over, or -1. */
 	int drop(){
 		int over=slot;
-		if(dragged>=0) tiles.get(dragged).lifted=false;
+		if(dragged>=0)tiles.get(dragged).lifted=false;
 		dragged=-1;
 		slot=-1;
 		grab=-1;
@@ -1320,24 +1280,23 @@ private static final class Rows extends JPanel {
 	/** The slot nearest a height, among the rows that may move. */
 	private int slot(int y,int height){
 		int at=0;
-		for(int row=0; row<tiles.size(); row++){at+=y>row*(height+GAP)+height/2?1:0;}
+		for(int row=0;row<tiles.size();row++){at+=y>row*(height+GAP)+height/2?1:0;}
 		int first=0;
-		while(first<groups.size()&&groups.get(first)<0) first++;
+		while(first<groups.size()&&groups.get(first)<0)first++;
 		int last=groups.size();
-		while(last>first&&groups.get(last-1)<0) last--;
+		while(last>first&&groups.get(last-1)<0)last--;
 		return Math.max(first,Math.min(last,at));}
 }
 
 /** The dots a Layout row is dragged by; blank, to keep the rows in line, on a row that stays where it is. */
 @RequiredArgsConstructor
-private static final class Grip implements Icon {
+private static final class Grip implements Icon{
 	private final boolean shown;
 
 	@Override
 	public void paintIcon(Component c,Graphics g,int x,int y){
 		g.setColor(Theme.color("muted"));
-		for(int dot=0; shown&&dot<6; dot++){g.fillRect(x+dot%2*3,y+dot/2*3,2,2);}
-	}
+		for(int dot=0;shown&&dot<6;dot++){g.fillRect(x+dot%2*3,y+dot/2*3,2,2);}}
 
 	@Override
 	public int getIconWidth(){return 5;}
@@ -1349,8 +1308,7 @@ private static final class Grip implements Icon {
 /** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
 private Result planned(int g){
 	var group=group(g);
-	return !fight.isRaid()?result:result==null?null:result.getGroups().stream()
-		.filter(r->group.equals(r.getGroup())).findFirst().orElse(null);}
+	return!fight.isRaid()?result:result==null?null:result.getGroups().stream().filter(r->group.equals(r.getGroup())).findFirst().orElse(null);}
 
 private boolean skipped(Page page,FightChoices choices){
 	return fight.isRaid()&&(choices.getExcluded().contains(page.group)||choices.getSkipped().contains(page.index));}
@@ -1384,28 +1342,23 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 		int g=page.group;
 		boolean wave=target.getLabel().endsWith(" waves");
 		if(included && Maiden.TARGET.equals(target.getMonster()))
-			checks.add(tick("freeze","Freeze Nylocas",choices.isFreeze(),
-				"Prioritize a guaranteed ice spell, then damage within Target max",
+			checks.add(tick("freeze","Freeze Nylocas",choices.isFreeze(),"Prioritize a guaranteed ice spell, then damage within Target max",
 				on->choose(c->c.withFreeze(on).withStyle(index,null),true)));
-		JPanel inRow=tick("include"+g,wave?"Include room":"In the plan",included,
-			"Plan "+group.getLabel()+"; without it, its gear isn't carried",
-			on -> choose(c -> c.withIncluded(g,on),true));
+		JPanel inRow=tick("include"+g,wave?"Include room":"In the plan",included,"Plan "+group.getLabel()+"; without it, its gear isn't carried",
+			on-> choose(c-> c.withIncluded(g,on),true));
 		inRow.getComponent(0).setVisible(ticked(g));
-		if(ticked(g)){checks.add(inRow);} else {into.add(inRow);}
+		if(ticked(g)){checks.add(inRow);}else{into.add(inRow);}
 		if(included&&wave)
 			checks.add(tick("wave"+index,target.getLabel(),!choices.getSkipped().contains(index),
-				"Plan this wave style independently of Vasilias",on -> choose(c -> c.withWave(index,on),true)));
+				"Plan this wave style independently of Vasilias",on-> choose(c-> c.withWave(index,on),true)));
 		boolean required=choices.getRequiredSalts().contains(fight.getLayout().unit(g).get(0));
 		String potions="cox".equals(fight.getRaid())?"Overloads":"toa".equals(fight.getRaid())?"Smelling salts":null;
 		if(included&&potions!=null&&choices.handsOut(fight,g)){
-			var boost=tick("raidPotions"+g,potions,choices.raidPotions(fight,g),
-				"Plan "+group.getLabel()+" boosted by the raid's own "+potions.toLowerCase(Locale.ROOT)
-					+ "; without it, by the potions you bring",
-				on->choose(c->(required&&!on?c.requireSalts(fight,g,false):c).withRaidPotions(g,on),true));
+			var boost=tick("raidPotions"+g,potions,choices.raidPotions(fight,g),"Plan "+group.getLabel()+" boosted by the raid's own "+potions.toLowerCase(Locale.ROOT)
+					+"; without it, by the potions you bring",on->choose(c->(required&&!on?c.requireSalts(fight,g,false):c).withRaidPotions(g,on),true));
 			checks.add(boost);}
 		if(choices.canRequireSalts(fight,g)){
-			checks.add(tick("requireSalts"+g,"Require salts",required,
-				"Auto will place this path after two other paths and use smelling salts.",
+			checks.add(tick("requireSalts"+g,"Require salts",required,"Auto will place this path after two other paths and use smelling salts.",
 				on->choose(c->c.requireSalts(fight,g,on),true)));}
 		Integer own=choices.getGroupMax().get(g);
 		var roomMax=maxCombo("roomMax"+g,fallback,own);
@@ -1414,10 +1367,9 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 		inherited=own!=null?own:fallback;}
 	boolean prevent=choices.getNoMelee().contains(index);
 	if(included && target.canPreventMelee()){
-		checks.add(tick("preventMelee"+index,"Prevent melee",prevent,
-			"Exclude melee attacks and specials for "+target.getLabel(),
+		checks.add(tick("preventMelee"+index,"Prevent melee",prevent,"Exclude melee attacks and specials for "+target.getLabel(),
 			on->choose(c->c.withPreventMelee(index,on),true)));}
-	for(int i=0; i<checks.size(); i++){
+	for(int i=0;i<checks.size();i++){
 		var check=checks.get(i);
 		// Allow long labels the full row in the 196 px hosted panel.
 		if(i+1<checks.size()&&check.getPreferredSize().width<=96&&checks.get(i+1).getPreferredSize().width<=96){
@@ -1434,15 +1386,18 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 	JPanel maxRow=captioned(raid?"Target max":"Max switches",max,"Items its gear may change from the going-in gear");
 	into.add(roomRow!=null?pair(roomRow,maxRow):maxRow);
 	into.add(spacer(4));
-	boolean freezing=choices.isFreeze() && Maiden.TARGET.equals(target.getMonster());
-	if(freezing && row!=null)
-		into.add(note(Maiden.summary(row)));
+	boolean freezing=choices.isFreeze()&& Maiden.TARGET.equals(target.getMonster());
+	if(row!=null && row.getStats()!=null && target.getLabel().equals("Boulders")){
+		int hp=row.getSearched().getEngine().getTargetHitpoints();
+		int hit=row.getStats().getMaxHit();
+		into.add(note("Max hit "+hit+" vs "+hp+" HP. "+(hit>=hp?"One hit.":"Needs "+(hp-hit)+" more to one-hit.")));}
+	if(freezing&&row!=null)into.add(note(Maiden.summary(row)));
 	if(row==null){
-		if(result==null) into.add(unplanned());
+		if(result==null)into.add(unplanned());
 		return;}
 	var forced=choices.getStyles().get(index);
 	boolean damaged=Double.isFinite(row.getSeconds())&&row.getSearched()!=null&&view!=null;
-	if(local!=null&&!damaged) into.add(note("No usable setup in equipment or inventory within the switch limit."));
+	if(local!=null&&!damaged)into.add(note("No usable setup in equipment or inventory within the switch limit."));
 	if(damaged){
 		// In a raid the room's gear is changed into too; in a fight these are the phase's switches.
 		var switched=row.getSwitchedIn();
@@ -1461,7 +1416,7 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 		JPanel picked=darkPanel(new BorderLayout(6,0));
 		picked.setAlignmentX(LEFT_ALIGNMENT);
 		JLabel what=small((choices.getWeapons().containsKey(index)?"Setup picked: ":"Style picked: ")
-			+ Game.titleCase(forced.name().toLowerCase(Locale.ROOT)),Theme.color("accent"));
+			+Game.titleCase(forced.name().toLowerCase(Locale.ROOT)),Theme.color("accent"));
 		ownColours(what);
 		JLabel auto=small("Auto",Color.WHITE);
 		auto.setName("auto"+index);
@@ -1474,20 +1429,16 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 	if(damaged){
 		int place=local==null?planned.getRows().indexOf(row):-1;
 		var specs=planned.getSpecs().stream().filter(use->use.getRow()==place).collect(Collectors.toList());
-		if(specs.size()>1)
-			into.add(note(specs.stream().map(s -> s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
+		if(specs.size()>1)into.add(note(specs.stream().map(s-> s.getUses()+" x "+s.getSpecial()).collect(Collectors.joining(", then "))));
 		// The view shows the tab that was clicked itself; the plan made with it then shows in its place.
 		var display=view;
 		if(local!=null){
 			display=new BestGearSetupPlugin(job.getData(),actions);
 			display.setAccount(local);
 			display.setRaid(true);}
-		into.add(left(new FightResult(FightResult.results(row.getSearched(),
-			FightResult.setups(row,prevent?target.withoutMelee():target,specs.isEmpty()?null:specs.get(0),
-				local==null?plannedBook:activeBook),local==null?account:local,null),
-			display,items,sprites,skillIcons,row.getTab(),
-			(type,id)->choose(c->id==null?c.withStyle(index,type):c.withWeapon(index,type,id),false),
-			local==null?FightResult.gear(result):FightPlan.items(row.getOutfit()),
+		into.add(left(new FightResult(FightResult.results(row.getSearched(),FightResult.setups(row,prevent?target.withoutMelee():target,specs.isEmpty()?null:specs.get(0),
+				local==null?plannedBook:activeBook),local==null?account:local,null),display,items,sprites,skillIcons,row.getTab(),
+			(type,id)->choose(c->id==null?c.withStyle(index,type):c.withWeapon(index,type,id),false),local==null?FightResult.gear(result):FightPlan.items(row.getOutfit()),
 			(local==null?"Planned phase: ":"In raid: ")+time(row.getSeconds()),null)));}
 }
 
@@ -1498,15 +1449,15 @@ private void target(JPanel into,Page page,FightChoices choices,int fallback,Acco
 private void details(JPanel into,Result planned){
 	List<String> lines=new ArrayList<>(pageLines);
 	if(planned!=null){
-		for(FightPlanner.SpecUse spec : planned.getSpecs()){
+		for(FightPlanner.SpecUse spec:planned.getSpecs()){
 			lines.add("Special attack: "+spec.getUses()+" x "+spec.getSpecial()+" on "
-				+ planned.getRows().get(spec.getRow()).getLabel()+(spec.isDrain()?"; its stat drain is counted.":"."));}
-		// Below a full bar, the specials are paid only from what one kill regenerates.
-		if(!planned.getSpecs().isEmpty()&&planned.getEnergy()<100){
-			lines.add("Special attacks planned from "+Math.round(planned.getEnergy())+"% energy, what one kill regenerates.");}
-	}
-	if(fight.getNote()!=null) lines.add(fight.getNote());
-	if(lines.isEmpty()) return;
+				+planned.getRows().get(spec.getRow()).getLabel()+(spec.isDrain()?"; its stat drain is counted.":"."));}
+		if(fight.isRaid()&&planned.getGroup()!=null&&planned.getGroup().getLabel().equals("Ba-Ba"))
+			lines.add(Math.round(planned.getEnergy())+"% starting special energy after Baboons.");
+		else if(!planned.getSpecs().isEmpty()&&planned.getEnergy()<100){
+			lines.add("Special attacks planned from "+Math.round(planned.getEnergy())+"% energy, what one kill regenerates.");}}
+	if(fight.getNote()!=null)lines.add(fight.getNote());
+	if(lines.isEmpty())return;
 	var box=darkPanel(new BorderLayout());
 	box.setAlignmentX(LEFT_ALIGNMENT);
 	JButton toggle=new JButton("Search details");
@@ -1517,10 +1468,10 @@ private void details(JPanel into,Result planned){
 	JLabel notes=small(html(lines(lines),TEXT_WIDTH),ColorScheme.LIGHT_GRAY_COLOR);
 	notes.setName("searchDetails");
 	notes.setVisible(detailsOpen);
-	toggle.addActionListener(e -> {
+	toggle.addActionListener(e->{
 		detailsOpen=!detailsOpen;
-		details.forEach(d -> d.setVisible(detailsOpen));
-		detailToggles.forEach(t -> t.setIcon(Chevron.fold(detailsOpen)));
+		details.forEach(d-> d.setVisible(detailsOpen));
+		detailToggles.forEach(t-> t.setIcon(Chevron.fold(detailsOpen)));
 		revalidate();
 		repaint();});
 	details.add(notes);
@@ -1541,9 +1492,9 @@ private JButton arrow(String name,int direction,Page to){
 
 		@Override
 		public void paintIcon(Component c,Graphics g,int x,int y){
-			var copy=(Graphics2D) g.create();
+			var copy=(Graphics2D)g.create();
 			copy.translate(x,y);
-			copy.scale((double) getIconWidth()/chevron.getIconWidth(),(double) getIconHeight()/chevron.getIconHeight());
+			copy.scale((double)getIconWidth()/chevron.getIconWidth(),(double)getIconHeight()/chevron.getIconHeight());
 			chevron.paintIcon(c,copy,0,0);
 			copy.dispose();}
 	});
@@ -1561,69 +1512,67 @@ private JButton arrow(String name,int direction,Page to){
 public boolean encounter(Map<String,Object> data){
 	Object id=data.get("npcId");
 	if(Boolean.TRUE.equals(data.get("refresh"))){
-		if(Objects.equals(id,npc) && observed>=0){
+		if(Objects.equals(id,npc)&& observed>=0){
 			drains=tracked(data);
-			if(pages.get(at()).index==observed) recalculate();}
+			if(pages.get(at()).index==observed)recalculate();}
 		return true;}
 	return follow((List<?>)data.get("monsters"),id,data);}
 
 private static Specials tracked(Map<String,Object> data){
-	if(!(data.get("drains") instanceof Map)) return Specials.NONE;
+	if(!(data.get("drains")instanceof Map))return Specials.NONE;
 	Map<?,?> amounts=(Map<?,?>)data.get("drains");
-	ToIntFunction<String> n=key -> {
+	ToIntFunction<String> n=key->{
 		Object v=amounts.get("spec"+key);
 		int cap=key.endsWith("Damage")?2000:key.equals("Dwh")||key.equals("ElderMaul")?10:20;
 		return v instanceof Integer?Math.max(0,Math.min(cap,(int)v)):0;};
 	return Specials.builder().elderMaul(n.applyAsInt("ElderMaul")).dragonWarhammer(n.applyAsInt("Dwh"))
 		.arclight(n.applyAsInt("Arclight")).emberlight(n.applyAsInt("Emberlight")).tonalztics(n.applyAsInt("Tonalztics"))
-		.bandosGodswordDamage(n.applyAsInt("BgsDamage")).seercullDamage(n.applyAsInt("SeercullDamage"))
-		.ayakDamage(n.applyAsInt("AyakDamage")).build();}
+		.bandosGodswordDamage(n.applyAsInt("BgsDamage")).seercullDamage(n.applyAsInt("SeercullDamage")).ayakDamage(n.applyAsInt("AyakDamage")).build();}
 
 public boolean follow(List<?> monsters,Object id){return follow(monsters,id,Map.of());}
 
 /** Prefer an exact NPC form, then the current matching page, then layout order. An omitted room stays omitted. */
 private boolean follow(List<?> monsters,Object id,Map<String,Object> data){
-	if(fight==null) return false;
+	if(fight==null)return false;
 	// Unlisted raid adds can otherwise match an unrelated monster by name in the host.
-	if(id instanceof Integer && fight.encounter(id.toString()).isEmpty()) return true;
+	if(id instanceof Integer && fight.encounter(id.toString()).isEmpty())return true;
 	Set<String> targets=new HashSet<>();
 	for(Object name:monsters){
-		if(name instanceof String) targets.add(fight.encounter((String) name));}
+		if(name instanceof String)targets.add(fight.encounter((String)name));}
 	Page current=pages.get(at());
 	Page match=null;
-	Set<Integer> skipped="tob".equals(fight.getRaid()) ? displayedChoices().getSkipped() : Set.of();
-	for(Page page : pages){
-		if(page.phase==null || skipped.contains(page.index)){ continue; }
+	Set<Integer> skipped="tob".equals(fight.getRaid())?displayedChoices().getSkipped():Set.of();
+	for(Page page:pages){
+		if(page.phase==null || page.phase.getLabel().equals("Boulders")|| skipped.contains(page.index)){continue;}
 		if(id instanceof Integer && page.phase.getForms().contains(id)){
 			match=page;
 			break;}
-		if((match==null||page==current)&&targets.contains(page.phase.getMonster())) match=page;}
+		if((match==null||page==current)&&targets.contains(page.phase.getMonster()))match=page;}
 	if(match!=null){
 		npc=id;
-		var previous=observed==match.index ? drains : Specials.NONE;
+		var previous=observed==match.index?drains:Specials.NONE;
 		observed=match.index;
 		drains=tracked(data);
 		if(match!=current){show(match.group,match.target);}
-		else if(!previous.equals(drains)) recalculate();
+		else if(!previous.equals(drains))recalculate();
 		return true;}
 	return targets.contains("")||targets.stream().anyMatch(name->Fights.of(name)==fight);}
 
 /** The displayed outfit, including items also worn going in and loaded ammunition. */
 public List<Integer> phaseGear(){
-	if(result==null||pages.isEmpty()) return List.of();
+	if(result==null||pages.isEmpty())return List.of();
 	Page page=pages.get(at());
-	Row row=current!=null ? current : row(page,displayedChoices());
-	Outfit outfit=page.group==GOING_IN ? result.getWorn()
-		: row==null || !Double.isFinite(row.getSeconds()) ? null : row.getOutfit();
+	Row row=current!=null?current:row(page,displayedChoices());
+	Outfit outfit=page.group==GOING_IN?result.getWorn():row==null ||!Double.isFinite(row.getSeconds())?null:row.getOutfit();
 	List<Integer> ids=new ArrayList<>();
-	if(outfit!=null) FightPlan.items(outfit).forEach(item->ids.add(item.getId()));
+	if(outfit!=null)FightPlan.items(outfit).forEach(item->ids.add(item.getId()));
 	return ids;}
 
 /** Turn the pager to a room's target, or with -1 to the going-in gear. */
 void show(int group,int target){
 	pageGroup=group;
 	pageTarget=target;
-	if(content==null||layoutOnly&&group!=LAYOUT){render();} else {
+	if(content==null||layoutOnly&&group!=LAYOUT){render();}else{
 		turn();
 		revalidate();
 		repaint();
@@ -1633,8 +1582,7 @@ void show(int group,int target){
 private JPopupMenu spellMenu(String text,Runnable action,String book){
 	var menu=ItemMenus.of(text,action);
 	if(book!=null&&FightSearch.SPELLBOOKS.contains(book.toLowerCase(Locale.ROOT))){
-		ItemMenus.add(menu,"Exclude "+Game.titleCase(book)+" spellbook",()->view.excludeSpellbook(book.toLowerCase(Locale.ROOT)));
-	}
+		ItemMenus.add(menu,"Exclude "+Game.titleCase(book)+" spellbook",()->view.excludeSpellbook(book.toLowerCase(Locale.ROOT)));}
 	ItemMenus.add(menu,"Exclude all spellbooks",()->actions.set("excludedSpellbooks",String.join(",",FightSearch.SPELLBOOKS)));
 	return menu;}
 
@@ -1645,8 +1593,7 @@ private JLabel spellCell(String key,String description,int sprite,JPopupMenu men
 	icon.setToolTipText(description+" (right-click for exclusions)");
 	icon.getAccessibleContext().setAccessibleName(description);
 	icon.setComponentPopupMenu(menu);
-	if(sprite>=0)
-		spellIcon(icon,sprite);
+	if(sprite>=0)spellIcon(icon,sprite);
 	return icon;}
 
 private void spellIcon(JLabel icon,int sprite){
@@ -1688,7 +1635,7 @@ static List<Style.Type> styles(Fights.Target target){
 private static JComboBox<String> maxCombo(String name,int inherited,Integer chosen){
 	List<String> values=new ArrayList<>();
 	values.add("Default ("+inherited+")");
-	for(int i=0; i<=11; i++){values.add(String.valueOf(i));}
+	for(int i=0;i<=11;i++){values.add(String.valueOf(i));}
 	return combo(name,values,values.get(chosen==null?0:Math.min(11,Math.max(0,chosen))+1));}
 
 private static Integer picked(JComboBox<String> combo){
@@ -1703,21 +1650,20 @@ private void addDuration(JPanel into){
 	String key="downtime_"+fight.getKey().replaceAll("[^a-z0-9]","_");
 	int extra="kalphite queen".equals(fight.getKey())?12:0;
 	String saved=actions.setting(key);
-	if(saved!=null&&saved.matches("[0-9]{1,4}")) extra=Integer.parseInt(saved);
+	if(saved!=null&&saved.matches("[0-9]{1,4}"))extra=Integer.parseInt(saved);
 	double combat=result.getTotalSeconds();
 	JLabel total=small("",Color.WHITE);
 	total.setName("durationEstimate");
 	IntConsumer update=seconds->total.setText("Combat "+time(combat)+(seconds==0?" only":"  /  Total "+time(combat+seconds)));
 	update.accept(extra);
-	into.add(inline("Downtime (sec)",spinner("downtime",0,9999,extra,seconds -> {
+	into.add(inline("Downtime (sec)",spinner("downtime",0,9999,extra,seconds->{
 		actions.save(key,String.valueOf(seconds));
 		update.accept(seconds);}),"Extra seconds per "+(fight.isRaid()?"raid":"kill")+" for transitions, movement and other delays."
-		+ ("kalphite queen".equals(fight.getKey())?" Default: 12s for the transformation.":" Default: 0.")));
+		+("kalphite queen".equals(fight.getKey())?" Default: 12s for the transformation.":" Default: 0.")));
 	into.add(left(total));}
 
 static String time(double seconds){
-	if(!Double.isFinite(seconds)) return "no damage";
+	if(!Double.isFinite(seconds))return "no damage";
 	long whole=Math.round(seconds);
-	return seconds<59.95?String.format(Locale.ROOT,"%.1fs",seconds)
-		:whole/60+"m "+String.format(Locale.ROOT,"%02ds",whole%60);}
+	return seconds<59.95?String.format(Locale.ROOT,"%.1fs",seconds):whole/60+"m "+String.format(Locale.ROOT,"%02ds",whole%60);}
 }

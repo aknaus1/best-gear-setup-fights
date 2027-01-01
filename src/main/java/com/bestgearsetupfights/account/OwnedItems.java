@@ -28,7 +28,7 @@ import net.runelite.client.game.ItemVariationMapping;
  */
 @Singleton
 @RequiredArgsConstructor(onConstructor_=@Inject)
-public class OwnedItems {
+public class OwnedItems{
 /** The items marked as owned by hand, kept as a container of their own. */
 private static final int MARKED=-1;
 /** Containers read, with the profile keys they are saved under. */
@@ -40,7 +40,7 @@ private final ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @Value
-public static class Snapshot {
+public static class Snapshot{
 	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
 	Set<Integer> ids;
 	Map<Integer,Long> quantities;
@@ -76,7 +76,7 @@ private volatile Map<Integer,Set<Integer>> verdicts=new ConcurrentHashMap<>();
 /** Items checked for ownership, including earned upgrade bases that cannot themselves be equipped. */
 public static Set<Integer> readable(Game game){
 	Set<Integer> ids=new HashSet<>(OwnershipRules.upgradeBaseIds());
-	for(Gear item : game.allItems()){
+	for(Gear item:game.allItems()){
 		ids.add(item.getId());
 		ids.addAll(item.getVariants());}
 	for(String skill:new String[]{"attack","strength","defence","ranged","magic"}){
@@ -91,11 +91,10 @@ private volatile Set<Integer> ammo=Set.of();
 /** Remember the actual stack ids that a hosted search may need to price. */
 public void catalogue(Game game){
 	Set<Integer> stacks=new HashSet<>();
-	for(Gear item : game.allItems()){
+	for(Gear item:game.allItems()){
 		if(Weapons.consumedPerAttack(item)){
 			stacks.add(item.getId());
-			stacks.addAll(item.getOwnershipVariants());}
-	}
+			stacks.addAll(item.getOwnershipVariants());}}
 	ammo=stacks;
 	catalogue(readable(game));}
 
@@ -123,8 +122,7 @@ public Map<Integer,Long> relevant(Map<Integer,Long> held,int count){
 		if(ids==null){
 			out.put(id,1L);
 			continue;}
-		known.computeIfAbsent(id,i->expand(Collections.singleton(i)).stream().filter(ids::contains)
-			.collect(Collectors.toSet())).forEach(seen->out.put(seen,1L));}
+		known.computeIfAbsent(id,i->expand(Collections.singleton(i)).stream().filter(ids::contains).collect(Collectors.toSet())).forEach(seen->out.put(seen,1L));}
 	return out;}
 
 /** Reload the saved containers of the current profile and publish them. */
@@ -159,12 +157,10 @@ public synchronized void onContainerChanged(int containerId,ItemContainer contai
 	String key=KEYS.get(containerId);
 	if(key==null){return;}
 	Map<Integer,Long> items=new HashMap<>();
-	for(Item item : container.getItems()){
+	for(Item item:container.getItems()){
 		// A bank placeholder has quantity 0 and its own id, which canonicalize would map to the real item.
-		if(item.getId()>0&&item.getQuantity()>0
-			&&itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId()==-1){
-			items.merge(itemManager.canonicalize(item.getId()),(long) item.getQuantity(),OwnedItems::add);}
-	}
+		if(item.getId()>0&&item.getQuantity()>0&&itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId()==-1){
+			items.merge(itemManager.canonicalize(item.getId()),(long)item.getQuantity(),OwnedItems::add);}}
 	bankKnown |=containerId==InventoryID.BANK;
 	var seen=relevant(items);
 	boolean changed=!seen.equals(containers.put(containerId,seen));
@@ -185,15 +181,15 @@ private void save(String key,Map<Integer,Long> items){
 
 /** Client thread, once per game tick: publish totals unchanged since the last tick. Returns whether any were. */
 public synchronized boolean settle(){
-	if(!ready||!moved&&!unsettled) return false;
+	if(!ready||!moved&&!unsettled)return false;
 	unsettled=moved;
 	moved=false;
 	var total=combine(containers.keySet());
 	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
 	Snapshot ownedBefore=owned;
 	Snapshot carriedBefore=carried;
-	if(total.equals(pendingOwned)&&!total.equals(owned.getQuantities())) owned=Snapshot.of(total);
-	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities())) carried=Snapshot.of(held);
+	if(total.equals(pendingOwned)&&!total.equals(owned.getQuantities()))owned=Snapshot.of(total);
+	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities()))carried=Snapshot.of(held);
 	pendingOwned=total;
 	pendingCarried=held;
 	return ownedBefore!=owned||carriedBefore!=carried;}
@@ -213,7 +209,7 @@ private static Map<Integer,String> placeNames(){
 
 /** Whether the item is marked as owned by hand in this plugin; never while Best Gear Setup's marks are in use. */
 public synchronized boolean isManual(int itemId){
-	return !hosted&&containers.getOrDefault(MARKED,Collections.emptyMap()).containsKey(itemId);}
+	return!hosted&&containers.getOrDefault(MARKED,Collections.emptyMap()).containsKey(itemId);}
 
 /**
  * Client thread: mark an item as owned by hand, or take the mark back; owned from now on, in every mode but
@@ -221,7 +217,7 @@ public synchronized boolean isManual(int itemId){
  */
 public synchronized void setManual(int itemId,boolean owned){
 	Map<Integer,Long> marks=new HashMap<>(containers.getOrDefault(MARKED,Collections.emptyMap()));
-	if(owned ? marks.put(itemId,1L)==null : marks.remove(itemId)!=null){
+	if(owned?marks.put(itemId,1L)==null:marks.remove(itemId)!=null){
 		containers.put(MARKED,marks);
 		save(KEYS.get(MARKED),marks);
 		publish();}
@@ -236,11 +232,11 @@ public synchronized Set<String> locations(int itemId,Collection<Integer> variant
 	Set<String> out=new LinkedHashSet<>();
 	PLACES.forEach((container,name)->{
 		var held=containers.getOrDefault(container,Collections.emptyMap());
-		if(held.containsKey(itemId)||variants.stream().anyMatch(held::containsKey)) out.add(name);});
+		if(held.containsKey(itemId)||variants.stream().anyMatch(held::containsKey))out.add(name);});
 	return out;}
 
 /** What a plan of this mode may use: the carried containers alone for Inventory + equipped only. */
-public Snapshot capture(SearchMode mode){return mode==SearchMode.INVENTORY_ONLY ? carried : owned;}
+public Snapshot capture(SearchMode mode){return mode==SearchMode.INVENTORY_ONLY?carried:owned;}
 
 private Map<Integer,Long> combine(Collection<Integer> ids){
 	Map<Integer,Long> total=new HashMap<>();
@@ -256,8 +252,7 @@ public static Set<Integer> expand(Set<Integer> held){
 	Set<Integer> all=new HashSet<>(held);
 	for(int id:held){
 		for(int variant:ItemVariationMapping.getVariations(ItemVariationMapping.map(id))){
-			if(OwnershipRules.equivalent(id,variant)&&ItemCosts.equivalent(id,variant)) all.add(variant);}
-	}
+			if(OwnershipRules.equivalent(id,variant)&&ItemCosts.equivalent(id,variant))all.add(variant);}}
 	return Collections.unmodifiableSet(all);}
 
 /** In item id order, so the same contents always give the same string. */
@@ -268,11 +263,10 @@ static Map<Integer,Long> parse(String value){
 	Map<Integer,Long> out=new HashMap<>();
 	for(String part:value==null||value.isEmpty()?new String[0]:value.split(",")){
 		var fields=part.split(":",2);
-		try {
+		try{
 			long qty=fields.length>1?Long.parseLong(fields[1].trim()):1;
-			if(qty>0) out.merge(Integer.parseInt(fields[0].trim()),qty,OwnedItems::add);} catch(NumberFormatException ignored){
+			if(qty>0)out.merge(Integer.parseInt(fields[0].trim()),qty,OwnedItems::add);}catch(NumberFormatException ignored){
 			// skip a corrupt entry
-		}
-	}
+		}}
 	return out;}
 }

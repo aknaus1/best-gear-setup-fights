@@ -3,11 +3,9 @@ package com.bestgearsetupfights.calc;
 import com.bestgearsetupfights.data.*;
 
 /** Describes how the selected temporary boss phase changes the calculation. */
-public final class EncounterPhases {
+public final class EncounterPhases{
 
 private EncounterPhases(){}
-
-public static boolean applies(Monster monster,Phase phase){return Rules.phaseApplies(monster,phase);}
 
 /**
  * Apply phase-dependent target stats. Yama's Magic defence bonus is +60 while his primary target uses
@@ -15,8 +13,5 @@ public static boolean applies(Monster monster,Phase phase){return Rules.phaseApp
  * when the player is his target a magic setup always faces +60; -30 applies only when a partner tanks
  * with Melee while the player casts.
  */
-public static void applyStats(Monster monster){
-	if(Rules.yamaTankDependent(monster))
-		monster.setDefMagic(monster.getPhase()==Phase.YAMA_MELEE_TANK ? -30 : 60);
-}
+public static void applyStats(Monster monster){if(Rules.yamaTankDependent(monster))monster.setDefMagic(monster.getPhase()==Phase.YAMA_MELEE_TANK?-30:60);}
 }

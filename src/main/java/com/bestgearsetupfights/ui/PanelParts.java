@@ -9,7 +9,7 @@ import javax.swing.*;
 import net.runelite.client.ui.*;
 
 /** Low-level Swing helpers for both sidebars. */
-final class PanelParts {
+final class PanelParts{
 
 private PanelParts(){}
 
@@ -82,9 +82,7 @@ static JPanel strut(JPanel p,int height){
 	return p;
 }
 
-static String html(String body,int width){
-	return "<html><body style='width:"+width+"px'>"+body+"</body></html>";
-}
+static String html(String body,int width){return "<html><body style='width:"+width+"px'>"+body+"</body></html>";}
 
 static String escape(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
 
@@ -98,22 +96,21 @@ static final int TIP_WORDS=9;
 static String tip(String... lines){
 	List<String> kept=new ArrayList<>();
 	int words=0;
-	for(String line : lines){
-		if(line==null || line.isEmpty()) continue;
+	for(String line:lines){
+		if(line==null || line.isEmpty())continue;
 		int count=words(line);
-		if(!kept.isEmpty() && words+count>TIP_WORDS) continue;
+		if(!kept.isEmpty()&& words+count>TIP_WORDS)continue;
 		kept.add(line);
 		words+=count;
 	}
-	if(kept.isEmpty()) return null;
-	return kept.size()==1 && !kept.get(0).contains("<") ? kept.get(0) : "<html>"+String.join("<br>",kept)+"</html>";
+	if(kept.isEmpty())return null;
+	return kept.size()==1 &&!kept.get(0).contains("<")?kept.get(0):"<html>"+String.join("<br>",kept)+"</html>";
 }
 
 /** Words in hover text: tags are spaces; a word has a letter or digit. */
 static int words(String text){
 	int count=0;
-	for(String word : text.replaceAll("<[^>]*>|&[a-z]+;"," ").trim().split("\\s+"))
-		if(word.chars().anyMatch(Character::isLetterOrDigit)) count++;
+	for(String word:text.replaceAll("<[^>]*>|&[a-z]+;"," ").trim().split("\\s+"))if(word.chars().anyMatch(Character::isLetterOrDigit))count++;
 	return count;
 }
 
@@ -121,5 +118,4 @@ static void setSmall(JLabel label,Color color){
 	label.setFont(FontManager.getRunescapeSmallFont());
 	label.setForeground(color);
 	label.setBorder(BorderFactory.createEmptyBorder());
-}
-}
+}}

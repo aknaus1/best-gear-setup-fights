@@ -5,8 +5,8 @@ import java.util.*;
 import lombok.*;
 
 @Value
-@Builder(toBuilder = true)
-public class Limits {
+@Builder(toBuilder=true)
+public class Limits{
 
 SearchMode mode;
 /** Maximum GP to spend on items not already owned (BUDGET mode only). */

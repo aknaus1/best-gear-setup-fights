@@ -2,6 +2,7 @@ package com.bestgearsetupfights.supplies;
 
 import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.plan.FightPlanner;
+import com.bestgearsetupfights.plan.Toa;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
@@ -33,6 +34,8 @@ public List<Supplies.Supply> restores(FightPlanner.Result plan,Account account,
 	long end=rooms.stream().takeWhile(room -> !room.getLabel().equals(boss)).count();
 	double drain=plan.getGroups().stream()
 		.filter(room -> rooms.indexOf(room.getGroup()) < end).mapToDouble(points).sum();
+	// Budget Tumeken's Light separately from combat before the last ghost.
+	if(this==TOA && plan.getToa().contains(Toa.HEAL)) drain+=50;
 	List<Supplies.Supply> out=new ArrayList<>();
 	Supplies.addRestores(out,drain,account.getLevels().getPrayer(),account.getHeld().getIds()::contains);
 	return out;

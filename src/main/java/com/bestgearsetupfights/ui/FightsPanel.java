@@ -20,7 +20,7 @@ import net.runelite.client.ui.PluginPanel;
  * supplies (the fight, the mode and budget, the party and raid settings and a button to plan) above the same plan
  * section, built from the same controls. Swing thread only.
  */
-public class FightsPanel extends PluginPanel {
+public class FightsPanel extends PluginPanel{
 private final transient FightsConfig config;
 private final transient FightSection section;
 private final transient List<Fights.Fight> fights=new ArrayList<>(Fights.all());
@@ -48,7 +48,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	content.add(PanelParts.left(title));
 
 	List<String> names=new ArrayList<>();
-	fights.forEach(fight -> names.add(fight.getName()));
+	fights.forEach(fight-> names.add(fight.getName()));
 	picker=Sidebar.combo("fight",names,fight().getName());
 	// The raids follow the boss fights, below a line.
 	int firstRaid=Fights.all().size();
@@ -70,9 +70,9 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	content.add(Sidebar.captioned("Fight",picker,"The boss fight or raid to plan"));
 
 	mode=Sidebar.combo("mode",Arrays.asList(SearchMode.values()),config.mode());
-	mode.addActionListener(e -> {
+	mode.addActionListener(e->{
 		if(!syncing){
-			actions.save("mode",((SearchMode) mode.getSelectedItem()).name());
+			actions.save("mode",((SearchMode)mode.getSelectedItem()).name());
 			follow();
 			section.replan();}
 	});
@@ -88,8 +88,8 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 			actions.save("budget",text);
 			section.replan();}
 	};
-	budget.addActionListener(e -> commit.run());
-	budget.addFocusListener(new FocusAdapter() {
+	budget.addActionListener(e-> commit.run());
+	budget.addFocusListener(new FocusAdapter(){
 		@Override
 		public void focusLost(FocusEvent e){commit.run();}
 	});
@@ -107,7 +107,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	plan.setEnabled(false);
 	plan.setFocusable(false);
 	Controls.primary(plan);
-	plan.addActionListener(e -> section.plan());
+	plan.addActionListener(e-> section.plan());
 	content.add(Sidebar.clear(plan));
 
 	holder.setAlignmentX(LEFT_ALIGNMENT);
@@ -124,15 +124,14 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	name.setBorder(new EmptyBorder(3,0,0,0));
 	tip.add(Sidebar.clear(kicker));
 	tip.add(Sidebar.clear(name));
-	tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there to see the plan in the same panel.",
-		ColorScheme.LIGHT_GRAY_COLOR)));
+	tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there to see the plan in the same panel.",ColorScheme.LIGHT_GRAY_COLOR)));
 	for(String point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){
 		var line=PanelParts.small(point,Color.WHITE);
 		line.setIcon(new Tick());
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
 		tip.add(Sidebar.clear(line));}
-	JPanel where=new JPanel(new BorderLayout()) {
+	JPanel where=new JPanel(new BorderLayout()){
 		@Override
 		protected void paintComponent(Graphics g){
 			g.setColor(Theme.color("well"));
@@ -159,7 +158,7 @@ private Fights.Fight fight(){
 	return saved!=null?saved:fights.get(0);}
 
 private void label(Fights.Fight shown){
-	if(plan.isEnabled()) plan.setText(shown.isRaid()?"Plan raid":"Plan fight");}
+	if(plan.isEnabled())plan.setText(shown.isRaid()?"Plan raid":"Plan fight");}
 
 /** What follows from the settings: the budget only with its mode, and the card's count of changed settings. */
 private void follow(){
@@ -183,19 +182,19 @@ public final void takeBack(){
 /** Settings saved elsewhere (RuneLite's config panel): show them without saving them again. */
 public void reload(){
 	syncing=true;
-	try {
+	try{
 		picker.setSelectedIndex(fights.indexOf(fight()));
 		mode.setSelectedItem(config.mode());
-		if(!budget.hasFocus()) budget.setText(config.budget());
-		settings.reload();} finally {syncing=false;}
+		if(!budget.hasFocus())budget.setText(config.budget());
+		settings.reload();}finally{syncing=false;}
 	label(fight());
 	follow();}
 
 /** A small tick in the theme's accent, before a point of the card. */
-private static final class Tick implements Icon {
+private static final class Tick implements Icon{
 	@Override
 	public void paintIcon(Component c,Graphics graphics,int x,int y){
-		var g=(Graphics2D) graphics.create();
+		var g=(Graphics2D)graphics.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(Theme.color("accent"));
 		g.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));

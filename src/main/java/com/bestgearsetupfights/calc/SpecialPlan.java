@@ -5,7 +5,7 @@ import lombok.Value;
 
 /** The special attack a setup uses during the kill: its weapon, the spec itself and how often it is used. */
 @Value
-public class SpecialPlan {
+public class SpecialPlan{
 
 /** The spec weapon; the setup's own weapon when no switch is needed. */
 Gear weapon;

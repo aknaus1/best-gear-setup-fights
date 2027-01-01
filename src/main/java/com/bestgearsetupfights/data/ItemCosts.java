@@ -7,7 +7,7 @@ import static net.runelite.client.game.ItemVariationMapping.map;
 import static net.runelite.api.gameval.ItemID.*;
 
 /** Tradable components needed to acquire equipment, rather than its resale value. */
-public final class ItemCosts {
+public final class ItemCosts{
 
 /**
  * Untradeables bought for coins from a shop, at their full price: the Culinaromancer's Chest gloves after all
@@ -29,8 +29,8 @@ private ItemCosts(){}
  * their base item's catalogue name, so a trimmed dragon defender pays the fee as well as losing its kit.
  */
 public static long pvpRepairCost(Gear item){
-	String name=item.getName()==null ? "" : item.getName().toLowerCase(Locale.ROOT);
-	if(name.startsWith("decorative armour")) return 5_000;
+	String name=item.getName()==null?"":item.getName().toLowerCase(Locale.ROOT);
+	if(name.startsWith("decorative armour"))return 5_000;
 	return REPAIR_COSTS.getOrDefault(name,0);
 }
 
@@ -42,27 +42,22 @@ public static Map<Integer,Long> components(int itemId){
 	var mappings=mappings(itemId,base);
 	if(mappings==null){
 		components.put(base,1L);
-	} else {
-		for(var mapping : mappings){
+	}else{
+		for(var mapping:mappings){
 			// Reward currencies have a cash-out value, but cannot be bought to acquire gear.
 			int id=mapping.getTradeableItem();
-			if(id!=GRACE && id!=MOTHERLODE_NUGGET) components.merge(id,mapping.getQuantity(),Long::sum);
-		}
-	}
+			if(id!=GRACE && id!=MOTHERLODE_NUGGET)components.merge(id,mapping.getQuantity(),Long::sum);
+		}}
 
 	if(family==map(BLOOD_AMULET)){
 		components.put(ENCHANTED_ONYX_AMULET,1L);
 		components.put(BLOOD_SHARD,1L);
-	} else if(family==map(INFERNAL_DEFENDER)
-		|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)
-		|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){
+	}else if(family==map(INFERNAL_DEFENDER)|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){
 		components.remove(base);
 		components.put(INFERNAL_DEFENDER_HILT,1L);
-	} else if(family==map(ABYSSAL_TENTACLE)){
+	}else if(family==map(ABYSSAL_TENTACLE)){
 		components.put(ABYSSAL_WHIP,1L);
-	} else if(family==map(ECHO_BOOTS)){
-		components.put(ECHO_CRYSTAL,1L);
-	}
+	}else if(family==map(ECHO_BOOTS)){components.put(ECHO_CRYSTAL,1L);}
 	return Collections.unmodifiableMap(components);
 }
 
@@ -73,9 +68,8 @@ public static Map<Integer,Long> components(int itemId){
  */
 private static Collection<ItemMapping> mappings(int itemId,int base){
 	var mappings=ItemMapping.map(itemId);
-	mappings=mappings==null && base!=itemId ? ItemMapping.map(base) : mappings;
-	return mappings==null || mappings.stream().anyMatch(m -> m.getTradeableItem()==TROUVER_PARCHMENT)
-		? null : mappings;
+	mappings=mappings==null && base!=itemId?ItemMapping.map(base):mappings;
+	return mappings==null || mappings.stream().anyMatch(m-> m.getTradeableItem()==TROUVER_PARCHMENT)?null:mappings;
 }
 
 /** Price of an item that cannot be bought without a component that has no current quote. */
@@ -93,14 +87,12 @@ public static long price(Gear item,IntToLongFunction quote,IntPredicate tradeabl
 	int base=OwnershipRules.identity(item.getId());
 	boolean unmapped=mappings(item.getId(),base)==null;
 	int glove=base-HUNDRED_GAUNTLETS_LEVEL_1;
-	long total=glove>=0 && glove<GLOVE_PRICES.length ? GLOVE_PRICES[glove] : 0;
-	for(var component : components(item.getId()).entrySet()){
+	long total=glove>=0 && glove<GLOVE_PRICES.length?GLOVE_PRICES[glove]:0;
+	for(var component:components(item.getId()).entrySet()){
 		int id=component.getKey();
 		long price=quote.applyAsLong(id);
-		if(price>0)
-			total+=price*component.getValue();
-		else if(!unmapped || id!=base || item.isTradeable() || tradeable.test(id))
-			return UNKNOWN;
+		if(price>0)total+=price*component.getValue();
+		else if(!unmapped || id!=base || item.isTradeable()|| tradeable.test(id))return UNKNOWN;
 	}
 	return total;
 }
@@ -116,8 +108,7 @@ public static boolean isKnown(long price){return price>=0;}
 public static boolean hasTradableComponents(int itemId){
 	int base=OwnershipRules.identity(itemId);
 	boolean mapped=mappings(itemId,base)!=null;
-	for(int id : components(itemId).keySet())
-		if(mapped || id!=base) return true;
+	for(int id:components(itemId).keySet())if(mapped || id!=base)return true;
 	return false;
 }
 
