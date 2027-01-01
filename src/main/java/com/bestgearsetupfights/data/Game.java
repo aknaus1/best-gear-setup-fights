@@ -172,11 +172,6 @@ public Gear getItem(Slot slot,int id){return itemsBySlotAndId.get(slot).get(id);
 /** Potions boosting a skill: attack, strength, defence, ranged or magic. */
 public List<Potion> getPotions(String skill){return potions.getOrDefault(skill,emptyList());}
 
-/** The boost with this id from the potion table, or null. */
-public Potion findPotion(int id){
-	return potions.values().stream().flatMap(List::stream).filter(p -> p.getId()==id).findFirst().orElse(null);
-}
-
 /** Finds an item by id in slot order. */
 public Gear findItem(int id){
 	for(var byId : itemsBySlotAndId.values()){
@@ -204,18 +199,6 @@ private static final Pattern SUFFIXES=Pattern.compile("(\\s*\\([^()]*\\))+$");
 /** The name without trailing parenthesised suffixes: "dragon hunter crossbow (b)" -> "dragon hunter crossbow". */
 public static String familyName(String name){
 	return SUFFIXES.matcher(name.toLowerCase(Locale.ROOT)).replaceFirst("").trim();
-}
-
-/** Case-insensitive substring search over equipment names, one entry per item id, in one slot (null for every slot). */
-public List<Gear> searchItems(String query,int limit,Slot only){
-	String q=query==null ? "" : query.toLowerCase(Locale.ROOT).trim();
-	if(q.isEmpty()) return new ArrayList<>();
-	var seen=new HashSet<Integer>();
-	var matches=new ArrayList<Gear>();
-	for(var item : only==null ? allItems() : getItems(only))
-		if(item.getName().contains(q) && seen.add(item.getId())) matches.add(item);
-	matches.sort(Comparator.comparing((Gear g) -> !g.getName().startsWith(q)).thenComparing(Gear::getName));
-	return matches.size()>limit ? new ArrayList<>(matches.subList(0,limit)) : matches;
 }
 
 public List<OffensivePrayer> getPrayers(Combat combatClass){

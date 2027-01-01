@@ -110,6 +110,18 @@ public void prices(Map<Integer, Long> now){
 	if(prices!=null) prices.set(now);
 }
 
+/** Inventory-only plans (including in-raid recalculation) require the pickup to be in hand. */
+public static boolean pickup(Monster target,Limits limits){
+	return Mitigation.guardian(target) && limits.getMode()!=SearchMode.INVENTORY_ONLY && !limits.getLocks().containsKey(Slot.WEAPON);
+}
+
+/** Only the Guardians search treats the iron pickaxe spawn as available. */
+public Gear roomPick(){
+	if(!pickup(monster,limits)) return null;
+	Gear iron=data.findItem(ItemID.IRON_PICKAXE);
+	return iron!=null && optimizer.getAccess().usable(iron) ? MonsterCatalog.roomPick(iron) : null;
+}
+
 public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
 
 /**
@@ -142,6 +154,8 @@ public Thrall thrall(){return ctx.isThrall() && ctx.thrallTarget() ? ctx.getThra
 public Set<SupportSpell> support(Outfit outfit){return SupportSpell.assumed(outfit, ctx);}
 
 /** Check a hit on Verzik's purple Nylocas independently of the boss's immunities. */
+public boolean usable(Gear gear){return optimizer.getAccess().usable(gear);}
+
 public boolean poisons(Outfit o){
 	if(StatusEffects.serpentineHelm(o)) return true;
 	if(o.getStyle()==null) return false;
@@ -223,6 +237,8 @@ public Antifire antifire(){
 }
 
 /** The setup's attacks on this target, as a result shows them. */
+public Dps stats(Outfit outfit,Specials drains){return Calc.calculate(outfit,ctx.withDrains(drains));}
+
 public Dps stats(Outfit outfit){
 	var hit=Calc.calculate(outfit, ctx);
 	return crumble(outfit) ? Calc.result(getTargetHitpoints() * hit.getAccuracy(), getTargetHitpoints(),

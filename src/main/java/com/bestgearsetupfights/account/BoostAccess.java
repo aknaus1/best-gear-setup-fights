@@ -29,11 +29,6 @@ private static final Map<Integer,List<Integer>> SAME_BOOST=Names.relatedIds("sam
 
 private BoostAccess(){}
 
-/** @param owned owned item ids, expanded so that any dose of a potion includes its 4-dose id */
-public static Predicate<Potion> allowed(SearchMode mode,Set<Integer> owned){
-	return mode.isHeldOnly() ? p -> p.isRaidSupply() || owns(p,owned) : p -> true;
-}
-
 /**
  * The strongest antifire not in {@code excluded}: owned (either version, extended or not) when the search only
  * uses owned items, otherwise bought. With none owned an owned-items search still assumes the ordinary potion,
@@ -85,11 +80,6 @@ private static void addFamily(Set<Integer> ids,int fourDose){
 	ids.add(fourDose);
 	// RuneLite's variation order is unspecified.
 	ids.addAll(new TreeSet<>(ItemVariationMapping.getVariations(ItemVariationMapping.map(fourDose))));
-}
-
-static boolean owns(Potion potion,Set<Integer> owned){
-	Integer divine=DIVINE.get(String.valueOf(potion.getId()));
-	return owned.contains(potion.getId()) || divine!=null && owned.contains(divine);
 }
 
 /** Boosted Attack, Strength, Ranged and Magic in the order used by the combat context. */

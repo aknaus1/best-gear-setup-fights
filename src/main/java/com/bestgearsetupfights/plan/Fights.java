@@ -118,7 +118,7 @@ public static class Target {
 
 	/** Apply the player's restriction without changing the catalog or enabling a forbidden style. */
 	public Target withoutMelee(){
-		if(!canPreventMelee()){return this;}
+		if(!canPreventMelee()) return this;
 		var allowed=styles.isEmpty() ? EnumSet.allOf(Combat.class) : EnumSet.copyOf(styles);
 		allowed.remove(Combat.MELEE);
 		return withStyles(Set.copyOf(allowed));
@@ -149,16 +149,15 @@ private static final class Catalog {
 		every.addAll(RAIDS.values());
 		for(Fight fight : every){
 			fight.groups.forEach(group -> group.targets.forEach(target -> {
-				Fight other=BY_MONSTER.put(target.monster,fight);
-				if(other!=null && other!=fight){
+				var other=BY_MONSTER.put(target.monster,fight);
+				if(other!=null && other!=fight)
 					throw new IllegalStateException(target.monster+" is in both "+other.key+" and "+fight.key);
-				}
 			}));
 		}
 		Set<String> shared=new HashSet<>();
 		BY_MONSTER.forEach((monster,fight) -> {
-			Fight other=BY_BASE.put(base(monster),fight);
-			if(other!=null && other!=fight){shared.add(base(monster));}
+			var other=BY_BASE.put(base(monster),fight);
+			if(other!=null && other!=fight) shared.add(base(monster));
 		});
 		BY_BASE.keySet().removeAll(shared);
 	}
@@ -172,7 +171,7 @@ public static Collection<Fight> raids(){return Catalog.RAIDS.values();}
 
 /** The boss fight or raid with this key, or null. */
 public static Fight get(String key){
-	String k=key==null ? null : key.toLowerCase(Locale.ROOT);
+	var k=key==null ? null : key.toLowerCase(Locale.ROOT);
 	return k==null ? null : Catalog.FIGHTS.getOrDefault(k,Catalog.RAIDS.get(k));
 }
 
@@ -187,9 +186,9 @@ public static Fight of(String monster){
  * doesn't list still finds it). A raid's own monsters name none.
  */
 public static Fight forTarget(String name){
-	if(name==null){return null;}
-	String key=name.toLowerCase(Locale.ROOT);
-	Fight fight=Catalog.RAIDS.get(key);
+	if(name==null) return null;
+	var key=name.toLowerCase(Locale.ROOT);
+	var fight=Catalog.RAIDS.get(key);
 	if(fight==null){
 		fight=Catalog.BY_MONSTER.getOrDefault(key,Catalog.BY_BASE.get(base(key)));
 		fight=fight==null || fight.isRaid() ? null : fight;
@@ -205,15 +204,15 @@ private static String base(String monster){
 static Map<String,Fight> parse(JsonObject json){
 	Map<String,Fight> fights=new LinkedHashMap<>();
 	for(var entry : json.entrySet()){
-		String key=entry.getKey();
-		if(key.startsWith("_")){continue;}
+		var key=entry.getKey();
+		if(key.startsWith("_")) continue;
 		var body=entry.getValue().getAsJsonObject();
-		String name=Game.titleCase(key);
+		var name=Game.titleCase(key);
 		List<Group> groups=new ArrayList<>();
 		if(body.has("groups")){
 			for(JsonElement group : body.getAsJsonArray("groups")){
 				var row=group.getAsJsonObject();
-				String label=row.get("label").getAsString();
+				var label=row.get("label").getAsString();
 				groups.add(new Group(label,targets(key+": "+label,row.getAsJsonArray("phases")),
 					(int)number(row,"icon",0),(int)number(row,"sprite",0)));
 			}
@@ -232,13 +231,12 @@ private static List<Target> targets(String fight,JsonArray rows){
 	List<Target> targets=new ArrayList<>();
 	for(JsonElement element : rows){
 		var row=element.getAsJsonObject();
-		String monster=row.get("target").getAsString();
-		Set<Combat> styles=EnumSet.noneOf(Combat.class);
-		if(row.has("styles")){
+		var monster=row.get("target").getAsString();
+		var styles=EnumSet.noneOf(Combat.class);
+		if(row.has("styles"))
 			row.getAsJsonArray("styles").forEach(style -> styles.add(Combat.valueOf(style.getAsString().toUpperCase(Locale.ROOT))));
-		}
 		Set<Integer> forms=new HashSet<>();
-		if(row.has("forms")){row.getAsJsonArray("forms").forEach(id -> forms.add(id.getAsInt()));}
+		if(row.has("forms")) row.getAsJsonArray("forms").forEach(id -> forms.add(id.getAsInt()));
 		double share=fraction(row.get("share"));
 		double[] counts=row.has("count") && row.get("count").isJsonObject() ? hp(row.get("count")) : null;
 		double count=counts!=null ? team(counts,1) : fraction(row.get("count"));
@@ -272,7 +270,7 @@ private static double[] hp(JsonElement value){
 
 /** A number or "a/b"; 1 when absent. */
 static double fraction(JsonElement value){
-	if(value==null){return 1;}
+	if(value==null) return 1;
 	String[] parts=value.getAsString().split("/");
 	return Double.parseDouble(parts[0])/(parts.length > 1 ? Double.parseDouble(parts[1]) : 1);
 }

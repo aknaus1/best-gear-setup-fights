@@ -105,7 +105,7 @@ public static boolean takes(Potion potion,Monster monster){
 /**
  * The supplies {@code kills} kills need: each boost's bottles, the {@code antifire} a dragon's breath needs
  * ({@link Antifire#NONE} when fire protection isn't required), prayer restores, a bottle of cure against a target
- * that poisons, a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), then with
+ * that poisons, then with
  * {@code food} food in the free slots. Empty for raid targets, whose supplies come from the raid.
  *
  * @param excluded whether an item id is on the Excluded items list, which drops that cure for the next
@@ -131,11 +131,6 @@ public static List<Supply> plan(Setup setup,SearchResults results,List<Potion> p
 	addRestores(out,prayerPerKill(setup,results)*kills,levels.getPrayer(),owns);
 	Supply cure=cure(setup,target,excluded);
 	if(cure!=null) out.add(cure);
-	var godItems=new ArrayList<Gear>();
-	for(var need : results.getGodItems()){
-		Supply godItem=need.supply(setup,godItems);
-		if(godItem!=null) out.add(godItem);
-	}
 	if(food)
 		addFood(out,foodSlots(target,results.overhead(setup.getCombatClass()),setup,antifire,levels,
 			INVENTORY_SLOTS-usedSlots(setup,out)),owns,maxHit(target)>=COMBO_MAX_HIT);

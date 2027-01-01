@@ -253,12 +253,6 @@ private Setup best(Type type){return results.getByType().get(type).get(0);}
 void loadPeek(){}
 void updatePeek(){}
 
-final void refreshComparison(){
-	for(Component tab : tabs.getComponents()) ((StyleTab) tab).compare();
-	tabs.repaint();
-	if(grid!=null) updatePeek();
-}
-
 String tabDetail(StyleTab tab,Setup found){return " with "+itemName(found.getLoadout().getWeapon());}
 
 private static String typeName(Type type){return titleCase(type.name().toLowerCase(Locale.ROOT));}
@@ -513,13 +507,6 @@ void addTripLines(JPanel box,Setup setup,int kills,List<Supply> supplies){
 			line(box,"Doesn't fit one inventory: fewer kills per trip","tripOverflow",null)
 				.setForeground(color("warning"));
 	}
-	// A god no usable item covers has nothing in the supplies or the bank layout, so say so here.
-	var needs=results.getGodItems();
-	if(needs!=null) for(var need : needs){
-		if(need.getItems().isEmpty() && !need.covered(setup))
-			line(box,html("No "+titleCase(need.getGod())+" item: its followers will attack",STAT_WIDTH),
-				"missingGodItem","Not owned, excluded or not wearable in this search").setForeground(color("warning"));
-	}
 	if(first<box.getComponentCount()) ((JComponent) box.getComponent(first)).setBorder(DIVIDER);
 	Overheads.Advice advice=goingIn ? null : results.overhead(setup.getCombatClass());
 	if(advice!=null){
@@ -663,14 +650,6 @@ JPanel costBox(Outfit l,SpecialPlan special){
 		+ "Cost minus owned = to buy; "+(unpriced>0 ? "unpriced left out"
 		: ammoCount>0 ? "ammo x"+ammoCount+" included" : "ammo not counted"));
 	box.add(label);
-	if(results.getDeathRisk()!=null){
-		long risk=results.getDeathRisk().applyAsLong(selected);
-		var line=centredStat("Risk: "+tint("#FFD24D",risk==Long.MAX_VALUE ? "unknown" : Budget.format(risk))
-			+ " lost on death");
-		line.setName("wildernessRisk");
-		line.setToolTipText("Value plus repair fees, minus items kept on death");
-		box.add(line,SOUTH);
-	}
 	return box;
 }
 

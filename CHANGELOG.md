@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Omit unused host methods and displays during engine sync, simplify inventory packing and settings, and move sidebar help into bundled data.
+- Plan Chambers supplies and switches for prep or no prep, Vespula and Muttadiles. Show the estimated cost of dropping each switch.
+- Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.
+- Carry special energy through Chambers, plan later Olm hands and account for teammate drains and partial reductions at Tekton.
+
 - Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
 - Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.

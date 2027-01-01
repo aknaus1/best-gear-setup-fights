@@ -78,18 +78,6 @@ static void secondary(AbstractButton button){
 	themed(button,"secondary");
 }
 
-/** Sets the font a styled (not minor) button is built with, which themes with the default button font keep. */
-static void builtFont(AbstractButton button,Font font){
-	button.putClientProperty(BASE_FONT,font);
-	skin(button,(String) button.getClientProperty(KIND));
-}
-
-/** Puts the theme's words for {@code key} on a button, as {@link #restyle} does again at each theme change. */
-static void label(AbstractButton button,String key){
-	button.putClientProperty(LABEL,key);
-	button.setText(Theme.text(key));
-}
-
 /**
  * Re-applies the current theme to every themed button under {@code root}. Every container is invalidated too:
  * Swing passes invalidation up only through valid parents, so a panel not laid out since it was built (such as a

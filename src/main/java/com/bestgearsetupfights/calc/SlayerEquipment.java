@@ -90,22 +90,6 @@ static String lockConflict(Monster monster,Limits settings,Slot slot,Gear item){
 	return null;
 }
 
-/** Summaries for the search details: enforced requirements plus related mechanics that are not enforced. */
-public static List<String> notes(Monster monster,Limits settings){
-	String name=monster.getLowerName();
-	List<String> notes=new ArrayList<>();
-	for(Rule rule : rules(monster,settings))
-		notes.add("Required equipment: every setup wears "+rule.items+" ("
-			+ rule.slot.getDisplayName().toLowerCase(Locale.ROOT)+"), on or off task"
-			+ (rule.slot==Slot.SHIELD ? ", so two-handed weapons are excluded." : ".")
-			+ (rule.karuulm ? " The Elite Kourend & Kebos Diary removes the boots requirement." : ""));
-	if(inKaruulm(monster,settings) && settings.isKourendEliteDiary())
-		notes.add(Mitigation.note("karuulm diary"));
-	if(WYRMS.matches(name) && !inKaruulm(monster,settings)) notes.add(Mitigation.note("wyrms"));
-	if(Mitigation.versionOf(name,"wall beast")) notes.add(Mitigation.note("wall beasts"));
-	return notes;
-}
-
 @RequiredArgsConstructor
 private static final class Rule {
 	private final Slot slot;

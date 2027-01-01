@@ -4,11 +4,12 @@ import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.plan.Fights;
 import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
+import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
+import static com.bestgearsetupfights.ui.PanelParts.*;
+import static com.bestgearsetupfights.ui.Sidebar.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
@@ -31,7 +32,7 @@ private final JPanel budgetRow;
 private final FightSettings settings;
 private final SidebarCard card=new SidebarCard("fightSettings","Fight settings");
 private final JButton plan=new JButton("Loading game data...");
-private final JPanel holder=PanelParts.clearPanel(new BorderLayout());
+private final JPanel holder=clearPanel(new BorderLayout());
 private boolean syncing;
 
 public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions actions){
@@ -39,24 +40,24 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	this.section=section;
 	fights.addAll(Fights.raids());
 	JPanel content=new JPanel();
-	PanelParts.column(content);
+	column(content);
 
 	JLabel title=new JLabel("Best Gear Setup: Fights");
 	title.setFont(FontManager.getRunescapeBoldFont());
 	title.setForeground(ColorScheme.BRAND_ORANGE);
 	title.setBorder(new EmptyBorder(0,0,4,0));
-	content.add(PanelParts.left(title));
+	content.add(left(title));
 
 	List<String> names=new ArrayList<>();
 	fights.forEach(fight -> names.add(fight.getName()));
-	picker=Sidebar.combo("fight",names,fight().getName());
+	picker=combo("fight",names,fight().getName());
 	// The raids follow the boss fights, below a line.
 	int firstRaid=Fights.all().size();
 	ListCellRenderer<? super String> plain=picker.getRenderer();
 	picker.setRenderer((list,value,index,selected,focus) -> {
 		Component c=plain.getListCellRendererComponent(list,value,index,selected,focus);
 		if(index!=firstRaid){return c;}
-		JPanel line=PanelParts.clearPanel(new BorderLayout());
+		JPanel line=clearPanel(new BorderLayout());
 		line.setBorder(BorderFactory.createMatteBorder(1,0,0,0,ColorScheme.LIGHT_GRAY_COLOR));
 		line.add(c);
 		return line;
@@ -69,9 +70,9 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 			label(picked);
 		}
 	});
-	content.add(Sidebar.captioned("Fight",picker,"The boss fight or raid to plan"));
+	content.add(captioned("Fight",picker,"The boss fight or raid to plan"));
 
-	mode=Sidebar.combo("mode",Arrays.asList(SearchMode.values()),config.mode());
+	mode=combo("mode",List.of(SearchMode.values()),config.mode());
 	mode.addActionListener(e -> {
 		if(!syncing){
 			actions.save("mode",((SearchMode) mode.getSelectedItem()).name());
@@ -79,7 +80,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 			section.replan();
 		}
 	});
-	content.add(Sidebar.captioned("Mode",mode,"Which items a plan may use: yours, yours plus a budget, or anything"));
+	content.add(captioned("Mode",mode,Sidebar.tip("mode")));
 
 	budget.setName("budget");
 	budget.setText(config.budget());
@@ -99,45 +100,45 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 			commit.run();
 		}
 	});
-	budgetRow=Sidebar.captioned("Budget",budget,"GP to spend on items you don't own, e.g. 750k, 50m or 1.2b");
+	budgetRow=captioned("Budget",budget,"GP for purchases, e.g. 750k or 1.2b");
 	content.add(budgetRow);
-	content.add(Sidebar.spacer(4));
+	content.add(spacer(4));
 
 	settings=new FightSettings(config,actions,true);
 	card.setAlignmentX(LEFT_ALIGNMENT);
 	card.getContent().add(settings);
 	content.add(card);
-	content.add(Sidebar.spacer(6));
+	content.add(spacer(6));
 
 	plan.setName("plan");
 	plan.setEnabled(false);
 	plan.setFocusable(false);
 	Controls.primary(plan);
 	plan.addActionListener(e -> section.plan());
-	content.add(Sidebar.clear(plan));
+	content.add(clear(plan));
 
 	holder.setAlignmentX(LEFT_ALIGNMENT);
 	content.add(holder);
 
 	JPanel tip=Controls.framed(null,5,7,Theme.color("accent"));
-	PanelParts.clearColumn(tip);
+	clearColumn(tip);
 	tip.setName("recommendation");
-	JLabel kicker=PanelParts.small("COMPANION PLUGIN",Theme.color("accent"));
+	JLabel kicker=small("COMPANION PLUGIN",Theme.color("accent"));
 	Controls.ownColours(kicker);
 	JLabel name=new JLabel("Best Gear Setup");
 	name.setFont(FontManager.getRunescapeBoldFont());
 	name.setForeground(Color.WHITE);
 	name.setBorder(new EmptyBorder(3,0,0,0));
-	tip.add(Sidebar.clear(kicker));
-	tip.add(Sidebar.clear(name));
-	tip.add(Sidebar.clear(Sidebar.text("Search a boss or raid there to see the plan in the same panel.",
+	tip.add(clear(kicker));
+	tip.add(clear(name));
+	tip.add(clear(text(Sidebar.tip("search"),
 		ColorScheme.LIGHT_GRAY_COLOR)));
 	for(String point : new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){
-		JLabel line=PanelParts.small(point,Color.WHITE);
+		JLabel line=small(point,Color.WHITE);
 		line.setIcon(new Tick());
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
-		tip.add(Sidebar.clear(line));
+		tip.add(clear(line));
 	}
 	JPanel where=new JPanel(new BorderLayout()) {
 		@Override
@@ -150,10 +151,10 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	};
 	where.setOpaque(false);
 	where.setBorder(new EmptyBorder(3,8,3,4));
-	where.add(Sidebar.text("Free in RuneLite's Plugin Hub. Search for Best Gear Setup.",Color.WHITE));
-	tip.add(Sidebar.spacer(5));
-	tip.add(Sidebar.clear(where));
-	JPanel tipRow=Sidebar.clear(tip);
+	where.add(text(Sidebar.tip("plugin"),Color.WHITE));
+	tip.add(spacer(5));
+	tip.add(clear(where));
+	JPanel tipRow=clear(tip);
 	tipRow.setBorder(new EmptyBorder(10,0,0,0));
 	content.add(tipRow);
 
@@ -199,7 +200,7 @@ public void reload(){
 	try {
 		picker.setSelectedIndex(fights.indexOf(fight()));
 		mode.setSelectedItem(config.mode());
-		if(!budget.hasFocus()){budget.setText(config.budget());}
+		if(!budget.hasFocus()) budget.setText(config.budget());
 		settings.reload();
 	} finally {
 		syncing=false;
@@ -212,10 +213,9 @@ public void reload(){
 private static final class Tick implements Icon {
 	@Override
 	public void paintIcon(Component c,Graphics graphics,int x,int y){
-		Graphics2D g=(Graphics2D) graphics.create();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+		var g=Controls.smooth(graphics);
 		g.setColor(Theme.color("accent"));
-		g.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+		g.setStroke(Controls.roundStroke(1.6f));
 		g.drawPolyline(new int[]{x+1,x+4,x+9},new int[]{y+5,y+8,y+2},3);
 		g.dispose();
 	}

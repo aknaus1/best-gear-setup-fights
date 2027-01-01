@@ -1,9 +1,7 @@
 package com.bestgearsetupfights.account;
 
 import com.bestgearsetupfights.FightsConfig;
-import com.bestgearsetupfights.calc.Antifire;
-import com.bestgearsetupfights.calc.SearchMode;
-import com.bestgearsetupfights.calc.Weapons;
+import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,8 +14,7 @@ import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.ItemVariationMapping;
+import net.runelite.client.game.*;
 
 /**
  * The items this account holds in the bank, inventory, worn equipment and looting bag, by canonical id, saved per
@@ -41,25 +38,23 @@ private final ItemManager itemManager;
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @Value
 public static class Snapshot {
-	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
+	public static final Snapshot EMPTY=new Snapshot(Set.of(),Map.of());
 	Set<Integer> ids;
 	Map<Integer,Long> quantities;
 
 	public static Snapshot of(Map<Integer,Long> quantities){
-		return new Snapshot(expand(quantities.keySet()),Collections.unmodifiableMap(new HashMap<>(quantities)));
+		return new Snapshot(expand(quantities.keySet()),Map.copyOf(quantities));
 	}
 }
 
 /** Each container's stacks, by container id. Client thread. */
 private final Map<Integer,Map<Integer,Long>> containers=new HashMap<>();
-private volatile Snapshot owned=Snapshot.EMPTY;
-private volatile Snapshot carried=Snapshot.EMPTY;
+private static final List<Integer> CARRIED=List.of(InventoryID.INV,InventoryID.WORN);
+private volatile Snapshot owned=Snapshot.EMPTY, carried=Snapshot.EMPTY;
 /** Totals seen on the previous tick; published when the next tick sees them again. Client thread. */
-private Map<Integer,Long> pendingOwned;
-private Map<Integer,Long> pendingCarried;
+private Map<Integer,Long> pendingOwned, pendingCarried;
 /** Something moved since the totals were combined, and whether they are still unpublished. */
-private boolean moved;
-private boolean unsettled;
+private boolean moved, unsettled;
 /** Set once loaded: publishing reads the ownership rules, which load with the bundled data off this thread. */
 private volatile boolean ready;
 /** Best Gear Setup shows the plan, with its own owned items and marks. */
@@ -109,7 +104,7 @@ public void catalogue(Game game){
 /** Any thread, once the ownership rules have loaded: from now on only these ids and their equivalents are kept. */
 public void catalogue(Set<Integer> ids){
 	verdicts=new ConcurrentHashMap<>();
-	readable=Collections.unmodifiableSet(new HashSet<>(ids));
+	readable=Set.copyOf(ids);
 }
 
 /**
@@ -133,7 +128,7 @@ public Map<Integer,Long> relevant(Map<Integer,Long> held,int count){
 			out.put(id,1L);
 			continue;
 		}
-		known.computeIfAbsent(id,i -> expand(Collections.singleton(i)).stream().filter(ids::contains)
+		known.computeIfAbsent(id,i -> expand(Set.of(i)).stream().filter(ids::contains)
 			.collect(Collectors.toSet())).forEach(seen -> out.put(seen,1L));
 	}
 	return out;
@@ -159,11 +154,9 @@ public synchronized void load(){
 /** Publish the current totals without waiting for them to settle. */
 public synchronized void publish(){
 	owned=Snapshot.of(combine(containers.keySet()));
-	carried=Snapshot.of(combine(Arrays.asList(InventoryID.INV,InventoryID.WORN)));
-	pendingOwned=null;
-	pendingCarried=null;
-	moved=false;
-	unsettled=false;
+	carried=Snapshot.of(combine(CARRIED));
+	pendingOwned=pendingCarried=null;
+	moved=unsettled=false;
 }
 
 /**
@@ -208,7 +201,7 @@ public synchronized boolean settle(){
 	unsettled=moved;
 	moved=false;
 	var total=combine(containers.keySet());
-	var held=combine(Arrays.asList(InventoryID.INV,InventoryID.WORN));
+	var held=combine(CARRIED);
 	Snapshot ownedBefore=owned;
 	Snapshot carriedBefore=carried;
 	if(total.equals(pendingOwned) && !total.equals(owned.getQuantities())){owned=Snapshot.of(total);}
@@ -234,7 +227,7 @@ private static Map<Integer,String> placeNames(){
 
 /** Whether the item is marked as owned by hand in this plugin; never while Best Gear Setup's marks are in use. */
 public synchronized boolean isManual(int itemId){
-	return !hosted && containers.getOrDefault(MARKED,Collections.emptyMap()).containsKey(itemId);
+	return !hosted && containers.getOrDefault(MARKED,Map.of()).containsKey(itemId);
 }
 
 /**
@@ -242,7 +235,7 @@ public synchronized boolean isManual(int itemId){
  * carried only.
  */
 public synchronized void setManual(int itemId,boolean owned){
-	Map<Integer,Long> marks=new HashMap<>(containers.getOrDefault(MARKED,Collections.emptyMap()));
+	Map<Integer,Long> marks=new HashMap<>(containers.getOrDefault(MARKED,Map.of()));
 	if(owned ? marks.put(itemId,1L)==null : marks.remove(itemId)!=null){
 		containers.put(MARKED,marks);
 		save(KEYS.get(MARKED),marks);
@@ -259,7 +252,7 @@ public synchronized boolean isWorn(int itemId,Collection<Integer> variants){
 public synchronized Set<String> locations(int itemId,Collection<Integer> variants){
 	Set<String> out=new LinkedHashSet<>();
 	PLACES.forEach((container,name) -> {
-		var held=containers.getOrDefault(container,Collections.emptyMap());
+		var held=containers.getOrDefault(container,Map.of());
 		if(held.containsKey(itemId) || variants.stream().anyMatch(held::containsKey)){out.add(name);}
 	});
 	return out;
@@ -271,7 +264,7 @@ public Snapshot capture(SearchMode mode){return mode==SearchMode.INVENTORY_ONLY 
 private Map<Integer,Long> combine(Collection<Integer> ids){
 	Map<Integer,Long> total=new HashMap<>();
 	for(int id : ids){
-		containers.getOrDefault(id,Collections.emptyMap()).keySet().forEach(item -> total.put(item,1L));
+		containers.getOrDefault(id,Map.of()).keySet().forEach(item -> total.put(item,1L));
 	}
 	return total;
 }

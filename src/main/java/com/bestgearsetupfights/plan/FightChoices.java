@@ -16,6 +16,7 @@ import lombok.*;
  * the boss's Max switches and a token per target chosen, named by its label (a second target of the same name gets
  * {@code ~2}): a result tab's name, a Max switches number or both ({@code melee}, saved before the tabs, reads as Auto).
  * An optional @itemId pins the weapon (0 for unarmed). A trailing ! prevents melee for that target.
+ * The fifth field can also hold named Chambers settings (comma-separated key=value pairs).
  * A trailing - omits one Nylocas wave style. A trailing f on Maiden's group selects freezing.
  * Targets are numbered in memory but stored by name, so phases and rooms can be added or reordered. A raid stores its
  * Max switches, then {@code |} and its groups' tokens ({@code x} when left out, then Max switches, n to skip raid boosts, s to require salts in Auto), then {@code |} and
@@ -28,7 +29,7 @@ import lombok.*;
 @With(AccessLevel.PRIVATE)
 public class FightChoices {
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false);
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,Map.of());
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -60,12 +61,31 @@ Set<Integer> requiredSalts;
 Set<Integer> skipped;
 @With
 boolean freeze;
+Map<String,Integer> chambers;
+
+/** Chambers settings are per layout and survive hiding a room. */
+public int cox(String key){return chambers.getOrDefault(key,0);}
+
+public FightChoices cox(String key,int value){
+	var next=new TreeMap<>(chambers);
+	if(value==0) next.remove(key);
+	else next.put(key,value);
+	return withChambers(Collections.unmodifiableMap(next));
+}
+
+public int mutt(Fight fight){return includes(fight,"Muttadiles") ? cox("Muttadiles") : 0;}
+
+public boolean includes(Fight fight,String label){
+	for(int i=0;i<fight.getGroups().size();i++)
+		if(fight.getGroups().get(i).getLabel().equals(label)) return !excluded.contains(i);
+	return false;
+}
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
 
 /** Exclude melee for this target, clearing a conflicting style pick. */
 public FightChoices withPreventMelee(int target,boolean prevent){
-	FightChoices next=withNoMelee(toggle(noMelee,target,prevent));
+	var next=withNoMelee(toggle(noMelee,target,prevent));
 	var pick=styles.get(target);
 	return prevent && pick!=null && EngineAccess.classOf(pick)==Combat.MELEE ? next.withStyle(target,null) : next;
 }
@@ -104,7 +124,7 @@ public boolean handsOut(Fight fight,int group){
 	var route=order(fight);
 	if("cox".equals(fight.getRaid())){
 		for(int room : route){
-			if(room==group) return layout.getFixed().contains(room);
+			if(room==group) return layout.getFixed().contains(room) && cox("No prep")==0;
 			if(!excluded.contains(room) && OVERLOADS.contains(fight.getGroups().get(room).getLabel())) return true;
 		}
 	}
@@ -117,16 +137,16 @@ private static final Set<String> OVERLOADS=Set.of("Tekton","Vanguards","Vespula"
 /** Require the whole path to be salted in Auto, including its puzzle. */
 public FightChoices requireSalts(Fight fight,int group,boolean required){
 	var path=fight.getLayout().unit(group);
-	FightChoices choices=this;
+	var choices=this;
 	if(required){
-		for(int room : path){choices=choices.withRaidPotions(room,true);}
+		for(int room : path) choices=choices.withRaidPotions(room,true);
 	}
 	return choices.withRequiredSalts(toggle(requiredSalts,path.get(0),required));
 }
 
 /** Only included, movable paths can be reserved. Leave two paths for the unsalted opening. */
 public boolean canRequireSalts(Fight fight,int group){
-	Layout layout=fight.getLayout();
+	var layout=fight.getLayout();
 	return "toa".equals(fight.getRaid()) && !manual && !layout.getFixed().contains(group)
 		&& !excluded.contains(group) && (requiredSalts.contains(layout.unit(group).get(0))
 			|| layout.includedPaths(order(fight),excluded).size() > requiredSalts.size()+2);
@@ -136,7 +156,7 @@ public boolean canRequireSalts(Fight fight,int group){
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}
 
 public FightChoices withOrder(List<Integer> groups){
-	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze);
+	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,chambers);
 }
 
 /**
@@ -144,9 +164,9 @@ public FightChoices withOrder(List<Integer> groups){
  * they can have, which stays empty for the catalog's.
  */
 public FightChoices in(Fight fight){
-	Layout layout=fight.getLayout();
+	var layout=fight.getLayout();
 	var full=order(fight);
-	List<Integer> catalog=layout.order(List.of(),full.size());
+	var catalog=layout.order(List.of(),full.size());
 	var valid=requiredSalts;
 	if(!requiredSalts.isEmpty()){
 		var paths=layout.includedPaths(catalog,excluded);
@@ -169,9 +189,9 @@ public boolean automatic(Fight fight){return supportsAuto(fight) && !manual;}
 
 /** Reset only the order and boss picks, keeping room settings and optional exclusions. */
 public FightChoices defaultLayout(Fight fight){
-	FightChoices next=withOrder(List.of()).withManual(false);
+	var next=withOrder(List.of()).withManual(false);
 	for(var pair : fight.getLayout().getPicks()){
-		for(int room : pair){next=next.withIncluded(room,true);}
+		for(int room : pair) next=next.withIncluded(room,true);
 	}
 	return next.in(fight);
 }
@@ -191,18 +211,18 @@ public static Map<String,FightChoices> parse(String text){
 	Map<String,FightChoices> all=new LinkedHashMap<>();
 	for(String entry : text==null ? new String[0] : text.split(";")){
 		int colon=entry.indexOf(':');
-		if(colon<=0){continue;}
-		String key=entry.substring(0,colon).trim();
-		Fight fight=Fights.get(key);
-		Fight raid=fight!=null && fight.isRaid() ? fight : null;
+		if(colon<=0) continue;
+		var key=entry.substring(0,colon).trim();
+		var fight=Fights.get(key);
+		var raid=fight!=null && fight.isRaid() ? fight : null;
 		var groupKeys=raid==null ? null : groupKeys(raid);
 		var targetKeys=fight==null ? null : targetKeys(fight);
 		String[] parts=entry.substring(colon+1).split("\\|",-1);
 		String[] tokens=parts[0].split(",",-1);
-		FightChoices choices=NONE.withBoss(number(tokens[0]));
+		var choices=NONE.withBoss(number(tokens[0]));
 		String[] groups=parts.length > 1 ? parts[1].split(",",-1) : new String[0];
 		for(int g=0;g<groups.length;g++){
-			String token=value(groups[g],groupKeys);
+			var token=value(groups[g],groupKeys);
 			if(token!=null){
 				int index=raid==null ? g : groupKeys.indexOf(name(groups[g]));
 				boolean out=token.startsWith("x");
@@ -221,13 +241,13 @@ public static Map<String,FightChoices> parse(String text){
 			: parts.length > 2 ? parts[2].split(",",-1) : new String[0];
 		for(int i=0;i<targets.length;i++){
 			// A named token follows its target; a boss fight's token without a name is its position.
-			String token=targets[i].trim().toLowerCase(Locale.ROOT);
+			var token=targets[i].trim().toLowerCase(Locale.ROOT);
 			boolean named=token.contains("=");
 			int index=!named ? raid==null ? i :-1 : targetKeys==null ?-1 : targetKeys.indexOf(name(token));
-			Matcher m=TOKEN.matcher(token.substring(token.indexOf('=')+1));
+			var m=TOKEN.matcher(token.substring(token.indexOf('=')+1));
 			if(index>=0 && m.matches()){
 				var style=style(m.group(1));
-				Integer weapon=number(m.group(3));
+				var weapon=number(m.group(3));
 				choices=style!=null && weapon!=null ? choices.withWeapon(index,style,weapon) : choices.withStyle(index,style);
 				choices=choices.withMaxSwitches(index,number(m.group(2))).withPreventMelee(index,!m.group(4).isEmpty());
 				if(!m.group(5).isEmpty() && name(token).matches("nylocas\\.[a-z]+waves"))
@@ -236,13 +256,20 @@ public static Map<String,FightChoices> parse(String text){
 		}
 		if(raid!=null && parts.length > 3){
 			List<Integer> order=new ArrayList<>();
-			for(String room : parts[3].split(",",-1)){
+			for(String room : parts[3].split(",",-1))
 				order.add(groupKeys.indexOf(room.trim().toLowerCase(Locale.ROOT)));
-			}
 			choices=choices.withOrder(order).in(raid);
 		}
-		if(parts.length > 4 && "manual".equals(parts[4])){choices=choices.withManual(true);}
-		if(!choices.equals(NONE)){all.put(key,choices);}
+		if(parts.length > 4 && ("manual".equals(parts[4]) || parts[4].startsWith("manual,")))
+			choices=choices.withManual(true);
+		if(parts.length>4 && raid!=null && "cox".equals(raid.getRaid())){
+			for(String setting : parts[4].split(",")){
+				int at=setting.indexOf('=');
+				var value=number(setting.substring(at+1));
+				if(at>0 && value!=null && value>0 && value<=99) choices=choices.cox(setting.substring(0,at),value);
+			}
+		}
+		if(!choices.equals(NONE)) all.put(key,choices);
 	}
 	return all;
 }
@@ -250,9 +277,9 @@ public static Map<String,FightChoices> parse(String text){
 public static String format(Map<String,FightChoices> all){
 	StringJoiner out=new StringJoiner(";");
 	all.forEach((fight,choices) -> {
-		if(choices.equals(NONE)){return;}
+		if(choices.equals(NONE)) return;
 		StringBuilder entry=new StringBuilder(fight).append(':').append(choices.boss==null ? "" : choices.boss);
-		Fight known=Fights.get(fight);
+		var known=Fights.get(fight);
 		var targetKeys=known==null ? null : targetKeys(known);
 		StringJoiner targets=new StringJoiner(",");
 		int count=targetKeys!=null ? targetKeys.size()
@@ -260,7 +287,7 @@ public static String format(Map<String,FightChoices> all){
 				.flatMap(Set::stream).max(Integer::compare).orElse(-1)+1;
 		for(int i=0;i<count;i++){
 			// An unknown fight's targets can only be stored by position.
-			String token=choices.token(i);
+			var token=choices.token(i);
 			if(targetKeys==null || !token.isEmpty()) targets.add((targetKeys==null ? "" : targetKeys.get(i)+"=")+token);
 		}
 		if(known==null || !known.isRaid()){
@@ -270,7 +297,7 @@ public static String format(Map<String,FightChoices> all){
 		StringJoiner groups=new StringJoiner(",");
 		var groupKeys=groupKeys(known);
 		for(int g=0;g<groupKeys.size();g++){
-			String name=groupKeys.get(g);
+			var name=groupKeys.get(g);
 			String token=(choices.excluded.contains(g) ? "x" : "")+Objects.toString(choices.groupMax.get(g),"")
 				+(choices.plain.contains(g) ? "n" : "")+(choices.requiredSalts.contains(g) ? "s"
 				: choices.freeze && "maiden".equals(name) ? "f" : "");
@@ -278,9 +305,15 @@ public static String format(Map<String,FightChoices> all){
 		}
 		StringJoiner order=new StringJoiner(",");
 		choices.order.stream().filter(g -> g>=0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
-		if(groups.length() > 0 || targets.length() > 0 || order.length() > 0 || choices.manual){
-			entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || choices.manual ? "|" : "").append(order);
-			if(choices.manual){entry.append("|manual");}
+		boolean extra=choices.manual || !choices.chambers.isEmpty();
+		if(groups.length() > 0 || targets.length() > 0 || order.length() > 0 || extra){
+			entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || extra ? "|" : "").append(order);
+			if(extra){
+				var settings=new StringJoiner(",");
+				if(choices.manual) settings.add("manual");
+				choices.chambers.forEach((k,v) -> settings.add(k+"="+v));
+				entry.append('|').append(settings);
+			}
 		}
 		out.add(entry);
 	});
@@ -301,9 +334,9 @@ static List<String> groupKeys(Fight raid){
 static List<String> targetKeys(Fight fight){
 	List<String> keys=new ArrayList<>();
 	fight.getGroups().forEach(group -> group.getTargets().forEach(target -> {
-		String key=(fight.isRaid() ? key(group.getLabel())+"." : "")+key(target.getLabel());
+		var key=(fight.isRaid() ? key(group.getLabel())+"." : "")+key(target.getLabel());
 		int n=1;
-		while(keys.contains(n==1 ? key : key+"~"+n)){n++;}
+		while(keys.contains(n==1 ? key : key+"~"+n)) n++;
 		keys.add(n==1 ? key : key+"~"+n);
 	}));
 	return keys;
@@ -313,7 +346,7 @@ private static String key(String label){return label.toLowerCase(Locale.ROOT).re
 
 /** A raid token's name, before its {@code =}. */
 private static String name(String token){
-	String text=token.trim().toLowerCase(Locale.ROOT);
+	var text=token.trim().toLowerCase(Locale.ROOT);
 	return text.substring(0,Math.max(0,text.indexOf('=')));
 }
 
@@ -322,16 +355,16 @@ private static String name(String token){
  * keys; null for a raid token that names nothing of the raid, such as one stored by position.
  */
 private static String value(String token,List<String> keys){
-	String text=token.trim().toLowerCase(Locale.ROOT);
-	if(keys==null){return text;}
+	var text=token.trim().toLowerCase(Locale.ROOT);
+	if(keys==null) return text;
 	return keys.contains(name(text)) ? text.substring(text.indexOf('=')+1) : null;
 }
 
 /** A target's style and Max switches; empty for the defaults. */
 private String token(int target){
 	var style=styles.get(target);
-	Integer max=maxSwitches.get(target);
-	Integer weapon=weapons.get(target);
+	var max=maxSwitches.get(target);
+	var weapon=weapons.get(target);
 	return (style==null ? "" : style.name().toLowerCase(Locale.ROOT))+(max==null ? "" : max)
 		+(weapon==null ? "" : "@"+weapon)+(noMelee.contains(target) ? "!" : "")+(skipped.contains(target) ? "-" : "");
 }
@@ -346,7 +379,7 @@ private static Integer number(String text){
 
 private static Style.Type style(String name){
 	for(var c : Style.Type.values()){
-		if(c.name().equalsIgnoreCase(name)){return c;}
+		if(c.name().equalsIgnoreCase(name)) return c;
 	}
 	return null;
 }

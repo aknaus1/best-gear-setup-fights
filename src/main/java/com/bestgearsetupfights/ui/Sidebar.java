@@ -15,6 +15,9 @@ static final int WRAP=168;
 
 private Sidebar(){}
 
+static final com.google.gson.JsonObject HELP=com.bestgearsetupfights.data.Names.load("/com/bestgearsetupfights/help.json");
+static String tip(String key){return HELP.get(key).getAsString();}
+
 /** A full-width gap this tall in a column. */
 static JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 
@@ -56,27 +59,40 @@ static JPanel centred(Component c){
 	return row;
 }
 
+/** A checkbox shared by the raid and settings cards. */
+static JCheckBox check(String key,String text,boolean value,String tip,java.util.function.Consumer<Boolean> onChange){
+	JCheckBox box=new JCheckBox(text,value);
+	box.setName(key);
+	Controls.checkBox(box);
+	box.setFont(FontManager.getRunescapeSmallFont());
+	box.setForeground(Color.WHITE);
+	box.setOpaque(false);
+	box.setToolTipText(tip);
+	box.addActionListener(e -> onChange.accept(box.isSelected()));
+	return box;
+}
+
 /** A caption above a full-width control. */
 static JPanel captioned(String caption,JComponent control,String tip){
-	JPanel row=clearPanel(new BorderLayout(4,2));
-	JLabel label=Controls.caption(caption);
-	label.setLabelFor(control);
-	control.setToolTipText(tip);
-	row.add(label,BorderLayout.NORTH);
-	row.add(control);
-	return spaced(row);
+	return field(caption,control,tip,false);
 }
 
 /** A label beside a compact control such as a spinner. */
 static JPanel inline(String caption,JComponent control,String tip){
-	JPanel row=clearPanel(new BorderLayout(4,0));
-	JLabel label=small(caption,Color.WHITE);
+	return field(caption,control,tip,true);
+}
+
+private static JPanel field(String caption,JComponent control,String tip,boolean inline){
+	var row=clearPanel(new BorderLayout(4,inline ? 0 : 2));
+	var label=inline ? small(caption,Color.WHITE) : Controls.caption(caption);
 	label.setLabelFor(control);
-	label.setToolTipText(tip);
+	if(inline) label.setToolTipText(tip);
 	control.setToolTipText(tip);
-	row.add(label);
-	row.add(control,BorderLayout.EAST);
-	return spaced(row);
+	row.add(label,inline ? BorderLayout.CENTER : BorderLayout.NORTH);
+	row.add(control,inline ? BorderLayout.EAST : BorderLayout.CENTER);
+	var wrap=clear(row);
+	wrap.setBorder(new EmptyBorder(3,0,1,0));
+	return wrap;
 }
 
 /** A row of a column that lets what holds it show through. */
@@ -84,12 +100,6 @@ static JPanel clear(Component c){
 	JPanel row=left(c);
 	row.setOpaque(false);
 	return row;
-}
-
-private static JPanel spaced(JPanel row){
-	JPanel wrap=clear(row);
-	wrap.setBorder(new EmptyBorder(3,0,1,0));
-	return wrap;
 }
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */

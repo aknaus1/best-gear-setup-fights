@@ -78,7 +78,7 @@ public static class Request {
 
 	/** Its own override, else its group's, else the boss's or raid's, else the default. */
 	int maxSwitches(int target,int group){
-		Integer shared=choices.getGroupMax().getOrDefault(group,choices.getBoss());
+		var shared=choices.getGroupMax().getOrDefault(group,choices.getBoss());
 		return Math.max(0,choices.getMaxSwitches().getOrDefault(target,shared==null ? maxSwitches : shared));
 	}
 }
@@ -104,6 +104,10 @@ public static class Result {
 	List<String> notes;
 	/** A raid's groups, each with its base setup as the worn one; empty for a boss fight. */
 	List<Result> groups;
+	/** Cost of dropping one carried item with the other switches fixed. */
+	final Map<Gear,String> savings=new LinkedHashMap<>();
+	final List<com.bestgearsetupfights.supplies.Supplies.Supply> supplies=new ArrayList<>();
+	final Set<Integer> utilityRunes=new LinkedHashSet<>();
 
 	/** Extra stack loaded into Dizana's quiver before entry. */
 	public Gear quiverAmmo(){
@@ -123,9 +127,7 @@ public static class Result {
 		var special=new HashSet<Integer>();
 		var regular=new HashSet<Integer>();
 		for(Result part : parts()){
-			for(SpecUse spec : part.specs){
-				FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
-			}
+			for(SpecUse spec : part.specs) FightPlan.items(spec.held).forEach(item -> special.add(item.getId()));
 			for(Row row : part.rows){
 				if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
 			}
@@ -230,16 +232,22 @@ static final class Prepared {
 			}
 		}
 		n=targets.size();
-		Limits limits=request.limits;
+		var limits=request.limits;
 		work=new double[n];
 		bar=new String[n];
 		cap=new double[n];
 		maxSwitches=new int[n];
 		for(int i=0;i<n;i++){
 			var target=targets.get(i);
-			Searched one=searched.get(i);
+			var one=searched.get(i);
 			int hp=one.engine.getTargetHitpoints();
 			work[i]=target.work(request.party,hp);
+			// Weighted share, retaining both hands for the last phase and cross-cover.
+			int role=request.choices.cox("Team role");
+			if(request.party>1 && role!=0 && target.getMonster().endsWith(" hand)") && group.getLabel().equals("Great Olm")){
+				boolean mage=target.getMonster().contains("mage");
+				work[i]*=role==3 ? (mage ? 1.25 : .75) : mage==(role==1) ? 1.5 : .5;
+			}
 			bar[i]=target.getBar();
 			cap[i]=target.cap(request.party,hp);
 			maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid() ? index :-1);
@@ -329,12 +337,14 @@ static final class Prepared {
 		var rows=new ArrayList<Row>();
 		for(int i=0;i<n;i++){
 			var target=targets.get(i);
-			Outfit used=plan==null ? null : plan.getUsed().get(i);
+			var used=plan==null ? null : plan.getUsed().get(i);
 			double seconds=plan==null ? Double.POSITIVE_INFINITY : plan.getSeconds()[i];
 			boolean damaged=Double.isFinite(seconds);
 			Dps stats=damaged ? model.stats(used,i) : null;
 			// Include the actual miss chance after selecting a reliable Crumble Undead outfit.
 			if(model.crumble && i==1 && damaged) seconds=work[i]/stats.getPrimaryDps();
+			if(damaged && target.getMonster().equals("glowing crystal (normal)") && seconds>=40)
+				notes.add("Crystals may exceed the shared 40s window. Consider a stab switch.");
 			if(!damaged) notes.add(target.getLabel()+": nothing allowed damages it.");
 			rows.add(new Row(target.getLabel(),target.getMonster(),honoured.get(i),maxSwitches[i],used,
 				damaged ? EngineAccess.classOf(used) : null,damaged ? EngineAccess.tabType(used) : null,
@@ -374,9 +384,8 @@ static long lost(Collection<Gear> items,ToLongFunction<Gear> value,Limits limits
 	items.forEach(item -> values.put(item.getId(),value.applyAsLong(item)));
 	long[] sorted=values.values().stream().mapToLong(v -> -v).sorted().map(v -> -v).toArray();
 	long lost=0;
-	for(int i=Math.max(0,limits.getMaxExpensiveItems());i<sorted.length && lost<=cap;i++){
+	for(int i=Math.max(0,limits.getMaxExpensiveItems());i<sorted.length && lost<=cap;i++)
 		lost=sorted[i] > cap-lost ? cap+1 : lost+sorted[i];
-	}
 	return lost;
 }
 
@@ -417,8 +426,24 @@ static final class EngineModel implements FightPlan.Model {
 	}
 
 	Dps stats(Outfit o,int i){
-		EngineAccess e=searched.get(i).engine;
-		return freeze(i) ? Maiden.stats(o,e) : e.stats(o);
+		var e=searched.get(i).engine;
+		return freeze(i) ? Maiden.stats(o,e) : cycle(o,i,e.stats(o));
+	}
+
+	// Solo 4:1 and 3:0 use all four-tick swings. A five-tick swing may lose time to movement.
+	private Dps cycle(Outfit o,int i,Dps hit){
+		if(hit.getAttackSpeedTicks()!=5 || hit.getDps()<=0) return hit;
+		double ticks=cycleTicks(targets.get(i).getMonster(),group.request.party,group.request.choices);
+		if(ticks==5) return hit;
+		var engine=searched.get(i).engine;
+		double pet=engine.support(o).contains(SupportSpell.THRALL) ? engine.thrall().getDps() : 0;
+		return hit.withExtraDps(-pet).withExpectedSpeed(ticks).withExtraDps(pet);
+	}
+
+	static double cycleTicks(String name,int party,FightChoices choices){
+		if(party!=1 || choices.cox("Solo Olm")==2) return 5;
+		if(name.equals("great olm (melee hand)")) return 16.0/3;
+		return name.equals("great olm (mage hand)") && choices.cox("Solo Olm")==0 ? 6 : 5;
 	}
 
 	private boolean allows(Outfit outfit,int i){
@@ -428,11 +453,11 @@ static final class EngineModel implements FightPlan.Model {
 
 	@Override
 	public double dps(Outfit outfit,int i,Specials drains){
-		EngineAccess engine=searched.get(i).engine;
+		var engine=searched.get(i).engine;
 		if(crumble && i==1 && !engine.crumble(outfit)) return 0;
 		var tab=EngineAccess.tabType(outfit);
 		var pick=group.honoured.get(i);
-		Integer weapon=pick==null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
+		var weapon=pick==null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
 		if(!allows(outfit,i) || pick!=null && pick!=tab
 			|| weapon!=null && weapon!=(outfit.getWeapon()==null ? 0 : outfit.getWeapon().getId())) return 0;
 		// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
@@ -446,6 +471,15 @@ static final class EngineModel implements FightPlan.Model {
 		// A setup borrowed from another room must still use a spell from the freezer search.
 		if(freeze(i)) return searched.get(i).of(Style.Type.MAGIC).stream()
 			.anyMatch(s -> s.getLoadout().getSpell()==outfit.getSpell()) ? Maiden.rate(outfit,engine,specsOff) : 0;
+		var target=targets.get(i).getMonster();
+		if(target.startsWith("great olm") && cycleTicks(target,group.request.party,group.request.choices)!=5)
+			return engine.protectedSetup(outfit) ? cycle(outfit,i,engine.stats(outfit,drains)).getDps() : 0;
+		// Reserve the shared crystal window. Price overruns only during switch selection.
+		if(specsOff && target.equals("glowing crystal (normal)")){
+			double rate=engine.dps(outfit,drains);
+			double time=group.work[i]/rate;
+			return group.work[i]/(time+Math.max(0,time-40));
+		}
 		if(drains.isAny()) return engine.dps(outfit,drains);
 		return group.request.rates.computeIfAbsent(engine,k -> new HashMap<>())
 			.computeIfAbsent(outfit,o -> engine.dps(o,drains));
@@ -472,12 +506,12 @@ static final class EngineModel implements FightPlan.Model {
 			}
 		}
 		var locked=limits.getLocks().keySet();
-		// The worst case has every draining special miss, so none is planned.
+		// At Tekton even guaranteed misses can still drain.
 		return held.stream().distinct()
 			.filter(h -> limits.getStyles().contains(EngineAccess.tabType(h)))
 			.filter(h -> locked.stream().allMatch(slot -> Objects.equals(h.get(slot),worn.get(slot))))
-			.filter(h -> special(h)!=null && (limits.getDrainSpecs()!=DrainSpecs.ALL_MISS
-				|| special(h).getDrain()==SpecialAttack.Drain.NONE))
+			.filter(h -> special(h)!=null && (!worst() || special(h).getDrain()==SpecialAttack.Drain.NONE
+				|| guaranteed(h,0) || tekton() && special(h).getDrain()==SpecialAttack.Drain.BANDOS_GODSWORD))
 			.collect(toList());
 	}
 
@@ -500,17 +534,47 @@ static final class EngineModel implements FightPlan.Model {
 	public int energy(Outfit held){return special(held).getEnergy();}
 
 	@Override
-	public int players(int phase){return targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;}
+	public boolean worst(){return limits.getDrainSpecs()==DrainSpecs.ALL_MISS;}
+
+	private boolean tekton(){return targets.get(0).getMonster().startsWith("tekton (");}
+
+	private boolean custom(){
+		return group!=null && "cox".equals(group.request.fight.getRaid()) && group.request.choices.cox("Custom team")==1;
+	}
 
 	@Override
-	public double fresh(int i){
-		return targets.get(i).getMonster().equals("great olm (melee hand)") ? group.work[i]-group.cap[i]/players(i) : 0;
+	public int players(int i){return targets.get(i).isSplit() && !custom() ? Math.max(1,group.request.party) : 1;}
+
+	@Override
+	public int hands(){
+		return targets.get(0).getMonster().equals("great olm (melee hand)") ? (int)targets.get(0).count(group.request.party) : 1;
+	}
+
+	@Override
+	public Specials team(int i){
+		if(i!=0 || !custom() || !limits.isKillSpecials() || limits.getDrainSpecs()!=DrainSpecs.EXPECTED
+			|| hands()==1 && !tekton()) return Specials.NONE;
+		var c=group.request.choices;
+		int others=Math.max(0,group.request.party-1),mauls=Math.min(c.cox("Mauls"),others);
+		int hammers=Math.min(c.cox("Hammers"),others-mauls);
+		return Specials.builder().elderMaul(mauls).dragonWarhammer(hammers)
+			.bandosGodswordDamage(30*Math.min(c.cox("BGS"),others-mauls-hammers)).build();
+	}
+
+	@Override
+	public Specials missed(Outfit held,int i,Specials drains,int misses){
+		if(!tekton()) return drains;
+		boolean hammer=guaranteed(held,i);
+		if(!hammer && special(held).getDrain()!=SpecialAttack.Drain.BANDOS_GODSWORD) return drains;
+		int def=drains.apply(searched.get(i).engine.getMonster()).getDefenceLevel(),left=def;
+		while(misses-->0) left-=hammer ? left/20 : 10;
+		return drains.withBandosGodswordDamage(drains.getBandosGodswordDamage()+def-Math.max(0,left));
 	}
 
 	@Override
 	public boolean guaranteed(Outfit held,int i){
-		if(!targets.get(i).getMonster().startsWith("tekton (")) return false;
-		String name=special(held).getName();
+		if(!tekton()) return false;
+		var name=special(held).getName();
 		return name.equals("Dragon warhammer") || name.equals("Elder maul");
 	}
 

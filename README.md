@@ -80,8 +80,43 @@ are always the same a tick to include it. A Chambers of Xeric room also has an *
 Amascut room a **Smelling salts** tick: untick it to plan that room with the potions you bring instead of the
 raid's own. In Chambers, the planner assumes overloads after the first included Tekton, Vanguards,
 Vespula, Vasa or Muttadiles room and assumes you can prepare one before Olm. Untick **Overloads** if
-your share runs out or you skip prep without a drop. The page stays where you left it when a setting changes the plan.
+your share runs out. The page stays where you left it when a setting changes the plan.
 Changing into a room's setup isn't limited by Max switches; switching within the room is.
+
+#### Chambers of Xeric
+
+Choose the rooms in scout order, then use **Raid plan** below them on **Layout**.
+
+- **Preparation** and **Supplies** reserve three Saradomin brews with prep or six without. Light subtracts two
+  and Extra adds two. Each three brews (rounded up) get a super restore. Solo players and runners bring
+  one stamina potion, two without prep. No prep only assumes overloads at Olm after a drop on the route.
+- **Vespula** defaults to Redemption with one extra restore. For [Muttadiles](https://oldschool.runescape.wiki/w/Muttadile),
+  use the room's bronze axe, reserve a Zamorak godsword and 50% energy, or pack Ice Barrage runes
+  (94 base Magic and Ancient Magicks). Barrage sets the raid spellbook. An unavailable freeze choice
+  gives a warning. The estimate credits no damage or time savings for freezing or chopping.
+- **Solo Olm** uses [running cycles](https://oldschool.runescape.wiki/w/Chambers_of_Xeric/Strategies).
+  Four-tick weapons retain their 4:1 melee and 3:0 magic rates. Five-tick melee averages three swings per
+  16 ticks and five-tick magic two casts per 12 ticks. Advanced Shadow assumes full magic uptime.
+  Continuous DPS removes both adjustments. Thralls attack independently.
+- **Team role** applies to parties of two or more. Balanced splits both hands evenly. Mage hand and Melee
+  hand weight the chosen hand at 150% of that share and the other at 50%. Runner assumes 125% mage and
+  75% melee. Both hands stay in the kit. These weights estimate your share of the work.
+- **Team drains** defaults to matching your opening attempts. With Set teammate hits and expected drains,
+  enter teammates' landed elder mauls, dragon warhammers and BGS hits at Tekton and each Olm melee hand.
+  Counts are capped in that order at one per teammate, assuming 30 damage per BGS hit. They lower Defence
+  without subtracting teammate damage from your share. Elsewhere this option plans only your own drains.
+
+On **Going in**, hover over a carried switch or open **Search details** for estimated seconds saved
+across the scout. For example, a Salve amulet (ei) at Mystics competes with switches at Olm. Each estimate
+removes one item from the current kit, replacing it from remaining gear and dropping specials that relied
+on it. Other specials stay fixed. Items needed to damage a target with the selected styles are marked for
+coverage. The estimates overlap and should not be added together.
+
+Supply counts are starting targets independent of bank quantities and combat duration. The planner reduces
+the gear limit and tries again when gear, supplies, outside boosts, cures and spell items exceed 28 slots.
+Room drops, prayer flicking, travel, healing and any extra food from Fill food are outside this estimate.
+
+#### Theatre of Blood
 
 In the Theatre of Blood, select **Maiden · Nylocas** and tick **Freeze Nylocas** to plan with Ancient
 Magicks. The planner first aims for the [guaranteed freeze threshold](https://oldschool.runescape.wiki/w/Nylocas_Matomenos#Freezing_Nylocas_Matomenos)
@@ -241,17 +276,22 @@ ammunition. Raids are planned as before.
   Mode, and ToA invocations other than raid and path level aren't planned.
 - Verzik's first phase uses the room's Dawnbringer only for special attacks. It takes no space in the starting inventory.
 - Tekton is planned in melee only (he is immune to ranged and takes a fifth of magic damage), and Vespula's portal
-  in ranged or magic, as melee can't reach it. CoX Guardians take damage only from a pickaxe: without one the room
-  shows nothing that damages them, and a Mining level of 99 is assumed for their hitpoints and the pickaxe's bonus.
-- At [Tekton](https://oldschool.runescape.wiki/w/Tekton) the first dragon warhammer or elder maul special
-  is guaranteed once across the party. Subsequent misses and missed godsword specials get no credit for
-  partial Defence reductions in the estimate. At [Olm](https://oldschool.runescape.wiki/w/Great_Olm) the
-  planner credits a melee-hand opener for one phase. Later hands start fresh, with no extra opening
-  specials assumed. The head can have its own drain. In-raid recalculation uses the current target's
-  tracked stats for the entire displayed row, even when that row represents multiple hands.
-- Each raid room starts with 100% special attack energy. Phases in the same room share that energy and regenerate
-  more during combat. The host's **Spec energy** setting applies only to non-raid fights.
-- On shared targets, the planner assumes each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll
+  in ranged or magic, as melee can't reach it. At [Guardians](https://oldschool.runescape.wiki/w/Guardian_%28Chambers_of_Xeric%29)
+  the planner compares a carried pickaxe with the room's free iron pickaxe. Inventory-only searches
+  require a held pickaxe. Your Mining level estimates the team average and your damage bonus.
+  The hosted Mining override takes priority. Unknown levels default to 99.
+- [Vasa](https://oldschool.runescape.wiki/w/Vasa_Nistirio) has a shared 40-second active crystal timer.
+  The gear search counts time beyond that window twice for its two assumed crystals. Reported times use
+  ordinary damage and flag likely overruns. They exclude healing and movement.
+- At [Tekton](https://oldschool.runescape.wiki/w/Tekton), one elder maul or dragon warhammer hit is
+  guaranteed across the team. Later misses reduce Defence by 5%, and a missed BGS reduces it by 10.
+  At Olm each pair of hands starts with fresh Defence. Specials are spread across pairs with remaining
+  uses assigned to later pairs. The head can have its own drain. In-raid recalculation uses the current
+  target's tracked stats for the entire displayed row, even when that row represents multiple hands.
+- Chambers starts at 100% special energy and carries remaining energy through rooms in scout order.
+  Regeneration counts combat only, excluding travel and prep. Other raids start each room at 100%.
+  The host's **Spec energy** setting applies only to non-raid fights.
+- By default, each player attempts the same opening drains. Except for Tekton's guaranteed hit, attempts roll
   independently against the starting defence. Successful drains stack according to the weapon and the target's
   defence floor. Each landed throw of charged Tonalztics of Ralos drains Defence. A successful first
   throw improves the second roll when it lowers Defence. The phase page lists your attacks in order

@@ -220,15 +220,6 @@ private static Rule baseRule(Monster monster,Outfit kit,Combat cls){
 
 static Rule unmitigated(){return NONE;}
 
-static String encounterNote(Monster monster){
-	return note(zulrah(monster) ? "zulrah" : seren(monster) ? "seren" : verzikP1(monster) ? "verzik p1"
-		: tekton(monster) ? "tekton" : crystal(monster) ? "vasa crystal" : iceDemon(monster) ? "ice demon"
-		: tormented(monster) ? unshielded(monster) ? "tormented demon unshielded" : "tormented demon"
-		: corp(monster) ? "corp" : guardian(monster) ? "cox guardian" : Rules.voidFlare(monster) ? "void flare"
-		: monster.hasAttribute("leafy") ? "leafy"
-		: monster.hasAttribute("vampyre (t2)") || monster.hasAttribute("vampyre (t3)") ? "vampyre" : null);
-}
-
 /** The encounter-notes.json note under this key (a Phase name or an encounter), or null without one. */
 static String note(String key){
 	JsonElement note=key==null ? null : NOTES.get(key);

@@ -4,8 +4,7 @@ import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.ShopStock;
 import java.awt.Image;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -154,26 +153,24 @@ public boolean picture(String monster,Consumer<Image> to){
 }
 
 private void send(String name,Object... more){
-	if(hosted){post(name,more);}
+	if(hosted) post(name,more);
 }
 
 private void post(String name,Object... more){
 	Map<String,Object> data=new HashMap<>(Map.of("version",1,"id",ID));
-	for(int i=0; i < more.length; i+=2){data.put((String) more[i],more[i+1]);}
+	for(int i=0; i < more.length; i+=2) data.put((String) more[i],more[i+1]);
 	eventBus.post(new PluginMessage(HOST,name,Map.copyOf(data)));
 }
 
 /** On shutdown: Best Gear Setup drops the content if it shows it. */
 public void withdraw(){
 	post("extension","title",TITLE);
-	offered=false;
-	hosted=false;
-	selected=false;
 	drop();
 }
 
 /** Forgets the snapshot, and any of the offer handed back that is still being read. */
 private synchronized void drop(){
+	offered=hosted=selected=false;
 	account=null;
 	kept=arrivals.get();
 }
@@ -198,12 +195,12 @@ public void restyle(){
 
 @Subscribe
 public void onPluginMessage(PluginMessage message){
-	String name=message.getName();
-	Map<String,Object> data=message.getData();
-	if(data==null){return;}
-	if(HOST.equals(message.getNamespace()) && "ready".equals(name)){offer();}
-	if(!ID.equals(message.getNamespace())){return;}
-	if(!Integer.valueOf(1).equals(data.get("version"))){return;}
+	var name=message.getName();
+	var data=message.getData();
+	if(data==null) return;
+	if(HOST.equals(message.getNamespace()) && "ready".equals(name)) offer();
+	if(!ID.equals(message.getNamespace())) return;
+	if(!Integer.valueOf(1).equals(data.get("version"))) return;
 	if("hosted".equals(name)){
 		swing(() -> {
 			// A late answer to an offer already withdrawn or handed back is ignored.
@@ -218,11 +215,8 @@ public void onPluginMessage(PluginMessage message){
 	} else if("unhosted".equals(name)){
 		swing(() -> {
 			boolean was=hosted;
-			offered=false;
-			hosted=false;
-			selected=false;
 			drop();
-			if(was){onUnhosted.run();}
+			if(was) onUnhosted.run();
 		});
 	} else if("selected".equals(name)){
 		boolean now=Boolean.TRUE.equals(data.get("selected"));
@@ -249,9 +243,9 @@ public void onPluginMessage(PluginMessage message){
  * nothing it reads (food, coins) plans nothing again, nor does a snapshot already followed, however late it is.
  */
 private void follow(){
-	Shared now=account;
-	if(!hosted || now==null){return;}
-	Shared last=followed;
+	var now=account;
+	if(!hosted || now==null) return;
+	var last=followed;
 	followed=now;
 	onAccount.accept(last==null || !seen(now).equals(seen(last)));
 }
@@ -268,40 +262,36 @@ private static void swing(Runnable r){
 
 /** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
 static Shared parse(Map<String,Object> data){
-	Object owned=data.get("owned");
-	Object mode=data.get("mode");
-	Object budget=data.get("budget");
-	Object locks=data.get("locks");
-	Object excluded=data.get("excluded");
-	Object target=data.get("target");
+	Object owned=data.get("owned"), mode=data.get("mode"), budget=data.get("budget"),
+		locks=data.get("locks"), excluded=data.get("excluded"), target=data.get("target");
 	if(!(owned instanceof Map) || !(mode instanceof String) || !(budget instanceof Long) || !(locks instanceof String)
 		|| !(excluded instanceof Collection)){
 		return null;
 	}
 	Map<Integer,Long> items=new HashMap<>();
 	for(Map.Entry<?,?> e : ((Map<?,?>) owned).entrySet()){
-		if(!(e.getKey() instanceof Integer) || !(e.getValue() instanceof Long)){return null;}
+		if(!(e.getKey() instanceof Integer) || !(e.getValue() instanceof Long)) return null;
 		items.put((Integer) e.getKey(),(Long) e.getValue());
 	}
 	Set<Integer> ids=new HashSet<>();
 	for(Object id : (Collection<?>) excluded){
-		if(!(id instanceof Integer)){return null;}
+		if(!(id instanceof Integer)) return null;
 		ids.add((Integer) id);
 	}
-	Object stock=data.get("shops");
+	var stock=data.get("shops");
 	ShopStock shops=null;
 	if(data.containsKey("shops")){
 		if(!(stock instanceof Map)) { return null; }
 		@SuppressWarnings("unchecked")
-		Map<String,Object> message=(Map<String,Object>) stock;
+		var message=(Map<String,Object>) stock;
 		if(!message.isEmpty()){
 			shops=ShopStock.fromFieldGuide(message);
 			if(shops==null) { return null; }
 		}
 	}
 	try {
-		return new Shared(Collections.unmodifiableMap(items),SearchMode.valueOf((String) mode),Math.max(0,(Long) budget),
-			(String) locks,Collections.unmodifiableSet(ids),target instanceof String ? (String) target : "",
+		return new Shared(Map.copyOf(items),SearchMode.valueOf((String) mode),Math.max(0,(Long) budget),
+			(String) locks,Set.copyOf(ids),target instanceof String ? (String) target : "",
 			Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")));
 	} catch(IllegalArgumentException e){
 		return null;

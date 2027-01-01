@@ -386,44 +386,6 @@ public List<Setup> swaps(Setup setup,Slot slot,int count,String search){
 	return out;
 }
 
-/**
- * {@code best} wearing what the player has wherever that keeps its rates and calc-mode figure, so it differs from
- * the shown setup only where its own gear raises them; null when no slot changes. Each slot whose item {@code has}
- * rejects tries {@code shown}'s item, then the owned items in {@link #tieOrder}. The weapon only changes for an
- * owned version of it ({@link CosmeticVariants#equivalent}), and the ammunition only when both wield the same weapon.
- */
-public Setup keepingTies(Setup best,Setup shown,Predicate<Gear> has){
-	Combat cls=best.getCombatClass();
-	bind(cls);
-	Outfit l=best.getLoadout().copy(), mine=shown.getLoadout();
-	var target=calculate(l);
-	var order=tieOrder();
-	boolean changed=false;
-	for(Slot slot : SLOTS){
-		Gear theirs=l.get(slot), item=mine.get(slot);
-		if(theirs!=null && has.test(theirs) || slot==AMMO && l.getWeapon()!=mine.getWeapon()
-			|| slot==SHIELD && l.getWeapon().isTwoHanded())
-			continue;
-		List<Gear> held=new ArrayList<>();
-		for(Gear g : data.getItems(slot)){
-			if(g!=theirs && has.test(g) && access.equipmentAllowed(g) && levels.canEquip(g)
-				&& (slot!=WEAPON || CosmeticVariants.equivalent(g,theirs)))
-				held.add(g);
-		}
-		held.sort((a,b) -> ahead(order,a,0,b,0) ? -1 : ahead(order,b,0,a,0) ? 1 : 0);
-		if(slot!=WEAPON && item!=theirs) held.add(0,item);
-		for(Gear g : held){
-			l.set(slot,g);
-			if(protectedSetup(l) && access.withinWildernessRisk(l) && !differs(target,Calc.calculate(l,ctx))){
-				changed=true;
-				break;
-			}
-			l.set(slot,theirs);
-		}
-	}
-	return changed ? swapped(best,l,cls,null) : null;
-}
-
 /** The per-class state {@link #optimize} sets, for recalculations outside a search. */
 private void bind(Combat cls){
 	if(boundClass!=cls){
@@ -1108,9 +1070,6 @@ private double bestOption(Outfit l,List<Option> options){
 	if(kept!=null) kept.apply(l);
 	return best;
 }
-
-/** {@link #bestOption} over the weapon's allowed options; package-private to test option choice alone. */
-double scoreWithBestOption(Outfit l,Combat cls){return bestOption(l,options(l.getWeapon(),cls,false));}
 
 /** Scores the loadout; true when it became the best (or ties it). */
 private boolean consider(Outfit l,Partial p,Exact best){

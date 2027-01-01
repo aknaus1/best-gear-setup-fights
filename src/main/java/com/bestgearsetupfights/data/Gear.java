@@ -27,14 +27,6 @@ static {
 /** A decorated version, including those listed separately in the snapshot. */
 public boolean isKitted(){return KITS.contains(id);}
 
-/** Account items relevant to the unrestricted comparison, even in carried-only mode. */
-public static Set<Integer> decorations(Set<Integer> owned){
-	var ids=new HashSet<>(KITS);
-	ids.addAll(HILTS.values());
-	ids.retainAll(owned);
-	return ids;
-}
-
 /** The matching Ghommal hilt for this defender, or null. */
 public Integer hilt(){return HILTS.get(String.valueOf(id));}
 

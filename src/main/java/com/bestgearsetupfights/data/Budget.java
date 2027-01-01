@@ -31,12 +31,6 @@ public static long parse(String text){
 	}
 }
 
-/** The largest amount up to {@code gp} that {@link #format} shows without rounding up. */
-public static long floorShown(long gp){
-	long step=gp>=BILLION ? BILLION/100 : gp>=MILLION ? MILLION/100 : gp>=10_000 ? 10 : 1;
-	return gp/step*step;
-}
-
 public static String format(long gp){
 	if(gp>=BILLION) return trim((double) gp/BILLION)+"b";
 	if(gp>=MILLION) return trim((double) gp/MILLION)+"m";
