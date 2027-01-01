@@ -1,5 +1,5 @@
 {
-"_format": "Raids, keyed by the lower-case raid name, in boss-fights.json's format with groups (one per room or boss, each planned around its own base setup, with icon the id of the item drawn beside it on the Layout page) and a raid field: cox, toa, tob or tfa, the raid scaling its targets get. layout says how its rooms may be laid out: order lets them be rearranged, remove left out, fixed names the rooms that keep their place, together lists rooms that move as one, and pick lists rooms of which one is fought. A share below 1 puts a target on its group's shared health bar. count may also be a team formula {base, per, from, step, cap} = min(cap, base + per x n) with n = max(0, party - from), divided by step and rounded down when step is given; hp takes the same formula. encounters maps extra NPC names (or IDs for unlisted adds) to the planned target to show, or an empty string to keep the current page. Raid targets are shared by the party (split), as their hitpoints scale with it.",
+"_format": "Raids, keyed by the lower-case raid name, in boss-fights.json's format with groups (one per room or boss, each planned around its own base setup, with icon for an item ID or sprite for a game sprite ID on the Layout page) and a raid field: cox, toa, tob or tfa, the raid scaling its targets get. layout says how its rooms may be laid out: order lets them be rearranged, remove left out, fixed names the rooms that keep their place, together lists rooms that move as one, and pick lists rooms of which one is fought. A share below 1 puts a target on its group's shared health bar. count may also be a team formula {base, per, from, step, cap} = min(cap, base + per x n) with n = max(0, party - from), divided by step and rounded down when step is given; hp takes the same formula. encounters maps extra NPC names (or IDs for unlisted adds) to the planned target to show, or an empty string to keep the current page. Raid targets are shared by the party (split), as their hitpoints scale with it.",
 "chambers of xeric": {"raid": "cox", "layout": {"order": true, "remove": true, "fixed": ["Great Olm"]}, "note": "Rooms vary per raid: set yours on the Layout page. Counts by party size (Wiki): 2 shamans plus one per 5 players, 3 mystics plus one per 3, 3 Olm hand phases plus one per 8. Tekton is planned in melee: he is immune to ranged and takes a fifth of magic damage. Guardians take damage only from a pickaxe, with a Mining level of 99 assumed. Vasa is planned with two crystals and Vespula through her portal, which melee can't reach; scavengers and puzzles aren't planned.",
 	"encounters": {
 		"vespula (normal)": "abyssal portal (normal)",
@@ -198,27 +198,27 @@
 		"16681": ""
 	},
 	"groups": [
-	{"label": "Archive Guardian", "icon": 34650, "phases": [
+	{"label": "Archive Guardian", "sprite": 8361, "phases": [
 		{"label": "Flying", "target": "archive guardian (flying)", "count": 2, "styles": ["ranged", "magic"], "split": true},
 		{"label": "Grounded", "target": "archive guardian (grounded)", "split": true}]},
-	{"label": "Ezekiel", "icon": 34653, "phases": [
+	{"label": "Ezekiel", "sprite": 8365, "phases": [
 		{"label": "Ezekiel", "target": "ezekiel", "split": true}]},
-	{"label": "Bork and the Smorks", "icon": 34655, "phases": [
+	{"label": "Bork and the Smorks", "sprite": 8367, "phases": [
 		{"label": "The Smorks", "target": "the smorks", "split": true},
 		{"label": "Bork", "target": "bork", "split": true}]},
-	{"label": "Moia", "icon": 34654, "phases": [
+	{"label": "Moia", "sprite": 8366, "phases": [
 		{"label": "Moia", "target": "moia", "share": 0.66, "styles": ["ranged", "magic"], "split": true},
 		{"label": "Binders", "target": "undead binder", "count": 8, "split": true},
 		{"label": "Enraged", "target": "moia", "share": 0.34, "split": true}]},
-	{"label": "Dreadnoth", "icon": 34651, "phases": [
+	{"label": "Dreadnoth", "sprite": 8362, "phases": [
 		{"label": "Dreadnoth", "target": "dreadnoth the jellied", "split": true},
 		{"label": "Jellies", "target": "jelly (dreadnoth)", "count": 3.5, "split": true}]},
-	{"label": "Dagon'hai", "icon": 34652, "phases": [
+	{"label": "Dagon'hai", "sprite": 8364, "phases": [
 		{"label": "Dagon'hai", "target": "dagon'hai elder", "count": 5, "split": true}]},
-	{"label": "Xarth", "icon": 34649, "phases": [
+	{"label": "Xarth", "sprite": 8363, "phases": [
 		{"label": "Fire shield", "target": "xarth", "share": 0.5, "styles": ["ranged", "magic"], "split": true},
 		{"label": "Xarth", "target": "xarth", "share": 0.5, "split": true}]},
-	{"label": "Ocellus", "icon": 34646, "phases": [
+	{"label": "Ocellus", "sprite": 8575, "phases": [
 		{"label": "P1", "target": "ocellus (phase 1)", "split": true},
 		{"label": "The Blade", "target": "ocellus (phase 2)", "split": true},
 		{"label": "P3", "target": "ocellus (phase 3)", "split": true}]}]}

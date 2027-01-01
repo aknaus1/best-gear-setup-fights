@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Show each Fractured Archive boss's portrait on the Layout page, including rooms selected from a dropdown.
 - Keep raid suggestions on one spellbook. In the raid, use the active spellbook and flag any difference from the plan.
 - Recalculate the current raid page in the background from equipment and inventory, including tracked stat drains when available. Keep the original raid plan and bank layout.
 - Compact planner source formatting to stay within the project size limit.

@@ -1171,7 +1171,7 @@ private void layout(JPanel into,FightChoices choices){
 			pick.forEach(room -> names.add(group(room).getLabel()));
 			JComboBox<String> picked=combo("pick"+pick.get(0),names,group(g).getLabel());
 			JLabel icon=new JLabel();
-			roomIcon(icon,group(g).getIcon());
+			roomIcon(icon,group(g));
 			JPanel choice=new JPanel(new BorderLayout(4,0));
 			choice.setOpaque(false);
 			choice.add(icon,BorderLayout.WEST);
@@ -1195,8 +1195,8 @@ private void layout(JPanel into,FightChoices choices){
 		JLabel name=small(names.toString(),Color.WHITE);
 		name.setName("layoutName"+g);
 		// A path's row has its boss's icon, the puzzle having none.
-		roomIcon(name,unit.stream().mapToInt(room -> group(room).getIcon()).filter(id -> id > 0)
-			.findFirst().orElse(0));
+		unit.stream().map(this::group).filter(room -> room.getIcon()>0 || room.getSprite()>0)
+			.findFirst().ifPresent(room -> roomIcon(name,room));
 		name.setMinimumSize(new Dimension(0,0));
 		if(paths && moves){
 			int position=layout.place(order,g,out);
@@ -1290,12 +1290,17 @@ private JButton layoutAction(String key,String text,String tip,UnaryOperator<Fig
 	return button;
 }
 
-/** Shows a room's icon on a label: its item's, at half size. Nothing for a room without one. */
-private void roomIcon(JLabel label,int item){
-	if(item<=0){
+private static final Icon ROOM_SPACE=new ImageIcon(new java.awt.image.BufferedImage(18,18,java.awt.image.BufferedImage.TYPE_INT_ARGB));
+
+/** The Archive uses the boss portraits from its stats book. Its pet variants share a placeholder item model. */
+private void roomIcon(JLabel label,Fights.Group room){
+	if(room.getSprite()>0){
+		var portrait=sprites.get(room.getSprite(),() -> roomIcon(label,room));
+		label.setIcon(portrait==null ? ROOM_SPACE : new ImageIcon(ImageUtil.resizeImage(portrait,18,18)));
 		return;
 	}
-	AsyncBufferedImage image=items.getImage(item);
+	if(room.getIcon()<=0) return;
+	AsyncBufferedImage image=items.getImage(room.getIcon());
 	Runnable show=() -> label.setIcon(new ImageIcon(ImageUtil.resizeImage(image,18,16)));
 	image.onLoaded(show);
 	show.run();

@@ -59,6 +59,8 @@ public static class Group {
 	List<Target> targets;
 	/** The item whose icon stands for the room on a raid's Layout page, or 0. */
 	int icon;
+	/** A game sprite instead of an inventory item, or 0. */
+	int sprite;
 }
 
 /** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
@@ -210,10 +212,10 @@ static Map<String,Fight> parse(JsonObject json){
 				var row=group.getAsJsonObject();
 				String label=row.get("label").getAsString();
 				groups.add(new Group(label,targets(key+": "+label,row.getAsJsonArray("phases")),
-					row.has("icon") ? row.get("icon").getAsInt() : 0));
+					row.has("icon") ? row.get("icon").getAsInt() : 0,row.has("sprite") ? row.get("sprite").getAsInt() : 0));
 			}
 		} else {
-			groups.add(new Group(name,targets(key,body.getAsJsonArray("phases")),0));
+			groups.add(new Group(name,targets(key,body.getAsJsonArray("phases")),0,0));
 		}
 		fights.put(key,new Fight(key,name,body.has("note") ? body.get("note").getAsString() : null,
 			List.copyOf(groups),body.has("raid") ? body.get("raid").getAsString() : null,

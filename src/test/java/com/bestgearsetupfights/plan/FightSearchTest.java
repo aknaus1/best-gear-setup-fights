@@ -632,7 +632,7 @@ public class FightSearchTest
 	{
 		Fights.Target crawling = queen.getGroups().get(0).getTargets().get(0);
 		Fights.Fight twice = new Fights.Fight("twice", "Twice", null,
-			Collections.singletonList(new Fights.Group("Twice", Arrays.asList(crawling, crawling), 0)), null, false, false, Layout.NONE);
+			Collections.singletonList(new Fights.Group("Twice", Arrays.asList(crawling, crawling), 0, 0)), null, false, false, Layout.NONE);
 
 		FightPlanner.Result result = plan(job(twice, FEW).build());
 		assertEquals(1, searches.get());
