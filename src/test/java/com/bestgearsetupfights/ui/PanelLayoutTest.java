@@ -417,6 +417,78 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void liveRaidUsesTheKitAndObservedDrainsWithoutChangingThePlan() throws Exception
+	{
+		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 6585, 1L)))
+			.locks(Map.of(Slot.WEAPON, com.bestgearsetupfights.calc.Lock.item(4151))).build();
+		FightSearch search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, "theatre of blood", account);
+			var job = Panels.job(account).toBuilder().data(data).fight(plan.getFight()).party(4).build();
+			var kit = OwnedItems.Snapshot.of(Map.of(4587, 1L, 1725, 1L));
+			FightSection[] section = new FightSection[1];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = section[0] = Panels.section(new HashMap<>(), data);
+				view.setFight(plan.getFight(), 3);
+				view.showResult(plan, job);
+				assertTrue(view.phaseGear().contains(4151));
+				view.raid("toa", kit, search);
+				assertNull(named(view, "inRaid"));
+				view.raid("tob", kit, search);
+				assertTrue(view.encounter(Map.of("monsters", List.of("sotetseg (normal)"), "npcId", 8388,
+					"drains", Map.of("specElderMaul", 1))));
+			});
+			drainWorker(search);
+			var view = section[0];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				Container live = (Container) named(view, "inRaid");
+				assertNotNull(live);
+				assertTrue(view.phaseGear().toString(), view.phaseGear().containsAll(List.of(4587, 1725)));
+				assertTrue(kit.getIds().containsAll(view.phaseGear()));
+				assertTrue(text(live, "defence"), text(live, "defence").contains(">130<"));
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of("specElderMaul", 2)));
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertTrue(text((Container) named(view, "inRaid"), "defence").contains(">100<"));
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of()));
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertTrue(text((Container) named(view, "inRaid"), "defence").contains(">200<"));
+				view.show(1, 0);
+				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of("specDwh", 2)));
+				assertEquals("Bloat", text(view, "pageTitle"));
+				view.raid(null, null, search);
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertNull(named(view, "inRaid"));
+				view.show(3, 0);
+				assertTrue(view.phaseGear().contains(4151));
+				assertTrue(text(view, "defence").contains(">200<"));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	private static void drainWorker(FightSearch search) throws Exception
+	{
+		var done = new java.util.concurrent.CountDownLatch(1);
+		search.submit(done::countDown);
+		assertTrue(done.await(30, java.util.concurrent.TimeUnit.SECONDS));
+	}
+
+	@Test
 	public void raidPrayerStopsAtResupplyAndPacksTheDisplayedBottles() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L,

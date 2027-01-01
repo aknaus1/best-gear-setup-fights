@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
@@ -130,7 +131,7 @@ protected void startUp(){
 		Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
 		Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName,Fights.Fight::boss)),
 		this::onHosted,this::onUnhosted,this::onAccount,
-		this::onSelected,(names,id) -> section.getFight()==targetFight() && section.follow(names,id),
+		this::onSelected,event -> section.getFight()==targetFight() && section.encounter(event),
 		held -> ownedItems.relevant(held,ammoCount()));
 	eventBus.register(bridge);
 	search.submit(() -> {
@@ -184,6 +185,10 @@ protected void shutDown(){
 	bridge.withdraw();
 	eventBus.unregister(bridge);
 	bridge=null;
+	watching=null;
+	carried=null;
+	inside=null;
+	section.raid(null,null,null);
 	search.stop();
 	search=null;
 	nav(false);
@@ -209,6 +214,8 @@ private void nav(boolean show){
 /** A plugin enabled at client launch starts before the game cache has loaded. */
 @Subscribe
 public void onGameStateChanged(GameStateChanged event){
+	if(event.getGameState()!=GameState.LOGGED_IN && event.getGameState()!=GameState.LOADING && inside!=null)
+		updateRaid(null);
 	nameVariants();
 }
 
@@ -797,6 +804,37 @@ public void onItemContainerChanged(ItemContainerChanged event){
 @Subscribe
 public void onGameTick(GameTick event){
 	ownedItems.settle();
+	String key=raid();
+	if(key==null || client.getItemContainer(InventoryID.INV)!=null && client.getItemContainer(InventoryID.WORN)!=null)
+		updateRaid(key);
+}
+
+private void updateRaid(String raid){
+	var held=raid==null ? null : ownedItems.capture(SearchMode.INVENTORY_ONLY);
+	var view=section;
+	if(view!=null && (held!=carried || !Objects.equals(raid,inside) || view!=watching)){
+		watching=view;
+		carried=held;
+		inside=raid;
+		SwingUtilities.invokeLater(() -> {
+			if(section==view) view.raid(raid,held,search);
+		});
+	}
+}
+
+private String inside;
+private OwnedItems.Snapshot carried;
+private FightSection watching;
+
+/** Client thread. Party membership in a raid lobby is not enough. */
+String raid(){
+	if(client.getGameState()!=GameState.LOGGED_IN) return null;
+	if(client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)==1) return "cox";
+	var world=client.getTopLevelWorldView();
+	if(world==null || !world.isInstance()) return null;
+	if(client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)==2) return "tob";
+	if(client.getVarbitValue(VarbitID.TOA_CLIENT_PARTYSTATUS)>0) return "toa";
+	return client.getVarbitValue(VarbitID.TFA_CLIENT_PARTYSTATUS)>0 && client.getVarbitValue(VarbitID.TFA_CLIENT_SPECTATE_MODE)==0 ? "tfa" : null;
 }
 
 /**
@@ -810,6 +848,7 @@ public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){
 		return;
 	}
 	profile=key;
+	updateRaid(null);
 	remembered=null;
 	FightSearch searching=search;
 	if(searching!=null){

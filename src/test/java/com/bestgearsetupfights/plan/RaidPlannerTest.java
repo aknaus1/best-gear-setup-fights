@@ -81,6 +81,42 @@ public class RaidPlannerTest
 		return FightPlan.changed(new Outfit(), outfit);
 	}
 
+	@Test
+	public void everyIncludedRaidPageCanBeRecalculatedAgainstOnlyTheKit() throws Exception
+	{
+		var account = account(Map.of());
+		var kit = OwnedItems.Snapshot.of(Map.of(4587, 1L, 9185, 1L, 9144, 1L, 4091, 1L, 1409, 1L));
+		var local = account.toBuilder().mode(SearchMode.INVENTORY_ONLY).owned(kit).held(kit).build();
+		for (var fight : Fights.raids())
+		{
+			var builder = FightSearch.Job.builder().fight(fight).party(4).maxSwitches(4).account(account);
+			var result = plan(builder);
+			assertFalse(fight.getName(), result.getGroups().isEmpty());
+			var job = builder.account(local).build();
+			for (var group : result.getGroups())
+			{
+				int g = fight.getGroups().indexOf(group.getGroup());
+				int index = fight.getGroups().subList(0, g).stream().mapToInt(r -> r.getTargets().size()).sum();
+				for (var original : group.getRows())
+				{
+					var base = original.getSearched().getEngine().getMonster();
+					int defence = base.getDefenceLevel();
+					var current = FightSearch.current(job, original, g, index++, result.getWorn(), Specials.NONE, () -> false);
+					String name = fight.getName() + " " + original.getLabel();
+					assertEquals(name, original.getLabel(), current.getLabel());
+					assertEquals(name, defence, current.getSearched().getEngine().getMonster().getDefenceLevel());
+					assertEquals(name, defence, base.getDefenceLevel());
+					if (current.getOutfit() != null)
+					{
+						assertTrue(name, Double.isFinite(current.getSeconds()));
+						assertTrue(name, items(current.getOutfit()).stream().allMatch(i -> kit.getIds().contains(i.getId())));
+						assertTrue(name, current.getSwitchedIn().size() <= 4);
+					}
+				}
+			}
+		}
+	}
+
 	/** The items, but what the fight hands out: those are had without being worn or carried. */
 	private static List<Gear> brought(Outfit outfit)
 	{

@@ -53,7 +53,7 @@ private final Runnable onUnhosted;
 private final Consumer<Boolean> onAccount;
 /** Swing thread: the plan now shows in Best Gear Setup (its entry was picked, or a raid searched), or no longer. */
 private final Runnable onSelected;
-private final BiPredicate<List<?>,Object> follow;
+private final Predicate<Map<String,Object>> follow;
 /** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
 private final UnaryOperator<Map<Integer,Long>> relevant;
 
@@ -236,7 +236,7 @@ public void onPluginMessage(PluginMessage message){
 	// The host falls back to a monster search as soon as this Swing-thread message returns.
 	else if("encounter".equals(name) && SwingUtilities.isEventDispatchThread() && hosted && selected
 		&& data.get("monsters") instanceof List && data.get("handled") instanceof AtomicBoolean
-		&& follow.test((List<?>) data.get("monsters"),data.get("npcId"))){
+		&& follow.test(data)){
 		((AtomicBoolean) data.get("handled")).set(true);
 	} else if("account".equals(name)){
 		// Counted before it is read, so one read more slowly can't replace a later one.

@@ -29,7 +29,7 @@ public class FightSearch {
 	private static final int CACHE_SIZE = 128;
 
 	@Value
-	@Builder
+	@Builder(toBuilder=true)
 	public static class Job {
 		Game data;
 		Account account;
@@ -298,17 +298,66 @@ public class FightSearch {
 						if(!cancelled.getAsBoolean()) listener.progress((step + f) / steps);
 					});
 				if(cancelled.getAsBoolean()) return;
-				if(job.choices.isFreeze() && Maiden.TARGET.equals(task.target.getMonster())){
-					List<Setup> ice = task.limits.getStyles().contains(Style.Type.MAGIC)
-						? Maiden.search(searched.getEngine(), task.limits, cancelled) : List.of();
-					searched = new Searched(searched.getEngine(), Map.of(Combat.MAGIC, ice), Map.of(Style.Type.MAGIC, ice), task.potions);
-				}
+				searched=freeze(job,task.target,searched,task.limits,cancelled);
 				found.put(entry.getKey(), searched);
 				synchronized (cache){
 					cache.put(entry.getKey(), searched);
 				}
 			}
 		}
+	}
+
+	private static Searched freeze(Job job,Fights.Target target,Searched searched,Limits limits,BooleanSupplier cancelled){
+		if(!job.choices.isFreeze() || !Maiden.TARGET.equals(target.getMonster())) return searched;
+		var ice=limits.getStyles().contains(Style.Type.MAGIC)
+			? Maiden.search(searched.getEngine(),limits,cancelled) : List.<Setup>of();
+		return new Searched(searched.getEngine(),Map.of(Combat.MAGIC,ice),Map.of(Style.Type.MAGIC,ice),searched.isRaidPotions());
+	}
+
+	/** One displayed target, using its already scaled stats. Never put a transient drain or kit in the raid cache. */
+	public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,BooleanSupplier cancelled){
+		var choices=job.choices;
+		int count=0;
+		Fights.Target phase=null;
+		for(var room : job.fight.getGroups()){
+			for(var target : room.getTargets()){
+				if(count==index) phase=target;
+				else choices=choices.withWave(count,false);
+				count++;
+			}
+		}
+		if(choices.getNoMelee().contains(index)) phase=phase.withoutMelee();
+		var prior=original.getSearched();
+		var monster=drains.apply(prior.getEngine().getMonster());
+		var limits=limits(job).toBuilder().spellbooks(prior.getEngine().getLimits().getSpellbooks()).killSpecials(false).build();
+		var searched=searchTarget(job.data,monster,phase.getStyles(),job.account,limits,false,job.unlockedPrayers,
+			prior.isRaidPotions(),cancelled,f -> {});
+		if(cancelled.getAsBoolean()) return null;
+		var rows=new ArrayList<Searched>(Collections.nCopies(count,null));
+		rows.set(index,freeze(job,phase,searched,limits,cancelled));
+		var room=new Prepared(Request.builder().fight(job.fight).targets(rows).party(job.party).limits(limits)
+			.choices(choices).maxSwitches(job.maxSwitches).build(),group,cancelled);
+		// Keep only gear actually brought in, even when a planned item was locked or a switch limit is tight.
+		var worn=new Outfit();
+		for(Slot slot : Slot.values()){
+			Gear item=entry==null ? null : entry.get(slot);
+			if(item!=null && job.account.getOwned().getIds().contains(item.getId())) worn.set(slot,item);
+		}
+		room.model.specsOff=true;
+		var times=new FightPlan.Specs(room.work,room.bar,room.cap,room.model,false,room.maxSwitches);
+		var search=new FightPlan.Search(new ArrayList<>(room.candidates.keySet()),times::alone,room.maxSwitches,
+			limits.getLocks().keySet(),cancelled,null);
+		var plan=search.best(worn,28,FightPlan.ANY);
+		if(cancelled.getAsBoolean()) return null;
+		if(plan.getUsed().get(0).getStyle()==null && !room.honoured.isEmpty()){
+			return current(job.toBuilder().choices(job.choices.withStyle(index,null)).build(),original,group,index,entry,drains,cancelled);
+		}
+		if(plan.getUsed().get(0).getStyle()==null) plan=null;
+		else {
+			room.model.specsOff=false;
+			plan.getSeconds()[0]=room.work[0]/room.model.dps(plan.getUsed().get(0),0,Specials.NONE);
+		}
+		return room.result(plan).getRows().get(0);
 	}
 
 	private void run(int gen, Job job, Listener listener){
