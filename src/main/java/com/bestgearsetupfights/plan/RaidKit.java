@@ -78,7 +78,7 @@ int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.choices;
 		else plan.utilityRunes.addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
 	int spells=runeSlots(plan,job,rows);
 	var order=c.order(fight);
-	int first=order.stream().filter(i->!c.getExcluded().contains(i)).findFirst().orElse(-1);
+	int first=order.stream().filter(i->!c.excluded.contains(i)).findFirst().orElse(-1);
 	if(first>=0)rows.removeIf(row->fight.groups.get(first).targets.stream().anyMatch(t->t.monster.equals(row.monster)));
 	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spells-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
 	if(room<0)plan.notes.add("Supplies alone exceed 28 slots. Reduce the supply preset.");

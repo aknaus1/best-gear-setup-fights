@@ -224,7 +224,7 @@ on **Layout**. Set your total raid level separately. These options are off by de
   ordinary setup on a tie and respects ring locks, budget and switch space.
 - **Rank upgrades** needs Budget mode and a known bank. It compares the owned kit with one purchase
   at a time from the suggested gear on the same route. **Going in** shows up to five purchases by
-  combat time saved, with seconds saved per million GP. Combinations can have different results.
+  combat time saved, with seconds saved per million GP. Each purchase needs a separate search, so ranking can take longer. Combinations can have different results.
 - **Allow missed ticks** adds one tick per attack, including specials and exposed core swings.
 - **Assign team specials** lets you set how many teammates open with Tonalztics, an elder maul
   or a Bandos godsword on eligible health bars. Zero leaves the opener to you. The estimates use
@@ -261,9 +261,9 @@ on **Layout**. Set your total raid level separately. These options are off by de
   from the winning layout and reconsiders remaining specials. Estimates overlap and cannot be added together.
 
 The planner compares spending specials in the monkey puzzle with saving the full bar for Ba-Ba.
-It also checks saving specials for Akkha?s Last stand and [Warden enrage](https://oldschool.runescape.wiki/w/Tumeken%27s_Warden).
+It also checks saving specials for Akkha's Last stand and [Warden enrage](https://oldschool.runescape.wiki/w/Tumeken%27s_Warden).
 P3 covers the first 95% of the bar. P4 uses the remaining 5% plus the 20% heal and resets Defence
-to 180. The phases share an NPC, so select P4 manually. It ignores drains tracked before the reset.
+to 180. Select P4 manually. The panel keeps your choice across the four shared Warden forms. It ignores drains tracked before the reset.
 
 **Going in** estimates [core exposures](https://oldschool.runescape.wiki/w/Core) and attacks per exposure.
 It assumes equal damage shares and 21, 29 or 37 ticks according to remaining HP. Specials come first.

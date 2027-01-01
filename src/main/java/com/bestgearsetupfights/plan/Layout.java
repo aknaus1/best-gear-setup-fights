@@ -15,7 +15,7 @@ public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.o
 
 boolean ordered;
 boolean removable;
-Set<Integer>fixed;
+public Set<Integer>fixed;
 List<List<Integer>>together;
 List<List<Integer>>picks;
 

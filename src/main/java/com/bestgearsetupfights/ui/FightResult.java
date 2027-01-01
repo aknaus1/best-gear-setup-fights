@@ -150,7 +150,7 @@ static Map<String,Thrall.Type> summons(Result plan){Map<String,Thrall.Type> name
 			names.put(engine.thrall().displayName(type),type);}}
 	return names;}
 
-static String book(Result plan){if(plan.getToa().contains(Toa.DEATH))return "arceuus";
+static String book(Result plan){if(plan.has(Toa.DEATH))return "arceuus";
 	if(!plan.utilityRunes.isEmpty())return "ancient";
 	if(!summons(plan).isEmpty())return "arceuus";
 	return spells(plan).keySet().stream().map(Spell::getSpellbook).findFirst().orElse(null);}

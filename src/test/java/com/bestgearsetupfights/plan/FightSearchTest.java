@@ -28,6 +28,7 @@ public class FightSearchTest
 	private static Game data;
 	private static Fights.Fight queen;
 	private final AtomicInteger searches = new AtomicInteger();
+	private boolean failOwned;
 	private final AtomicInteger copies = new AtomicInteger();
 	/** Holds the engine until released, for the cancellation test; null lets it run. */
 	private volatile CountDownLatch hold;
@@ -41,6 +42,8 @@ public class FightSearchTest
 	private final FightSearch search = new FightSearch(RuneLiteAPI.GSON, (game, scaled, styles, account, limits, onTask,
 		prayers, raidPotions, cluster, cancelled, progress) ->
 	{
+		if (failOwned && account.getMode() == SearchMode.OWNED_ONLY)
+			throw new IllegalStateException("Trial search unavailable");
 		plain.put(scaled.getName(), !raidPotions);
 		searches.incrementAndGet();
 		flags = Arrays.asList(onTask, prayers);
@@ -190,6 +193,30 @@ public class FightSearchTest
 	private static FightSearch.Job.JobBuilder job(Fights.Fight fight, Account account)
 	{
 		return FightSearch.Job.builder().data(data).fight(fight).account(account);
+	}
+
+	@Test
+	public void rankingIsOptionalAndDoesNotPopulateTheSharedCache() throws Exception
+	{
+		var raid = Fights.get("tombs of amascut");
+		var choices = FightChoices.NONE.withManual(true);
+		var owned = owning(4151, 12954, 9185, 9144, 11907).toBuilder()
+			.filters(Limits.builder().killSpecials(false).build()).bankKnown(true).build();
+		var budget = owned.toBuilder().mode(SearchMode.BUDGET).budget(50_000_000L).prices(Map.of(26219, 50_000_000L)).build();
+		var ranked = job(raid, budget).choices(choices.option(Toa.UPGRADES, true)).build();
+		var main = plan(ranked);
+		assertNotNull(main.getWorn());
+		assertFalse(main.getTips().contains("Upgrade comparison unavailable."));
+		int count = searches.get();
+		plan(job(raid, budget).choices(choices).build());
+		assertEquals("main kit stays cached", count, searches.get());
+		failOwned = true;
+		var fallback = plan(ranked);
+		assertTrue(fallback.getTips().contains("Upgrade comparison unavailable."));
+		assertEquals(main.getTotalSeconds(), fallback.getTotalSeconds(), 1e-6);
+		failOwned = false;
+		plan(job(raid, owned).choices(choices).build());
+		assertTrue("trial results are private", searches.get() > count);
 	}
 
 	@Test

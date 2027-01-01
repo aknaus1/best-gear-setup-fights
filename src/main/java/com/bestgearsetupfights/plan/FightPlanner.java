@@ -69,6 +69,7 @@ public final int DEFAULT_RAID_SLOTS=20;
 	/** The setup to wear going in; null when no allowed setup damages any target. */
 	public Outfit initial;
 	public Outfit getWorn(){return initial;}
+	public boolean has(Toa option){return toa.contains(option);}
 	/** The switch and spec weapon items to carry. */
 	public List<Gear>carried;
 	/** Each item carried into the fight takes one switch slot. */
@@ -184,7 +185,7 @@ static final class Prepared{
 		var searched=new ArrayList<Searched>();
 		for(var target:group.targets){int slot=before++;
 			if(!request.choices.skipped.contains(slot)&&!request.choices.omit(target)){catalog.add(slot);
-				targets.add(request.choices.getNoMelee().contains(slot)?target.withoutMelee():target);
+				targets.add(request.choices.noMelee.contains(slot)?target.withoutMelee():target);
 				searched.add(request.targets.get(slot));}}
 		n=targets.size();
 		var limits=request.limits;
@@ -205,7 +206,7 @@ static final class Prepared{
 				work[i]*=role==3?(mage?1.25:.75):mage==(role==1)?1.5:.5;}
 			var tactics=request.choices.toa;
 			var label=target.label;
-			bar[i]=target.getBar();
+			bar[i]=target.bar;
 			if(tactics.contains(Toa.BUTTERFLY)&&label.equals("Praying melee"))work[i]*=3;
 			// Allow eight extra swarm shots for Medic! More Overlords adds two separate health bars.
 			if(tactics.contains(Toa.MEDIC)&&label.equals("Swarms"))work[i]*=1.5;

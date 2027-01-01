@@ -27,7 +27,7 @@ public List<Supplies.Supply> restores(FightPlanner.Result plan,Account account,T
 	long end=rooms.stream().takeWhile(room->!room.label.equals(boss)).count();
 	double drain=plan.groups.stream().filter(room-> rooms.indexOf(room.group)< end).mapToDouble(points).sum();
 	// Budget Tumeken's Light separately from combat before the last ghost.
-	if(this==TOA&& plan.getToa().contains(Toa.HEAL))drain+=plan.getToa().contains(Toa.EXTRA)?100:50;
+	if(this==TOA&& plan.has(Toa.HEAL))drain+=plan.has(Toa.EXTRA)?100:50;
 	List<Supplies.Supply> out=new ArrayList<>();
 	Supplies.addRestores(out,drain,account.getLevels().getPrayer(),account.getHeld().getIds()::contains);
 	return out;}}

@@ -34,7 +34,7 @@ private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!
 /** The boss's Max switches, or null for the default. */
 @With public Integer boss;
 /** Targets restricted to ranged or magic, by catalog index. */
-Set<Integer> noMelee;
+public Set<Integer> noMelee;
 /** Picked styles by target index; absent for Auto. */
 public Map<Integer,Style.Type> styles;
 /** Weapon item ID for each target with an explicit setup pick. */
@@ -145,7 +145,7 @@ public boolean raidPotions(Fight fight,int group){return handsOut(fight,group)&&
 /** Assume prep before Olm. Earlier rooms need a previous overload drop on the scouted route. */
 public boolean handsOut(Fight fight,int group){var layout=fight.layout;
 	var route=order(fight);
-	if("cox".equals(fight.raid)){for(int room:route){if(room==group)return layout.getFixed().contains(room)&&cox("No prep")==0;
+	if("cox".equals(fight.raid)){for(int room:route){if(room==group)return layout.fixed.contains(room)&&cox("No prep")==0;
 			if(!excluded.contains(room)&&OVERLOADS.contains(fight.groups.get(room).label))return true;}}
 	int position=layout.place(route,group,layout.excluded(excluded));
 	return!"toa".equals(fight.raid)||position<0||position>=2;}
@@ -160,7 +160,7 @@ public FightChoices requireSalts(Fight fight,int group,boolean required){var pat
 
 /** Only included, movable paths can be reserved. Leave two paths for the unsalted opening. */
 public boolean canRequireSalts(Fight fight,int group){Layout layout=fight.layout;
-	return "toa".equals(fight.raid)&&!manual&&!layout.getFixed().contains(group)&&!excluded.contains(group)&&(requiredSalts.contains(layout.unit(group).get(0))||layout.includedPaths(order(fight),excluded).size()>requiredSalts.size()+2);}
+	return "toa".equals(fight.raid)&&!manual&&!layout.fixed.contains(group)&&!excluded.contains(group)&&(requiredSalts.contains(layout.unit(group).get(0))||layout.includedPaths(order(fight),excluded).size()>requiredSalts.size()+2);}
 
 /** Whether a group is planned with the potions the raid hands out, as it is unless set otherwise. */
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}

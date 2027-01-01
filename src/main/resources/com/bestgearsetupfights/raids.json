@@ -106,7 +106,7 @@
 		{"label": "P2 shield, magic", "forms": [11753, 11756], "target": "elidinis' warden (phase 2)", "styles": ["magic"], "split": true},
 		{"label": "P2 core", "forms": [11755, 11758, 11770, 11771], "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
 		{"label": "P3", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "share": 0.95, "bar": "p3 warden", "split": true},
-		{"label": "P4", "target": "tumeken's warden (phase 3)", "bar": "p4 warden", "split": true}]}]},
+		{"label": "P4", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "bar": "p4 warden", "split": true}]}]},
 "theatre of blood": {"raid": "tob", "note": "Normal mode. Pick a role on Going in. Range DPS and North freeze plan the stack after three isolated crabs. In groups, roles weight one wave colour twice as heavily as each other colour. Balanced shares all 252 small Nylocas equivalents equally. Each Vasilias form has a third of its HP. Bloat assumes on-time downs without walking. Sotetseg resets Defence at each maze. Team specials are other players' room totals, spread across Sotetseg's thirds. Verzik's P1 uses the room's Dawnbringer only for special attacks. It takes no starting inventory slot. Verzik's nylocas aren't planned.",
 	"encounters": {
 		"the maiden of sugadinti (70% health)": "the maiden of sugadinti (normal)",

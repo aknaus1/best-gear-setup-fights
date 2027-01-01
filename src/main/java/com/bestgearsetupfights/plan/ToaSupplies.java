@@ -12,7 +12,7 @@ public final class ToaSupplies{
 private ToaSupplies(){}
 
 /** Reserve Death Charge and the chosen kit's other spells before finalising switch space. */
-public static int slots(FightSearch.Job job,FightPlanner.Result plan){if(plan.getToa().contains(Toa.DEATH))plan.utilityRunes.addAll(List.of(ItemID.DEATHRUNE,ItemID.BLOODRUNE,ItemID.SOULRUNE));
+public static int slots(FightSearch.Job job,FightPlanner.Result plan){if(plan.has(Toa.DEATH))plan.utilityRunes.addAll(List.of(ItemID.DEATHRUNE,ItemID.BLOODRUNE,ItemID.SOULRUNE));
 	return Packing.CELLS-RaidKit.runeSlots(plan,job,RaidKit.rows(plan));}
 
 static Gear sun(List<Prepared> groups){var request=groups.get(0).request;

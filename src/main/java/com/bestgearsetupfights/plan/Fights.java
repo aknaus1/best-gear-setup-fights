@@ -59,14 +59,14 @@ import lombok.Value;
 	public String monster;
 	double work;
 	/** The boss state applied to the monster. */
-	Phase phase;
+	public Phase phase;
 	/** Combat classes that may attack it; empty for any. */
-	@lombok.With(lombok.AccessLevel.PRIVATE)Set<Combat> styles;
+	@lombok.With(lombok.AccessLevel.PRIVATE)public Set<Combat> styles;
 	/**
 	 * Its health bar: targets with the same one are one NPC, so drains carry over. The catalog's, else the fight
 	 * for a share below 1, null for several targets (count above 1), which no drain is planned for, else its own.
 	 */
-	String bar;
+	public String bar;
 	/** Damage per count in place of the target's hitpoints: base, per player, from, cap; null for its hitpoints. */
 	double[] hp;
 	/** The party shares the work. */
@@ -76,7 +76,7 @@ import lombok.Value;
 	/** The count as a team formula like hp's, or null for a fixed count. */
 	double[] counts;
 	/** Exact NPC forms that select this page before name matching. */
-	Set<Integer> forms;
+	public Set<Integer> forms;
 
 	/** Times the target is fought per kill, for this party size. */
 	public double count(int party){return counts==null?count:team(counts,Math.max(1,party));}
@@ -94,6 +94,9 @@ import lombok.Value;
 		if("p4 warden".equals(bar)){m.setDefenceLevel(180);
 			m.setHitpoints(m.getHitpoints()/4);}
 		return m;}
+
+	/** Ignore tracked drains from the previous phase on a reused NPC. */
+	public boolean reset(){return finalQuadrant()||"p4 warden".equals(bar);}
 
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}

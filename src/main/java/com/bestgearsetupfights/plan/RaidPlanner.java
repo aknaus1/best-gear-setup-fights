@@ -49,7 +49,7 @@ private RaidPlanner(List<Prepared>groups,Request request,int reserve,BooleanSupp
 	sun=ToaSupplies.sun(groups);
 	limit=Math.max(sun==null?0:1,capacity-reserve);
 	var c=request.choices;
-	if(c.getToa().contains(Toa.HEAL)&&(sun==null||!c.includes(request.fight,"Akkha")))groups.forEach(g->g.model.options=c.option(sun==null?Toa.HEAL:Toa.EXTRA,false).getToa());
+	if(c.toa.contains(Toa.HEAL)&&(sun==null||!c.includes(request.fight,"Akkha")))groups.forEach(g->g.model.options=c.option(sun==null?Toa.HEAL:Toa.EXTRA,false).toa);
 	forget();}
 
 /** Each group's times scored afresh, as after its picks change: the phase times keep the damage they found. */
@@ -141,7 +141,7 @@ private Result plan(){
 	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
 	groups.forEach(g->g.model.specsOff=false);
 	var normal=score(best);
-	if(normal==null||!normal.getToa().contains(Toa.RINGS)||locked.contains(Slot.RING))return normal;
+	if(normal==null||!normal.has(Toa.RINGS)||locked.contains(Slot.RING))return normal;
 	var ring=firstRoom.engine.getData().findItem(net.runelite.api.gameval.ItemID.LIGHTBEARER);
 	if(ring==null||!firstRoom.engine.usable(ring))return normal;
 	var winner=normal;
@@ -550,10 +550,10 @@ private Result result(State state){var extra=new LinkedHashSet<Gear>();
 	carried.addAll(extra);
 	var result=new Result(firstRoom.request.fight,null,state.initial,carried,capacity,List.of(),List.of(),0,new ArrayList<>(notes),results,null,firstRoom.model.options);
 	if(zgs!=null&&!carried.contains(zgs)&&!zgs.equals(state.initial.getWeapon()))result.supplies.add(new Supply("Zamorak godsword",List.of(11808),1));
-	if(sun!=null)tips.add(result.getToa().contains(Toa.EXTRA)?"Sun keris at Akkha and Wardens, 100 Prayer.":"Sun keris at Wardens, 50 Prayer.");
+	if(sun!=null)tips.add(result.has(Toa.EXTRA)?"Sun keris at Akkha and Wardens, 100 Prayer.":"Sun keris at Wardens, 50 Prayer.");
 	result.tips.addAll(tips);
 	if(Set.of("cox","tob").contains(result.fight.raid))savings(result,state,uses);
-	if(result.getToa().contains(Toa.VALUES))result.getAfter().add(()->savings(result,state,uses));
+	if(result.has(Toa.VALUES))result.getAfter().add(()->savings(result,state,uses));
 	return result;}
 
 /** Drop one item at a time. Retain the other switches and reconsider the remaining special weapons. */

@@ -28,7 +28,7 @@ public Set<Integer> runes(){var all=new LinkedHashSet<Integer>();
 	return all;}
 
 static String room(Fights.Fight fight,FightChoices c){if("tfa".equals(fight.raid))for(int i=0;i<fight.groups.size();i++){String name=fight.groups.get(i).label;
-			if(!c.getExcluded().contains(i)&&(name.equals("Dagon'hai")&&c.isDagonCaster()||name.equals("Xarth")&&c.isXarthFreezer()))return name;}
+			if(!c.excluded.contains(i)&&(name.equals("Dagon'hai")&&c.isDagonCaster()||name.equals("Xarth")&&c.isXarthFreezer()))return name;}
 	return null;}
 
 /** Wiki: Corpse (Xarth), Accuracy thresholds. Use base Magic so a boost wearing off cannot break the freeze. */
@@ -70,7 +70,7 @@ static Result plan(Request request,BooleanSupplier stop){Result original=FightPl
 		String summary=label+" from "+row.label+": "+(changes.isEmpty()?"no changes":changes.stream().map(Gear::getName).collect(Collectors.joining(", ")))+". Magic attack "+bonus(kit)+" / "+search.need(kit)+(freeze&&p!=null?" with "+p.getName():"")+".";
 		var role=new ArchiveRole(label,search.spells,kit,changes.size(),summary);
 		int space=Math.min(request.switchSlots,Packing.CELLS-1-role.runes().size());
-		if(carried.size()<=space)return new Result(trial.getFight(),null,trial.initial,carried,request.switchSlots,List.of(),List.of(),0,trial.getNotes(),trial.groups,role,trial.getToa());
+		if(carried.size()<=space)return new Result(trial.fight,null,trial.initial,carried,request.switchSlots,List.of(),List.of(),0,trial.notes,trial.groups,role,trial.getToa());
 		cap-=carried.size()-space;
 		if(cap<0)break;
 		trial=FightPlanner.plan(request.toBuilder().switchSlots(cap).build(),stop);}

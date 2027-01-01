@@ -730,6 +730,12 @@ public class PanelLayoutTest
 					section.showResult(plan, Panels.job(account));
 					if ("Layout".equals(text(section, "pageTitle")))
 						((AbstractButton) named(section, "pageNext")).doClick(0);
+					if (prayer == RaidPrayer.TOB)
+					{
+						assertTrue(plan.getSupplies().isEmpty());
+						assertFalse(plan.getSavings().isEmpty());
+						assertTrue(texts(section).contains(Sidebar.tip("value")));
+					}
 					String label = ((JTextArea) named(section, "raidPrayer")).getText();
 					assertTrue(label.contains(Supplies.summary(actual)));
 					assertFalse(label.contains("Free "));
