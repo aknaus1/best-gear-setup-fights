@@ -543,10 +543,14 @@ public class FightSearchTest
 		assertTrue(RaidKit.rows(result).stream().allMatch(row -> row.getMaxSwitches() <= 2));
 		var tips = result.getTips();
 		assertEquals(tips.toString(), 8, tips.stream().filter(s -> s.contains(" / ")).count());
+		assertTrue(tips.contains("Spellbooks for this route"));
 		assertTrue(tips.toString(), tips.stream().anyMatch(s -> s.startsWith("Arceuus") && s.contains("thralls")));
 		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Standard")));
 		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Ancient")));
 		var manual = selected.withManual(true);
+		var none = kit.toBuilder().excludedSpellbooks(Set.copyOf(FightSearch.SPELLBOOKS)).build();
+		result = plan(job(raid, none).choices(manual).build());
+		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Spellbooks for this route")));
 		var blocked = kit.toBuilder().excludedSpellbooks(Set.of("standard")).build();
 		result = plan(job(raid, blocked).choices(manual.cox("Swords", 1)).build());
 		assertEquals(2, lastLayout);

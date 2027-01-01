@@ -299,14 +299,14 @@ private void run(int gen,Job job,Listener listener){BooleanSupplier cancelled=()
 			if(result!=null){if("vorkath".equals(job.fight.getKey())&&(result.getRows().get(1).getPicked()==null||result.getRows().get(1).getPicked()==Style.Type.MAGIC)){
 					if(job.account.getExcludedSpellbooks().contains("standard"))result.getNotes().add("Crumble Undead needs the excluded Standard spellbook.");
 					else if(job.account.getSpells().getBlocked().contains("crumble undead"))result.getNotes().add("Crumble Undead is blocked in spell rules.");}
-				if(choices.cox("Books")>0){var list=books.computeIfAbsent(choices,k->new ArrayList<>());
-					var allowed=route.limits.getSpellbooks();
-					if(allowed.size()==1)list.add(Game.titleCase(allowed.iterator().next())+summary(result,choices,job));}
+				var allowed=route.limits.getSpellbooks();
+				if(choices.cox("Books")>0&&allowed.size()==1)
+					books.computeIfAbsent(choices,k->new ArrayList<>()).add(Game.titleCase(allowed.iterator().next())+summary(result,choices,job));
 				plans.merge(choices,result,BinaryOperator.minBy(byStyle));}}
 		if(!cancelled.getAsBoolean()){var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE).thenComparingInt(e->e.getValue().getRole()!=null?0:ArchiveRole.room(job.fight,e.getKey())==null?1:2)
 				.thenComparing(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty()?BY_TIME:byStyle));
 			plans.entrySet().stream().min(order).ifPresent(best->{var tips=best.getValue().getTips();
-				if(!books.isEmpty()){tips.add("Spellbooks for this route");
+				if(books.containsKey(best.getKey())){tips.add("Spellbooks for this route");
 					tips.addAll(books.get(best.getKey()));}
 				if(plans.size()>1&&baseChoices.cox("Routes")>0){tips.add("Auto routes, best first");
 					plans.entrySet().stream().sorted(order).forEach(e->{var names=new StringJoiner(" / ");

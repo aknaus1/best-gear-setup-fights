@@ -222,7 +222,8 @@ over the default number of changes. Neither plan changes your saved general sett
 
 - **Time lost per attack** adds zero, one or two ticks per ordinary attack on the flying and
   grounded Guardian, early Moia, the Blade and airborne P4. Learner assumes at least one.
-  Short-interval weapons lose more of their damage rate. Thralls keep their own speed.
+  The planner applies this delay when comparing candidate setups from the initial search.
+  Faster weapons lose more of their damage rate. Thralls keep their own speed.
 - **Inert guardians used** discounts the first shield by 40% per guardian, down to zero.
   The estimate assumes others clear them. **Going in** shows how many 34-tick grounded
   windows the team needs to reach 33% HP at your damage rate. Each additional window costs
@@ -238,9 +239,10 @@ over the default number of changes. Neither plan changes your saved general sett
   for 7-8. The Venator bow estimate assumes a bounce to an adjacent Xarth and back using
   corpse defences. Chinchompas and fire spells are excluded. Freezing is a separate duty.
 - **Ocellus** credits half the planned Blade damage toward the first 10% of his following
-  health bar, then a quarter of any excess. The optional **P3 censer** assumes your first
-  matching melee or ranged attack lands a maximum hit inside ten ticks. The **Ancient censer**
-  restores up to 50% special energy on entering P3. These are pre-raid assumptions.
+  health bar, then a quarter of any excess. The optional **P3 censer** assumes you and your
+  teammates start in the same quadrant. Each player's first matching melee or ranged attack
+  within ten ticks lands a maximum hit at four-tick speed. This includes teammate openers.
+  The **Ancient censer** restores up to 50% special energy on entering P3.
 - On any boss page, **Room specials** overrides the raid's team plan for that room only.
   Enable specials and Expected drains. Set Ralos, elder maul, dragon warhammer and BGS counts. Set all four to zero for no
   teammate drains. Warnings flag excess teammates and potentially redundant drains, assuming
@@ -248,15 +250,17 @@ over the default number of changes. Neither plan changes your saved general sett
 
 **Switch savings** adds an estimate to each carried item's tooltip and Search details.
 Items used for a spell duty are marked with that duty. **Route comparison** lists all eight
-routes in Auto selection order on Going in. **Spellbook comparison** tries each permitted
+routes in Auto selection order on Going in. Enabling swords or corpse damage makes that
+target count toward coverage. If your kit cannot damage it, Auto favours routes with fewer
+unavailable targets before comparing times. **Spellbook comparison** tries each permitted
 book separately for each layout and reports the chosen layout's results, including thralls
 when available. Duties requiring Standard restrict the comparison. Gear and spell slots
 exclude potions and food. Missing targets are flagged because partial times would be misleading.
 These comparisons can take longer, especially with Best in slot.
 
 Mechanics references include the [Wiki strategy guide](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies),
-[room mechanics and censer effects](https://tonsofxp.com/blog/osrs-fractured-archive-raids-4-guide)
-and [sword charging and Blade conversion](https://pay.bald.gg/blog/osrs-raids-4-fractured-archive-guide).
+[animated swords](https://oldschool.runescape.wiki/w/Animated_Sword)
+and [room mechanics, Blade conversion and censer effects](https://tonsofxp.com/blog/osrs-fractured-archive-raids-4-guide).
 
 ### Tombs of Amascut
 
