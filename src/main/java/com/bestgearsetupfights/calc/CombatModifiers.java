@@ -10,13 +10,13 @@ public static final CombatModifiers NONE=CombatModifiers.builder().build();
 int currentHitpoints;
 /** Zero selects the monster's supplied maximum HP. */
 int monsterHitpoints;
-boolean wilderness, charge, markOfDarkness, sunfireRunes, kandarinDiary;
+public boolean wilderness, charge, markOfDarkness, sunfireRunes, kandarinDiary;
 /** Poison assumed on poisonable weapons and ammunition. */
-@Builder.Default WeaponPoison weaponPoison=WeaponPoison.NONE;
+@Builder.Default public WeaponPoison weaponPoison=WeaponPoison.NONE;
 /** Score each weapon's special attack instead of its ordinary attack. */
-boolean specialAttack;
-int soulreaperStacks;
-@Builder.Default int miningLevel=99;
+public boolean specialAttack;
+public int soulreaperStacks;
+@Builder.Default public int miningLevel=99;
 /** Account unlocks ({@code Unlocks}): an element's name means its fragment was broken, +2 base max hit to its spells. */
 @Builder.Default java.util.Set<String> unlocks=java.util.Set.of();
 

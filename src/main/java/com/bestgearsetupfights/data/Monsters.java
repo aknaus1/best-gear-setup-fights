@@ -17,27 +17,27 @@ private static volatile Monsters instance;
 private final Map<String,Monster> byName;
 /** The snapshot as written by the tool. */
 private static final class Snapshot{
- private List<Entry> monsters;}
+private List<Entry> monsters;}
 
 /** A monster record, which also lists every NPC id of the variant. */
 private static final class Entry extends Monster{
- private List<Integer> ids;}
+private List<Integer> ids;}
 
 public static Monsters get(Gson gson)throws IOException{var loaded=instance;
- return loaded==null?load(gson):loaded;}
+return loaded==null?load(gson):loaded;}
 
 private static synchronized Monsters load(Gson gson)throws IOException{if(instance!=null)return instance;
- instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Snapshot.class,"monster",root->{var summaries=new ArrayList<Summary>();
-  var byName=new HashMap<String,Monster>();
-  for(Entry monster:root.monsters){var summary=new Summary();
-   summary.setId(monster.getId());
-   summary.setName(monster.getName());
-   summary.setIds(monster.ids);
-   summaries.add(summary);
-   byName.put(monster.getName(),monster);}
-  return new Monsters(Collections.unmodifiableList(summaries),byName);});
- return instance;}
+instance=WikiData.read(gson,"/com/bestgearsetupfights/wiki-monsters.json.gz",Snapshot.class,"monster",root->{var summaries=new ArrayList<Summary>();
+ var byName=new HashMap<String,Monster>();
+ for(var monster:root.monsters){var summary=new Summary();
+  summary.setId(monster.getId());
+  summary.setName(monster.getName());
+  summary.setIds(monster.ids);
+  summaries.add(summary);
+  byName.put(monster.getName(),monster);}
+ return new Monsters(Collections.unmodifiableList(summaries),byName);});
+return instance;}
 
 /** A copy of the variant's stats, or null when the name is not in the snapshot. */
 public Monster monster(String name){Monster m=byName.get(name);
- return m==null?null:m.copy();}}
+return m==null?null:m.copy();}}

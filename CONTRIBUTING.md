@@ -58,14 +58,16 @@ the host settings that invalidate a hosted plan, alongside the style settings ha
 
 Sync stops if an expected declaration or view edit is missing, ambiguous or no longer fits the host's
 formatting. Review the host change before updating an omission and run the Java tests after syncing.
-For the Lombok `@Value` types in `VALUE_READS`, the generator exposes selected fields as public final
+For the Lombok `@Value` and `@Getter` types in `VALUE_READS`, the generator exposes selected fields as public final
 and keeps their getters. It shortens direct reads only for the listed receiver and field combinations.
 Review these pairs when updating the engine. Computed getters such as `Thrall.getDps()` must remain calls.
-For the static helpers listed in `UTILITIES`, Lombok's `@UtilityClass` supplies the final class,
-private constructor and static member modifiers. Sync rejects instance members, initializer blocks and named
+For the static helpers listed in `UTILITY`, Lombok's `@UtilityClass` supplies the final class,
+private constructor and static member modifiers. Sync rejects instance members, instance initializer blocks and named
 static imports of those classes. Use a qualified call or a wildcard static import for those helpers so
 javac can resolve them with Lombok. Keep nested class declarations explicitly static.
-The generator uses one space per indentation level in production Java and checks that formatting preserves
+The generator qualifies single-use imports and infers the types of reviewed reference variables in enhanced loops.
+It preserves static initializers and checks the counts of helper declarations and field reads on each sync.
+Generated Java aligns method bodies with their declarations and uses one space per nested level. Sync checks that formatting preserves
 the sequence of Java tokens. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 

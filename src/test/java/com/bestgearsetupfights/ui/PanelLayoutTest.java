@@ -187,6 +187,36 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void challengeModePreservesTheNormalScoutAndAppliesOnlyTheFixedLayout() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var cox = Fights.get("chambers of xeric");
+			var saved = new HashMap<String, String>();
+			var view = Panels.section(saved, data);
+			view.setFight(cox, -1);
+			((JButton) named(view, "remove0")).doClick();
+			view.render();
+			((JButton) named(view, "Scout A")).doClick();
+			((JSpinner) named(view, "Extra players")).setValue(4);
+			((AbstractButton) named(view, "challengeMode")).doClick();
+			view.render();
+			assertNull(named(view, "layoutClear"));
+			assertNull(named(view, "remove0"));
+			assertTrue(view.choices().getExcluded().isEmpty());
+			assertTrue(view.choices().getOrder().isEmpty());
+			((JComboBox<?>) named(view, "Preset")).setSelectedIndex(1);
+			assertEquals(2, view.choices().getBoss().intValue());
+			assertEquals(2, view.choices().cox("Supplies"));
+			((AbstractButton) named(view, "challengeMode")).doClick();
+			view.render();
+			assertTrue(view.choices().getExcluded().contains(0));
+			assertEquals(7, view.choices().scale(3));
+			assertFalse(view.choices().scout(cox, "Scout A", false).includes(cox, "Tekton"));
+		});
+	}
+
+	@Test
 	public void chambersLayoutPersistsModesAndHidesSkippedUtility() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
@@ -1124,8 +1154,7 @@ public class PanelLayoutTest
 			((JSpinner) named(view, "raidSwitchSlots")).setValue(22);
 			assertEquals("22", saved.get("raidSwitchSlots"));
 
-			theirs.put("coxChallengeMode", "true");
-			FightSection hosted = new FightSection(Panels.config(new HashMap<>()), Panels.items(data),
+			FightSection hosted = new FightSection(Panels.config(saved), Panels.items(data),
 				org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class), new FightSection.Actions()
 				{
 					@Override
@@ -1152,6 +1181,11 @@ public class PanelLayoutTest
 				});
 			hosted.setHosted(true);
 			hosted.setFight(Fights.get("chambers of xeric"), -1);
+			// No host override means normal scaling, even with standalone Challenge Mode enabled.
+			assertFalse(((AbstractButton) named(hosted, "challengeMode")).isSelected());
+			assertNotNull(named(hosted, "layoutClear"));
+			theirs.put("coxChallengeMode", "true");
+			hosted.render();
 			AbstractButton tick = (AbstractButton) named(hosted, "challengeMode");
 			assertTrue(tick.isSelected());
 			tick.doClick();

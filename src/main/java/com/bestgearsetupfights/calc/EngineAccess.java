@@ -43,9 +43,9 @@ private EngineAccess(Game data,Context ctx,Limits limits,Optimizer optimizer,BiF
 	this.maker=maker;
 	this.shown=shown;
 	this.prices=prices;
-	this.ctx=ctx.withFightOptions(ctx.getAoeTargets(),limits.targetDistance);
-	specCtx=this.ctx.withModifiers(this.ctx.getModifiers().toBuilder().specialAttack(true).build());
-	monster=ctx.getMonster();
+	this.ctx=ctx.withFightOptions(ctx.aoeTargets,limits.targetDistance);
+	specCtx=this.ctx.withModifiers(this.ctx.modifiers.toBuilder().specialAttack(true).build());
+	monster=ctx.monster;
 	slayerEquipment=SlayerEquipment.applies(monster,limits);
 	// Settled here, on the thread that makes it, so nothing is filled in later while two threads read it.
 	optimizer.isFireProtectionRequired();
@@ -66,17 +66,17 @@ public static EngineAccess of(Game data,Context ctx,Limits limits,IntPredicate h
 				// Only special attacks ask for every attack type. Keep Dawnbringer out of normal attacks and swaps.
 				if(!anyType&&weapon.getName().equalsIgnoreCase("dawnbringer"))return List.of();
 				var options=super.options(weapon,cls,anyType);
-				int id=ctx.getMonster().getId();
+				int id=ctx.monster.getId();
 				if(id==16653||id==16687)options.removeIf(o->!com.bestgearsetupfights.plan.ArchiveAdds.allows(id,weapon,o.getSpell(),cls));
 				if(ticks>0)options.removeIf(option->{var o=new Outfit();
 					o.set(Slot.WEAPON,weapon);
 					option.apply(o);
 					int speed=o.getSpell()==null?Weapons.attackSpeed(weapon,o.getStyle()):Effects.castSpeed(o);
-					return(baboon(ctx.getMonster().getLowerName())||utility(ctx.getMonster())?speed:Math.max(3,speed))!=ticks;});
+					return(baboon(ctx.monster.getLowerName())||utility(ctx.monster)?speed:Math.max(3,speed))!=ticks;});
 				return options;}};
 		optimizer.getAccess().setRiskPriceFn(ge);
 		return optimizer;};
-	var shown=new Access(data,limits,ctx.getLevels(),ctx.getMonster(),had,held,price);
+	var shown=new Access(data,limits,ctx.levels,ctx.monster,had,held,price);
 	shown.setRiskPriceFn(ge);
 	return new EngineAccess(data,ctx,limits,maker.apply(limits,0),maker,shown,priced);}
 
@@ -104,7 +104,7 @@ public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
  * The boosts each class's setups assume, as a result shows them: each skill's strongest allowed potion, a combat
  * potion in place of the attack and strength potions it matches.
  */
-public Map<Combat,List<Potion>>potions(Predicate<Potion>boosts){var out=BoostAccess.potionsUsed(data,ctx.getLevels(),monster,boosts.and(p->!limits.excluded.contains(p.getId())));
+public Map<Combat,List<Potion>>potions(Predicate<Potion>boosts){var out=BoostAccess.potionsUsed(data,ctx.levels,monster,boosts.and(p->!limits.excluded.contains(p.getId())));
 	// Fight rows expect a list even for classes with no available potion.
 	for(Combat cls:Combat.values())out.computeIfAbsent(cls,ignored->new ArrayList<>());
 	return out;}
@@ -118,7 +118,7 @@ public long[] cost(Outfit l){return new long[]{shown.cost(l),shown.unpricedItems
 /** The offensive prayer each class's setups were scored with. */
 public Map<Combat,OffensivePrayer>getPrayers(){return ctx.getPrayers();}
 
-public Levels getLevels(){return ctx.getLevels();}
+public Levels getLevels(){return ctx.levels;}
 
 /** The thrall tier available against this target, if any. */
 public Thrall thrall(){return ctx.isThrall()&&ctx.thrallTarget()?ctx.getThrall():null;}
@@ -130,7 +130,7 @@ public Set<SupportSpell>support(Outfit outfit){return SupportSpell.assumed(outfi
 /** Check a hit on Verzik's purple Nylocas independently of the boss's immunities. */
 public boolean poisons(Outfit o){if(StatusEffects.serpentineHelm(o))return true;
 	if(o.getStyle()==null)return false;
-	var target=new Context(new Monster(),null,false,0,0,0,0,null,false).withModifiers(ctx.getModifiers());
+	var target=new Context(new Monster(),null,false,0,0,0,0,null,false).withModifiers(ctx.modifiers);
 	var hit=StatusEffects.sources(o,target,1);
 	return hit.getPoisonChance()>0||hit.getVenomChance()>0;}
 
@@ -139,7 +139,7 @@ public Gear sun(){var gear=data.getItem(Slot.WEAPON,ItemID.KERIS_PARTISAN_SUN);
 	return gear!=null&&getLevels().prayer>=50&&optimizer.getAccess().usable(gear)?gear:null;}
 
 /** The boosted Magic level the search used. */
-public int getMagic(){return ctx.getMagic();}
+public int getMagic(){return ctx.magic;}
 
 /** One special attack with the held setup, as a result shows it. */
 public Dps specStats(Outfit held){return Calc.calculate(held,specCtx);}
@@ -217,7 +217,7 @@ public double[] spec(Outfit held,Specials drains){var attack=special(held);
 	double thrall=spec.primaryDps>0&&SupportSpell.thrall(held,context)?context.getThrall().getDps():0;
 	double accuracy=spec.accuracy;
 	double both=0;
-	switch(attack.getKind()){case TONALZTICS:
+	switch(attack.kind){case TONALZTICS:
 			// A miss leaves the second throw unchanged. A hit lowers Defence before its roll.
 			var lowered=context.withDrains(Specials.NONE.withTonalztics(1));
 			both=accuracy*Calc.calculate(held,lowered).accuracy;
@@ -250,7 +250,7 @@ public List<Outfit>specOutfits(Outfit worn,Combat cls,BooleanSupplier cancelled)
 			o.apply(held);
 			if(!limits.styles.contains(tabType(held)))continue;
 			var special=special(held);
-			double dps=special!=null&&special.getEnergy()>0?specStats(held).dps:-1;
+			double dps=special!=null&&special.energy>0?specStats(held).dps:-1;
 			if(dps>top){top=dps;
 				way=o;}}
 		if(way==null)continue;
@@ -267,7 +267,7 @@ public SpecialAttack special(Outfit held){return held.getStyle()==null?null:Spec
 public boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recovery||l.getStyle()==null||!Weapons.firesRecoverableAmmo(l.getWeapon(),Weapons.classOf(l.getStyle()))||Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));}
 
 /** The protection rules a special attack switch must meet too; it keeps the worn cape, so no recovery cape. */
-public boolean protectedEquipment(Outfit l){boolean fire=optimizer.isFireProtectionRequired()?Dragonfire.protects(monster,l,limits,ctx.getLevels()):!optimizer.isFireShieldRequired()||Dragonfire.cutsBreath(monster,l);
+public boolean protectedEquipment(Outfit l){boolean fire=optimizer.isFireProtectionRequired()?Dragonfire.protects(monster,l,limits,ctx.levels):!optimizer.isFireShieldRequired()||Dragonfire.cutsBreath(monster,l);
 	return fire&&(!slayerEquipment||SlayerEquipment.allowed(monster,limits,l));}
 
 /** GP to get the item for this search: nothing when owned, ammunition by the stack. */
@@ -285,13 +285,13 @@ public boolean expensive(Gear item){return optimizer.getAccess().expensive(item)
 /** The worn setup holding a setup's planned spec weapon (with its off-hand and ammunition), or null without one. */
 public static Outfit specOutfit(Outfit worn,SpecialPlan special){if(special==null)return null;
 	var held=worn.copy();
-	if(special.getWeapon()!=worn.getWeapon()){held.set(Slot.WEAPON,special.getWeapon());
-		held.setLoadedAmmo(special.getLoadedAmmo());
-		if(special.getWeapon().isTwoHanded())held.set(Slot.SHIELD,null);}
-	if(special.getOffhand()!=null)held.set(Slot.SHIELD,special.getOffhand());
-	if(special.getAmmo()!=null)held.set(Slot.AMMO,special.getAmmo());
-	held.setStyle(special.getStyle());
-	held.setSpell(special.getSpell());
+	if(special.weapon!=worn.getWeapon()){held.set(Slot.WEAPON,special.weapon);
+		held.setLoadedAmmo(special.loadedAmmo);
+		if(special.weapon.isTwoHanded())held.set(Slot.SHIELD,null);}
+	if(special.offhand!=null)held.set(Slot.SHIELD,special.offhand);
+	if(special.ammo!=null)held.set(Slot.AMMO,special.ammo);
+	held.setStyle(special.style);
+	held.setSpell(special.spell);
 	return held;}
 
 /** Special energy regained per second in the setup: lightbearer doubles it. */

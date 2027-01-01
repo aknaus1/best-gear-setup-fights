@@ -2,10 +2,7 @@ package com.bestgearsetupfights.data;
 
 import com.google.gson.Gson;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.function.Function;
-import java.util.zip.GZIPInputStream;
 import lombok.*;
 
 /**
@@ -21,29 +18,29 @@ private static volatile WikiData instance;
 @Getter private final Game equipment;
 /** The snapshot as written by the tool: equipment by slot, weapons, spells, prayers and potions. */
 private static final class Snapshot{
- private Map<String,List<Gear>> equipment;
- private List<Gear> weapons;
- private List<Spell> spells;
- private Map<String,List<Prayer>> prayers;
- private Map<String,List<Potion>> potions;}
+private Map<String,List<Gear>> equipment;
+private List<Gear> weapons;
+private List<Spell> spells;
+private Map<String,List<Prayer>> prayers;
+private Map<String,List<Potion>> potions;}
 
 /** The catalogue if something has already loaded it, otherwise null; never loads. */
 public static WikiData loaded(){return instance;}
 
 public static WikiData get(Gson gson)throws IOException{var loaded=instance;
- return loaded==null?load(gson):loaded;}
+return loaded==null?load(gson):loaded;}
 
 private static synchronized WikiData load(Gson gson)throws IOException{if(instance!=null)return instance;
- instance=read(gson,"/com/bestgearsetupfights/wiki-gamedata.json.gz",Snapshot.class,"equipment",root-> new WikiData(new Game(Collections.emptyList(),root.equipment,root.weapons,root.spells,root.prayers,root.potions)));
- return instance;}
+instance=read(gson,"/com/bestgearsetupfights/wiki-gamedata.json.gz",Snapshot.class,"equipment",root-> new WikiData(new Game(Collections.emptyList(),root.equipment,root.weapons,root.spells,root.prayers,root.potions)));
+return instance;}
 
 /**
  * Builds from a bundled gzipped snapshot read with the client's Gson; {@code what} names the snapshot in errors. A
  * missing snapshot, or one that can't be read or built from, is an IOException.
  */
-static <S, T> T read(Gson gson,String resource,Class<S> type,String what,Function<S,T> build)throws IOException{var in=WikiData.class.getResourceAsStream(resource);
- if(in==null)throw new IOException("Bundled Wiki "+what+" data is missing");
- try(Reader reader=new InputStreamReader(new GZIPInputStream(in),StandardCharsets.UTF_8)){return build.apply(gson.fromJson(reader,type));}catch(RuntimeException e){throw new IOException("Bundled Wiki "+what+" data is unreadable",e);}}
+static <S, T> T read(Gson gson,String resource,Class<S> type,String what,java.util.function.Function<S,T> build)throws IOException{var in=WikiData.class.getResourceAsStream(resource);
+if(in==null)throw new IOException("Bundled Wiki "+what+" data is missing");
+try(Reader reader=new InputStreamReader(new java.util.zip.GZIPInputStream(in),java.nio.charset.StandardCharsets.UTF_8)){return build.apply(gson.fromJson(reader,type));}catch(RuntimeException e){throw new IOException("Bundled Wiki "+what+" data is unreadable",e);}}
 
 /** The bundled equipment with the bundled Wiki monster list. */
 public Game gameData(Gson gson)throws IOException{return equipment.withMonsters(gson,Monsters.get(gson).getSummaries());}}

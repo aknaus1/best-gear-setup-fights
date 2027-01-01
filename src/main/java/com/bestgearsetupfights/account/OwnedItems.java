@@ -3,20 +3,11 @@ package com.bestgearsetupfights.account;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.calc.Antifire;
 import com.bestgearsetupfights.calc.SearchMode;
-import com.bestgearsetupfights.calc.Weapons;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import lombok.RequiredArgsConstructor;
-import lombok.Value;
-import net.runelite.api.Item;
-import net.runelite.api.ItemContainer;
 import net.runelite.api.gameval.InventoryID;
-import net.runelite.client.config.ConfigManager;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemVariationMapping;
 
 /**
@@ -26,17 +17,18 @@ import net.runelite.client.game.ItemVariationMapping;
  * food, coins and loot change nothing. A deposit or equip arrives as one container event per side, so the combined
  * totals plans read are published only once they agree on two consecutive game ticks.
  */
-@Singleton @RequiredArgsConstructor(onConstructor_=@Inject)public class OwnedItems{
+@javax.inject.Singleton @lombok.RequiredArgsConstructor(onConstructor_=@javax.inject.Inject)
+public class OwnedItems{
 /** The items marked as owned by hand, kept as a container of their own. */
 private static final int MARKED=-1;
 /** Containers read, with the profile keys they are saved under. */
 private static final Map<Integer,String> KEYS=Map.of(InventoryID.BANK,"ownedBank",InventoryID.INV,"ownedInventory",InventoryID.WORN,"ownedWorn",InventoryID.LOOTING_BAG,"ownedLootingBag",MARKED,"ownedMarked");
 
-private final ConfigManager configManager;
-private final ItemManager itemManager;
+private final net.runelite.client.config.ConfigManager configManager;
+private final net.runelite.client.game.ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
-@Value public static class Snapshot{
+@lombok.Value public static class Snapshot{
 	public static final Snapshot EMPTY=new Snapshot(Collections.emptySet(),Collections.emptyMap());
 	public Set<Integer> ids;
 	public Map<Integer,Long> quantities;
@@ -67,18 +59,18 @@ private volatile Map<Integer,Set<Integer>> verdicts=new ConcurrentHashMap<>();
 
 /** Items checked for ownership, including earned upgrade bases that cannot themselves be equipped. */
 public static Set<Integer> readable(Game game){Set<Integer> ids=new HashSet<>(OwnershipRules.upgradeBaseIds());
-	for(Gear item:game.allItems()){ids.add(item.getId());
+	for(var item:game.allItems()){ids.add(item.getId());
 		ids.addAll(item.getVariants());}
-	for(String skill:new String[]{"attack","strength","defence","ranged","magic"}){game.getPotions(skill).forEach(p->ids.add(p.getId()));}
-	for(Antifire potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.getItemId());
-		ids.add(potion.getExtendedId());}
+	for(var skill:new String[]{"attack","strength","defence","ranged","magic"}){game.getPotions(skill).forEach(p->ids.add(p.getId()));}
+	for(Antifire potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.itemId);
+		ids.add(potion.extendedId);}
 	return ids;}
 
 private volatile Set<Integer> ammo=Set.of();
 
 /** Remember the actual stack ids that a hosted search may need to price. */
 public void catalogue(Game game){Set<Integer> stacks=new HashSet<>();
-	for(Gear item:game.allItems()){if(Weapons.consumedPerAttack(item)){stacks.add(item.getId());
+	for(var item:game.allItems()){if(com.bestgearsetupfights.calc.Weapons.consumedPerAttack(item)){stacks.add(item.getId());
 			stacks.addAll(item.getOwnershipVariants());}}
 	ammo=stacks;
 	catalogue(readable(game));}
@@ -130,13 +122,13 @@ public synchronized void publish(){owned=Snapshot.of(combine(containers.keySet()
  * Client thread: take a container's new contents as a search sees them; saved at once if new, published by
  * {@link #settle()}. Before the catalogue loads all of it is kept and saved, so {@link #load()} reads it back.
  */
-public synchronized void onContainerChanged(int containerId,ItemContainer container){String key=KEYS.get(containerId);
+public synchronized void onContainerChanged(int containerId,net.runelite.api.ItemContainer container){String key=KEYS.get(containerId);
 	if(key==null){return;}
 	Map<Integer,Long> items=new HashMap<>();
-	for(Item item:container.getItems()){
+	for(net.runelite.api.Item item:container.getItems()){
 		// A bank placeholder has quantity 0 and its own id, which canonicalize would map to the real item.
 		if(item.getId()>0&&item.getQuantity()>0&&itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId()==-1){items.merge(itemManager.canonicalize(item.getId()),(long)item.getQuantity(),OwnedItems::add);}}
-	bankKnown|=containerId==InventoryID.BANK;
+	bankKnown |=containerId==InventoryID.BANK;
 	var seen=relevant(items);
 	boolean changed=!seen.equals(containers.put(containerId,seen));
 	// Saved whole and read through the catalogue, so gear a data update adds is found in it: when what a search sees
@@ -145,7 +137,7 @@ public synchronized void onContainerChanged(int containerId,ItemContainer contai
 		// Owned or not: a search reads no stacks.
 		items.replaceAll((id,n)->1L);
 		save(key,items);}
-	moved|=changed;}
+	moved |=changed;}
 
 /** Written only when it differs from what the profile holds. */
 private void save(String key,Map<Integer,Long> items){String value=format(items);
@@ -160,7 +152,7 @@ public synchronized boolean settle(){if(!ready||!moved&&!unsettled)return false;
 	Snapshot ownedBefore=owned;
 	Snapshot carriedBefore=carried;
 	if(total.equals(pendingOwned)&&!total.equals(owned.quantities))owned=Snapshot.of(total);
-	if(held.equals(pendingCarried)&&!held.equals(carried.quantities))carried=Snapshot.of(held);
+	if(held.equals(pendingCarried)&&!held.equals(carried.getQuantities()))carried=Snapshot.of(held);
 	pendingOwned=total;
 	pendingCarried=held;
 	return ownedBefore!=owned||carriedBefore!=carried;}
@@ -217,7 +209,7 @@ public static Set<Integer> expand(Set<Integer> held){Set<Integer> all=new HashSe
 static String format(Map<Integer,Long> items){return new TreeMap<>(items).entrySet().stream().map(e->e.getKey()+":"+e.getValue()).collect(Collectors.joining(","));}
 
 static Map<Integer,Long> parse(String value){Map<Integer,Long> out=new HashMap<>();
-	for(String part:value==null||value.isEmpty()?new String[0]:value.split(",")){var fields=part.split(":",2);
+	for(var part:value==null||value.isEmpty()?new String[0]:value.split(",")){var fields=part.split(":",2);
 		try{long qty=fields.length>1?Long.parseLong(fields[1].trim()):1;
 			if(qty>0)out.merge(Integer.parseInt(fields[0].trim()),qty,OwnedItems::add);}catch(NumberFormatException ignored){
 			// skip a corrupt entry

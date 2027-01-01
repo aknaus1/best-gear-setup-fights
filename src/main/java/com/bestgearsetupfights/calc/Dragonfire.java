@@ -18,7 +18,7 @@ boolean metal(Monster monster){return METAL_DRAGON.matches(name(monster))|| name
 
 /** Whether this encounter requires dragonfire or wyvern breath protection. */
 public boolean applies(Monster monster){String n=name(monster);
- return!n.contains("baby")&&(wyvern(monster)|| metal(monster)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
+return!n.contains("baby")&&(wyvern(monster)|| metal(monster)|| n.contains("brutal")&& n.contains("dragon")|| CHROMATIC_DRAGON.matches(n)|| n.startsWith("vorkath")|| n.startsWith("king black dragon")|| n.startsWith("galvek")|| n.startsWith("elvarg"));}
 
 /** Whether an antifire potion protects against this encounter's breath; wyverns' icy breath ignores it. */
 public boolean takesPotion(Monster monster){return applies(monster)&&!wyvern(monster);}
@@ -51,10 +51,10 @@ boolean protects(Monster monster,Outfit kit,Limits settings,Levels levels){retur
 
 /** As above, wearing this shield (null for none, or behind a two-handed weapon). */
 boolean protects(Monster monster,Gear item,Limits settings,Levels levels){if(wyvern(monster))return isProtectiveShield(item)&&!item.getLowerCombatName().startsWith("anti-dragon shield");
- boolean shield=fireShield(item), magic=settings.protectMagic&& levels.prayer>=37;
- boolean potion=settings.antifire!=Antifire.NONE;
- boolean superPotion=settings.antifire==Antifire.SUPER;
- String n=name(monster);
- if(n.startsWith("vorkath")|| n.startsWith("king black dragon"))return potion&& shield|| superPotion&& magic;
- if(n.startsWith("galvek")|| n.startsWith("elvarg"))return potion&& shield;
- return superPotion|| potion&&(shield|| magic&&!metal(monster));}}
+boolean shield=fireShield(item), magic=settings.protectMagic&& levels.prayer>=37;
+boolean potion=settings.antifire!=Antifire.NONE;
+boolean superPotion=settings.antifire==Antifire.SUPER;
+String n=name(monster);
+if(n.startsWith("vorkath")|| n.startsWith("king black dragon"))return potion&& shield|| superPotion&& magic;
+if(n.startsWith("galvek")|| n.startsWith("elvarg"))return potion&& shield;
+return superPotion|| potion&&(shield|| magic&&!metal(monster));}}

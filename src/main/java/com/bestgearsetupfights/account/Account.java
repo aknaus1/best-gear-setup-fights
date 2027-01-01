@@ -4,13 +4,14 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import lombok.Builder;
-import lombok.Value;
 
 /**
  * What a plan reads from the account, captured on the client thread when it starts: levels, the items it may use,
  * prices, and the mode, budget, locks and exclusions (Best Gear Setup's own when shown inside it).
  */
-@Value @Builder(toBuilder=true) public class Account{
+@lombok.Value
+@Builder(toBuilder=true)
+public class Account{
 	/** The account's base levels; 99s when not logged in. */
 	@Builder.Default public Levels levels=Levels.maxed();
 	public boolean levelsKnown;

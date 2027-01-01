@@ -9,7 +9,12 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 - Add optional Lightbearer and Death Charge comparisons, completion settings and individual upgrade estimates.
 - Plan Kephri duties, team openers, one or two sun keris heals, reduced supplies and puzzle equipment.
 - Calculate Tombs switch savings only for the winning layout. Compact the standalone engine projection and planner to stay within the source limit.
-
+- Keep hosted Challenge Mode in sync with raid scaling when no host override is saved. Flag a missing full watering can and clarify the extra potion and Fire Surge comparisons.
+- Plan scaled Chambers with a separate real party size, save two scouts and switch to the fixed Challenge Mode route without losing the normal scout.
+- Compare kits, extra potions and Ice demon strategies on the same account. Rank priced Budget switches by seconds saved per million GP.
+- Add Learner, Balanced and Speed settings, Vanguard damage control, Tightrope skips, meat tree estimates and dedicated Olm head switches.
+- Estimate overload doses and Olm storage, allow for travel and Tekton repairs, and reserve special energy for later rooms.
+- Share raid help text and streamline immutable value access and generated engine helpers to stay within the source limit.
 - Compare all eight Archive routes, permitted spellbooks and the value of carried switches on Going in.
 - Offer a learner kit, adjustable movement delays and add grouping, plus room-specific teammate drains including dragon warhammers.
 - Estimate Guardian downs and inert damage, Ezekiel wind charges and dodge energy, Xarth corpse clears, Blade damage transfer and Ocellus censers.

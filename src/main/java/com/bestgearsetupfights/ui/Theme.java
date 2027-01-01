@@ -36,58 +36,58 @@ public static void use(Theme theme){current=theme==null?CLASSIC:theme;}
 
 /** Loads the saved Custom theme, keeping only known keys with valid values so painting can't fail on it. */
 public static void setCustom(String json){var parsed=parse(json);
- if(parsed!=null)parsed.entrySet().removeIf(e->!CLASSIC.data().has(e.getKey())|| problem(e.getKey(),e.getValue())!=null);
- CUSTOM.data=parsed==null?new JsonObject():parsed;
- CUSTOM.colors=new ConcurrentHashMap<>();
- CUSTOM.styles=new ConcurrentHashMap<>();}
+if(parsed!=null)parsed.entrySet().removeIf(e->!CLASSIC.data().has(e.getKey())|| problem(e.getKey(),e.getValue())!=null);
+CUSTOM.data=parsed==null?new JsonObject():parsed;
+CUSTOM.colors=new ConcurrentHashMap<>();
+CUSTOM.styles=new ConcurrentHashMap<>();}
 
 /**
  * Expand each bundled style once per theme. Only the template may contain FlatLaf syntax.
  * The named colours come from the client or from the validated theme palette.
  */
 static String flat(String key){Theme theme=current;
- return theme.styles.computeIfAbsent(key,k->{String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
-  return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));});}
+return theme.styles.computeIfAbsent(key,k->{String template=EDITOR.getAsJsonObject("flatLaf").get(k).getAsString();
+ return TOKEN.matcher(template).replaceAll(m-> theme.styleColor(m.group(1)));});}
 
 private String styleColor(String key){switch(key){case "darkGray":return Controls.hex(DARK_GRAY_COLOR);
-  case "darkHover":return Controls.hex(DARK_GRAY_HOVER_COLOR);
-  case "lightGray":return Controls.hex(LIGHT_GRAY_COLOR);
-  case "outline":return Controls.hex(Controls.OUTLINE);
-  case "disabled":return Controls.hex(Controls.DISABLED_TEXT);
-  default:return get(key);}}
+ case "darkHover":return Controls.hex(DARK_GRAY_HOVER_COLOR);
+ case "lightGray":return Controls.hex(LIGHT_GRAY_COLOR);
+ case "outline":return Controls.hex(Controls.OUTLINE);
+ case "disabled":return Controls.hex(Controls.DISABLED_TEXT);
+ default:return get(key);}}
 
 /** The painter or frame this theme names for {@code key}, e.g. "flat" for "primary". */
 static String style(String key){return current.get(key);}
 
 public static Color color(String key){Theme theme=current;
- return theme.colors.computeIfAbsent(key,k-> Color.decode(theme.get(k)));}
+return theme.colors.computeIfAbsent(key,k-> Color.decode(theme.get(k)));}
 
 JsonObject data(){if(data==null)
-  data=this==CUSTOM?new JsonObject():Names.load("/com/bestgearsetupfights/themes/"+name().toLowerCase(Locale.ROOT)+".json");
- return data;}
+ data=this==CUSTOM?new JsonObject():Names.load("/com/bestgearsetupfights/themes/"+name().toLowerCase(Locale.ROOT)+".json");
+return data;}
 
 /** This theme's value for {@code key}, or Classic's when it leaves the key out. */
 String get(String key){return value(key).getAsString();}
 
 /** What's wrong with one known key's value, or null. */
 static String problem(String key,JsonElement value){if(key.equals("_comment"))return null;
- if(EDITOR.getAsJsonObject("labels").has(key))return "Host label";
- String text=value!=null&& value.isJsonPrimitive()?value.getAsString():"";
- String kind=CLASSIC.data().has(key)?CLASSIC.data().get(key).getAsString():"";
- if(kind.startsWith("#"))return text.matches("#[0-9A-Fa-f]{6}")?null:key+" must be a colour like #DC8A00";
- var allowed=CHOICES.getAsJsonArray(key);
- if(allowed==null|| allowed.contains(new JsonPrimitive(text)))return null;
- return key+" is invalid";}
+if(EDITOR.getAsJsonObject("labels").has(key))return "Host label";
+String text=value!=null&& value.isJsonPrimitive()?value.getAsString():"";
+String kind=CLASSIC.data().has(key)?CLASSIC.data().get(key).getAsString():"";
+if(kind.startsWith("#"))return text.matches("#[0-9A-Fa-f]{6}")?null:key+" must be a colour like #DC8A00";
+var allowed=CHOICES.getAsJsonArray(key);
+if(allowed==null|| allowed.contains(new JsonPrimitive(text)))return null;
+return key+" is invalid";}
 
 static JsonObject parse(String json){
- // Longer than any real theme, short enough that a pasted mistake can't fill the config.
- if(json==null|| json.length()>20_000)return null;
- try{var parsed=new JsonParser().parse(json);
-  return parsed.isJsonObject()?parsed.getAsJsonObject():null;}catch(JsonParseException| IllegalStateException e){return null;}}
+// Longer than any real theme, short enough that a pasted mistake can't fill the config.
+if(json==null|| json.length()>20_000)return null;
+try{var parsed=new JsonParser().parse(json);
+ return parsed.isJsonObject()?parsed.getAsJsonObject():null;}catch(JsonParseException | IllegalStateException e){return null;}}
 
 JsonElement value(String key){var value=data().get(key);
- if(value!=null)return value;
- if(this==CLASSIC)throw new IllegalArgumentException("Unknown theme key "+key);
- return CLASSIC.value(key);}
+if(value!=null)return value;
+if(this==CLASSIC)throw new IllegalArgumentException("Unknown theme key "+key);
+return CLASSIC.value(key);}
 
 @Override public String toString(){return name().charAt(0)+name().substring(1).toLowerCase(Locale.ROOT);}}

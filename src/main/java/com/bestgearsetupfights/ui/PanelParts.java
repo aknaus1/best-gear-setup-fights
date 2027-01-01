@@ -2,8 +2,6 @@ package com.bestgearsetupfights.ui;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
 import net.runelite.client.ui.*;
@@ -13,51 +11,51 @@ import net.runelite.client.ui.*;
 
 
 JPanel left(Component c){JPanel p=darkPanel(new BorderLayout());
- p.add(c);
- p.setMinimumSize(new Dimension(0,0));
- p.setAlignmentX(Component.LEFT_ALIGNMENT);
- return p;}
+p.add(c);
+p.setMinimumSize(new Dimension(0,0));
+p.setAlignmentX(Component.LEFT_ALIGNMENT);
+return p;}
 
 /** Stacks the panel's children top to bottom, in the sidebar's colour. */
 void column(JPanel panel){panel.setLayout(new BoxLayout(panel,BoxLayout.Y_AXIS));
- panel.setBackground(ColorScheme.DARK_GRAY_COLOR);}
+panel.setBackground(ColorScheme.DARK_GRAY_COLOR);}
 
 /** Stacks the panel's children top to bottom, painting nothing so what holds it shows through. */
 void clearColumn(JPanel panel){panel.setLayout(new BoxLayout(panel,BoxLayout.Y_AXIS));
- panel.setOpaque(false);}
+panel.setOpaque(false);}
 
 /** A panel in the sidebar's colour. */
 JPanel darkPanel(LayoutManager layout){var p=new JPanel(layout);
- p.setBackground(ColorScheme.DARK_GRAY_COLOR);
- return p;}
+p.setBackground(ColorScheme.DARK_GRAY_COLOR);
+return p;}
 
 /** A panel that paints nothing, so what holds it shows through. */
 JPanel clearPanel(LayoutManager layout){var p=new JPanel(layout);
- p.setOpaque(false);
- return p;}
+p.setOpaque(false);
+return p;}
 
 /** A small label in this colour. */
 JLabel small(String text,Color color){var label=new JLabel(text);
- setSmall(label,color);
- return label;}
+setSmall(label,color);
+return label;}
 
 /** The hand cursor, over something that can be clicked. */
 void hand(Component c){c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));}
 
 /** Shows the hand cursor over {@code c} and runs {@code action} when it is clicked. */
 void onClick(Component c,Runnable action){hand(c);
- c.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){action.run();}});}
+c.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){action.run();}});}
 
 /** Gives {@code c} the background {@code over} supplies while the mouse is over it, and {@code out}'s once it leaves. */
 void hover(Component c,Supplier<Color> over,Supplier<Color> out){c.addMouseListener(new MouseAdapter(){@Override public void mouseEntered(MouseEvent e){c.setBackground(over.get());}
 
-  @Override public void mouseExited(MouseEvent e){c.setBackground(out.get());}});}
+ @Override public void mouseExited(MouseEvent e){c.setBackground(out.get());}});}
 
 /** Makes {@code p} a full-width gap {@code height} tall in a column. */
 JPanel strut(JPanel p,int height){p.setPreferredSize(new Dimension(1,height));
- p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
- p.setAlignmentX(Component.LEFT_ALIGNMENT);
- return p;}
+p.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
+p.setAlignmentX(Component.LEFT_ALIGNMENT);
+return p;}
 
 String html(String body,int width){return "<html><body style='width:"+width+"px'>"+body+"</body></html>";}
 
@@ -70,21 +68,21 @@ final int TIP_WORDS=9;
  * A tooltip of HTML lines, most important first: the first always shows and later lines are left out once the
  * total would pass {@link #TIP_WORDS}. Null or empty lines are skipped; null when nothing is left.
  */
-String tip(String... lines){List<String> kept=new ArrayList<>();
- int words=0;
- for(String line:lines){if(line==null|| line.isEmpty())continue;
-  int count=words(line);
-  if(!kept.isEmpty()&& words+count>TIP_WORDS)continue;
-  kept.add(line);
-  words+=count;}
- if(kept.isEmpty())return null;
- return kept.size()==1&&!kept.get(0).contains("<")?kept.get(0):"<html>"+String.join("<br>",kept)+"</html>";}
+String tip(String... lines){java.util.List<String> kept=new java.util.ArrayList<>();
+int words=0;
+for(var line:lines){if(line==null|| line.isEmpty())continue;
+ int count=words(line);
+ if(!kept.isEmpty()&& words+count>TIP_WORDS)continue;
+ kept.add(line);
+ words+=count;}
+if(kept.isEmpty())return null;
+return kept.size()==1&&!kept.get(0).contains("<")?kept.get(0):"<html>"+String.join("<br>",kept)+"</html>";}
 
 /** Words in hover text: tags are spaces; a word has a letter or digit. */
 int words(String text){int count=0;
- for(String word:text.replaceAll("<[^>]*>|&[a-z]+;"," ").trim().split("\\s+"))if(word.chars().anyMatch(Character::isLetterOrDigit))count++;
- return count;}
+for(var word:text.replaceAll("<[^>]*>|&[a-z]+;"," ").trim().split("\\s+"))if(word.chars().anyMatch(Character::isLetterOrDigit))count++;
+return count;}
 
 void setSmall(JLabel label,Color color){label.setFont(FontManager.getRunescapeSmallFont());
- label.setForeground(color);
- label.setBorder(BorderFactory.createEmptyBorder());}}
+label.setForeground(color);
+label.setBorder(BorderFactory.createEmptyBorder());}}

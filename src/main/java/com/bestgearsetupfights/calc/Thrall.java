@@ -22,10 +22,10 @@ private final int magicLevel, maxHit;
 
 /** The three thrall types, in the Wiki's order of preference: magic first, as it hits a tick or two sooner. */
 @Getter @RequiredArgsConstructor public enum Type{
- GHOSTLY("ghostly",Combat.MAGIC),SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
+GHOSTLY("ghostly",Combat.MAGIC),SKELETAL("skeletal",Combat.RANGED), ZOMBIFIED("zombified",Combat.MELEE);
 
- private final String label;
- private final Combat combatClass;}
+private final String label;
+private final Combat combatClass;}
 
 /** Flat DPS added to a setup. */
 // A thrall attacks every 2.4 seconds.
@@ -36,8 +36,8 @@ public String displayName(Type type){return type==null?displayName:displayName.r
 
 /** The strongest thrall this base Magic level can cast, or null below the lesser thrall's level. */
 public static Thrall forLevel(int magic){Thrall best=null;
- for(var thrall:TIERS)if(magic>=thrall.magicLevel)best=thrall;
- return best;}
+for(var thrall:TIERS)if(magic>=thrall.magicLevel)best=thrall;
+return best;}
 
 /**
  * The thrall type assumed against this target: the first type, magic first, whose combat class can damage it in
@@ -45,8 +45,8 @@ public static Thrall forLevel(int magic){Thrall best=null;
  * no type's class can damage it.
  */
 public static Type eligibleType(Monster monster){if(immune(monster))return null;
- for(Type type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
- return null;}
+for(var type:Type.values())if(EncounterImmunities.classAllowed(monster,type.getCombatClass()))return type;
+return null;}
 
 /** Whether thralls can't be resurrected for this fight, or the target is immune to them. */
 public static boolean immune(Monster monster){return monster.isImmuneThrall()|| RESTRICTED_FIGHTS.matches(monster.getLowerName());}}

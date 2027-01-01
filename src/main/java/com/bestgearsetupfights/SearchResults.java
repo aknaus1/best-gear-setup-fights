@@ -4,12 +4,11 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.*;
-import lombok.Value;
 
 /**
  * Everything the results view shows for one search.
  */
-@Value public class SearchResults{
+@lombok.Value public class SearchResults{
 
 /** The target after any pre-fight stat drains. */
 public Monster monster;
@@ -23,7 +22,7 @@ public Map<Combat,List<Potion>> potions;
 /** How each slot lock affected the search; empty when nothing is locked. */
 public List<LockStatus> locks;
 /** Mark of Darkness is assumed for demonbane spells. */
-boolean markOfDarkness;
+public boolean markOfDarkness;
 /** The thrall added to setups that can cast one, or null when none is. */
 public Thrall thrall;
 /** Base Magic level used to time Mark of Darkness. */
@@ -40,6 +39,6 @@ public Antifire antifire;
 public Function<Style.Type,Optimizer> recalculators;
 /** The target's overhead advice for a setup of this class without excluded prayers, or null when it has none. */
 public Overheads.Advice overhead(Combat cls){Overheads.Advice advice=monster==null?null:Overheads.recommend(monster,cls);
- return advice==null?null:advice.without(excludedPrayers);}
+return advice==null?null:advice.without(excludedPrayers);}
 
 }
