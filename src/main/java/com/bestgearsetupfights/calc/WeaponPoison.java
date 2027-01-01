@@ -15,5 +15,4 @@ private final String displayName;
 /** Poison severity; ranged weapons apply it 14 lower. */
 private final int severity;
 
-@Override public String toString(){return displayName;}
-}
+@Override public String toString(){return displayName;}}

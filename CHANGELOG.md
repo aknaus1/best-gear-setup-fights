@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Omit unused host methods and displays during engine sync, simplify inventory packing and settings, and move sidebar help into bundled data.
+- Plan Chambers supplies and switches for prep or no prep, Vespula and Muttadiles. Show the estimated cost of dropping each switch.
+- Compare solo Olm attack cycles and team roles, favour timely Vasa crystal breaks, and compare a carried pickaxe with the Guardians' iron pickaxe at your Mining level.
+- Carry special energy through Chambers, plan later Olm hands and account for teammate drains and partial reductions at Tekton.
+
 - Compact planner source to stay within the review limit.
 - Add optional Dagon'hai caster, Xarth freezer, void bomb setups and team defence specials to the Archive layout. Auto considers assignments and the kit available. The raid note explains the spellbook and optional targets.
 - Compare armoured and stunned Bork, reaching weapons on the flying Guardian and ranged uptime against the Blade. Update Archive combat rules from the shared engine.

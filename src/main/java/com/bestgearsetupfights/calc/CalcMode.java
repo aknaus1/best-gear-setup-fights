@@ -12,5 +12,4 @@ DPS("DPS"),ACCURACY("Accuracy"),MAX_HIT("Max hit"), AVERAGE_HIT("Average hit");
 
 private final String displayName;
 
-@Override public String toString(){return displayName;}
-}
+@Override public String toString(){return displayName;}}

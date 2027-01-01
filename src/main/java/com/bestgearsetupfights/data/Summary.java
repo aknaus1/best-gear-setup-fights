@@ -26,5 +26,4 @@ public String getName(){return name==null?"":name;}
 /** Name with each word capitalised, for display. */
 public String getDisplayName(){return Game.titleCase(getName());}
 
-@Override public String toString(){return getDisplayName()+" (lvl "+combatLevel+")";}
-}
+@Override public String toString(){return getDisplayName()+" (lvl "+combatLevel+")";}}

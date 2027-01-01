@@ -13,5 +13,4 @@ static{Names.rows("elite diary rewards").forEach(id-> FAMILIES.add(ItemVariation
 private DiaryRewards(){}
 
 /** Whether ownership of this exact tier is required as evidence of the account's unlock. */
-public static boolean isReward(int id){return FAMILIES.contains(ItemVariationMapping.map(id));}
-}
+public static boolean isReward(int id){return FAMILIES.contains(ItemVariationMapping.map(id));}}

@@ -103,8 +103,22 @@ public class SpecWeaponsTest
 			found.add(id);
 			assertEquals(id != 11804, model.guaranteed(held, 0));
 			assertEquals(id != 11804, model.guaranteed(held, 1));
+			var after = Specials.NONE.withDragonWarhammer(1);
+			var target = engines.get(0).getEngine().getMonster();
+			int def = after.apply(target).getDefenceLevel();
+			assertEquals(def - (id == 11804 ? 10 : def / 20), model.missed(held, 0, after, 1).apply(target).getDefenceLevel());
 		}
 		assertEquals(weapons, found);
+		var choices = FightChoices.NONE.cox("Custom team", 1).cox("Mauls", 1).cox("Hammers", 1).cox("BGS", 2);
+		var all = new ArrayList<>(engines);
+		int total = cox.getGroups().stream().mapToInt(g -> g.getTargets().size()).sum();
+		while (all.size() < total)
+			all.add(null);
+		var custom = new FightPlanner.Prepared(FightPlanner.Request.builder().fight(cox).targets(all).limits(LIMITS)
+			.choices(choices).party(4).build(), 0, () -> false).model;
+		assertEquals(1, custom.players(0));
+		assertEquals(Specials.builder().elderMaul(1).dragonWarhammer(1).bandosGodswordDamage(30).build(), custom.team(0));
+		assertEquals(Specials.NONE, custom.team(1));
 	}
 
 	@Test

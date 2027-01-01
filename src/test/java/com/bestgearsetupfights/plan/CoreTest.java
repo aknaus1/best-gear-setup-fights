@@ -149,9 +149,7 @@ public class CoreTest
 	{
 		regen = 1;
 		var specs = specs(13);
-		specs.start = 0;
-		assertTrue(specs.allocate(plain(13), List.of(dagger)).isEmpty());
-		specs.start = 12;
-		assertEquals(1, specs.allocate(plain(13), List.of(dagger)).get(0).getUses());
+		assertTrue(specs.allocate(plain(13).withEnergy(0), List.of(dagger)).isEmpty());
+		assertEquals(1, specs.allocate(plain(13).withEnergy(12), List.of(dagger)).get(0).getUses());
 	}
 }

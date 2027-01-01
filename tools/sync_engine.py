@@ -11,7 +11,8 @@ com.bestgearsetup -> com.bestgearsetupfights and the resource path /com/bestgear
 /com/bestgearsetupfights/. Writes the source commit to ENGINE_VERSION and every mirrored
 file's SHA-256 to tools/engine-manifest.txt, which EngineMirrorTest checks so nobody edits the mirror by hand.
 Files the tool did not write (EngineAccess.java, boss-fights.json, ...) are left alone; files a previous run
-wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out.
+wrote that the source no longer has are deleted. Host-only classes (UNUSED) and methods (HOST_ONLY) are left out,
+along with display blocks unused by Fights (HOST_DISPLAY).
 The generated production Java uses compact whitespace. The sync stops if formatting changes a token.
 """
 
@@ -28,7 +29,7 @@ UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/Equipmen
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
 # The result view and what it shows. Each client implements SetupActions for its own account and settings.
-VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/GodWarsProtection.java", "supplies/RuneUse.java",
+VIEW_FILES = ("SetupActions.java", "ui/PanelParts.java", "SearchResults.java", "account/BoostAccess.java", "supplies/RuneUse.java",
     "supplies/Runes.java", "supplies/Supplies.java", "ui/SetupView.java", "ui/EquipmentGrid.java", "ui/ItemMenus.java",
     "ui/PrayerBook.java")
 TEST_HELPERS = ("calc/TestData.java", "calc/TestFactories.java", "calc/Optimizers.java")
@@ -55,6 +56,7 @@ def rewrite(text):
 # Omit the host's monster picker, comparison and explanation methods. Include the first
 # parameter type for overloaded methods. These top-level members start in column 1.
 HOST_ONLY = {
+    "SearchResults.java": ("isEmpty",),
     "account/BoostAccess.java": ("allowed", "owns"),
     "calc/Access.java": ("lostOnDeath(Outfit", "lostOnDeath(Setup"),
     "calc/Antifire.java": ("of",),
@@ -93,6 +95,56 @@ def without_host_methods(name, text):
     return text
 
 
+# The host can display God Wars and death risk inputs which Fights supplied as an empty list
+# and null respectively. Omit those blocks and the host-only result fields. Keep Wilderness limits.
+HOST_DISPLAY = {
+    "SearchResults.java": (
+        "import com.bestgearsetup.supplies.GodWarsProtection;", "List<String> notes;", "boolean assumedLevels;",
+        "boolean rememberedLevels;", "List<String> warnings;", "String raidScaling;", "int baseDefence;",
+        "List<GodWarsProtection.Need> godItems;", "ToLongFunction<Setup> deathRisk;",
+    ),
+    "ui/SetupView.java": (
+        "\tvar needs=results.getGodItems();",
+        "\tif(needs!=null) for(var need : needs){", "\tif(results.getDeathRisk()!=null){",
+    ),
+    "supplies/Supplies.java": ("\tvar godItems=new ArrayList<Gear>();", "\tfor(var need : results.getGodItems()){"),
+}
+
+
+def without_host_display(name, text):
+    """Remove named declarations and whole blocks using the host's tab indentation. Fail on drift."""
+    if name not in HOST_DISPLAY:
+        return text
+    lines = text.splitlines(keepends=True)
+    for prefix in HOST_DISPLAY[name]:
+        found = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+        if len(found) != 1:
+            sys.exit(f"{name}: expected one host-only declaration starting with {prefix!r}, found {len(found)}")
+        start = end = found[0]
+        first = lines[start].rstrip()
+        if first.endswith("{"):
+            indent = first[:len(first) - len(first.lstrip())]
+            end += 1
+            while end < len(lines) and (not lines[end].strip() or lines[end].startswith(indent + "\t")):
+                end += 1
+            if end >= len(lines) or lines[end].rstrip() != indent + "}":
+                sys.exit(f"{name}: expected a closing brace for {prefix!r}")
+        elif not first.endswith((";", "}")):
+            sys.exit(f"{name}: check host-only declaration {prefix!r}")
+        if start and lines[start - 1].rstrip().endswith("*/"):
+            start -= 1
+            while start and lines[start].startswith(" *"):
+                start -= 1
+            if not lines[start].startswith("/**"):
+                sys.exit(f"{name}: check the comment on {prefix!r}")
+        elif start and lines[start - 1].lstrip().startswith("//"):
+            start -= 1
+        if end + 1 < len(lines) and not lines[end + 1].strip():
+            end += 1
+        del lines[start:end + 1]
+    return "".join(lines).replace("a God Wars trip's god items the setup doesn't wear ({@link GodWarsProtection}), ", "")
+
+
 # Check Java 11 literals, comments, names and operators before and after formatting.
 # Leave a future source revision untouched on disk if two operators would fuse.
 QUOTED = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/'
@@ -101,17 +153,22 @@ SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
 
 
 def joins(before, tail):
-    """Fold expression continuations, short conditionals and adjacent closing braces."""
-    if not before or not tail or before.endswith(";") or len(before) + len(tail) > 170:
+    """Fold expression continuations and block boundaries without joining separate statements."""
+    if not before or not tail or len(before) + len(tail) > 220:
         return False
     if any(marker in before + tail for marker in ("//", "/*", "*/")):
         return False
     if tail.startswith("*") or before.lstrip().startswith("*"):
         return False
+    if tail == "}":
+        return True
+    if before.endswith(";"):
+        return False
+    if before.endswith("{"):
+        return not re.search(r"\b(class|interface|enum) ", before)
     return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
             before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
-            before.endswith(")") and tail.endswith(";") or
-            tail == "}" and before.strip() == "}")
+            before.endswith(")") and tail.endswith(";"))
 
 
 def compact(text):
@@ -122,9 +179,6 @@ def compact(text):
         tail = line.lstrip()
         if out and joins(out[-1], tail):
             out[-1] += tail
-        elif (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
-              and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
-            out[-2:] = [out[-2] + out[-1].lstrip() + "}"]
         else:
             out.append(line)
     result = "\n".join(out) + "\n"
@@ -138,9 +192,9 @@ def mirrored(source):
     java = source / "src/main/java/com/bestgearsetup"
     files = {}
     resources = set()
-    for name in (*UNUSED, *HOST_ONLY):
+    for name in (*UNUSED, *HOST_ONLY, *HOST_DISPLAY):
         if not (java / name).is_file():
-            sys.exit(f"Missing source {name}: review UNUSED and HOST_ONLY before syncing")
+            sys.exit(f"Missing source {name}: review sync omissions before syncing")
     sources = [path for package in PACKAGES for path in sorted((java / package).glob("*.java"))]
     for path in sources + [java / name for name in UI_FILES + VIEW_FILES]:
         name = path.relative_to(java).as_posix()
@@ -152,6 +206,7 @@ def mirrored(source):
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "
                 "nothing outside data and calc. Fix it in Best Gear Setup first.")
         text = without_host_methods(name, text)
+        text = without_host_display(name, text)
         resources.update(RESOURCE_REF.findall(text))
         files[f"src/main/java/com/bestgearsetupfights/{name}"] = rewrite(compact(text)).encode("utf-8")
     bundled = source / "src/main/resources/com/bestgearsetup"

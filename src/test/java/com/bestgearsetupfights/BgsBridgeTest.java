@@ -707,6 +707,10 @@ public class BgsBridgeTest
 		assertEquals("as held, for what a plan shows", Long.valueOf(Long.MAX_VALUE), account.getHeld().getQuantities().get(12954));
 		assertTrue(account.getOwned().getIds().contains(4151));
 		assertFalse("logged out with nothing remembered", account.isLevelsKnown());
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "levels")).thenReturn("60,70,65,75,80,77,85,90,64");
+		when(plugin.configManager.getConfiguration(BgsBridge.HOST, "miningLevel")).thenReturn("0", "74");
+		assertEquals(64, plugin.account(null).getModifiers().getMiningLevel());
+		assertEquals(74, plugin.account(null).getModifiers().getMiningLevel());
 
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		assertFalse("back to this plugin's own items", plugin.account(null).isShared());
@@ -961,9 +965,13 @@ public class BgsBridgeTest
 		assertFalse(none.isLevelsKnown());
 		assertFalse("no bank read for the profile", none.isBankKnown());
 		assertEquals(Levels.maxed(), none.getLevels());
+		assertEquals(99, none.getModifiers().getMiningLevel());
 
 		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "levels")).thenReturn("60,70,65,75,80,77,85,90");
 		assertEquals(new Levels(60, 70, 65, 75, 80, 77, 85, 90), plugin.account(null).getLevels());
+		assertEquals(99, plugin.account(null).getModifiers().getMiningLevel());
+		when(plugin.configManager.getRSProfileConfiguration(FightsConfig.GROUP, "levels")).thenReturn("60,70,65,75,80,77,85,90,64");
+		assertEquals(64, plugin.account(null).getModifiers().getMiningLevel());
 
 		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(plugin.client.getIntStack()).thenReturn(new int[]{2});
@@ -971,12 +979,13 @@ public class BgsBridgeTest
 		Account live = plugin.account(null);
 		assertTrue(live.isThrall());
 		assertTrue(live.isLevelsKnown());
+		assertEquals(50 + Skill.MINING.ordinal(), live.getModifiers().getMiningLevel());
 		assertEquals(50 + Skill.SLAYER.ordinal(), live.getLevels().getSlayer());
 		assertEquals(50 + Skill.ATTACK.ordinal(), live.getLevels().getAttack());
 		verify(plugin.configManager).setRSProfileConfiguration(eq(FightsConfig.GROUP), eq("levels"),
 			eq(live.getLevels().getAttack() + "," + live.getLevels().getStrength() + "," + live.getLevels().getDefence() + ","
 				+ live.getLevels().getRanged() + "," + live.getLevels().getMagic() + "," + live.getLevels().getPrayer() + ","
-				+ live.getLevels().getHitpoints() + "," + live.getLevels().getSlayer()));
+				+ live.getLevels().getHitpoints() + "," + live.getLevels().getSlayer() + "," + live.getModifiers().getMiningLevel()));
 	}
 
 	@Test

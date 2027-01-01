@@ -36,8 +36,9 @@ public class FightPlanSpecsTest
 	private List<FightPlan.Spec> team = List.of();
 	private double followUp;
 	private double both;
-	private double fresh;
+	private int hands = 1;
 	private boolean guaranteed;
+	private boolean worst;
 
 	private Gear gear(Slot slot, double... perPhase)
 	{
@@ -102,9 +103,15 @@ public class FightPlanSpecsTest
 		}
 
 		@Override
-		public double fresh(int phase)
+		public int hands()
 		{
-			return phase == 0 ? fresh : 0;
+			return hands;
+		}
+
+		@Override
+		public boolean worst()
+		{
+			return worst;
 		}
 
 		@Override
@@ -418,13 +425,36 @@ public class FightPlanSpecsTest
 	@Test
 	public void oneHandGetsTheOpeningDrainAndTheOthersReset()
 	{
-		fresh = 200;
+		hands = 3;
 		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10));
 		specWeapon(false, 100, 80, 0.5, true);
 		var result = plan(1, true, ANY, new double[]{300, 100}, new int[]{-1, -1}, new double[]{100, 100}, worn);
 		assertTrue(result.getSpecs().get(0).isDrain());
 		assertEquals(3 + 0.5 * (20 / 15.0 + 200 / 10.0) + 0.5 * 300 / 10.0, result.getSeconds()[0], 1e-9);
 		assertEquals(10, result.getSeconds()[1], 1e-9);
+	}
+
+	@Test
+	public void aRoomCanEnterPartlyChargedAndRechargeBetweenFreshHands()
+	{
+		hands = 3;
+		regen = 1;
+		var worn = outfit(gear(Slot.WEAPON, 10, 10, 10));
+		var hammer = holding(worn, specWeapon(false, 50, 20, 1, true));
+		double[] work = {960, 900, 100};
+		var planner = new FightPlan.Specs(work, new String[]{null, null, "head"}, new double[]{320, 300, 100},
+			fight, true, new int[]{1, 0, 0});
+		var kits = List.of(worn, worn, worn);
+		var everyHand = List.of(new FightPlan.Spec(hammer, 0, 3, true));
+		// Each fresh hand takes 3 + (320 - 20) / 15 = 23 seconds. Its mage hand returns another 30%.
+		var rotation = planner.rotate(kits, everyHand, 50);
+		assertArrayEquals(new double[]{69, 90, 10}, rotation.getSeconds(), 1e-9);
+		assertEquals(69, rotation.getLeft(), 1e-9);
+		// Missing the first opener leaves time for two, not three.
+		assertTrue(planner.rotate(kits, everyHand, 49).getLeft() < 0);
+		var available = new FightPlan.Plan(worn, List.of(), null, kits, planner.seconds(kits, List.of()), List.of(), 0);
+		assertEquals(List.of(new FightPlan.Spec(hammer, 0, 2, true)), planner.allocate(available, List.of(hammer)));
+		assertEquals(everyHand, planner.allocate(available.withEnergy(50), List.of(hammer)));
 	}
 
 	@Test
@@ -445,6 +475,19 @@ public class FightPlanSpecsTest
 			second += 0.5 * (0.25 * 300 / (10 + 5 * first) + 0.5 * 280 / (15 + 5 * first)
 				+ 0.25 * 260 / (20 + 5 * first));
 		assertEquals(second, seconds[1], 1e-9);
+	}
+
+	@Test
+	public void worstCaseKeepsTheOneGuaranteedHammerAcrossTheTeam()
+	{
+		guaranteed = worst = true;
+		players = 2;
+		var worn = outfit(gear(Slot.WEAPON, 10));
+		var hammer = holding(worn, specWeapon(false, 50, 40, 0.5, true));
+		double[] work = {300};
+		var planner = new FightPlan.Specs(work, new String[]{"boss"}, work, fight, true, new int[]{1});
+		var seconds = planner.seconds(List.of(worn), List.of(new FightPlan.Spec(hammer, 0, 2, true)));
+		assertEquals(6 + (300 - 20) / 15.0, seconds[0], 1e-9);
 	}
 
 	@Test
