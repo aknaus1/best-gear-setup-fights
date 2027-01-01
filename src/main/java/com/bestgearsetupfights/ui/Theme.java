@@ -72,16 +72,16 @@ String get(String key){return value(key).getAsString();}
 /** What's wrong with one known key's value, or null. */
 static String problem(String key,JsonElement value){if(key.equals("_comment"))return null;
 	if(EDITOR.getAsJsonObject("labels").has(key))return "Host label";
-	String text=value!=null && value.isJsonPrimitive()?value.getAsString():"";
+	String text=value!=null&& value.isJsonPrimitive()?value.getAsString():"";
 	String kind=CLASSIC.data().has(key)?CLASSIC.data().get(key).getAsString():"";
 	if(kind.startsWith("#"))return text.matches("#[0-9A-Fa-f]{6}")?null:key+" must be a colour like #DC8A00";
 	var allowed=CHOICES.getAsJsonArray(key);
-	if(allowed==null || allowed.contains(new JsonPrimitive(text)))return null;
+	if(allowed==null|| allowed.contains(new JsonPrimitive(text)))return null;
 	return key+" is invalid";}
 
 static JsonObject parse(String json){
 	// Longer than any real theme, short enough that a pasted mistake can't fill the config.
-	if(json==null || json.length()>20_000)return null;
+	if(json==null|| json.length()>20_000)return null;
 	try{var parsed=new JsonParser().parse(json);
 		return parsed.isJsonObject()?parsed.getAsJsonObject():null;
 	}catch(JsonParseException | IllegalStateException e){return null;}}

@@ -30,7 +30,7 @@ public class RaidPlannerTest
 	private static FightSearch search;
 	private static final Fights.Fight TOB = Fights.get("theatre of blood");
 	// Keep the closest available timings to uninterrupted melee for the existing switch comparisons.
-	private static final FightChoices FAST = FightChoices.NONE.setting("Xarpus", 1).setting("Verzik", 1);
+	private static final FightChoices FAST = FightChoices.NONE.cox("Xarpus", 1).cox("Verzik", 1);
 	private static final Fights.Fight TOA = Fights.get("tombs of amascut");
 
 	@Test
@@ -462,17 +462,17 @@ public class RaidPlannerTest
 		assertTrue(normal.getFree() >= 1);
 		for (var boss : List.of("Bloat", "Sotetseg"))
 			assertTrue(normal.getTips().stream().anyMatch(s -> s.startsWith("After " + boss)));
-		var hard = plan(job.choices(route.setting("Mode", 2).setting("Supplies", 2)));
+		var hard = plan(job.choices(route.cox("Mode", 2).cox("Supplies", 2)));
 		assertEquals(7, hard.getSupplies().get(0).getCount());
 		assertTrue(hard.getSupplies().get(1).getCount() >= 3);
 		assertTrue(hard.getSlots() + hard.getFree() + hard.getSupplies().stream().mapToInt(s -> s.getCount()).sum() <= Packing.CELLS);
-		var entry = plan(job.choices(route.setting("Mode", 1).setting("Supplies", 1).withIncluded(3, false)));
+		var entry = plan(job.choices(route.cox("Mode", 1).cox("Supplies", 1).withIncluded(3, false)));
 		assertEquals(1, entry.getSupplies().get(0).getCount());
 		// Two 210-point rooms less a fresh 99 each need two bottles, not one or three.
 		assertEquals(2, RaidPrayer.TOB.restores(entry, account(Map.of()), room -> 210).get(0).getCount());
 		assertTrue(entry.getTips().stream().anyMatch(s -> s.contains("bandages")));
 		assertFalse(entry.getTips().stream().anyMatch(s -> s.startsWith("After Sotetseg")));
-		assertTrue(plan(job.choices(route.setting("Supplies", 3))).getSupplies().isEmpty());
+		assertTrue(plan(job.choices(route.cox("Supplies", 3))).getSupplies().isEmpty());
 	}
 
 	@Test
@@ -487,7 +487,7 @@ public class RaidPlannerTest
 		for (int i = 0; i < 5; i++)
 			onlyVerzik = onlyVerzik.withIncluded(i, false);
 		var job = FightSearch.Job.builder().fight(TOB).party(4).switchSlots(1).account(owned);
-		var assigned = onlyVerzik.setting("Purple", 1);
+		var assigned = onlyVerzik.cox("Purple", 1);
 		var raid = plan(job.choices(assigned));
 		assertEquals(List.of(data.findItem(12006)), raid.getCarried());
 		assertTrue(raid.getSavings().get(12006).contains("purple"));
@@ -496,7 +496,7 @@ public class RaidPlannerTest
 		assertFalse(plan(job).getCarried().contains(data.findItem(12006)));
 		job.account(owned.toBuilder().excluded(Set.of(12006)).build());
 		assertTrue(plan(job).getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
-		assertFalse(plan(job.choices(onlyVerzik.setting("Purple", 2))).getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
+		assertFalse(plan(job.choices(onlyVerzik.cox("Purple", 2))).getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
 	}
 
 	/** Dawnbringer is a P1 special only. Normal attacks come from the raid kit. */
@@ -546,7 +546,7 @@ public class RaidPlannerTest
 	public void vasaSharesOneWindowAndTeammateHitsDoNotRequirePersonalSpecials() throws Exception
 	{
 		var raid = Fights.get("chambers of xeric");
-		var route = FightChoices.NONE.setting("Custom team", 1);
+		var route = FightChoices.NONE.cox("Custom team", 1);
 		for (var room : raid.getGroups())
 			if (!Set.of("Tekton", "Great Olm", "Vasa").contains(room.getLabel()))
 				route = route.withIncluded(raid.getGroups().indexOf(room), false);
@@ -563,7 +563,7 @@ public class RaidPlannerTest
 			assertTrue(seconds > 0 && seconds < 80);
 			assertEquals(weapon == 1205, seconds > 40);
 			assertEquals(weapon == 1205, vasa.getNotes().stream().anyMatch(n -> n.contains("40s")));
-			var drained = plan(job.choices(route.setting("Hammers", 2))).getGroups();
+			var drained = plan(job.choices(route.cox("Hammers", 2))).getGroups();
 			for (int g : new int[]{0, 2})
 			{
 				assertTrue(drained.get(g).getSpecs().isEmpty());
@@ -625,7 +625,7 @@ public class RaidPlannerTest
 		var gear = account(Map.of()).toBuilder().filters(Limits.builder().killSpecials(false).build())
 			.owned(OwnedItems.Snapshot.of(items)).build();
 		var job = FightSearch.Job.builder().fight(cox).switchSlots(8).account(gear).party(3);
-		var raid = plan(job.choices(route.setting("Muttadiles", 2)));
+		var raid = plan(job.choices(route.cox("Muttadiles", 2)));
 		var first = raid.getGroups().get(1);
 		assertEquals("Muttadiles", first.getGroup().getLabel());
 		assertEquals(100, first.getEnergy(), 0);
@@ -634,7 +634,7 @@ public class RaidPlannerTest
 		assertEquals(next, raid.getGroups().get(0).getEnergy(), 1e-8);
 		assertEquals(100, plan(job.choices(route)).getGroups().get(0).getEnergy(), 0);
 		var excluded = gear.toBuilder().excluded(Set.of(11808)).build();
-		var fallback = plan(job.choices(route.setting("Muttadiles", 2)).account(excluded));
+		var fallback = plan(job.choices(route.cox("Muttadiles", 2)).account(excluded));
 		assertTrue(fallback.getNotes().stream().anyMatch(note -> note.contains("bronze axe")));
 		assertEquals(100, fallback.getGroups().get(0).getEnergy(), 0);
 	}
@@ -643,8 +643,8 @@ public class RaidPlannerTest
 	public void chambersRolesSuppliesAndIceFollowTheScout() throws Exception
 	{
 		var cox = Fights.get("chambers of xeric");
-		var choices = FightChoices.NONE.setting("No prep", 1).setting("Supplies", 2).setting("Muttadiles", 1)
-			.setting("Team role", 3).setting("Solo Olm", 1).setting("Custom team", 1).setting("Hammers", 2);
+		var choices = FightChoices.NONE.cox("No prep", 1).cox("Supplies", 2).cox("Muttadiles", 1)
+			.cox("Team role", 3).cox("Solo Olm", 1).cox("Custom team", 1).cox("Hammers", 2);
 		for (int i = 0; i < cox.getGroups().size() - 1; i++) choices = choices.withIncluded(i, false);
 		assertEquals(choices, FightChoices.parse(FightChoices.format(Map.of(cox.getKey(), choices))).get(cox.getKey()));
 		int olm = LayoutTest.room(cox, "Great Olm");
@@ -659,7 +659,7 @@ public class RaidPlannerTest
 		assertEquals(runner.getCarried().stream().map(Gear::getId).collect(java.util.stream.Collectors.toSet()), runner.getSavings().keySet());
 		assertFalse(runner.getSavings().isEmpty());
 		assertTrue(runner.getUtilityRunes().isEmpty());
-		var balanced = plan(job.choices(choices.setting("Team role", 0)));
+		var balanced = plan(job.choices(choices.cox("Team role", 0)));
 		var base = balanced.getGroups().get(0).getRows();
 		var weighted = runner.getGroups().get(0).getRows();
 		for (int hand = 0; hand < 2; hand++)
@@ -679,7 +679,7 @@ public class RaidPlannerTest
 		assertEquals(8, raid.getSupplies().get(0).getCount());
 		assertEquals(4, raid.getSupplies().get(1).getCount());
 		assertTrue(raid.getSlots() <= 28 - 8 - 4 - 2 - 1);
-		var fallback = plan(job.choices(choices.setting("Vespula", 1)).ancientMagicks(false));
+		var fallback = plan(job.choices(choices.cox("Vespula", 1)).ancientMagicks(false));
 		assertEquals(3, fallback.getSupplies().get(1).getCount());
 		assertTrue(fallback.getUtilityRunes().isEmpty());
 		assertTrue(fallback.getNotes().stream().anyMatch(n -> n.contains("Ice Barrage unavailable")));
@@ -695,7 +695,7 @@ public class RaidPlannerTest
 		var gear = account(Map.of()).toBuilder().owned(held).filters(Limits.builder().killSpecials(false).build()).build();
 		var job = FightSearch.Job.builder().fight(cox).account(gear).switchSlots(8);
 		var solo = plan(job.choices(choices)).getGroups().get(0).getRows();
-		var advanced = plan(job.choices(choices.setting("Solo Olm", 1))).getGroups().get(0).getRows();
+		var advanced = plan(job.choices(choices.cox("Solo Olm", 1))).getGroups().get(0).getRows();
 		var team = plan(job.party(3).choices(choices)).getGroups().get(0).getRows();
 		assertEquals(16.0/3, solo.get(0).getStats().getExpectedSpeedTicks(), .0001);
 		assertEquals(6, solo.get(1).getStats().getExpectedSpeedTicks(), 0);

@@ -129,8 +129,8 @@ public class PanelLayoutTest
 	public void chambersPacksReservedSuppliesAndPricesTheMysticsSwitch() throws Exception
 	{
 		var cox = Fights.get("chambers of xeric");
-		var route = FightChoices.NONE.setting("No prep", 1).setting("Supplies", 2).setting("Muttadiles", 1)
-			.setting("Team role", 3);
+		var route = FightChoices.NONE.cox("No prep", 1).cox("Supplies", 2).cox("Muttadiles", 1)
+			.cox("Team role", 3);
 		for (var room : cox.getGroups())
 			if (!Set.of("Vespula", "Vasa", "Mystics", "Muttadiles", "Great Olm").contains(room.getLabel()))
 				route = route.withIncluded(cox.getGroups().indexOf(room), false);
@@ -174,6 +174,36 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void challengeModePreservesTheNormalScoutAndAppliesOnlyTheFixedLayout() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var cox = Fights.get("chambers of xeric");
+			var saved = new HashMap<String, String>();
+			var view = Panels.section(saved, data);
+			view.setFight(cox, -1);
+			((JButton) named(view, "remove0")).doClick();
+			view.render();
+			((JButton) named(view, "Scout A")).doClick();
+			((JSpinner) named(view, "Extra players")).setValue(4);
+			((AbstractButton) named(view, "challengeMode")).doClick();
+			view.render();
+			assertNull(named(view, "layoutClear"));
+			assertNull(named(view, "remove0"));
+			assertTrue(view.choices().getExcluded().isEmpty());
+			assertTrue(view.choices().getOrder().isEmpty());
+			((JComboBox<?>) named(view, "Preset")).setSelectedIndex(1);
+			assertEquals(2, view.choices().getBoss().intValue());
+			assertEquals(2, view.choices().cox("Supplies"));
+			((AbstractButton) named(view, "challengeMode")).doClick();
+			view.render();
+			assertTrue(view.choices().getExcluded().contains(0));
+			assertEquals(7, view.choices().scale(3));
+			assertFalse(view.choices().scout(cox, "Scout A", false).includes(cox, "Tekton"));
+		});
+	}
+
+	@Test
 	public void chambersLayoutPersistsModesAndHidesSkippedUtility() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
@@ -187,8 +217,8 @@ public class PanelLayoutTest
 			((JSpinner) named(view, "Hammers")).setValue(2);
 			((JComboBox<?>) named(view, "No prep")).setSelectedIndex(1);
 			((JComboBox<?>) named(view, "Muttadiles")).setSelectedIndex(1);
-			assertEquals(2, view.choices().setting("Hammers"));
-			assertEquals(1, view.choices().setting("No prep"));
+			assertEquals(2, view.choices().cox("Hammers"));
+			assertEquals(1, view.choices().cox("No prep"));
 			assertEquals(1, view.choices().mutt(cox));
 			((JButton) named(view, "remove9")).doClick();
 			view.render();
@@ -1112,8 +1142,7 @@ public class PanelLayoutTest
 			((JSpinner) named(view, "raidSwitchSlots")).setValue(22);
 			assertEquals("22", saved.get("raidSwitchSlots"));
 
-			theirs.put("coxChallengeMode", "true");
-			FightSection hosted = new FightSection(Panels.config(new HashMap<>()), Panels.items(data),
+			FightSection hosted = new FightSection(Panels.config(saved), Panels.items(data),
 				org.mockito.Mockito.mock(net.runelite.client.game.SpriteManager.class), new FightSection.Actions()
 				{
 					@Override
@@ -1140,6 +1169,11 @@ public class PanelLayoutTest
 				});
 			hosted.setHosted(true);
 			hosted.setFight(Fights.get("chambers of xeric"), -1);
+			// No host override means normal scaling, even with standalone Challenge Mode enabled.
+			assertFalse(((AbstractButton) named(hosted, "challengeMode")).isSelected());
+			assertNotNull(named(hosted, "layoutClear"));
+			theirs.put("coxChallengeMode", "true");
+			hosted.render();
 			AbstractButton tick = (AbstractButton) named(hosted, "challengeMode");
 			assertTrue(tick.isSelected());
 			tick.doClick();
@@ -1366,7 +1400,7 @@ public class PanelLayoutTest
 				var control = (JComboBox<?>) named(view[0], option);
 				assertTrue(control.isFocusable());
 				control.setSelectedIndex(1);
-				assertEquals(1, view[0].choices().setting(option));
+				assertEquals(1, view[0].choices().cox(option));
 			}
 			assertTrue(view[0].choices().isXarthFreezer());
 			assertTrue(view[0].choices().isCrystals());
@@ -1381,7 +1415,7 @@ public class PanelLayoutTest
 			assertTrue(text(view[0], "pageTitle").startsWith("Dreadnoth"));
 			assertFalse(named(view[0], "include" + dreadnoth).isVisible());
 			((JCheckBox) named(view[0], "Dreadnoth team")).doClick();
-			assertEquals(1, view[0].choices().setting("Dreadnoth team"));
+			assertEquals(1, view[0].choices().cox("Dreadnoth team"));
 			view[0].show(0, 0);
 			assertTrue(named(view[0], "include0").isVisible());
 		});
@@ -1484,11 +1518,15 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("theatre of blood"), -1);
 			((javax.swing.JComboBox<?>) named(view, "Mode")).setSelectedItem("Hard");
 			view.render();
-			assertEquals(2, view.choices().setting("Mode"));
+			assertEquals(2, view.choices().cox("Mode"));
 			view.show(0, 1);
 			((javax.swing.JComboBox<?>) named(view, "Crabs")).setSelectedItem("Solo freeze");
 			view.render();
 			assertTrue(view.choices().isFreeze());
+			((AbstractButton) named(view, "freeze")).doClick();
+			view.render();
+			assertFalse(view.choices().isFreeze());
+			assertEquals(0, view.choices().cox("Crabs"));
 			view.show(5, 1);
 			((javax.swing.JComboBox<?>) named(view, "Reds")).setSelectedIndex(1);
 			view.render();

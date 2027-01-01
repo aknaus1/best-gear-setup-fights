@@ -45,10 +45,10 @@ void setCount(int count){this.count=count;
 	updateToggle();}
 
 /** Whether this card shows on the screen for this target. */
-boolean inView(){return getParent()!=null && getParent().isVisible();}
+boolean inView(){return getParent()!=null&& getParent().isVisible();}
 
 /** A standalone card marks changed settings. An editor can clear the mark as its changes are seen. */
-boolean unseen(){return count>0 && inView();}
+boolean unseen(){return count>0&& inView();}
 
 void setExpanded(boolean expanded){content.setVisible(expanded);
 	updateToggle();
@@ -65,10 +65,10 @@ private void updateToggle(){boolean open=content.isVisible();
 
 /** An orange strip down the left of the open card (the outline is part of the frame), and the gap below it. */
 private final class CardBorder extends AbstractBorder{
-	@Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){if(content.isVisible()){
-			// Inside the chamfer's cut corners when there are any
-			int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
-			g.setColor(Theme.color("cardEdge"));
-			g.fillRect(x+inset/3,y+inset,2,height-GAP-2*inset);}}
+@Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){if(content.isVisible()){
+		// Inside the chamfer's cut corners when there are any
+		int inset=Theme.style("frame").equals("chamfer")?Controls.corner():0;
+		g.setColor(Theme.color("cardEdge"));
+		g.fillRect(x+inset/3,y+inset,2,height-GAP-2*inset);}}
 
-	@Override public Insets getBorderInsets(Component c){return new Insets(1,2,1+GAP,1);}}}
+@Override public Insets getBorderInsets(Component c){return new Insets(1,2,1+GAP,1);}}}

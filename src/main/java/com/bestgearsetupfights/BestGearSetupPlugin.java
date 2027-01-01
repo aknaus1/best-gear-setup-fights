@@ -4,10 +4,8 @@ import com.bestgearsetupfights.account.Account;
 import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
-import com.bestgearsetupfights.supplies.Runes;
 import com.bestgearsetupfights.supplies.Supplies;
 import java.util.*;
-import java.util.stream.Collectors;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import lombok.Setter;
@@ -19,23 +17,23 @@ import lombok.Setter;
 public class BestGearSetupPlugin{
 /** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
 public interface Host{
-	/** Run a what-if calculation off the Swing thread. */
-	default void offThread(Runnable work){}
+/** Run a what-if calculation off the Swing thread. */
+default void offThread(Runnable work){}
 
-	/** A rule or supply setting by Best Gear Setup's key ("locks", "excluded", "killsPerTrip"...), or null. */
-	default String setting(String key){return null;}
+/** A rule or supply setting by Best Gear Setup's key ("locks", "excluded", "killsPerTrip"...), or null. */
+default String setting(String key){return null;}
 
-	/** Change a rule setting; the plan is made again once it is stored. */
-	default void set(String key,String value){}
+/** Change a rule setting; the plan is made again once it is stored. */
+default void set(String key,String value){}
 
-	/** Mark an item as owned by hand, or take the mark back. */
-	default void owned(int itemId,boolean owned){}
+/** Mark an item as owned by hand, or take the mark back. */
+default void owned(int itemId,boolean owned){}
 
-	/** Open Best Gear Setup's item search that locks this slot; false when it can't, as this plugin stands alone. */
-	default boolean chooseLock(Slot slot){return false;}
+/** Open Best Gear Setup's item search that locks this slot; false when it can't, as this plugin stands alone. */
+default boolean chooseLock(Slot slot){return false;}
 
-	/** The items held now, for worn marks and tooltips; null without any. */
-	default OwnedItems ownedItems(){return null;}}
+/** The items held now, for worn marks and tooltips; null without any. */
+default OwnedItems ownedItems(){return null;}}
 
 private static final OwnedItems NONE=new OwnedItems(null,null);
 
@@ -60,7 +58,7 @@ public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){if(raid)return List.of();
 	var owned=account.getHeld().ids;
-	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.getAntifire(),getExcluded()::contains);}
+	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.antifire,getExcluded()::contains);}
 
 /** Whether the bank fills remaining inventory slots with food. */
 public boolean fillFood(){return!"false".equals(host.setting("fillFood"));}
@@ -75,7 +73,7 @@ public int getAmmoCount(){return account.ammoCount;}
 private int number(String key,int fallback){try{String value=host.setting(key);
 		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}}
 
-public static int spellSprite(String name){return Runes.sprite(name);}
+public static int spellSprite(String name){return com.bestgearsetupfights.supplies.Runes.sprite(name);}
 
 public void setSpellRule(String name,SpellRule rule){var changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
 	host.set("blockedSpells",SpellFilter.format(changed.getBlocked()));
@@ -90,7 +88,7 @@ public void setPrayerExcluded(String name,boolean excluded){var names=names(host
 
 /** Lower-case names of a comma-separated list, in its order. */
 public static Set<String> names(String csv){Set<String> names=new LinkedHashSet<>();
-	for(String part:csv==null?new String[0]:csv.split(",")){if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
+	for(var part:csv==null?new String[0]:csv.split(",")){if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
 	return names;}
 
 /** The result's thrall icon can turn off thralls. */
@@ -132,7 +130,7 @@ public static Set<Integer> ids(String csv){return Names.ids(names(csv),new TreeS
 public void setExcluded(int itemId,boolean excluded){setExcluded(Collections.singleton(itemId),excluded);}
 
 public void setExcluded(Collection<Integer> itemIds,boolean excluded){var ids=getExcluded();
-	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));}}
+	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){ask("excluded",ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));}}
 
 public boolean isManual(int id){return getOwnedItems().isManual(id);}
 
@@ -141,7 +139,7 @@ public void setManualOwned(int itemId,boolean owned){host.owned(itemId,owned);}
 /** Other currency required for an item sold only outside coin shops. */
 public String shopCurrency(Gear item){return account.shops==null?null:account.shops.otherPrice(item);}
 
-public boolean shopPriced(Gear item){return account.shops!=null && account.shops.stocks(item);}
+public boolean shopPriced(Gear item){return account.shops!=null&& account.shops.stocks(item);}
 
 public boolean owns(Gear item){var owned=account.getHeld().ids;
 	return owned.contains(item.getId())||item.getOwnershipVariants().stream().anyMatch(owned::contains);}

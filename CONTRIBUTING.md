@@ -54,7 +54,9 @@ the host settings that invalidate a hosted plan, alongside the style settings ha
 
 Sync stops if an expected declaration is missing,
 ambiguous or no longer fits the host's indentation. Review the host change before updating an omission and run
-the Java tests after syncing. The generator compacts Java spacing and checks that the sequence
+the Java tests after syncing. The generator projects static helpers with Lombok, infers local loop types and exposes selected
+final fields with plain Lombok accessors. Review the field lists when an accessor changes. Confirm
+that generated direct reads still match the original getters. The generator compacts Java spacing and checks that the sequence
 of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 

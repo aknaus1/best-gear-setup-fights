@@ -46,8 +46,8 @@ public class PanelRenderTest
 		FightChoices tactics = FightChoices.NONE.withManual(true).withToa(EnumSet.allOf(Toa.class));
 		FightPlanner.Result expert = Panels.plan(search, data, "tombs of amascut", bis, tactics);
 		String archive = "the fractured archive";
-		var options = FightChoices.NONE.setting("Censer", 1).setting("Ezekiel team", 1).setting("Ezekiel DWH", 1)
-			.setting("Books", 1).setting("Savings", 1).setting("Routes", 1).setting("Corpses", 1).setting("Swords", 1);
+		var options = FightChoices.NONE.cox("Censer", 1).cox("Ezekiel team", 1).cox("Ezekiel DWH", 1)
+			.cox("Books", 1).cox("Savings", 1).cox("Routes", 1).cox("Corpses", 1).cox("Swords", 1);
 		var planned = Panels.plan(search, data, archive, bis, options);
 		search.stop();
 

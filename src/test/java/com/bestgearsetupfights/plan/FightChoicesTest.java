@@ -9,6 +9,24 @@ import org.junit.Test;
 public class FightChoicesTest
 {
 	@Test
+	public void theatreSavedLimitsMatchAllMenuChoices()
+	{
+		var limits = Fights.HELP.getAsJsonObject("theatreLimits");
+		Set<String> seen = new HashSet<>();
+		for (String page : List.of("theatre", "Nylocas", "Vasilias melee", "Xarpus", "P1", "P2"))
+		{
+			for (var option : Fights.HELP.getAsJsonArray(page))
+			{
+				var values = option.getAsJsonArray();
+				String key = values.get(0).getAsString();
+				assertTrue(seen.add(key));
+				assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
+			}
+		}
+		assertEquals(limits.keySet(), seen);
+	}
+
+	@Test
 	public void maidenFreezeAndSkippedWavesAreSavedByName()
 	{
 		String raid = "theatre of blood";
@@ -284,8 +302,8 @@ public class FightChoicesTest
 	public void archiveOptionsRoundTripIndependentlyOfRoute()
 	{
 		String key = "the fractured archive";
-		var options = FightChoices.NONE.setting("Bork and the Smorks team", 1).setting("Bork and the Smorks DWH", 2)
-			.setting("Dagon'hai Maul", 1).setting("Dodges", 12).setting("Censer", 2).setting("Jellies", 8)
+		var options = FightChoices.NONE.cox("Bork and the Smorks team", 1).cox("Bork and the Smorks DWH", 2)
+			.cox("Dagon'hai Maul", 1).cox("Dodges", 12).cox("Censer", 2).cox("Jellies", 8)
 			.withDagonCaster(true).withXarthFreezer(true).withCrystals(true)
 			.withTeamRalos(1).withTeamMaul(2).withTeamBgs(0);
 		for (var chosen : java.util.List.of(options, options.withManual(true), options.in(Fights.get(key))))
@@ -307,7 +325,7 @@ public class FightChoicesTest
 		var tombs = FightChoices.NONE.option(Toa.HEAL, true).option(Toa.WALK, true);
 		var theatre = FightChoices.NONE.preset("North freeze").withGroupMax(0, 3)
 			.withTeam(0, List.of(2, 1, 75, 10)).withTeam(3, List.of(0, 0, 0, 0));
-		var chambers = FightChoices.NONE.withManual(true).setting("Team role", 3).setting("Custom team", 1).setting("Hammers", 2);
+		var chambers = FightChoices.NONE.withManual(true).cox("Team role", 3).cox("Custom team", 1).cox("Hammers", 2);
 		var saved = Map.of("theatre of blood", theatre, "tombs of amascut", tombs,
 			"the fractured archive", archive, "chambers of xeric", chambers);
 		String text = FightChoices.format(saved);

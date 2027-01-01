@@ -8,12 +8,12 @@ public final class MonsterStates{
 private MonsterStates(){}
 
 /** Vardorvis's selected health snapshot; unknown modes keep the supplied reference stats. */
-public static Monster atHealth(Monster base,int currentHp){Monster result=base.copy();
+public static Monster atHealth(Monster base,int currentHp){var result=base.copy();
 	if(!Mitigation.named(base,"vardorvis"))return result;
 	String name=base.getLowerName();
 	boolean awakened=name.contains("awakened"), quest=name.contains("(quest)");
 	int maximum=awakened?1400:quest?500:700;
-	if(base.getHitpoints()!=maximum || name.contains("echo"))return result;
+	if(base.getHitpoints()!=maximum|| name.contains("echo"))return result;
 	int hp=currentHp<=0?maximum:Math.min(maximum,currentHp);
 	int startDef=awakened?268:quest?180:215;
 	int endDef=awakened?181:quest?130:145;

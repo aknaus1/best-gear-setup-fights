@@ -24,7 +24,7 @@ public class ArchiveAddsTest
 {
 	private static final Fights.Fight RAID = Fights.get("the fractured archive");
 	private static final FightChoices SELECTED = FightChoices.NONE.withManual(true)
-		.withIncluded(5, false).withIncluded(6, true).setting("Swords", 1).setting("Corpses", 1);
+		.withIncluded(5, false).withIncluded(6, true).cox("Swords", 1).cox("Corpses", 1);
 	private static Game data;
 
 	@BeforeClass
@@ -88,7 +88,7 @@ public class ArchiveAddsTest
 	@Test
 	public void windChargesAndAdjacentCorpsesShareTheRaidKit() throws Exception
 	{
-		var result = plan(SELECTED.withXarthFreezer(true).setting("Savings", 1), SpellFilter.NONE, Set.of());
+		var result = plan(SELECTED.withXarthFreezer(true).cox("Savings", 1), SpellFilter.NONE, Set.of());
 		var boss = result.getGroups().get(1).getRows().get(0);
 		var swords = result.getGroups().get(1).getRows().get(1);
 		assertEquals(boss.getSearched().getEngine().getTargetHitpoints() / 4.0 - 60,

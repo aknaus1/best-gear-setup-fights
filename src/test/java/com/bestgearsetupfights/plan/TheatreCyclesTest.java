@@ -18,7 +18,7 @@ public class TheatreCyclesTest
 	public void fiveTickWalksApplyOnlyToMeleeInTheIntendedPhase()
 	{
 		var normal = FightChoices.NONE;
-		var advanced = normal.setting("Xarpus", 1).setting("Verzik", 1);
+		var advanced = normal.cox("Xarpus", 1).cox("Verzik", 1);
 		assertEquals(16.0 / 3, cycleTicks("xarpus", 3, normal, 5, true), 0);
 		assertEquals(5, cycleTicks("xarpus", 3, advanced, 5, true), 0);
 		assertEquals(5 + 1.0 / 12, cycleTicks("xarpus", 3, normal, 5, false), 1e-6);
@@ -36,13 +36,13 @@ public class TheatreCyclesTest
 	public void vasiliasCountsAttackStartsAndCarriesCooldownIntoEachWindow()
 	{
 		var normal = FightChoices.NONE;
-		var slow = normal.setting("Delay", 2);
+		var slow = normal.cox("Delay", 2);
 		String name = "nylocas vasilias (ranged) (normal)";
 		assertEquals(4, cycleTicks(name, 4, normal, 4, false), 0);
 		assertEquals(5, cycleTicks(name, 4, slow, 4, false), 0);
 		assertEquals(5, cycleTicks(name, 4, slow, 5, false), 0);
 		assertEquals(2.5, cycleTicks(name, 4, slow, 2, false), 0);
-		assertEquals(10.0 / 3, cycleTicks(name, 4, normal.setting("Delay", 1), 3, false), 0);
+		assertEquals(10.0 / 3, cycleTicks(name, 4, normal.cox("Delay", 1), 3, false), 0);
 		assertEquals(2, cycleTicks("nylocas toxobolos (normal)", 4, slow, 2, false), 0);
 	}
 

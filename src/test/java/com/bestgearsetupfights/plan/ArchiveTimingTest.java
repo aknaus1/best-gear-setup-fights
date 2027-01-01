@@ -70,7 +70,7 @@ public class ArchiveTimingTest
 	{
 		for (int i = 0; i < 4; i++)
 		{
-			var c = DEFAULT.setting("Inerts", i);
+			var c = DEFAULT.cox("Inerts", i);
 			double hit = 100 * Math.max(0, 1 - i * .4);
 			var once = rotate("Archive Guardian", c, new double[]{200, 300}, 100).getSeconds();
 			assertEquals(20.1, once[1], 1e-8);
@@ -88,11 +88,11 @@ public class ArchiveTimingTest
 		double[] work = {100, 600, 1500, 250, 250};
 		var unlit = rotate("Ocellus", DEFAULT, work, 65);
 		assertEquals(125, unlit.getSeconds()[2], 1e-8);
-		var lit = DEFAULT.setting("Censer", 1).setting("Ancient", 1);
+		var lit = DEFAULT.cox("Censer", 1).cox("Ancient", 1);
 		var basic = rotate("Ocellus", lit, work, 65);
 		assertEquals(100, basic.getLeft(), 0);
 		assertEquals(119 + 2.4, basic.getSeconds()[2], 1e-8);
-		assertEquals(125, rotate("Ocellus", lit.setting("Censer", 2), work, 65).getSeconds()[2], 1e-8);
+		assertEquals(125, rotate("Ocellus", lit.cox("Censer", 2), work, 65).getSeconds()[2], 1e-8);
 		var specs = rotate("Ocellus", lit, work, 65, new FightPlan.Spec(MELEE, 2, 2, false));
 		assertEquals(0, specs.getLeft(), 0);
 		assertEquals(2.4 + 3 + (1250 - 100 - 25) / 10.0, specs.getSeconds()[2], 1e-8);
@@ -101,14 +101,14 @@ public class ArchiveTimingTest
 		// Ralos maxes one 60, then rolls a 60% chance to hit for 35 / 1.05 expected on success.
 		var ranged = new Outfit();
 		ranged.setStyle(Style.parse("rapid,ranged,rapid"));
-		var ralos = rotate("Ocellus", lit.setting("Censer", 2), work, 65, new FightPlan.Spec(ranged, 2, 1, false));
+		var ralos = rotate("Ocellus", lit.cox("Censer", 2), work, 65, new FightPlan.Spec(ranged, 2, 1, false));
 		assertEquals(2.4 + (1250 - 60 - .60 * 35 / 1.05) / 10, ralos.getSeconds()[2], 1e-8);
 	}
 
 	@Test
 	public void dodgesFundOnlyLaterDamageAndSwordsContributeOnce()
 	{
-		var dodge = DEFAULT.setting("Dodges", 10);
+		var dodge = DEFAULT.cox("Dodges", 10);
 		double[] work = {1200, 240};
 		var damage = rotate("Ezekiel", dodge, work, 0, new FightPlan.Spec(MELEE, 0, 1, false));
 		assertEquals(0, damage.getLeft(), 0);
@@ -128,8 +128,8 @@ public class ArchiveTimingTest
 			var owned = OwnedItems.Snapshot.of(Map.of(9185, 1L, 9144, 1L, 4151, 1L));
 			var account = Account.builder().mode(SearchMode.OWNED_ONLY).owned(owned)
 				.filters(Limits.builder().killSpecials(true).build()).build();
-			var options = DEFAULT.setting("Movement", 1).setting("Censer", 1).setting("Ancient", 1).setting("Dodges", 3)
-				.setting("Ezekiel team", 1).setting("Ezekiel DWH", 6);
+			var options = DEFAULT.cox("Movement", 1).cox("Censer", 1).cox("Ancient", 1).cox("Dodges", 3)
+				.cox("Ezekiel team", 1).cox("Ezekiel DWH", 6);
 			var job = FightSearch.Job.builder().fight(fight).account(account).data(data).party(4).choices(options).build();
 			var done = new CompletableFuture<FightPlanner.Result>();
 			search.start(job, gen -> new FightSearch.Listener()

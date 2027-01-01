@@ -10,16 +10,16 @@ import lombok.*;
  * drains), boosted levels, the prayer used for each combat class, task and thrall.
  */
 @Getter public class Context{
-private final Monster monster;
-private final Levels levels;
-private final boolean onTask;
-private final int attack, strength, ranged, magic;
+public final Monster monster;
+public final Levels levels;
+public final boolean onTask;
+public final int attack, strength, ranged, magic;
 private final Map<Combat,OffensivePrayer> prayers;
 private final boolean thrall;
-private final int aoeTargets, targetDistance;
-private final CombatModifiers modifiers;
+public final int aoeTargets, targetDistance;
+public final CombatModifiers modifiers;
 /** Target stats at a given HP (after pre-fight drains), or null when they do not depend on HP. */
-private final IntFunction<Monster> healthStates;
+public final IntFunction<Monster> healthStates;
 /** Whether a thrall can attack the target, worked out on first use: the same for every setup. */
 @Getter(AccessLevel.NONE) private Boolean thrallTarget;
 
@@ -46,7 +46,7 @@ public boolean isThrall(){return thrall;}
 
 /** The thrall added to setups that can cast one, or null when thralls are off or Magic is below 38. */
 public Thrall getThrall(){if(!thrall)return null;
-	return levels==null?Thrall.GREATER:Thrall.forLevel(levels.getMagic());}
+	return levels==null?Thrall.GREATER:Thrall.forLevel(levels.magic);}
 
 /** Whether thralls can be resurrected for this fight and some thrall type can damage the target. */
 boolean thrallTarget(){if(thrallTarget==null)thrallTarget=Thrall.eligibleType(monster)!=null;
@@ -67,7 +67,7 @@ Context withDrains(Specials drains){if(!drains.isAny())return this;
 	return toBuilder().monster(drains.apply(monster)).healthStates(states).build();}
 
 /** The same fight with the target at the given HP. */
-Context atTargetHp(int hp){Monster target=healthStates==null?monster:healthStates.apply(hp);
+Context atTargetHp(int hp){var target=healthStates==null?monster:healthStates.apply(hp);
 	return toBuilder().monster(target).modifiers(modifiers.toBuilder().monsterHitpoints(hp).build()).build();}
 
 public OffensivePrayer getPrayer(Combat combatClass){return prayers.get(combatClass);}

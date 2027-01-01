@@ -1,7 +1,6 @@
 package com.bestgearsetupfights.plan;
 
-import com.bestgearsetupfights.calc.EngineAccess;
-import com.bestgearsetupfights.calc.Style;
+import static java.lang.Math.*;
 import com.bestgearsetupfights.data.*;
 import com.google.gson.*;
 import java.util.*;
@@ -15,7 +14,7 @@ public final class Fights{
 private Fights(){}
 
 public static final JsonObject HELP=Names.load("/com/bestgearsetupfights/help.json");
-public static String tip(String key){return HELP.get(key).getAsString();}
+public static String tip(String key,Object...args){return String.format(Locale.ROOT,HELP.get(key).getAsString(),args);}
 
 @Value public static class Fight{
 /** The catalog key: the lower-case boss name. */
@@ -39,7 +38,7 @@ public String encounter(String name){var raid=Catalog.RAID_DATA.getAsJsonObject(
 	return extra!=null&&extra.has(name)?extra.get(name).getAsString():name;}
 
 /** Resolve the search monster without changing saved phase keys. */
-String variant(String name,int mode){if(mode==0||!"tob".equals(raid))return name;
+String variant(String name,int mode){if(mode==0||!is("tob"))return name;
 	var forms=Catalog.RAID_DATA.getAsJsonObject(key).getAsJsonObject("variants").getAsJsonArray(name);
 	return forms==null?name:forms.get(mode-1).getAsString();}
 
@@ -51,8 +50,6 @@ public String boss(){var last=groups.get(groups.size()-1).targets;
 public boolean isPartySized(){return raid!=null||groups.stream().flatMap(group->group.targets.stream()).anyMatch(target->target.split||target.hp!=null&&target.hp[1]>0||target.counts!=null);}
 
 public boolean isRaid(){return raid!=null;}
-
-/** Match a raid key, also safe for individual bosses. */
 public boolean is(String key){return key.equals(raid);}}
 
 @Value public static class Group{
@@ -77,7 +74,7 @@ public Phase phase;
  * Its health bar: targets with the same one are one NPC, so drains carry over. The catalog's, else the fight
  * for a share below 1, null for several targets (count above 1), which no drain is planned for, else its own.
  */
-String bar;
+public String bar;
 /** Damage per count in place of the target's hitpoints: base, per player, from, cap; null for its hitpoints. */
 double[] hp;
 /** The party shares the work. */
@@ -87,21 +84,19 @@ double count;
 /** The count as a team formula like hp's, or null for a fixed count. */
 double[] counts;
 /** Exact NPC forms that select this page before name matching. */
-Set<Integer> forms;
+public Set<Integer> forms;
 
 /** Times the target is fought per kill, for this party size. */
-public double count(int party){
-	// Three estimated waves. Xarth raises 1 solo, 2 in teams of 2-4, 3 at 5-6 and 4 at 7-8.
-	if(forms.contains(16687))return count*(party<=1?1:Math.max(2,(party+1)/2));
-	return counts==null?count:team(counts,Math.max(1,party));}
+public double count(int party){if(forms.contains(16687))return count*(party<=1?1:max(2,(party+1)/2));
+	return counts==null?count:team(counts,max(1,party));}
 
 /** Your damage to deal to it per kill, for this party size. */
-public double work(int party,double hitpoints){int players=Math.max(1,party);
+public double work(int party,double hitpoints){int players=max(1,party);
 	double each=hp==null?hitpoints:team(hp,players);
 	return work/count*count(players)*each/(split?players:1);}
 
 /** The most one special attack can deal to it per fight of it: its whole share, though a party splits it. */
-public double cap(int party,double hitpoints){return work(party,hitpoints)/count(party)*(split?Math.max(1,party):1);}
+public double cap(int party,double hitpoints){return work(party,hitpoints)/count(party)*(split?max(1,party):1);}
 
 /** Ocellus keeps his NPC id but resets his defences on the last platform. */
 public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
@@ -122,11 +117,11 @@ public Target withoutMelee(){if(!canPreventMelee())return this;
 
 public boolean allows(Combat style){return styles.isEmpty()|| styles.contains(style);}
 
-public boolean allows(Style.Type type){return allows(EngineAccess.classOf(type));}}
+public boolean allows(com.bestgearsetupfights.calc.Style.Type type){return allows(com.bestgearsetupfights.calc.EngineAccess.classOf(type));}}
 
 /** min(cap, base + per × n), n = max(0, party − from), divided by step and rounded down when there is one. */
-static double team(double[] formula,int party){double n=Math.max(0,party-formula[2]);
-	return Math.min(formula[3],formula[0]+formula[1]*(formula.length>4&&formula[4]>0?Math.floor(n/formula[4]):n));}
+static double team(double[] formula,int party){double n=max(0,party-formula[2]);
+	return min(formula[3],formula[0]+formula[1]*(formula.length>4&&formula[4]>0?floor(n/formula[4]):n));}
 
 /** Read on first use. */
 private static final class Catalog{

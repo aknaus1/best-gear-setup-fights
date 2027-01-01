@@ -534,7 +534,7 @@ public class FightSearchTest
 	{
 		var raid = Fights.get("the fractured archive");
 		var kit = owning(4151, 12954, 9185, 9144, 27610, 11212, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
-		var choices = FightChoices.NONE.setting("Learner", 1).setting("Books", 1).setting("Routes", 1).setting("Savings", 1);
+		var choices = FightChoices.NONE.cox("Learner", 1).cox("Books", 1).cox("Routes", 1).cox("Savings", 1);
 		var result = plan(job(raid, kit).party(4).switchSlots(16).choices(choices).build());
 		assertEquals(24, lastLayout);
 		assertEquals(6, result.getSlotLimit());
@@ -552,7 +552,7 @@ public class FightSearchTest
 		result = plan(job(raid, none).choices(manual).build());
 		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Spellbooks for this route")));
 		var blocked = kit.toBuilder().excludedSpellbooks(Set.of("standard")).build();
-		result = plan(job(raid, blocked).choices(manual.setting("Swords", 1)).build());
+		result = plan(job(raid, blocked).choices(manual.cox("Swords", 1)).build());
 		assertEquals(2, lastLayout);
 		assertTrue(result.getTips().stream().anyMatch(s -> s.startsWith("Ancient")));
 		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Standard")));
@@ -571,7 +571,7 @@ public class FightSearchTest
 		var packed = plan(job.build()).getGroups().get(2).getRows().get(1);
 		assertEquals(2, packed.getStats().getTargetsHit());
 		int count = searches.get();
-		var loose = plan(job.choices(choices.setting("Binders", 1)).build()).getGroups().get(2).getRows().get(1);
+		var loose = plan(job.choices(choices.cox("Binders", 1)).build()).getGroups().get(2).getRows().get(1);
 		assertEquals(1, loose.getStats().getTargetsHit());
 		assertEquals(count + 1, searches.get());
 		assertTrue(loose.getSeconds() > packed.getSeconds());
@@ -952,13 +952,13 @@ public class FightSearchTest
 	public void theatreDifficultiesScaleAndKeepSavedRolesAcrossCachedSearches() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
-		var route = FightChoices.NONE.preset("North freeze").select("Crabs", 1).setting("Reds", 2)
-			.setting("Delay", 1).setting("Purple", 2).setting("Dawn", 6).setting("Supplies", 1);
+		var route = FightChoices.NONE.preset("North freeze").select("Crabs", 1).cox("Reds", 2)
+			.cox("Delay", 1).cox("Purple", 2).cox("Dawn", 6).cox("Supplies", 1);
 		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
 		var job = job(raid, gear).party(3).switchSlots(12);
 		for (int mode : new int[]{0, 1, 2, 0})
 		{
-			var c = route.setting("Mode", mode);
+			var c = route.cox("Mode", mode);
 			var saved = Map.of(raid.getKey(), c);
 			assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
 			var rooms = plan(job.choices(c).build()).getGroups();

@@ -14,14 +14,13 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.PluginPanel;
 
 /**
  * This plugin's own side panel, for when Best Gear Setup isn't showing the fight plan: what Best Gear Setup otherwise
  * supplies (the fight, the mode and budget, the party and raid settings and a button to plan) above the same plan
  * section, built from the same controls. Swing thread only.
  */
-public class FightsPanel extends PluginPanel{
+public class FightsPanel extends net.runelite.client.ui.PluginPanel{
 private final transient FightsConfig config;
 private final transient FightSection section;
 private final transient List<Fights.Fight> fights=new ArrayList<>(Fights.all());
@@ -47,12 +46,12 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	title.setBorder(new EmptyBorder(0,0,4,0));
 	content.add(left(title));
 
-	List<String> names=new ArrayList<>();
+	var names=new ArrayList<String>();
 	fights.forEach(fight-> names.add(fight.name));
 	picker=combo("fight",names,fight().name);
 	// The raids follow the boss fights, below a line.
 	int firstRaid=Fights.all().size();
-	ListCellRenderer<?super String> plain=picker.getRenderer();
+	var plain=picker.getRenderer();
 	picker.setRenderer((list,value,index,selected,focus)->{Component c=plain.getListCellRendererComponent(list,value,index,selected,focus);
 		if(index!=firstRaid){return c;}
 		var line=clearPanel(new BorderLayout());
@@ -112,12 +111,12 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	tip.add(clear(kicker));
 	tip.add(clear(name));
 	tip.add(clear(text(Fights.tip("search"),ColorScheme.LIGHT_GRAY_COLOR)));
-	for(String point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){var line=small(point,Color.WHITE);
+	for(var point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){var line=small(point,Color.WHITE);
 		line.setIcon(new Tick());
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
 		tip.add(clear(line));}
-	JPanel where=new JPanel(new BorderLayout()){protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
+	var where=new JPanel(new BorderLayout()){protected void paintComponent(Graphics g){g.setColor(Theme.color("well"));
 			g.fillRect(0,0,getWidth(),getHeight());
 			g.setColor(Theme.color("accent"));
 			g.fillRect(0,0,2,getHeight());}};

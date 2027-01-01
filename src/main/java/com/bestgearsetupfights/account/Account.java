@@ -4,28 +4,27 @@ import com.bestgearsetupfights.calc.*;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import lombok.Builder;
-import lombok.Value;
 
 /**
  * What a plan reads from the account, captured on the client thread when it starts: levels, the items it may use,
  * prices, and the mode, budget, locks and exclusions (Best Gear Setup's own when shown inside it).
  */
-@Value @Builder(toBuilder=true) public class Account{
+@lombok.Value @Builder(toBuilder=true) public class Account{
 	/** The account's base levels; 99s when not logged in. */
 	@Builder.Default public Levels levels=Levels.maxed();
-	boolean levelsKnown;
+	public boolean levelsKnown;
 	/** Enabled and A Kingdom Divided is not known to be incomplete. */
 	public boolean thrall;
 	@Builder.Default public SearchMode mode=SearchMode.OWNED_ONLY;
-	long budget;
+	public long budget;
 	public int ammoCount;
 	public ShopStock shops;
-	boolean shopsUnavailable;
+	public boolean shopsUnavailable;
 	/**
 	 * Best Gear Setup's Tradeable only as its own search applies it: only in Best in slot, and not with No GE's shop
 	 * stock. Never set from this plugin's own settings.
 	 */
-	boolean tradeableOnly;
+	public boolean tradeableOnly;
 	/** Search preferences captured with the account, before adding the fight and route constraints. */
 	@Builder.Default public Limits filters=Limits.builder().killSpecials(true).build();
 	@Builder.Default public CombatModifiers modifiers=CombatModifiers.NONE;
@@ -58,4 +57,4 @@ import lombok.Value;
 	/** Whether owned items, mode, budget, locks and exclusions came from Best Gear Setup. */
 	public boolean shared;
 	/** False when this plugin's own items are used and the profile's bank was never read: its gear is missing. */
-	@Builder.Default boolean bankKnown=true;}
+	@Builder.Default public boolean bankKnown=true;}

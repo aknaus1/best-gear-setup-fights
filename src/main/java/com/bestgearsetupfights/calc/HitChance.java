@@ -19,13 +19,13 @@ public final class HitChance{
 private HitChance(){}
 
 /** One attack roll against one defence roll (Wiki: "Damage per second/Melee", hit chance). */
-public static double single(long maxAttackRoll,long maxDefenceRoll){return hitWithAttackRolls(maxAttackRoll,maxDefenceRoll,1);}
+public static double single(long attack,long defence){return hitWithAttackRolls(attack,defence,1);}
 
 /**
  * Two independent attack rolls against one defence roll; either may beat it. Used by Osmumten's fang outside
  * the Tombs of Amascut and the confliction gauntlets' second roll (Wiki: their item pages).
  */
-public static double twoAttackRolls(long maxAttackRoll,long maxDefenceRoll){return hitWithAttackRolls(maxAttackRoll,maxDefenceRoll,2);}
+public static double twoAttackRolls(long attack,long defence){return hitWithAttackRolls(attack,defence,2);}
 
 /**
  * Long-run hit rate when every attack after a miss gets {@code retry} instead of {@code normal} (confliction
@@ -39,8 +39,8 @@ public static double withRetryAfterMiss(double normal,double retry){double total
 	return pNormal*normal+pRetry*retry;}
 
 /** Chance that the best of {@code attackRolls} (1 or 2) attack rolls beats one defence roll. */
-private static double hitWithAttackRolls(long maxAttackRoll,long maxDefenceRoll,int attackRolls){long attackLow=lowest(maxAttackRoll), attackCount=max(0,maxAttackRoll)-attackLow+1;
-	long defenceLow=lowest(maxDefenceRoll), defenceCount=max(0,maxDefenceRoll)-defenceLow+1;
+private static double hitWithAttackRolls(long attack,long defence,int attackRolls){long attackLow=lowest(attack), attackCount=max(0,attack)-attackLow+1;
+	long defenceLow=lowest(defence), defenceCount=max(0,defence)-defenceLow+1;
 	// For defence roll y, the number of attack rolls at most y is clamp(y - attackLow + 1, 0, attackCount).
 	long from=defenceLow-attackLow+1, to=from+defenceCount-1;
 	double missWeight=sumClampedPowers(from,to,attackCount,attackRolls);
