@@ -283,9 +283,9 @@ public class RaidPlannerTest
 	{
 		var filters = Limits.builder().specEnergy(SpecEnergy.REGENERATION).build();
 		var job = FightSearch.Job.builder().account(account(Map.of()).toBuilder().filters(filters).build());
-		for (String raid : List.of("theatre of blood", "chambers of xeric", "tombs of amascut"))
+		for (var raid : Fights.raids())
 		{
-			assertEquals(raid, SpecEnergy.FULL_BAR, FightSearch.limits(job.fight(Fights.get(raid)).build()).getSpecEnergy());
+			assertEquals(raid.getName(), SpecEnergy.FULL_BAR, FightSearch.limits(job.fight(raid).build()).getSpecEnergy());
 		}
 		assertEquals(SpecEnergy.REGENERATION, FightSearch.limits(job.fight(Fights.get("vorkath")).build()).getSpecEnergy());
 	}
@@ -342,8 +342,11 @@ public class RaidPlannerTest
 			33639, 34681, 34696, 34725};
 		Map<Integer, Long> held = new HashMap<>();
 		Arrays.stream(owned).forEach(id -> held.put(id, 1L));
+		// Keep this test on the ordinary crossbow and bow kit. With specials, claws can win with fewer items.
+		Account regular = Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held))
+			.filters(Limits.builder().killSpecials(false).build()).build();
 		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(Fights.get("chambers of xeric")).party(1).raidLevel(300)
-			.switchSlots(14).account(Account.builder().mode(SearchMode.OWNED_ONLY).owned(OwnedItems.Snapshot.of(held)).build()));
+			.switchSlots(14).account(regular));
 		check(raid, 14, Collections.emptyMap());
 		assertEquals(14, raid.getSlots());
 		assertEquals(14, raid.getCarried().size());
@@ -532,6 +535,41 @@ public class RaidPlannerTest
 		assertTrue(magic.getSwitchedIn().toString(), magic.getSwitchedIn().size() > 4);
 		assertTrue(magic.getSwitchedIn().size() < rows.get(5).getSwitchedIn().size());
 		assertTrue(magic.getStats().getAccuracy() > 0.95);
+	}
+
+	@Test
+	public void everyRaidCanTradeARegularSwitchForASpecialWhenFull() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{22325, 24219, 868, 31113, 27275, 21018, 21021, 21024, 12002, 19553,
+			21295, 13239, 28307, 7462, 22109, 21003, 13652, 23995, 26219, 20997, 11212, 11832, 11834, 12954, 11920})
+			gear.put(id, 1L);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear));
+		for (var fight : Fights.raids())
+		{
+			String name = fight.getName();
+			var job = FightSearch.Job.builder().fight(fight).choices(FightChoices.NONE.withManual(true)).party(4).switchSlots(5);
+			var regular = plan(job.account(account.filters(Limits.builder().killSpecials(false).build()).build()));
+			var specs = plan(job.account(account.filters(Limits.builder().killSpecials(true).build()).build()));
+			check(regular, 5, Map.of());
+			assertEquals(name, 5, regular.getSlots());
+			assertTrue(name, regular.getGroups().stream().allMatch(g -> g.getSpecs().isEmpty()));
+			check(specs, 5, Map.of());
+			assertTrue(name, specs.specItems().contains(21003) || specs.specItems().contains(13652));
+			assertTrue(name, specs.getTotalSeconds() < regular.getTotalSeconds());
+			if ("tfa".equals(fight.getRaid()))
+			{
+				// Both attacks belong to the same boss and share one energy bar.
+				var uses = specs.getGroups().stream().filter(g -> g.getGroup().getLabel().equals("Ezekiel"))
+					.findFirst().orElseThrow().getSpecs();
+				assertEquals(2, uses.size());
+				assertEquals(uses.get(0).getRow(), uses.get(1).getRow());
+				assertTrue(uses.get(0).isDrain());
+				assertFalse(uses.get(1).isDrain());
+				assertEquals(21003, uses.get(0).getHeld().getWeapon().getId());
+				assertEquals(13652, uses.get(1).getHeld().getWeapon().getId());
+			}
+		}
 	}
 
 	@Test

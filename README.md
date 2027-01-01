@@ -91,8 +91,11 @@ available to turn it back on. **Include room** controls the entire room, includi
 For waves, the planner favours attacks of three ticks or faster, then four ticks. It weighs accuracy and
 damage against each small Nylocas's health. Within **Max switches**, it drops the least useful swaps
 first if they cost at most one extra attack in total across your share of that colour. Vasilias uses
-normal damage ranking. With specials enabled, the Theatre of Blood planner also tries reserving one or
-two inventory slots for spec gear and compares the complete raid plans.
+normal damage ranking.
+
+With specials enabled, every raid compares the full gear plan against plans that reserve one or two
+inventory slots for special attacks. Each boss can use a stat drain followed by damage specials when
+the combination saves time and fits the available energy.
 
 A raid with rooms to choose opens on a **Layout** page before the others, each room a tile with its icon:
 
@@ -221,7 +224,9 @@ ammunition. Raids are planned as before.
   more during combat. The host's **Spec energy** setting applies only to non-raid fights.
 - On shared targets, the planner assumes each player attempts the same opening drains. Each attempt rolls
   independently against the starting defence. Successful drains stack according to the weapon and the target's
-  defence floor. The phase page lists your attacks in order when the plan combines two special weapons.
+  defence floor. Each landed throw of charged Tonalztics of Ralos drains Defence. A successful first
+  throw improves the second roll when it lowers Defence. The phase page lists your attacks in order
+  when the plan combines two special weapons.
   Damage specials can spend energy recovered during combat if the attack fits before the phase ends.
 - The first plan of a raid searches each of its targets.
 

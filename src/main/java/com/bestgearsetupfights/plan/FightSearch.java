@@ -347,12 +347,13 @@ private void run(int gen,Job job,Listener listener){
 		batch.evaluate(steps,listener,cancelled);
 
 		var plans=new LinkedHashMap<FightChoices,Result>();
+		var rates=new HashMap<EngineAccess,Map<Outfit,Double>>();
 		var byStyle=byStyle(job.party,baseChoices.isFreeze());
 		for(int n=0;n<routes.size() && !cancelled.getAsBoolean();n++){
 			listener.planning(n+1,routes.size(),(searches+n)/(double) steps);
 			Route route=routes.get(n);
 			FightChoices choices=route.choices;
-			Result result=FightPlanner.plan(Request.builder().fight(job.fight).targets(route.targets(batch.found))
+			Result result=FightPlanner.plan(Request.builder().fight(job.fight).targets(route.targets(batch.found)).rates(rates)
 				.limits(route.limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
 				.choices(choices).order(choices.order(job.fight)).build(),cancelled);
 			if(result!=null){

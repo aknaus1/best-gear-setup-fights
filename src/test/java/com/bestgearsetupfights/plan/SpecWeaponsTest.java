@@ -7,6 +7,7 @@ import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -78,6 +79,37 @@ public class SpecWeaponsTest
 	private static boolean ownedWithHammer(int id)
 	{
 		return id == HAMMER || GEAR.contains(id);
+	}
+
+	@Test
+	public void chargedRalosRollsTheSecondThrowAgainstLoweredDefence() throws Exception
+	{
+		Monster moia = Monsters.get(RuneLiteAPI.GSON).monster("moia");
+		Context ctx = TestFactories.combatContext(moia, Levels.maxed(), false, true, null);
+		int ralos = ItemID.TONALZTICS_OF_RALOS_CHARGED;
+		Optimizer optimizer = Optimizers.of(data, ctx, LIMITS, id -> id == ralos, item -> PRICE);
+		EngineAccess engine = new EngineAccess(data, ctx, LIMITS, optimizer);
+		Outfit held = engine.specOutfits(new Outfit(), Combat.RANGED, () -> false).stream()
+			.filter(o -> o.getWeapon().getId() == ralos).findFirst().orElseThrow();
+		assertEquals(SpecialAttack.Drain.TONALZTICS, engine.special(held).getDrain());
+		double first = engine.specStats(held).getAccuracy();
+		double[] hit = engine.spec(held, Specials.NONE);
+		double[] after = engine.spec(held, Specials.NONE.withTonalztics(1));
+		double second = 1 - Math.sqrt(1 - after[2]);
+		assertTrue(second > first);
+		assertEquals(1 - Math.pow(1 - first, 2), hit[2], 1e-9);
+		assertEquals(first * second, hit[4], 1e-9);
+		assertEquals(117, Specials.NONE.withTonalztics(2).apply(moia).getDefenceLevel());
+		assertArrayEquals(engine.spec(held, Specials.NONE.withTonalztics(2)),
+			engine.spec(held, Specials.NONE.withTonalztics(3)), 1e-9);
+
+		// The damage engine rolls again on the current target, including earlier Magic drains.
+		Specials seercull = Specials.NONE.withSeercullDamage(160);
+		Context reduced = TestFactories.combatContext(seercull.apply(moia), Levels.maxed(), false, true, null);
+		EngineAccess prior = new EngineAccess(data, reduced, LIMITS,
+			Optimizers.of(data, reduced, LIMITS, id -> id == ralos, item -> PRICE));
+		assertArrayEquals(prior.spec(held, Specials.NONE), engine.spec(held, seercull), 1e-9);
+		assertTrue(engine.spec(held, seercull)[4] < hit[4]);
 	}
 
 	@Test

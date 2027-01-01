@@ -34,6 +34,7 @@ public class FightPlanSpecsTest
 	private double drainBonus = 0.5;
 	private int players = 1;
 	private double followUp;
+	private double both;
 
 	private Gear gear(Slot slot, double... perPhase)
 	{
@@ -94,7 +95,7 @@ public class FightPlanSpecsTest
 			specCalls++;
 			double[] spec = specs.get(held.getWeapon().getId());
 			double bonus = drains.isAny() && spec[3] == 0 ? followUp : 0;
-			return new double[]{3, (spec[1] + bonus) * spec[2], spec[2], thrallDamage};
+			return new double[]{3, (spec[1] + bonus) * (spec[2] + both), spec[2], thrallDamage, both};
 		}
 
 		@Override
@@ -403,6 +404,26 @@ public class FightPlanSpecsTest
 		var result = plan(8, true, ANY, work, new int[]{1}, work, worn);
 		// One round of attacks. Zero, one and two hits leave 300, 280 and 260 per player.
 		assertEquals(3 + 0.25 * 300 / 10 + 0.5 * 280 / 15 + 0.25 * 260 / 20, result.getTotal(), 1e-9);
+		assertEquals(1, result.getSpecs().get(0).getUses());
+	}
+
+	@Test
+	public void teammatesCanEachDrainTwiceWithOneAttack()
+	{
+		players = 2;
+		both = 0.375;
+		Outfit worn = outfit(gear(Slot.WEAPON, 10));
+		specWeapon(false, 100, 40, 0.75, true);
+		double[] work = {300};
+		var result = plan(8, true, ANY, work, new int[]{1}, work, worn);
+		// Per player, 2/8 miss both, 3/8 land one, 3/8 land both. Each hit takes 20 off our share.
+		int[] ways = {4, 12, 21, 18, 9};
+		double expected = 3;
+		for (int hits = 0; hits < ways.length; hits++)
+		{
+			expected += ways[hits] / 64.0 * (300 - 20 * hits) / (10 + 5 * hits);
+		}
+		assertEquals(expected, result.getTotal(), 1e-9);
 		assertEquals(1, result.getSpecs().get(0).getUses());
 	}
 
