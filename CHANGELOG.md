@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.
+- Skip low-value armour switches for each Vasilias form within a combined one-tick allowance per form.
+- Flag Theatre of Blood plans without a poison or venom option for Verzik's purple Nylocas.
 - Plan separate airborne and grounded setups for Ocellus's final quadrant, with the Defence reset and each stance's deflected style excluded. The final pages omit tracked drains from the previous phase.
 - Compare area damage on Moia's binders and Dreadnoth's jellies, including the waves during the fight.
 - Include the third Archive boss in prayer supplies before the quartermaster.

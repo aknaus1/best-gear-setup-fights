@@ -9,6 +9,8 @@ import java.util.function.BooleanSupplier;
 public final class Maiden {
 public static final String TARGET="nylocas matomenos (normal mode maiden)";
 
+private static final Set<String> AREA=Set.of("ice barrage","ice burst");
+
 private Maiden(){}
 
 /** Search for both damage and accuracy pieces. A powered attack is never a freeze. */
@@ -17,6 +19,8 @@ static List<Setup> search(EngineAccess engine,Limits limits,BooleanSupplier canc
 	for(Spell s:SpellRules.autocastSpells(engine.getData(),engine.getMagic(),engine.getMonster(),limits))
 		if(s.getLowerName().startsWith("ice ")) ice.add(s.getLowerName());
 	if(ice.isEmpty()) return List.of();
+	// Blitz can outdamage Burst on one crab, but it cannot freeze the stack.
+	if(!Collections.disjoint(ice,AREA)) ice.retainAll(AREA);
 	Set<Integer> excluded=new HashSet<>(limits.getExcluded());
 	for(Gear w:engine.getData().getItems(Slot.WEAPON))
 		if(Weapons.isPoweredStaff(w) || "salamander".equals(w.getSubcategory())) excluded.add(w.getId());
@@ -80,7 +84,8 @@ public static String summary(FightPlanner.Row row){
 	if(o==null || !cast(o) || !Double.isFinite(row.getSeconds()))
 		return "No freeze available. Check Magic, Ancient Magicks, ice spells and switch limits.";
 	int needed=minimum(o,row.getSearched().getEngine());
-	return "Magic attack "+bonus(o)+" / "+needed+" required. "
+	return (AREA.contains(o.getSpell().getLowerName()) ? "" : "Single target only. ")
+		+"Magic attack "+bonus(o)+" / "+needed+" required. "
 		+(bonus(o)>=needed ? "Guaranteed freeze." : "Freeze can miss.");
 }
 }
