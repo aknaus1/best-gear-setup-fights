@@ -1271,6 +1271,21 @@ public class PanelLayoutTest
 			assertEquals(3, view[0].choices().getExcluded().size());
 			assertEquals("Layout", text(view[0], "pageTitle"));
 			// A picked boss has no tick of its own; a boss always fought does.
+			for (String option : List.of("dagonCaster", "xarthFreezer", "crystals", "teamSpecs"))
+				((JCheckBox) named(view[0], option)).doClick();
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertTrue(view[0].choices().isDagonCaster());
+			assertTrue(view[0].choices().isXarthFreezer());
+			assertTrue(view[0].choices().isCrystals());
+			assertFalse(view[0].choices().teamAuto());
+			((javax.swing.JSpinner) named(view[0], "teamRalos")).setValue(2);
+			assertEquals(2, view[0].choices().getTeamRalos());
+			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
+			view[0].setHosted(true);
+			assertEquals(Collections.emptyList(), overflow(view[0], HOSTED_WIDTH));
+			view[0].setHosted(false);
 			view[0].show(dreadnoth, 0);
 			assertTrue(text(view[0], "pageTitle").startsWith("Dreadnoth"));
 			assertFalse(named(view[0], "include" + dreadnoth).isVisible());

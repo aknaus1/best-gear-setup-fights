@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Leave unused host search and comparison helpers out of the engine sync and compact planner source to keep within the review limit.
+- Add optional Dagon'hai caster, Xarth freezer, void bomb setups and team defence specials to the Archive layout. Auto considers assignments and the kit available.
+- Compare armoured and stunned Bork, reaching weapons on the flying Guardian and ranged uptime against the Blade. Update Archive combat rules from the shared engine.
+- Reconsider useful raid switches when the final kit has spare space.
+
 - Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
 - Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.

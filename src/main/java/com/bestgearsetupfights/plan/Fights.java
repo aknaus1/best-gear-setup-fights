@@ -41,7 +41,7 @@ public static class Fight {
 	/** The bundled monster fought last, which a raid is pictured by. */
 	public String boss(){
 		var last=groups.get(groups.size()-1).getTargets();
-		return last.get(last.size()-1).getMonster();
+		return last.stream().filter(t -> !t.crystal()).reduce((a,b) -> b).orElseThrow().monster;
 	}
 
 	/** Whether the fight's work depends on the party size. */
@@ -107,6 +107,8 @@ public static class Target {
 
 	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
 	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
+
+	public boolean crystal(){return forms.contains(16678) || forms.contains(16679) || forms.contains(16680);}
 
 	/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
 	public boolean isShared(){return work < count;}

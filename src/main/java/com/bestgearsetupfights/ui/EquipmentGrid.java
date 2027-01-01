@@ -97,17 +97,6 @@ void setOpen(Slot slot){
 	repaint();
 }
 
-/** The comparison may arrive after the equipment is already on screen. */
-void setCorner(JComponent button){
-	corner.removeAll();
-	if(button!=null){
-		corner.add(button);
-		Controls.restyle(corner);
-	}
-	corner.revalidate();
-	corner.repaint();
-}
-
 /** The empty-slot icon the equipment screen shows for this slot. */
 static int placeholderSprite(Slot slot){return PLACEHOLDERS[slot.ordinal()];}
 

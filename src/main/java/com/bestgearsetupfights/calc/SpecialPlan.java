@@ -31,6 +31,4 @@ long extraCost;
 /** Items to buy for the spec that have no current price. */
 int unpricedItems;
 
-/** Whether the spec needs a weapon, off-hand or ammunition switch from the worn setup. */
-public boolean isSwitch(Outfit worn){return weapon!=worn.getWeapon() || offhand!=null || ammo!=null;}
 }

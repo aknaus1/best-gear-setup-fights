@@ -62,6 +62,7 @@ public static List<Gear> cells(FightPlanner.Result plan){
 		for(var row : rows){
 			if(row.getStyle()!=null && wears(row.getOutfit(),item)){uses[row.getStyle().ordinal()]++;}
 		}
+		if(plan.getRole()!=null && wears(plan.getRole().getOutfit(),item)) uses[Combat.MAGIC.ordinal()]++;
 		Combat group=null;
 		for(Combat combat : Combat.values()){
 			if(uses[combat.ordinal()] > (group==null ? 0 : uses[group.ordinal()])){group=combat;}

@@ -296,23 +296,6 @@ private static Map<Integer,Gear> items(Outfit... loadouts){
 	return items;
 }
 
-/** GP lost dying with the loadouts carried together: every item's risk value but the most valuable ones kept. */
-long lostOnDeath(Outfit... loadouts){return lost(riskValues(loadouts),settings.getMaxExpensiveItems());}
-
-/**
- * GP a found setup loses dying in the Wilderness, its spec items included: each item's {@code price} plus repair
- * fee, but for the {@code kept} most valuable; {@link Long#MAX_VALUE} when an item lost has no price.
- */
-public static long lostOnDeath(Setup setup,int kept,ToLongFunction<Gear> price){
-	var items=items(setup.getLoadout());
-	var special=setup.getSpecial();
-	if(special!=null)
-		for(Gear item : Arrays.asList(special.getWeapon(),special.getOffhand(),special.getAmmo()))
-			if(item!=null) items.put(item.getId(),item);
-	return lost(items.values().stream().mapToLong(item -> riskValue(item,price.applyAsLong(item)))
-		.map(v -> -v).sorted().map(v -> -v).toArray(),kept);
-}
-
 /** The sum of the risk values (highest first) after the {@code kept} most valuable. */
 private static long lost(long[] values,int kept){
 	long lost=0;

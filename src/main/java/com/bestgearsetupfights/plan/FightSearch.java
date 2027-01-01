@@ -204,18 +204,25 @@ private final class Batch {
 			&& !normal.getExcluded().contains(ItemID.BOOK_OF_THE_DEAD)
 			&& (normal.getMode()==SearchMode.UNLIMITED || account.getOwned().getIds().contains(ItemID.BOOK_OF_THE_DEAD))
 			&& Thrall.forLevel(account.getLevels().getMagic())!=null;
-		// A plan stays on one book. Keep the unrestricted routes first for ties and search order.
+		// A role uses one legal book throughout, even if no damage setup needs a spell.
 		var routes=new ArrayList<Route>();
-		boolean unrestricted=!summon || normal.getSpellbooks().size() > 1;
-		if(unrestricted){
-			Account plain=account.isThrall() ? account.toBuilder().thrall(false).build() : account;
-			for(FightChoices layout : layouts){routes.add(prepare(layout,plain,normal,null));}
-		}
-		if(summon){
-			Limits arceuus=normal.toBuilder().spellbooks(Set.of("arceuus")).build();
-			for(int i=0;i<layouts.size();i++){
-				routes.add(prepare(layouts.get(i),account,arceuus,unrestricted ? routes.get(i) : null));
+		Account plain=account.isThrall() ? account.toBuilder().thrall(false).build() : account;
+		for(FightChoices layout:layouts){
+			String role=ArchiveRole.room(job.fight,layout);
+			if(role!=null && !normal.getSpellbooks().isEmpty() &&
+				(role.equals("Xarth") || normal.getSpellbooks().contains("standard"))){
+				for(String book:SPELLBOOKS)
+					if(normal.getSpellbooks().contains(book) && (role.equals("Xarth") || book.equals("standard")))
+						routes.add(prepare(layout,summon && book.equals("arceuus") ? account : plain,
+							normal.toBuilder().spellbooks(Set.of(book)).build(),null));
+				continue;
 			}
+			Route all=null;
+			if(!summon || normal.getSpellbooks().size()>1){
+				all=prepare(layout,plain,normal,null);
+				routes.add(all);
+			}
+			if(summon) routes.add(prepare(layout,account,normal.toBuilder().spellbooks(Set.of("arceuus")).build(),all));
 		}
 		return routes;
 	}
@@ -228,7 +235,7 @@ private final class Batch {
 			boolean in=job.fight.isRaid() ? !choices.getExcluded().contains(g) : g==0;
 			int paths="toa".equals(job.fight.getRaid()) && in ? job.fight.getLayout().place(order,g,choices.getExcluded()) : 0;
 			for(Fights.Target target : job.fight.getGroups().get(g).getTargets()){
-				keys.add(in && !choices.getSkipped().contains(keys.size()) ? lookup(target,paths,handed,account,limits) : null);
+				keys.add(in && !choices.omit(target,keys.size()) ? lookup(target,paths,handed,account,limits) : null);
 			}
 		}
 		return new Route(choices,limits,Collections.unmodifiableList(keys),alternative);
@@ -356,9 +363,10 @@ private void run(int gen,Job job,Listener listener){
 			listener.planning(n+1,routes.size(),(searches+n)/(double) steps);
 			Route route=routes.get(n);
 			FightChoices choices=route.choices;
-			Result result=FightPlanner.plan(Request.builder().fight(job.fight).targets(route.targets(batch.found)).rates(rates)
+			var request=Request.builder().fight(job.fight).targets(route.targets(batch.found)).rates(rates)
 				.limits(route.limits).party(job.party).switchSlots(job.switchSlots).maxSwitches(job.maxSwitches)
-				.choices(choices).order(choices.order(job.fight)).build(),cancelled);
+				.choices(choices).order(choices.order(job.fight)).build();
+			Result result=ArchiveRole.plan(request,cancelled);
 			if(result!=null){
 				if("vorkath".equals(job.fight.getKey()) && (result.getRows().get(1).getPicked()==null
 					|| result.getRows().get(1).getPicked()==Style.Type.MAGIC)){
@@ -371,7 +379,10 @@ private void run(int gen,Job job,Listener listener){
 			}
 		}
 		if(!cancelled.getAsBoolean()){
-			plans.entrySet().stream().min(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty() ? BY_TIME : byStyle))
+			var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE)
+				.thenComparingInt(e -> e.getValue().getRole()!=null ? 0 : ArchiveRole.room(job.fight,e.getKey())==null ? 1 : 2)
+				.thenComparing(Map.Entry.comparingByValue(baseChoices.getWeapons().isEmpty() ? BY_TIME : byStyle));
+			plans.entrySet().stream().min(order)
 				.ifPresent(best -> listener.done(best.getValue(),best.getKey().in(job.fight)));
 		}
 	} catch(Throwable e){
@@ -393,7 +404,9 @@ private static final Comparator<Result> COVERAGE=Comparator.comparingLong(plan -
 	rows(plan).filter(row -> !Double.isFinite(row.getSeconds())).count());
 static final Comparator<Result> BY_TIME=COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 private static final Comparator<Result> BY_STYLE=COVERAGE
+	.thenComparing(plan -> plan.getRole()==null)
 	.thenComparingLong(plan -> -rows(plan).filter(row -> row.getPicked()!=null && row.getPicked()==row.getTab()).count())
+	.thenComparingInt(plan -> plan.getRole()==null ? 0 : plan.getRole().getSwitches())
 	.thenComparing(plan -> plan.getRows().stream().noneMatch(row -> row.getSearched().getEngine().crumble(row.getOutfit())));
 
 static Comparator<Result> byStyle(int party,boolean freeze){

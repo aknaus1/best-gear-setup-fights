@@ -60,11 +60,6 @@ boolean inView(){return getParent()!=null && getParent().isVisible();}
 /** A standalone card marks changed settings. An editor can clear the mark as its changes are seen. */
 boolean unseen(){return count>0 && inView();}
 
-void setToolTip(String description){
-	this.description=description;
-	updateToggle();
-}
-
 void setExpanded(boolean expanded){
 	content.setVisible(expanded);
 	updateToggle();

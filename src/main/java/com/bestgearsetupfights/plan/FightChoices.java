@@ -28,7 +28,7 @@ import lombok.*;
 @With(AccessLevel.PRIVATE)
 public class FightChoices {
 public static final FightChoices NONE=new FightChoices(null,Set.of(),Map.of(),Map.of(),Map.of(),
-	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false);
+	Map.of(),Set.of(),Set.of(),List.of(),false,Set.of(),Set.of(),false,false,false,false,-1,-1,-1);
 private static final Pattern TOKEN=Pattern.compile("([a-z]*)(\\d*)(?:@(\\d+))?(!?)(-?)");
 
 /** The boss's Max switches, or null for the default. */
@@ -60,6 +60,19 @@ Set<Integer> requiredSalts;
 Set<Integer> skipped;
 @With
 boolean freeze;
+@With boolean dagonCaster;
+@With boolean xarthFreezer;
+@With boolean crystals;
+/** -1 across all three keeps the default shared special. Otherwise each teammate opens once. */
+@With int teamRalos;
+@With int teamMaul;
+@With int teamBgs;
+
+public boolean omit(Fights.Target target,int index){
+	return skipped.contains(index) || !crystals && target.crystal();
+}
+
+public boolean teamAuto(){return Math.max(teamRalos,Math.max(teamMaul,teamBgs))<0;}
 
 public FightChoices withWave(int target,boolean included){return withSkipped(toggle(skipped,target,!included));}
 
@@ -136,7 +149,8 @@ public boolean canRequireSalts(Fight fight,int group){
 public FightChoices withRaidPotions(int group,boolean potions){return withPlain(toggle(plain,group,!potions));}
 
 public FightChoices withOrder(List<Integer> groups){
-	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze);
+	return new FightChoices(boss,noMelee,styles,weapons,maxSwitches,groupMax,excluded,plain,List.copyOf(groups),manual,requiredSalts,skipped,freeze,
+		dagonCaster,xarthFreezer,crystals,teamRalos,teamMaul,teamBgs);
 }
 
 /**
@@ -242,6 +256,14 @@ public static Map<String,FightChoices> parse(String text){
 			choices=choices.withOrder(order).in(raid);
 		}
 		if(parts.length > 4 && "manual".equals(parts[4])){choices=choices.withManual(true);}
+		if(parts.length>5 && raid!=null && "tfa".equals(raid.getRaid())){
+			String flags=parts[5];
+			choices=choices.withDagonCaster(flags.contains("d")).withXarthFreezer(flags.contains("x")).withCrystals(flags.contains("v"));
+			if(flags.matches("[dxv]*[0-7]{3}")){
+				int n=flags.length();
+				choices=choices.withTeamRalos(flags.charAt(n-3)-'0').withTeamMaul(flags.charAt(n-2)-'0').withTeamBgs(flags.charAt(n-1)-'0');
+			}
+		}
 		if(!choices.equals(NONE)){all.put(key,choices);}
 	}
 	return all;
@@ -278,9 +300,13 @@ public static String format(Map<String,FightChoices> all){
 		}
 		StringJoiner order=new StringJoiner(",");
 		choices.order.stream().filter(g -> g>=0 && g < groupKeys.size()).forEach(g -> order.add(groupKeys.get(g)));
-		if(groups.length() > 0 || targets.length() > 0 || order.length() > 0 || choices.manual){
-			entry.append('|').append(groups).append('|').append(targets).append(order.length() > 0 || choices.manual ? "|" : "").append(order);
-			if(choices.manual){entry.append("|manual");}
+		String flags=(choices.dagonCaster ? "d" : "")+(choices.xarthFreezer ? "x" : "")+(choices.crystals ? "v" : "");
+		if(!choices.teamAuto()) flags+=(""+Math.max(0,choices.teamRalos)+Math.max(0,choices.teamMaul)+Math.max(0,choices.teamBgs));
+		if(groups.length()+targets.length()+order.length()>0 || choices.manual || !flags.isEmpty()){
+			entry.append('|').append(groups).append('|').append(targets);
+			if(order.length()>0 || choices.manual || !flags.isEmpty()) entry.append('|').append(order);
+			if(choices.manual || !flags.isEmpty()) entry.append('|').append(choices.manual ? "manual" : "");
+			if(!flags.isEmpty()) entry.append('|').append(flags);
 		}
 		out.add(entry);
 	});

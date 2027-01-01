@@ -49,7 +49,7 @@ public static class Searched {
 }
 
 @Value
-@Builder
+@Builder(toBuilder=true)
 public static class Request {
 	Fights.Fight fight;
 	/** The group planned; a boss fight has only group 0. */
@@ -85,6 +85,8 @@ public static class Request {
 
 /** A planned group, ready to show. */
 @Value
+@AllArgsConstructor
+@RequiredArgsConstructor
 public static class Result {
 	Fights.Fight fight;
 	Fights.Group group;
@@ -104,6 +106,7 @@ public static class Result {
 	List<String> notes;
 	/** A raid's groups, each with its base setup as the worn one; empty for a boss fight. */
 	List<Result> groups;
+	@lombok.experimental.NonFinal ArchiveRole role;
 
 	/** Extra stack loaded into Dizana's quiver before entry. */
 	public Gear quiverAmmo(){
@@ -130,6 +133,8 @@ public static class Result {
 				if(row.outfit!=null) FightPlan.items(row.outfit).forEach(item -> regular.add(item.getId()));
 			}
 		}
+		if(role!=null) FightPlan.items(role.getOutfit()).forEach(item -> regular.add(item.getId()));
+		if(role!=null) FightPlan.items(role.getOutfit()).forEach(item -> regular.add(item.getId()));
 		special.removeAll(regular);
 		return carried.stream().map(Gear::getId).filter(special::contains).collect(toList());
 	}
@@ -223,7 +228,7 @@ static final class Prepared {
 		var searched=new ArrayList<Searched>();
 		for(var target : group.getTargets()){
 			int slot=before++;
-			if(!request.choices.getSkipped().contains(slot)){
+			if(!request.choices.omit(target,slot)){
 				catalog.add(slot);
 				targets.add(request.choices.getNoMelee().contains(slot) ? target.withoutMelee() : target);
 				searched.add(request.targets.get(slot));
@@ -267,6 +272,7 @@ static final class Prepared {
 		allowed=limits.getMode()!=SearchMode.BUDGET && !limits.isWildernessRiskLimited() ? FightPlan.ANY
 			: items -> mode.test(items.stream().filter(item -> !FightPlan.given(item)).collect(toList()));
 		model=new EngineModel(targets,searched,this,limits,specials(searched),cancelled);
+		if("tfa".equals(request.fight.getRaid()) && !request.choices.teamAuto()) model.assign(request.choices);
 	}
 
 	/**
@@ -435,6 +441,11 @@ static final class EngineModel implements FightPlan.Model {
 		Integer weapon=pick==null ? null : group.request.choices.getWeapons().get(group.catalog.get(i));
 		if(!allows(outfit,i) || pick!=null && pick!=tab
 			|| weapon!=null && weapon!=(outfit.getWeapon()==null ? 0 : outfit.getWeapon().getId())) return 0;
+		// Prefer sustained ranged attacks on the Blade without blocking melee openers.
+		// Only rank the gear this way. Price specials and report the actual rate.
+		if(specsOff && pick==null && "ocellus (phase 2)".equals(targets.get(i).getMonster())
+			&& EngineAccess.classOf(outfit)!=Combat.RANGED && !searched.get(i).setups.getOrDefault(Combat.RANGED,List.of()).isEmpty())
+			return engine.dps(outfit,drains)/100;
 		// After a failed pick, compare a remaining Crumble cast using its actual hit chance.
 		if(!crumble && engine.crumble(outfit)) return engine.stats(outfit).getPrimaryDps();
 		// Price slower attacks per Nylocas, without overwhelming the other rooms when switches are tight.
@@ -500,7 +511,35 @@ static final class EngineModel implements FightPlan.Model {
 	public int energy(Outfit held){return special(held).getEnergy();}
 
 	@Override
-	public int players(int phase){return targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;}
+	public int players(int phase){return team==null && targets.get(phase).isSplit() ? Math.max(1,group.request.party) : 1;}
+
+	private List<FightPlan.Spec> team;
+
+	@Override
+	public List<FightPlan.Spec> team(){return team==null ? List.of() : team;}
+
+	/** Each teammate opens at the first legal phase per health bar. Estimate rolls at the player's levels with
+	 * the charged weapon alone, independently of the player's locks, ownership, inventory and personal specials. */
+	void assign(FightChoices c){
+		team=new ArrayList<>();
+		if(!limits.isKillSpecials() || limits.getDrainSpecs()!=DrainSpecs.EXPECTED) return;
+		int left=Math.min(8,group.request.party)-1;
+		int[] counts={c.getTeamRalos(),c.getTeamMaul(),c.getTeamBgs()};
+		int[] ids={28922,21003,11804};
+		for(int k=0;k<ids.length;k++){
+			int n=Math.min(counts[k],left);
+			if(n<=0) continue;
+			left-=n;
+			var held=new Outfit();
+			held.set(Slot.WEAPON,group.engine.getData().findItem(ids[k]));
+			held.setStyle(Style.parse(held.getWeapon().getStyles().get(0)));
+			var seen=new HashSet<String>();
+			for(int i=0;i<group.n;i++)
+				if(group.bar[i]!=null && targets.get(i).isSplit() && allows(held,i)
+					&& !targets.get(i).crystal() && seen.add(group.bar[i]))
+					team.add(new FightPlan.Spec(held,i,n,true));
+		}
+	}
 
 	@Override
 	public double fresh(int i){

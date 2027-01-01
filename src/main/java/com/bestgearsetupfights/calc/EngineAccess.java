@@ -318,6 +318,9 @@ public boolean protectedEquipment(Outfit l){
 /** GP to get the item for this search: nothing when owned, ammunition by the stack. */
 public long itemCost(Gear item){return optimizer.getAccess().itemCost(item);}
 
+/** Gear eligible for a utility switch. */
+public boolean usable(Gear item){return optimizer.getAccess().usable(item);}
+
 /** GP the item weighs against the Wilderness limit's total risk. */
 public long riskValue(Gear item){return optimizer.getAccess().riskValue(item);}
 

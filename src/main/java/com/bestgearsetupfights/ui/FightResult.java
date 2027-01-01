@@ -283,6 +283,8 @@ static String book(Result plan){
 /** Combat spells actually cast, in order of first use, with the targets for each. */
 static Map<Spell,Set<String>> spells(Result plan){
 	Map<Spell,Set<String>> casts=new LinkedHashMap<>();
+	if(plan.getRole()!=null) for(Spell spell:plan.getRole().getSpells())
+		casts.computeIfAbsent(spell,key -> new LinkedHashSet<>()).add(plan.getRole().getLabel());
 	for(Result part : plan.parts()){
 		for(Row row : rows(part)){
 			Spell spell=row.getOutfit().getSpell();
@@ -361,6 +363,7 @@ static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,
 static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,Result plan,
 	List<List<Integer>> preparation,List<Supply> restores,List<Potion> laterBoosts,Map<Integer,String> bottles){
 	Set<Integer> runes=new LinkedHashSet<>();
+	if(plugin!=null && plan.getRole()!=null) runes.addAll(plan.getRole().runes());
 	Map<Integer,List<Integer>> ids=new LinkedHashMap<>();
 	Map<Integer,Integer> counts=new HashMap<>();
 	Map<Integer,Integer> kinds=new HashMap<>();

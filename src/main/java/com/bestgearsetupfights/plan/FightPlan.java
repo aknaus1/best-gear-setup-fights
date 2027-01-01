@@ -107,6 +107,9 @@ public interface Model {
 	/** Players using the same opener on this target, whose HP is already split between them. */
 	default int players(int phase){return 1;}
 
+	/** Assigned teammates, each attempting one opener. Their own HP share and energy are outside this plan. */
+	default List<Spec> team(){return List.of();}
+
 	/** Amount of the phase's work after a fresh spawn resets an opening drain. */
 	default double fresh(int phase){return 0;}
 
@@ -277,12 +280,16 @@ static final class Specs {
 	 */
 	double[] seconds(List<Outfit> used,List<Spec> specs){
 		double[] seconds=new double[work.length];
+		var team=model.team();
 		boolean guaranteed=false;
 		var bars=new HashMap<String,Map<Outcome,Double>>();
 		for(int i=0;i<work.length;i++){
 			var states=bars.getOrDefault(bar[i],FRESH);
-			for(Spec spec : specs){
-				for(int use=0;use<(spec.phase==i ? spec.uses : 0);use++){
+			for(int s=-team.size();s<specs.size();s++){
+				boolean ally=s<0;
+				Spec spec=ally ? team.get(s+team.size()) : specs.get(s);
+				if(spec.phase!=i) continue;
+				for(int use=0;use<(ally ? 1 : spec.uses);use++){
 					// Tekton guarantees one hammer or maul across the team and both stances.
 					boolean first=!guaranteed && model.guaranteed(spec.held,i);
 					guaranteed|=first;
@@ -295,7 +302,7 @@ static final class Specs {
 							continue;
 						}
 						double[] hit=attack(spec.held,i,before.drains);
-						seconds[i]+=chance*hit[0];
+						if(!ally) seconds[i]+=chance*hit[0];
 						double independent=hit.length > 3 ? hit[3] : 0;
 						double p=Math.max(0,Math.min(1,hit[2]));
 						double both=hit.length>4 ? Math.min(p,hit[4]) : 0;
@@ -303,7 +310,7 @@ static final class Specs {
 						// Simultaneous drain attempts roll independently against the same starting defence.
 						// Apply each hit, but average damage across players to match the phase's share of HP.
 						// The team shares Tekton's guaranteed hit even when ignoring the stat drain.
-						int n=spec.drain || first ? model.players(i) : 1;
+						int n=ally ? spec.uses : spec.drain || first ? model.players(i) : 1;
 						Specials drains=before.drains;
 						// Each player lands zero, one or two throws. Update high counts first to keep
 						// this player's rolls separate from the rest of the team's.
@@ -321,7 +328,7 @@ static final class Specs {
 							double weight=odds[k];
 							// Bound the number of outcomes for large teams with repeated drains.
 							if(weight>(n==1 ? 0 : 1e-12)){
-								double damage=Math.min(cap[i],independent+landed*k/n);
+								double damage=ally ? 0 : Math.min(cap[i],independent+landed*k/n);
 								next.merge(new Outcome(drains,before.damage+damage),weight,Double::sum);
 							}
 						}

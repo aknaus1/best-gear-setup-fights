@@ -175,6 +175,7 @@ private Result plan(){
 			}
 		}
 	}
+	if("tfa".equals(firstRoom.request.getFight().getRaid())) best=refine(best);
 	best=dressed(honour(best));
 	if(firstRoom.n > 1 && firstRoom.model.freeze(1)) freeze(best);
 	// Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
@@ -414,9 +415,10 @@ private static boolean paired(Slot slot){return slot==Slot.WEAPON || slot==Slot.
 	 * Each target's fastest switch from its base made only of items worn going in or carried, within its Max switches
 	 * and the raid's spellbook: any group's candidates and setups, as far as those items allow.
 	 */
-private State improve(State state){
+private State improve(State state,Gear... extra){
 	// Every item worn going in or carried, with the ammunition loaded in them: a switch may use only these.
 	var have=kit(state);
+	Collections.addAll(have,extra);
 	// Only the target it is handed out for may use what the fight hands out.
 	have.removeIf(FightPlan::given);
 	String book=book(state);
@@ -467,6 +469,26 @@ private State improve(State state){
 			}
 		}
 		state.totals[g]=total(g,state.used[g]);
+	}
+	return state;
+}
+
+/** Replacing a whole switch can free a slot after refill. Reprice an extra item across all rooms together. */
+private State refine(State state){
+	var choices=new LinkedHashSet<Gear>();
+	for(var g : groups)
+		for(var o : g.candidates) choices.addAll(worn(o));
+	while(slots(state)<limit && !cancelled.getAsBoolean()){
+		choices.removeAll(kit(state));
+		State best=state;
+		for(Gear item : choices){
+			if(cancelled.getAsBoolean()) break;
+			State trial=new State(state,state.worn);
+			Arrays.setAll(trial.used,g -> trial.used[g].clone());
+			if(improve(trial,item).total()<best.total()-1e-9 && fits(trial)) best=trial;
+		}
+		if(best==state) break;
+		state=best;
 	}
 	return state;
 }

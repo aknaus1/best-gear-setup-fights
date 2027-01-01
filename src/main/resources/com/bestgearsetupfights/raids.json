@@ -180,7 +180,7 @@
 		{"label": "P1", "target": "verzik vitur (phase 1)", "split": true},
 		{"label": "P2", "target": "verzik vitur (phase 2)", "split": true},
 		{"label": "P3", "target": "verzik vitur (phase 3)", "split": true}]}]},
-"the fractured archive": {"raid": "tfa", "layout": {"pick": [["Ezekiel", "Bork and the Smorks"], ["Moia", "Dreadnoth"], ["Dagon'hai", "Xarth"]]}, "note": "Five of the eight bosses are fought: the Archive Guardian, one of each pair you choose (Ezekiel or Bork and the Smorks, Moia or Dreadnoth, the Dagon'hai or Xarth) and Ocellus, picked on the Layout page. A solo raid has a duo's boss health. Several fights are approximations: the Archive Guardian is planned as two shield breaks from range and one grounded health bar; Moia's first two thirds without melee, which needs a halberd there, and eight binders in pairs; Dreadnoth with three jellies per player per slam and seven half-health jellies at the end, grouped in threes; the Dagon'hai as five breaks of the elder's shield; Xarth as half behind his fire shield, which melee can't pass, and half open. Ocellus's last quarter is split evenly between airborne and grounded setups. Inert guardians, animated swords, Xarth's corpses and Ocellus's void bombs aren't planned. For the Dagon'hai, assign a caster with all four standard elements and +75 Magic attack. Consider a Venator bow for grouped binders or chinchompas for Dreadnoth's jellies.",
+"the fractured archive": {"raid": "tfa", "layout": {"pick": [["Ezekiel", "Bork and the Smorks"], ["Moia", "Dreadnoth"], ["Dagon'hai", "Xarth"]]}, "note": "Five of the eight bosses are fought: the Archive Guardian, one of each pair you choose (Ezekiel or Bork and the Smorks, Moia or Dreadnoth, the Dagon'hai or Xarth) and Ocellus, picked on the Layout page. A solo raid has a duo's boss health. Several fights are approximations: the Archive Guardian is planned as two shield breaks with ranged, magic or a reaching weapon and one grounded health bar; half of Bork at maximum armour and half during the guaranteed melee stun; Moia's first two thirds without melee, which needs a halberd there, and eight binders in pairs; Dreadnoth with three jellies per player per slam and seven half-health jellies at the end, grouped in threes; the Dagon'hai as five breaks of the elder's shield; Xarth as half behind his fire shield, which melee can't pass, and half open. Auto favours ranged on the Blade, with melee specials allowed. Optional void bombs count one of each per team. Ocellus's last quarter is split evenly between airborne and grounded setups. Inert guardians, animated swords, Xarth's corpses and Ocellus's void bombs aren't planned. For the Dagon'hai, assign a caster with all four standard elements and +75 Magic attack. Consider a Venator bow for grouped binders or chinchompas for Dreadnoth's jellies.",
 	"encounters": {
 		"inert guardian": "",
 		"animated sword": "",
@@ -189,9 +189,6 @@
 		"imp (the dagon'hai)": "",
 		"corpse (xarth) (normal)": "",
 		"corpse (xarth) (doused)": "",
-		"void rift": "",
-		"void siphon": "",
-		"void augmenter": "",
 		"16649": "",
 		"16654": "",
 		"16664": "",
@@ -199,13 +196,14 @@
 	},
 	"groups": [
 	{"label": "Archive Guardian", "sprite": 8361, "phases": [
-		{"label": "Flying", "target": "archive guardian (flying)", "count": 2, "styles": ["ranged", "magic"], "split": true},
+		{"label": "Flying", "target": "archive guardian (flying)", "count": 2, "split": true},
 		{"label": "Grounded", "target": "archive guardian (grounded)", "split": true}]},
 	{"label": "Ezekiel", "sprite": 8365, "phases": [
 		{"label": "Ezekiel", "target": "ezekiel", "split": true}]},
 	{"label": "Bork and the Smorks", "sprite": 8367, "phases": [
 		{"label": "The Smorks", "target": "the smorks", "split": true},
-		{"label": "Bork", "target": "bork", "split": true}]},
+		{"label": "Bork", "target": "bork", "phase": "BORK_25", "share": 0.5, "split": true},
+		{"label": "Stunned", "target": "bork", "phase": "BORK_STUNNED", "share": 0.5, "split": true}]},
 	{"label": "Moia", "sprite": 8366, "phases": [
 		{"label": "Moia", "target": "moia", "share": 0.66, "styles": ["ranged", "magic"], "split": true},
 		{"label": "Binders", "target": "undead binder", "count": 8, "split": true},
@@ -223,5 +221,8 @@
 		{"label": "The Blade", "target": "ocellus (phase 2)", "split": true},
 		{"label": "P3", "target": "ocellus (phase 3)", "share": "3/4", "split": true},
 		{"label": "P4 airborne", "target": "ocellus (phase 3)", "bar": "ocellus p4", "share": "1/8", "styles": ["ranged", "magic"], "split": true},
-		{"label": "P4 grounded", "target": "ocellus (phase 3)", "bar": "ocellus p4", "share": "1/8", "styles": ["melee", "magic"], "split": true}]}]}
+		{"label": "P4 grounded", "target": "ocellus (phase 3)", "bar": "ocellus p4", "share": "1/8", "styles": ["melee", "magic"], "split": true},
+		{"label": "Void Rift", "target": "void rift", "forms": [16678], "split": true},
+		{"label": "Void Siphon", "target": "void siphon", "forms": [16679], "split": true},
+		{"label": "Void Augmenter", "target": "void augmenter", "forms": [16680], "split": true}]}]}
 }

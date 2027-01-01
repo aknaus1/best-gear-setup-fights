@@ -645,7 +645,7 @@ private static JPanel tick(String key,String text,boolean value,String tip,Consu
 	box.setFont(FontManager.getRunescapeSmallFont());
 	box.setForeground(Color.WHITE);
 	box.setOpaque(false);
-	box.setFocusable(false);
+	box.setFocusable(true);
 	box.setToolTipText(tip);
 	box.addActionListener(e -> onChange.accept(box.isSelected()));
 	return clear(box);
@@ -986,6 +986,7 @@ private void goingIn(JPanel into,FightChoices choices){
 		label.setName("raidPrayer");
 		into.add(left(label));
 	}
+	if(result.getRole()!=null) into.add(note(result.getRole().getSummary()));
 	Map<Spell,Set<String>> spells=FightResult.spells(result);
 	Map<String,Thrall.Type> summons=FightResult.summons(result);
 	if(!spells.isEmpty() || !summons.isEmpty()){
@@ -1095,6 +1096,7 @@ private List<Page> pages(FightChoices choices){
 		}
 		// A skipped room is one page, whatever it holds.
 		for(int i=0; i < (skipped ? 1 : targets.size()); i++){
+			if(!skipped && !choices.isCrystals() && targets.get(i).crystal()) continue;
 			String label=targets.get(i).getLabel();
 			all.add(new Page(g,i,targets.get(i),offsets[g]+i,!fight.isRaid() ? label
 				: skipped || label.equals(group.getLabel()) ? group.getLabel() : group.getLabel()+" · "+label));
@@ -1223,11 +1225,34 @@ private void layout(JPanel into,FightChoices choices){
 	}
 	rows.at.keySet().retainAll(rows.rooms);
 	into.add(rows);
+	if("tfa".equals(fight.getRaid())) archive(into,choices);
 	if(!auto && !layout.isRemovable() && !choices.getOrder().isEmpty()){
 		into.add(spacer(4));
 		into.add(left(layoutAction("layoutReset","Reset layout","Restore the usual order",
 			c -> c.withOrder(List.of()),false)));
 	}
+}
+
+private void archive(JPanel into,FightChoices choices){
+	into.add(spacer(4));
+	into.add(tick("dagonCaster","Dagon'hai caster",choices.isDagonCaster(),
+		"Bring all four elements and +75 Magic attack",on -> choose(c -> c.withDagonCaster(on),true)));
+	into.add(tick("xarthFreezer","Xarth freezer",choices.isXarthFreezer(),
+		"Bring a guaranteed corpse freeze with minimal gear changes",on -> choose(c -> c.withXarthFreezer(on),true)));
+	into.add(tick("crystals","Ocellus void bombs",choices.isCrystals(),
+		"Plan one Rift, Siphon and Augmenter per team",on -> choose(c -> c.withCrystals(on),true)));
+	String tip="One opener per teammate per boss health bar. Off assumes teammates use your drain.";
+	into.add(tick("teamSpecs","Assign team specials",!choices.teamAuto(),tip,on -> choose(c -> {
+		int n=on ? 0 : -1;
+		return c.withTeamRalos(n).withTeamMaul(n).withTeamBgs(n);
+	},true)));
+	if(choices.teamAuto()) return;
+	int r=choices.getTeamRalos(),m=choices.getTeamMaul(),b=choices.getTeamBgs();
+	int spare=Math.max(0,7-r-m-b);
+	into.add(note("Teammates only, one opener each. Limited to party size, in this order."));
+	into.add(inline("Tonalztics",spinner("teamRalos",0,r+spare,r,v -> choose(c -> c.withTeamRalos(v),true)),tip));
+	into.add(inline("Elder maul",spinner("teamMaul",0,m+spare,m,v -> choose(c -> c.withTeamMaul(v),true)),tip));
+	into.add(inline("Bandos godsword",spinner("teamBgs",0,b+spare,b,v -> choose(c -> c.withTeamBgs(v),true)),tip));
 }
 
 /** Keep buttons in catalog order so the next room stays put as the route grows. */

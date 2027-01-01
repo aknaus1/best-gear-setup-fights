@@ -24,6 +24,39 @@ PACKAGES = ("data", "calc")
 # Host-only classes. Fights provides its own MonsterCatalog for the shared Game snapshot.
 UNUSED = ("calc/WildernessTargets.java", "calc/SearchNotes.java", "data/EquipmentRequirements.java",
     "data/GameDataLoader.java", "data/MonsterGroup.java", "data/MonsterCatalog.java")
+# Keep the shared classes, but omit these top-level helpers for the host's single-target
+# picker, comparison and search notes. None have callers in Fights, including its tests.
+HOST_METHODS = {
+    "calc/Access.java": ("lostOnDeath",),
+    "calc/AttackReach.java": ("restrictionNote",),
+    "calc/Optimizer.java": ("keepingTies", "scoreWithBestOption"),
+    "calc/SlayerEquipment.java": ("notes",),
+    "calc/SpecialPlan.java": ("isSwitch",),
+    "data/Budget.java": ("floorShown",),
+    "data/Game.java": ("findPotion", "searchItems"),
+    "data/Gear.java": ("decorations",),
+    "data/Summary.java": ("asMonster",),
+    "ui/Controls.java": ("builtFont", "label"),
+    "ui/EquipmentGrid.java": ("setCorner",),
+    "ui/SetupView.java": ("refreshComparison",),
+    "ui/SidebarCard.java": ("setToolTip",),
+}
+
+
+def shared_members(name, text):
+    """Only remove complete, flush-left methods. Fail closed if the host changes layout."""
+    for method in HOST_METHODS.get(name, ()):
+        # Outer members and their closing brace are flush left. Require every body line
+        # to be indented, so a missing brace can never consume the next declaration.
+        pattern = (r"(?m)^(?:/\*\*(?:(?!\*/)[\s\S])*\*/\n)?"
+                   r"[a-zA-Z][\w<> ,]* " + method + r"\([^()\n]*\)\{"
+                   r"(?:[^\n{}]*\}|\n(?:\t[^\n]*\n|\n)*\})\n\n?")
+        text, count = re.subn(pattern, "", text)
+        if count != (2 if method == "lostOnDeath" else 1):
+            sys.exit(f"Check host-only method {name}: {method} ({count} matches)")
+    return text
+
+
 # The look: self-contained but for Sidebar's small helpers, which ui/ here has its own of.
 UI_FILES = ("ui/Theme.java", "ui/Controls.java", "ui/SidebarCard.java", "ui/SpriteCache.java")
 # The result view and what it shows. Each client implements SetupActions for its own account and settings.
@@ -64,7 +97,7 @@ def mirrored(source):
         name = path.relative_to(java).as_posix()
         if name in UNUSED:
             continue
-        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        text = shared_members(name, path.read_text(encoding="utf-8").replace("\r\n", "\n"))
         outside = sorted(set(IMPORT.findall(text)) - set(PACKAGES))
         if outside and name not in VIEW_FILES:
             sys.exit(f"{name} imports com.bestgearsetup.{outside[0]}: mirrored classes must depend on "

@@ -83,15 +83,6 @@ public static boolean meleeAllowed(Monster monster,Gear weapon){
 	return !isMeleeBlocked(monster) && (polearm || !isOlmHead(monster) && (salamander || !flying(monster)));
 }
 
-/** Explain the encounter rule alongside the calculated results. */
-public static String restrictionNote(Monster monster){
-	String key=isOlmHead(monster) ? "olm head" : olmPreferredClass(monster)!=null ? "olm hand"
-		: isZuk(monster) ? "zuk" : isAbyssalPortal(monster) ? "abyssal portal" : isVespula(monster) ? "vespula"
-		: isKraken(monster) ? "kraken" : isMeleeBlocked(monster) ? "melee blocked" : flying(monster) ? "flying"
-		: named(monster,"zebak") || monster.getId()==11730 ? "zebak" : null;
-	return key==null ? encounterNote(monster) : note(key);
-}
-
 /** Whether this weapon style can attack from the selected distance in this encounter. */
 public static boolean canReach(Monster monster,Gear weapon,Style style,int requested){
 	if(style.isMelee() && !meleeAllowed(monster,weapon)) return false;

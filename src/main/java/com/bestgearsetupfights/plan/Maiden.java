@@ -36,7 +36,7 @@ static List<Setup> search(EngineAccess engine,Limits limits,BooleanSupplier canc
 
 static boolean cast(Outfit o){return o.getSpell()!=null && o.getSpell().getLowerName().startsWith("ice ");}
 
-private static String name(Outfit o,Slot slot){
+static String name(Outfit o,Slot slot){
 	return o.get(slot)==null ? "" : o.get(slot).getLowerCombatName();
 }
 
@@ -54,13 +54,17 @@ static int minimum(Outfit o,EngineAccess engine){
 
 /** Round after prayer, then Void, before adding nine. The threshold uses unboosted Magic. */
 static int minimum(Outfit o,int base,int boosted,double prayer){
+	int effective=level(o,boosted,prayer)*(name(o,Slot.WEAPON).startsWith("ice ancient sceptre") ? 11 : 10);
+	return ((base+9)*2040+effective-1)/effective-64;
+}
+
+static int level(Outfit o,int boosted,double prayer){
 	int level=(int)(boosted*(100+prayer)/100);
 	if(name(o,Slot.HEAD).startsWith("void mage helm") && name(o,Slot.HANDS).startsWith("void knight gloves")
 		&& name(o,Slot.BODY).matches("(elite void|void knight) top.*")
 		&& name(o,Slot.LEGS).matches("(elite void|void knight) robe.*"))
 		level=level*29/20;
-	int effective=(level+9)*(name(o,Slot.WEAPON).startsWith("ice ancient sceptre") ? 11 : 10);
-	return ((base+9)*2040+effective-1)/effective-64;
+	return level+9;
 }
 
 /** Preserve the real combat times. Only the gear search ranks a shortfall ahead of damage. */

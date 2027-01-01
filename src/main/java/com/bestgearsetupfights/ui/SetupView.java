@@ -253,12 +253,6 @@ private Setup best(Type type){return results.getByType().get(type).get(0);}
 void loadPeek(){}
 void updatePeek(){}
 
-final void refreshComparison(){
-	for(Component tab : tabs.getComponents()) ((StyleTab) tab).compare();
-	tabs.repaint();
-	if(grid!=null) updatePeek();
-}
-
 String tabDetail(StyleTab tab,Setup found){return " with "+itemName(found.getLoadout().getWeapon());}
 
 private static String typeName(Type type){return titleCase(type.name().toLowerCase(Locale.ROOT));}
