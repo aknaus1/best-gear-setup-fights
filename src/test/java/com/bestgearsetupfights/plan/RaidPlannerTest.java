@@ -240,7 +240,15 @@ public class RaidPlannerTest
 		assertEquals(freeze.changedFrom(rows.get(0).getOutfit()), freeze.getSwitchedIn());
 		assertTrue(freeze.getSeconds() > 0 && freeze.getSeconds() < 300);
 		assertTrue(result.getSlots() <= 12);
-		FightPlanner.Row blocked = plan(job.ancientMagicks(false)).getGroups().get(0).getRows().get(1);
+		Account burst = account.toBuilder().spells(SpellFilter.parse("ice barrage", "")).build();
+		FightPlanner.Row stack = plan(job.account(burst)).getGroups().get(0).getRows().get(1);
+		assertEquals("ice burst", stack.getOutfit().getSpell().getLowerName());
+		assertFalse(Maiden.summary(stack).contains("Single target"));
+		Account blitz = account.toBuilder().spells(SpellFilter.parse("", "ice blitz")).build();
+		FightPlanner.Row single = plan(job.account(blitz)).getGroups().get(0).getRows().get(1);
+		assertEquals("ice blitz", single.getOutfit().getSpell().getLowerName());
+		assertTrue(Maiden.summary(single), Maiden.summary(single).contains("Single target only"));
+		FightPlanner.Row blocked = plan(job.account(account).ancientMagicks(false)).getGroups().get(0).getRows().get(1);
 		assertTrue(Maiden.summary(blocked), Maiden.summary(blocked).contains("No freeze"));
 		Account low = Account.builder().mode(SearchMode.OWNED_ONLY)
 			.owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 4675, 1L, 4091, 1L))).build();
@@ -288,6 +296,28 @@ public class RaidPlannerTest
 			assertEquals(raid.getName(), SpecEnergy.FULL_BAR, FightSearch.limits(job.fight(raid).build()).getSpecEnergy());
 		}
 		assertEquals(SpecEnergy.REGENERATION, FightSearch.limits(job.fight(Fights.get("vorkath")).build()).getSpecEnergy());
+	}
+
+	@Test
+	public void purpleNylocasCheckUsesThePlannedKitAndIncludedRooms() throws Exception
+	{
+		var account = account(Map.of());
+		var job = FightSearch.Job.builder().fight(TOB).account(account).party(4).switchSlots(12);
+		assertTrue(plan(job).getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
+		assertFalse(plan(job.choices(FightChoices.NONE.withIncluded(5, false))).getNotes().stream()
+			.anyMatch(s -> s.contains("purple Nylocas")));
+		for (int id : new int[]{12006, 12899, 12931}) // Tentacle, swamp trident, charged serpentine helm
+		{
+			Map<Integer, Long> gear = new HashMap<>();
+			gear.put(4151, 1L);
+			gear.put(id, 1L);
+			var owned = account.toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+			var raid = plan(job.choices(FightChoices.NONE).account(owned));
+			assertTrue(items(raid.getWorn()).contains(data.findItem(id)) || raid.getCarried().contains(data.findItem(id)));
+			assertFalse(raid.getNotes().toString(), raid.getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
+			var excluded = owned.toBuilder().excluded(Set.of(id)).build();
+			assertTrue(plan(job.account(excluded)).getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
+		}
 	}
 
 	/** Dawnbringer is a P1 special only. Normal attacks come from the raid kit. */
@@ -435,6 +465,36 @@ public class RaidPlannerTest
 		rows = plan(job.account(account).choices(choices.withWave(3, false))).getGroups().get(0).getRows();
 		assertEquals("Ranged waves", rows.get(0).getLabel());
 		assertEquals(5, rows.get(0).getStats().getAttackSpeedTicks());
+	}
+
+	@Test
+	public void vasiliasKeepsTheScytheAndSkipsAMarginalRingSwitch() throws Exception
+	{
+		// Four-player freezer with melee and magic armour sharing fourteen inventory slots.
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{12006, 12954, 11665, 11664, 11663, 8842, 13072, 13073, 6585, 6570, 6737, 11865,
+			13235, 19544, 12926, 11230, 11905, 12899, 21006, 12002, 21791, 4675, 4091, 4093, 13576, 13080, 10588,
+			22325, 27275, 21018, 21021, 21024, 19553, 19547, 20997, 11212, 22610, 13652, 22981, 22983, 22322,
+			24417, 24419, 24420, 24421, 24423, 26235, 26243, 26241, 26239, 26245, 26247, 26249, 26251, 26253,
+			26382, 26384, 26386, 28310, 28313, 23995, 28262, 24219, 23360, 28997, 4151, 4587, 9185, 9144,
+			12695, 2444, 2440, 2436})
+			gear.put(id, 1000L);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
+		var raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(4).switchSlots(14)
+			.choices(FightChoices.NONE.withFreeze(true)));
+		check(raid, 14, Map.of());
+		var room = raid.getGroups().get(2);
+		var melee = room.getRows().get(3);
+		assertEquals(22325, melee.getOutfit().getWeapon().getId());
+		assertEquals(room.getWorn().get(Slot.RING), melee.getOutfit().get(Slot.RING));
+		assertEquals(3, melee.getSwitchedIn().size());
+		var ring = melee.getOutfit().copy();
+		ring.set(Slot.RING, data.findItem(6737));
+		var engine = melee.getSearched().getEngine();
+		double work = room.getGroup().getTargets().get(3).work(4, engine.getTargetHitpoints());
+		double saved = work / melee.getStats().getPrimaryDps() - work / engine.stats(ring).getPrimaryDps();
+		assertTrue("Time saved by adding the ring: " + saved, saved > 0 && saved <= 0.6);
+		assertFalse(raid.getNotes().stream().anyMatch(s -> s.contains("purple Nylocas")));
 	}
 
 	@Test

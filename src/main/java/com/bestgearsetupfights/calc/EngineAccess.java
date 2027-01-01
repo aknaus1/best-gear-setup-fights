@@ -21,15 +21,13 @@ public final class EngineAccess {
 	private final Limits limits;
 	private final Optimizer optimizer;
 	/** The fight at the search's distance, as the optimizer scores it, and with a special attack thrown. */
-	private final Context ctx;
-	private final Context specCtx;
+	private final Context ctx,specCtx;
 	@Getter
 	private final Monster monster;
 	/** Makes an optimizer of this target for other limits, and the one made for each result tab's what-if swaps. */
 	private final BiFunction<Limits,Integer,Optimizer> maker;
 	private final Map<Style.Type,Optimizer> recalculators=new EnumMap<>(Style.Type.class);
-	private final boolean slayerEquipment;
-	private final boolean recovery;
+	private final boolean slayerEquipment,recovery;
 	private final List<LockStatus> lockStatus;
 	/** The Swing thread's own, for {@link #cost}: the optimizers' caches are the search thread's. */
 	private final Access shown;
@@ -142,6 +140,15 @@ public final class EngineAccess {
 
 	/** Support spells assumed by the same calculation used to score this outfit. */
 	public Set<SupportSpell> support(Outfit outfit){return SupportSpell.assumed(outfit, ctx);}
+
+	/** Check a hit on Verzik's purple Nylocas independently of the boss's immunities. */
+	public boolean poisons(Outfit o){
+		if(StatusEffects.serpentineHelm(o)) return true;
+		if(o.getStyle()==null) return false;
+		var target=new Context(new Monster(),null,false,0,0,0,0,null,false).withModifiers(ctx.getModifiers());
+		var hit=StatusEffects.sources(o,target,1);
+		return hit.getPoisonChance()>0 || hit.getVenomChance()>0;
+	}
 
 	/** The boosted Magic level the search used. */
 	public int getMagic(){return ctx.getMagic();}
