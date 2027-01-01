@@ -25,8 +25,7 @@ import static net.runelite.client.ui.ColorScheme.*;
  * passed as FlatLaf client properties, which other look and feels ignore. Buttons, cards and boxes follow the
  * {@link Theme}: its flat and edge painters are FlatLaf styles; the others are painted by {@link Forged}.
  */
-@lombok.experimental.UtilityClass
-class Controls{
+@lombok.experimental.UtilityClass class Controls{
 
 /** Inputs sit in a recessed well with a visible outline; buttons are raised above the panel. */
 final Color WELL=DARKER_GRAY_COLOR, OUTLINE=new Color(0x3E3E3E), DISABLED_TEXT=new Color(0x7A7A7A);
@@ -243,8 +242,7 @@ void paintFrame(Graphics graphics,int w,int h,Color fill,Color rim){var g=(Graph
    g.setColor(new Color(0x16FFFFFF,true));
    g.drawLine(1,1,w-2,1);}
   g.setColor(rim);
-  g.drawRect(0,0,w-1,h-1);
- }else{Color dark=color("cardRim");
+  g.drawRect(0,0,w-1,h-1);}else{Color dark=color("cardRim");
   g.setColor(dark);
   int k=corner();
   g.fill(Forged.chamfer(0,0,w,h,k));
@@ -303,8 +301,7 @@ private static final class Edge extends AbstractBorder{
   g.fillRect(x,y,2,h);}
 
  @Override public Insets getBorderInsets(Component c,Insets insets){if(this==PRIMARY){int spare=max(6,PRIMARY_HEIGHT-c.getFontMetrics(c.getFont()).getHeight());
-   insets.set(spare/2-1,14,spare-spare/2+1,14);
-  }else{Insets m=((AbstractButton)c).getMargin();
+   insets.set(spare/2-1,14,spare-spare/2+1,14);}else{Insets m=((AbstractButton)c).getMargin();
    insets.set(m.top+1,m.left+3,m.bottom+1,m.right+1);}
   return insets;}}
 
@@ -408,17 +405,14 @@ static class Forged extends BasicButtonUI{
    rim=mix(bottom,new Color(0x202020),.8f);
    gradient(g,w,h,mix(bottom,new Color(0x303030),.7f),rim);
    grain=drawTexture(g,w,h,grain,false);
-   shine(g,w,white(.06f));
-  }else if(!forged){paintMaterial(g,w,h,top,bottom,hv,pr);
-  }else if(gold){Color mid=color("metal");
+   shine(g,w,white(.06f));}else if(!forged){paintMaterial(g,w,h,top,bottom,hv,pr);}else if(gold){Color mid=color("metal");
    fill(g,w,h,new LinearGradientPaint(0,0,0,h,new float[]{0,.55f,1},new Color[]{mix(lit(top,hv),bottom,pr),mix(lit(mid,hv),scale(bottom,.91f),pr),mix(lit(bottom,hv),mix(mid,bottom,.5f),pr)}));
    fill(g,w,h/2,new GradientPaint(0,1,white(.55f*(1-pr)),0,h*.45f,white(0)));
    if(sweep>=0){float x=-40+ease(sweep)*(w+80);
     Color light=mix(top,WHITE,.85f);
     fill(g,w,h,new LinearGradientPaint(x-18,0,x+18,h*.6f,new float[]{0,.5f,1},new Color[]{alpha(light,0),alpha(light,.75f),alpha(light,0)}));}
    shine(g,w,alpha(mix(top,WHITE,.6f),(1-pr)*(.7f+.3f*hv)));
-   g.setColor(alpha(scale(bottom,.58f),.9f));
-  }else{gradient(g,w,h,mix(lit(top,hv),scale(bottom,.8f),pr),mix(lit(bottom,hv),scale(bottom,1.05f),pr));
+   g.setColor(alpha(scale(bottom,.58f),.9f));}else{gradient(g,w,h,mix(lit(top,hv),scale(bottom,.8f),pr),mix(lit(bottom,hv),scale(bottom,1.05f),pr));
    grain=drawTexture(g,w,h,grain,false);
    Color ember=color("ember");
    if(hv>0){var centre=new Point2D.Float(w/2f,h+4);
@@ -458,8 +452,7 @@ static class Forged extends BasicButtonUI{
     glow(g,x,y,7,WHITE,.7f*a);
     g.setColor(white(a));
     g.drawLine(x-4,y,x+4,y);
-    g.drawLine(x,y-3,x,y+3);}
-  }else if(painter.equals("wood")){if(textured())fill(g,w,h,WOOD);
+    g.drawLine(x,y-3,x,y+3);}}else if(painter.equals("wood")){if(textured())fill(g,w,h,WOOD);
    shine(g,w,white(.12f*(1-pr)));
    if(h>=18){Color stud=color("woodStud"), shadow=scale(stud,.55f);
     Color highlight=mix(stud,WHITE,.35f*hv);
@@ -468,8 +461,7 @@ static class Forged extends BasicButtonUI{
      g.setColor(shadow);
      g.fillOval(x,y,3,3);
      g.setColor(highlight);
-     g.fillRect(x,y,2,2);}}
-  }else if(painter.equals("molten")){Color glow=color("moltenGlow");
+     g.fillRect(x,y,2,2);}}}else if(painter.equals("molten")){Color glow=color("moltenGlow");
    if(gold){
     // Lava: bright bands flowing across, with dark crust along the cracks
     for(int i=0;i<3;i++){float x=((phase/18+i*w/3f)%(w+30))-15;
@@ -490,8 +482,7 @@ static class Forged extends BasicButtonUI{
     g.setColor(alpha(color("moltenEmber"),hv*(1-t)));
     int size=i%3==0?2:1;
     g.fillRect(x,(int)(h-t*(h+4)),size,size);}
-   shine(g,w,white(.08f*(1-pr)));
-  }else{
+   shine(g,w,white(.08f*(1-pr)));}else{
    // Arcane: faint stars; hovered, the outline pulses and a spark orbits the rim
    stars=drawTexture(g,w,h,stars,true);
    shine(g,w,white(.12f*(1-pr)));
@@ -572,8 +563,7 @@ private static final class Pad extends AbstractBorder{
 BasicStroke roundStroke(float width){return new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);}
 
 /** A small chevron or close cross, drawn because the RuneScape font has no arrow glyphs and a thin ×. */
-@RequiredArgsConstructor
-static final class Chevron implements Icon{
+@RequiredArgsConstructor static final class Chevron implements Icon{
  static final int LEFT=0, RIGHT=1, DOWN=2, CLOSE=3;
 
  private static final BasicStroke CROSS=roundStroke(2f), ARROW=roundStroke(1.5f);
@@ -590,9 +580,7 @@ static final class Chevron implements Icon{
   pen.setColor(themeKey!=null?color(themeKey):c.getForeground());
   pen.translate(x,y);
   if(direction==CLOSE){pen.drawLine(1,1,9,9);
-   pen.drawLine(9,1,1,9);
-  }else if(direction==LEFT|| direction==RIGHT){pen.drawPolyline(direction==LEFT?BACK:FORWARD,SPAN,3);
-  }else{pen.drawPolyline(SPAN,FORWARD,3);}
+   pen.drawLine(9,1,1,9);}else if(direction==LEFT|| direction==RIGHT){pen.drawPolyline(direction==LEFT?BACK:FORWARD,SPAN,3);}else{pen.drawPolyline(SPAN,FORWARD,3);}
   pen.dispose();}
 
  @Override public int getIconWidth(){return 10;}

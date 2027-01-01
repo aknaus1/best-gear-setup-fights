@@ -9,8 +9,7 @@ import lombok.RequiredArgsConstructor;
  * Searches one target one style at a time. Callers supply the ownership and price policy and decide what to cache.
  * Every tab starts with a fresh optimizer, so the what-if view never shares a running search's mutable calculations.
  */
-@RequiredArgsConstructor
-public final class TargetSearch{
+@RequiredArgsConstructor public final class TargetSearch{
 
 private final Limits limits;
 private final Function<Limits,Optimizer> factory;

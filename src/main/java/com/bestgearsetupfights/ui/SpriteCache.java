@@ -10,8 +10,7 @@ import net.runelite.client.game.SpriteManager;
  * Loads game sprites (slot tiles, empty-slot icons, prayer icons) once and notifies waiting
  * components on the Swing thread. Swing thread only.
  */
-@RequiredArgsConstructor
-class SpriteCache{
+@RequiredArgsConstructor class SpriteCache{
 
 private final SpriteManager spriteManager;
 private final Map<Integer,BufferedImage> images=new HashMap<>();

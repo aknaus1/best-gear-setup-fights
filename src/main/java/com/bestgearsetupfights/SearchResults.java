@@ -9,8 +9,7 @@ import lombok.Value;
 /**
  * Everything the results view shows for one search.
  */
-@Value
-public class SearchResults{
+@Value public class SearchResults{
 
 /** The target after any pre-fight stat drains. */
 Monster monster;

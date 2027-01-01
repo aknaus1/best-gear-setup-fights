@@ -10,8 +10,7 @@ import java.util.*;
  * A pattern is an exact name, or uses {@code *} for any text ({@code "dragon dagger*"}, {@code "*sickle*"});
  * {@code "kraken (*)"} matches "kraken" alone or with a version, as in "kraken (cave)".
  */
-@lombok.experimental.UtilityClass
-public class Names{
+@lombok.experimental.UtilityClass public class Names{
 
 /** Parsed on first use without Gson: classes read their lists at class load, before the client's Gson exists. */
 private static final class Lists{
@@ -19,8 +18,7 @@ private static final class Lists{
 
 
 /** Adds each part that is an item id to {@code ids}, skipping malformed ones. */
-public <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids){for(String part:parts){try{ids.add(Integer.parseInt(part.trim()));
-  }catch(NumberFormatException ignored){
+public <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids){for(String part:parts){try{ids.add(Integer.parseInt(part.trim()));}catch(NumberFormatException ignored){
    // skip malformed ids
   }}
  return ids;}
@@ -28,8 +26,7 @@ public <C extends Collection<Integer>> C ids(Iterable<String> parts,C ids){for(S
 /** Bundled JSON resource, parsed once. Missing or malformed data fails loudly at class load. */
 public JsonObject load(String resource){var in=Names.class.getResourceAsStream(resource);
  if(in==null)throw new IllegalStateException("Bundled data is missing: "+resource);
- try(Reader reader=new InputStreamReader(in,StandardCharsets.UTF_8)){return new JsonParser().parse(reader).getAsJsonObject();
- }catch(Exception e){throw new IllegalStateException("Cannot read bundled data "+resource,e);}}
+ try(Reader reader=new InputStreamReader(in,StandardCharsets.UTF_8)){return new JsonParser().parse(reader).getAsJsonObject();}catch(Exception e){throw new IllegalStateException("Cannot read bundled data "+resource,e);}}
 
 /** The named list; an unknown name fails at once, so a typo can't silently match nothing. */
 public NameList list(String key){return NameList.of(rows(key));}

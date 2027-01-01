@@ -5,8 +5,7 @@ import java.util.Map;
 import static com.bestgearsetupfights.calc.Mitigation.*;
 
 /** Tile reach and encounter restrictions, separate from damage and accuracy. */
-@lombok.experimental.UtilityClass
-public class AttackReach{
+@lombok.experimental.UtilityClass public class AttackReach{
 
 /** Base range by weapon subcategory and name. */
 private final Map<String,Names.NameTable> REACH=Names.tables("attack reach");

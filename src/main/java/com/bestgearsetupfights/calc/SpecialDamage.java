@@ -133,8 +133,7 @@ static double[] claws(Rule rule,double acc,long max,boolean dragon){double total
     long hit=t;
     for(int i=left;i>0;i--){hit=i==1?hit+1:hit/2;
      mean+=rule.mean(hit);
-     top+=rule.maximum(hit);}
-   }else{
+     top+=rule.maximum(hit);}}else{
     // Burning barrage always has two equal splats, then a third:
     // 25/25/50, 50/50/0 moving 2 to the third, or 0/0/100 moving 2 from it.
     long pair=left==3?t/4:left==2?max(0,t/2-1):1;

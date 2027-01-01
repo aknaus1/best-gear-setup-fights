@@ -3,8 +3,7 @@ package com.bestgearsetupfights.calc;
 import lombok.*;
 
 /** How the stat drains of specs used during a kill (dragon warhammer, elder maul...) count towards ranking. */
-@Getter @RequiredArgsConstructor
-public enum DrainSpecs{
+@Getter @RequiredArgsConstructor public enum DrainSpecs{
 
 /** Every hit/miss sequence weighted by its chance: the average kill. */
 EXPECTED("Expected"),

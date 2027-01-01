@@ -10,8 +10,7 @@ import lombok.RequiredArgsConstructor;
  * See https://oldschool.runescape.wiki/w/Core . Only the HP at ejection determines that
  * window's length. A weapon may attack on the last tick regardless of its cooldown.
  */
-@RequiredArgsConstructor
-final class Core{
+@RequiredArgsConstructor final class Core{
 private final FightPlan.Model model;
 final int index;
 private final double hp;
@@ -29,7 +28,7 @@ double retract;
 /** Price additional downs from the planned shields. Check the actual packed melee weapons, including locks and picks. */
 void prepare(FightPlan.Plan plan,List<Outfit> kit,int limit){shields=0;
 	shield=0;
-	for(int i=0;i<index;i++){if(model.shield(i)&&plan.getSeconds()[i]<1e8){shield+=plan.getSeconds()[i];
+	for(int i=0;i<index;i++){if(model.shield(i)&&plan.seconds[i]<1e8){shield+=plan.seconds[i];
 			shields++;}}
 	if(shields>0)shield/=shields;
 	else{
@@ -63,12 +62,12 @@ double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Doubl
 			double damage=normal.getAverageHit();
 			while(next<specs.size()&& specs.get(next).getPhase()!=index)next++;
 			if(next<specs.size()){var spec=specs.get(next);
-				var hit=specials.computeIfAbsent(spec.getHeld(),o-> model.spec(o,index,Specials.NONE));
+				var hit=specials.computeIfAbsent(spec.held,o-> model.spec(o,index,Specials.NONE));
 				if(hit[1]<=0|| hit[0]<=0)return 1e9;
 				if(bursts!=null)bursts.add(seconds+(downs>1&& shields==2?shield:0));
 				speed=Math.max(1,(int)Math.round(hit[0]/0.6));
 				damage=hit[1];
-				if(++uses==spec.getUses()){next++;
+				if(++uses==spec.uses){next++;
 					uses=0;}
 			// Substitute a stronger final swing only when another normal attack cannot fit.
 			}else if(speed>=ticks&& finish>damage&& left>damage){damage=finish;
@@ -79,7 +78,7 @@ double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Doubl
 			if(left<1e-7)left=0;
 			ticks-=speed;}
 		if(counts!=null)counts.add(""+attacks);}
-	if(notes!=null)notes.add("Core estimate: "+downs+" down, "+counts+" attacks by down."+(specs.stream().anyMatch(s->s.getPhase()==index)?" Specials first.":"")+(finished?" Finish full windows with "+name+".":""));
+	if(notes!=null)notes.add("Core estimate: "+downs+" down, "+counts+" attacks by down."+(specs.stream().anyMatch(s->s.phase==index)?" Specials first.":"")+(finished?" Finish full windows with "+name+".":""));
 	return seconds;}
 
 double duration(double seconds){return seconds+(shields==2?shield:0);}

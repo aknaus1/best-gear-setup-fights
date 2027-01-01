@@ -276,13 +276,13 @@ def check_imports(text):
 
 def joins(before, tail):
     """Fold expression continuations and block boundaries without joining separate statements."""
-    if not before or not tail or len(before) + len(tail) > 220:
+    if not before or not tail or len(before) + len(tail) > 300:
         return False
     if any(marker in before + tail for marker in ("//", "/*", "*/")):
         return False
     if tail.startswith("*") or before.lstrip().startswith("*"):
         return False
-    if tail == "}":
+    if tail == "}" or tail.startswith(("}else", "}catch")):
         return True
     if before.endswith(";"):
         return False
@@ -299,7 +299,9 @@ def compact(text):
     out = []
     for line in plain.splitlines():
         tail = line.lstrip()
-        if out and joins(out[-1], tail):
+        if out and re.fullmatch(r"\s*(?:@[\w.]+(?:\([^()]*\))? *)+", out[-1]) and re.match(r"[a-zA-Z@]", tail):
+            out[-1] += " " + tail
+        elif out and joins(out[-1], tail):
             out[-1] += tail
         else:
             out.append(line)

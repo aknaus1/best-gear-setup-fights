@@ -21,16 +21,14 @@ private static final class Index{
 
  static{try{var data=Names.load(RESOURCE);
    read(data.getAsJsonObject("ids"),ids);
-   read(data.getAsJsonObject("names"),names);
-  }catch(Exception ex){
+   read(data.getAsJsonObject("names"),names);}catch(Exception ex){
    // Fall back to the target's flags alone.
    ids.clear();
    names.clear();}}}
 
 private Immunities(){}
 
-@Value
-public static class Immunity{
+@Value public static class Immunity{
  boolean poisonImmune, venomImmune;
  /** Venom applied to this target becomes poison. */
  boolean venomBecomesPoison;
@@ -42,8 +40,7 @@ public static class Immunity{
 /** The last target looked up and its answer: a search asks about the same target for every setup it scores. */
 private static volatile Lookup last;
 
-@Value
-private static class Lookup{
+@Value private static class Lookup{
  Monster monster;
  int id;
  String name;

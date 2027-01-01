@@ -6,8 +6,7 @@ import lombok.Data;
 /**
  * A combat spell. {@code spellWeapons} lists the weapon ids that can autocast it.
  */
-@Data
-public class Spell{
+@Data public class Spell{
 
 private String name, spellbook;
 private int maxHit, level, attackSpeed=5;

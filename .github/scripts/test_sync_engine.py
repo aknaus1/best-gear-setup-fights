@@ -21,6 +21,10 @@ class SyncEngineTest(unittest.TestCase):
         source = "\t" + comment + "\n\t\t" + value + "\n"
         self.assertEqual(" " + comment + "\n  " + value + "\n", compact(source))
 
+    def test_annotations_stay_with_their_declaration(self):
+        self.assertEqual("@Value @Builder(toBuilder=true) public class Row{\n int n;}\n",
+                         compact("@Value\n@Builder(toBuilder=true)\npublic class Row{\n\tint n;\n}\n"))
+
     def test_split_expression_and_short_method(self):
         self.assertEqual("int sum(){return a+b;}\n", compact("int sum(){\n\treturn a\n\t\t+ b;\n}\n"))
 

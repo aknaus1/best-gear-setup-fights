@@ -5,6 +5,11 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Compare Tombs of Amascut gear for Wardens enrage, core windows, missed ticks and saved special energy.
+- Add optional Lightbearer and Death Charge comparisons, completion settings and individual upgrade estimates.
+- Plan Kephri duties, team openers, one or two sun keris heals, reduced supplies and puzzle equipment.
+- Calculate Tombs switch savings only for the winning layout. Compact the standalone engine projection and planner to stay within the source limit.
+
 - Plan Sotetseg specials across both maze Defence resets, sharing one energy bar.
 - Compare Bloat gear by attacks per down and allow slow finishers such as the crystal halberd.
 - Add Melee DPS, Range DPS, North freeze and South freeze presets to Going in.

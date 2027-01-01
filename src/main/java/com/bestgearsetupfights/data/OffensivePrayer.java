@@ -7,8 +7,7 @@ import lombok.Value;
  * For melee both apply to levels; for ranged both apply to levels; for magic the accuracy
  * applies to the level and the damage is an additive magic damage bonus.
  */
-@Value
-public class OffensivePrayer{
+@Value public class OffensivePrayer{
 
 String name;
 double accuracyPercent, damagePercent;

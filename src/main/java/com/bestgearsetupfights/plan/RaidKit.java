@@ -13,39 +13,36 @@ import java.util.*;
 import net.runelite.api.gameval.ItemID;
 
 /** Shared supply calculations for switch selection and the bank layout. */
-public final class RaidKit{
-private RaidKit(){}
+@lombok.experimental.UtilityClass public class RaidKit{
 
-public static Setup planned(EngineAccess engine,Row row,Setup found,FightPlanner.SpecUse spec){var worn=row.getOutfit();
+public Setup planned(EngineAccess engine,Row row,Setup found,FightPlanner.SpecUse spec){var initial=row.outfit;
 	SpecialPlan special=null;
-	if(spec!=null){var held=spec.getHeld();
-		boolean switched=held.getWeapon()!=worn.getWeapon();
+	if(spec!=null){var held=spec.held;
+		boolean switched=held.getWeapon()!=initial.getWeapon();
 		Gear offhand=held.get(Slot.SHIELD);
 		Gear ammunition=held.get(Slot.AMMO);
-		special=new SpecialPlan(held.getWeapon(),offhand!=worn.get(Slot.SHIELD)?offhand:null,ammunition!=worn.get(Slot.AMMO)?ammunition:null,held.getStyle(),held.getSpell(),
-			switched?held.getLoadedAmmo():null,engine.special(held),engine.specStats(held),row.getStats(),null,spec.getUses(),0,0);
+		special=new SpecialPlan(held.getWeapon(),offhand!=initial.get(Slot.SHIELD)?offhand:null,ammunition!=initial.get(Slot.AMMO)?ammunition:null,held.getStyle(),held.getSpell(),switched?held.getLoadedAmmo():null,engine.special(held),engine.specStats(held),row.stats,null,spec.uses,0,0);
 		special=special.getSpecial()==null?null:special;}
 	// At the prices read for this plan: a kept search's own setups are costed at the prices of their search.
-	long[] cost=engine.cost(worn);
-	return new Setup(row.getStyle(),worn,row.getStats(),cost[0],(int)cost[1],found==null?EnumSet.noneOf(Slot.class):found.getFilledSlots(),engine.support(worn),special,engine.thrall());}
+	long[] cost=engine.cost(initial);
+	return new Setup(row.style,initial,row.stats,cost[0],(int)cost[1],found==null?EnumSet.noneOf(Slot.class):found.getFilledSlots(),engine.support(initial),special,engine.thrall());}
 
 /**
 	 * The potions drunk before going in: each of these targets' own, once, but those the raid hands out inside.
 	 */
-public static List<Potion>prepots(List<Row>against,Account account){Map<Integer,Potion>drunk=new LinkedHashMap<>();
-	for(Row row:against){var searched=row.getSearched();
-		searched.getEngine().potions(FightSearch.boosts(account,FightSearch.limits(account),searched.isRaidPotions()))
-			.getOrDefault(row.getStyle(),List.of()).stream().filter(potion->!potion.isRaidSupply()).forEach(potion->drunk.putIfAbsent(potion.getId(),potion));}
+public List<Potion>prepots(List<Row>against,Account account){Map<Integer,Potion>drunk=new LinkedHashMap<>();
+	for(Row row:against){var searched=row.searched;
+		searched.getEngine().potions(FightSearch.boosts(account,FightSearch.limits(account),searched.isRaidPotions())).getOrDefault(row.style,List.of()).stream().filter(potion->!potion.isRaidSupply()).forEach(potion->drunk.putIfAbsent(potion.getId(),potion));}
 	return new ArrayList<>(drunk.values());}
 
 /** Every target the plan attacks, a raid's rooms included. */
-public static List<Row>rows(Result plan){var rows=new ArrayList<>(plan.rows);
+public List<Row>rows(Result plan){var rows=new ArrayList<>(plan.rows);
 	plan.groups.forEach(room->rows.addAll(room.rows));
-	rows.removeIf(row->row.getSearched()==null||row.getStats()==null||!Double.isFinite(row.getSeconds()));
+	rows.removeIf(row->row.searched==null||row.stats==null||!Double.isFinite(row.seconds));
 	return rows;}
 
-public static Supply cure(Set<Integer>excluded,Result plan){boolean queen=plan.getFight().getKey().equals("kalphite queen");
-	if(!queen&&!plan.getFight().isRaid())return null;
+public Supply cure(Set<Integer>excluded,Result plan){boolean queen=plan.fight.getKey().equals("kalphite queen");
+	if(!queen&&!plan.fight.isRaid())return null;
 	Supply cure=null;
 	// Model the hazard separately so the trip selector doesn't assume a raid resupply.
 	Monster hazard=new Monster();
@@ -59,30 +56,30 @@ public static Supply cure(Set<Integer>excluded,Result plan){boolean queen=plan.g
 	return cure;}
 
 /** Reserve each rune type once across damage, utility and support spells. */
-static int runeSlots(Result plan,FightSearch.Job job,List<Row>rows){var runes=new HashSet<>(plan.getUtilityRunes());
+int runeSlots(Result plan,FightSearch.Job job,List<Row>rows){var runes=new HashSet<>(plan.utilityRunes);
 	for(Row row:rows)runes.addAll(Runes.required(planned(row.engine(),row,null,null)));
 	int book=runes.remove(ItemID.BOOK_OF_THE_DEAD)?1:0;
 	return book+(runes.isEmpty()?0:1+Math.max(0,runes.size()-(job.isLooseRunes()?0:3)));}
 
 /** Reserve inventory before accepting a Chambers kit. All inputs are the search snapshot. */
-static int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.getChoices();
-	var fight=plan.getFight();
-	var account=job.getAccount();
+int chambers(Result plan,FightSearch.Job job,Limits limits){var c=job.choices;
+	var fight=plan.fight;
+	var account=job.account;
 	boolean prep=c.cox("No prep")==0;
-	var supplies=plan.getSupplies();
+	var supplies=plan.supplies;
 	var rows=rows(plan);
 	int extra=c.cox("Supplies");
 	int brews=(prep?3:6)+(extra==1?-2:extra==2?2:0);
 	int restores=(brews+2)/3+(c.includes(fight,"Vespula")&&c.cox("Vespula")==0?1:0);
 	supplies.add(new Supply("Saradomin brew",BoostAccess.doseIds(6685),brews));
 	supplies.add(new Supply("Super restore",BoostAccess.doseIds(3024),restores));
-	if(job.getParty()==1||c.cox("Team role")==3)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),prep?1:2));
-	if(c.mutt(fight)==1){if(!limits.getSpellbooks().contains("ancient")||!job.barrage())plan.getNotes().add("Ice Barrage unavailable. Use the bronze axe in Muttadiles.");
-		else plan.getUtilityRunes().addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
+	if(job.party==1||c.cox("Team role")==3)supplies.add(new Supply("Stamina potion",BoostAccess.doseIds(12625),prep?1:2));
+	if(c.mutt(fight)==1){if(!limits.getSpellbooks().contains("ancient")||!job.barrage())plan.notes.add("Ice Barrage unavailable. Use the bronze axe in Muttadiles.");
+		else plan.utilityRunes.addAll(List.of(ItemID.WATERRUNE,ItemID.DEATHRUNE,ItemID.BLOODRUNE));}
 	int spells=runeSlots(plan,job,rows);
 	var order=c.order(fight);
 	int first=order.stream().filter(i->!c.getExcluded().contains(i)).findFirst().orElse(-1);
 	if(first>=0)rows.removeIf(row->fight.groups.get(first).targets.stream().anyMatch(t->t.monster.equals(row.monster)));
 	int room=Packing.CELLS-supplies.stream().mapToInt(Supply::getCount).sum()-spells-prepots(rows,account).size()-(cure(account.getExcluded(),plan)==null?0:1);
-	if(room<0)plan.getNotes().add("Supplies alone exceed 28 slots. Reduce the supply preset.");
+	if(room<0)plan.notes.add("Supplies alone exceed 28 slots. Reduce the supply preset.");
 	return room;}}

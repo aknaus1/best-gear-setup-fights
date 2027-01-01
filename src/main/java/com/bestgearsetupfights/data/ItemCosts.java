@@ -7,8 +7,7 @@ import static net.runelite.client.game.ItemVariationMapping.map;
 import static net.runelite.api.gameval.ItemID.*;
 
 /** Tradable components needed to acquire equipment, rather than its resale value. */
-@lombok.experimental.UtilityClass
-public class ItemCosts{
+@lombok.experimental.UtilityClass public class ItemCosts{
 
 /**
  * Untradeables bought for coins from a shop, at their full price: the Culinaromancer's Chest gloves after all
@@ -37,18 +36,14 @@ public Map<Integer,Long> components(int itemId){Map<Integer,Long> components=new
  // The acquisition base: cosmetic variants sold separately can share a RuneLite family without sharing one.
  int base=OwnershipRules.identity(itemId), family=map(itemId);
  var mappings=mappings(itemId,base);
- if(mappings==null){components.put(base,1L);
- }else{for(var mapping:mappings){
+ if(mappings==null){components.put(base,1L);}else{for(var mapping:mappings){
    // Reward currencies have a cash-out value, but cannot be bought to acquire gear.
    int id=mapping.getTradeableItem();
    if(id!=GRACE&& id!=MOTHERLODE_NUGGET)components.merge(id,mapping.getQuantity(),Long::sum);}}
 
  if(family==map(BLOOD_AMULET)){components.put(ENCHANTED_ONYX_AMULET,1L);
-  components.put(BLOOD_SHARD,1L);
- }else if(family==map(INFERNAL_DEFENDER)|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){components.remove(base);
-  components.put(INFERNAL_DEFENDER_HILT,1L);
- }else if(family==map(ABYSSAL_TENTACLE)){components.put(ABYSSAL_WHIP,1L);
- }else if(family==map(ECHO_BOOTS)){components.put(ECHO_CRYSTAL,1L);}
+  components.put(BLOOD_SHARD,1L);}else if(family==map(INFERNAL_DEFENDER)|| family==map(INFERNAL_DEFENDER_GHOMMAL_5)|| family==map(INFERNAL_DEFENDER_GHOMMAL_6)){components.remove(base);
+  components.put(INFERNAL_DEFENDER_HILT,1L);}else if(family==map(ABYSSAL_TENTACLE)){components.put(ABYSSAL_WHIP,1L);}else if(family==map(ECHO_BOOTS)){components.put(ECHO_CRYSTAL,1L);}
  return Collections.unmodifiableMap(components);}
 
 /**

@@ -9,17 +9,15 @@ import static java.lang.Math.*;
 import static com.bestgearsetupfights.data.Combat.*;
 
 /** Per-hit encounter mitigation, applied after player damage bonuses and before thralls. */
-@lombok.experimental.UtilityClass
-class Mitigation{
+@lombok.experimental.UtilityClass class Mitigation{
 
 private final JsonObject IDS=Names.load("/com/bestgearsetupfights/monster-ids.json");
 private final JsonObject NOTES=Names.load("/com/bestgearsetupfights/encounter-notes.json");
 private final int[] TOTEMS=ids("nightmare totems"), VERZIK_P1=ids("verzik phase 1");
 final Names.NameTable DEMONBANE_MELEE=Names.table("demonbane melee weapons");
 private final Names.NameList ABYSSAL_WEAPONS=Names.list("abyssal weapons");
-private final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),KRAKEN=scaled(1,7,true,"kraken divide"),
- TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),ZULRAH=new Rule(1,1,false,50,45,true,note("zulrah reroll"),0,false,false).tabulated(),SEREN=capped(2,22,false,"seren cap"),
- VERZIK_MELEE=capped(10,0,false,"verzik melee cap"),VERZIK_OTHER=capped(3,0,false,"verzik other cap"),SILVER_CAP=capped(0,10,false,"silver cap"),TOTEM=scaled(2,1,false,"totem"),
+private final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),KRAKEN=scaled(1,7,true,"kraken divide"),TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),
+ ZULRAH=new Rule(1,1,false,50,45,true,note("zulrah reroll"),0,false,false).tabulated(),SEREN=capped(2,22,false,"seren cap"),VERZIK_MELEE=capped(10,0,false,"verzik melee cap"),VERZIK_OTHER=capped(3,0,false,"verzik other cap"),SILVER_CAP=capped(0,10,false,"silver cap"),TOTEM=scaled(2,1,false,"totem"),
  SIRE_TRANSITION=scaled(1,2,false,"sire transition"),HUEY_OTHER=capped(4,0,false,"tail cap"),HUEY_EARTH=capped(9,0,false,"tail earth cap"), HUEY_CRUSH=capped(9,0,true,"tail crush cap");
 
 
@@ -154,8 +152,7 @@ String note(String key){JsonElement note=key==null?null:NOTES.get(key);
  * A uniform raw hit is transformed before its mean is calculated: division, then a random cap or
  * reroll, then a phase multiplier, then flat armour. Prefix sums keep searches fast.
  */
-@RequiredArgsConstructor(access=lombok.AccessLevel.PRIVATE)
-static final class Rule{
+@RequiredArgsConstructor(access=lombok.AccessLevel.PRIVATE) static final class Rule{
  private final int numerator, divisor;
  private final boolean positiveMinimum;
  private final int limit, offset;

@@ -19,8 +19,7 @@ import static com.bestgearsetupfights.data.Combat.*;
  * instead (see {@link SpecialAttack}); specs mixed into a kill are blended by {@link SpecialRotation}.
  * Overkill is not modelled.
  */
-@lombok.experimental.UtilityClass
-public class Calc{
+@lombok.experimental.UtilityClass public class Calc{
 
 private final double SECONDS_PER_TICK=0.6;
 /** Slot.values() copies the array on every call, and bonuses are summed for every setup scored. */
@@ -85,15 +84,12 @@ Dps snapshot(Outfit kit,Context ctx){Monster m=ctx.getMonster();
  int peak=r.getMaxHit(), ticks=r.getAttackSpeedTicks();
  if(oneHit(m)&& peak>0){int hp=ctx.getTargetHitpoints();
   int speed=ratWeapon(weapon)?1:ticks;
-  r=result(hp,hp,1,speed,"Target dies in one successful attack");
- }else if(named(m,"respiratory system")&& demonbane(kit)){int hp=m.getHitpoints();
-  r=result(hp*r.getAccuracy(),hp,r.getAccuracy(),ticks,"Demonbane one-hit kill");
- }else if(titanElemental(m)&& cls==MAGIC){
+  r=result(hp,hp,1,speed,"Target dies in one successful attack");}else if(named(m,"respiratory system")&& demonbane(kit)){int hp=m.getHitpoints();
+  r=result(hp*r.getAccuracy(),hp,r.getAccuracy(),ticks,"Demonbane one-hit kill");}else if(titanElemental(m)&& cls==MAGIC){
   // Royal Titans elementals: accuracy from the Magic attack bonus alone; successful hits are maximum.
   double accuracy=min(1.0,max(0,b.magic)/100.0+0.3);
   if(hasVoid(kit,"void mage helm"))accuracy=min(1.0,accuracy*1.45);
-  r=result(peak*accuracy,peak,accuracy,ticks,"Bonus-based accuracy; guaranteed maximum damage");
- }else if(alwaysMax(m,cls)|| flareMax(m,kit)|| bonusMax(m,kit,b)){r=result(peak,peak,1,ticks,"Guaranteed maximum damage");}
+  r=result(peak*accuracy,peak,accuracy,ticks,"Bonus-based accuracy; guaranteed maximum damage");}else if(alwaysMax(m,cls)|| flareMax(m,kit)|| bonusMax(m,kit,b)){r=result(peak,peak,1,ticks,"Guaranteed maximum damage");}
  if(spec!=null&& spec.getKind()==SpecialAttack.Kind.ZORYA&&!oneHit(m)){
   // Finish each burst before spending more energy. Each follow-up rolls independently
   // with the opener's bonuses and mitigation. A miss on the opener costs only its own interval.
@@ -206,22 +202,19 @@ private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
    int hitMax=maximum(rule,l,ctx,peak>>i);
    shown+=hitMax;
    sb.append(i==0?"":" + ").append(hitMax);}
-  detail=scythe>1?sb.toString():null;
- }else if((rolls=obligatorRolls(weapon,style,m))>1){int bonus=obligatorSizeBonus(m);
+  detail=scythe>1?sb.toString():null;}else if((rolls=obligatorRolls(weapon,style,m))>1){int bonus=obligatorSizeBonus(m);
   boolean effect=rolledEffect(l,ctx);
   LongUnaryOperator hit=h-> effect?damage(l,ctx,h*(100+bonus)/100):h*(100+bonus)/100;
   mean=accuracy*HitDamage.bestOf(rule,peak,rolls,hit)+(1-accuracy)*rule.missDamage();
   shown=maximum(rule,l,ctx,peak*(100+bonus)/100);
-  detail="Best of "+rolls+" damage rolls"+(bonus>0?", +"+bonus+"% on a big target":"");
- }else if(fang){
+  detail="Best of "+rolls+" damage rolls"+(bonus>0?", +"+bonus+"% on a big target":"");}else if(fang){
   // Rolls between 15% and 85% of the max hit: same mean, lower max.
   long margin=peak*15/100;
   shown=(int)(peak-margin);
   detail=margin+"-"+shown;
   long low=margin+(minimum>0?shown/2:0);
   mean=accuracy*average(rule,l,ctx,low,shown);
-  shown=maximum(rule,l,ctx,shown);
- }else{mean=single(rule,l,ctx,accuracy,minimum,peak);
+  shown=maximum(rule,l,ctx,shown);}else{mean=single(rule,l,ctx,accuracy,minimum,peak);
   shown=maximum(rule,l,ctx,peak);}
  if(twoHit(weapon)|| name.equals("dual macuahuitl")){long first=peak/2, second=peak-first;
   double secondAccuracy=name.equals("dual macuahuitl")?accuracy*accuracy:accuracy;
@@ -250,8 +243,7 @@ private Dps melee(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
    // Two distinct secondary enemies, each at half max; no repeated hits on large enemies.
    int targets=min(3,area);
    double cleave=accuracy*average(rule,l,ctx,0,peak/2);
-   r=r.withAreaDamage(cleave*(targets-1),0,targets);
-  }else if(scythe>0){int additional=min(area-1,3-scythe);
+   r=r.withAreaDamage(cleave*(targets-1),0,targets);}else if(scythe>0){int additional=min(area-1,3-scythe);
    double extra=0;
    for(int i=scythe;i<scythe+additional;i++)extra+=accuracy*average(rule,l,ctx,0,peak>>i);
    if(additional>0)r=r.withAreaDamage(extra,0,1+additional);}}
@@ -326,8 +318,7 @@ private Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Specia
     break;}}
 
  String sub=weapon.getSubcategory();
- int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard()
-  :sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
+ int defBonus=sub.equals("salamander")?(m.getDefLightOrStandard()+m.getDefRanged()+m.getDefHeavyOrStandard())/3:sub.equals("crossbow")|| sub.equals("chinchompa")?m.getDefHeavyOrStandard():sub.equals("thrown")?m.getDefLightOrStandard():m.getDefRanged();
  if(sub.equals("chinchompa")){int distance=AttackReach.distance(m,ctx.getTargetDistance());
   int band=distance<=3?0:distance<=6?1:2;
   int preferred=stance.equals("accurate")?0:stance.equals("rapid")?1:2;
@@ -365,8 +356,7 @@ private Dps ranged(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Specia
  var r=result(mean,(int)peak,accuracy,speed,detail);
  int area=ctx.getAoeTargets();
  if(area>1&& r.getDps()>0){if(sub.equals("chinchompa")){int targets=min(name.startsWith("black chinchompa")?12:11,area);
-   r=r.withAreaDamage(mean*(targets-1),0,targets);
-  }else if(name.startsWith("venator bow")&&!name.contains("uncharged")){double bounce=accuracy*average(rule,l,ctx,0,raw*2/3);
+   r=r.withAreaDamage(mean*(targets-1),0,targets);}else if(name.startsWith("venator bow")&&!name.contains("uncharged")){double bounce=accuracy*average(rule,l,ctx,0,raw*2/3);
    int targets=min(3,area);
    r=r.withAreaDamage(2*bounce,targets==2?bounce:0,targets,targets==2?rule.maximum(raw*2/3):0);}}
  return r;}
@@ -381,11 +371,9 @@ private Dps magic(Outfit l,Gear weapon,Style style,Bonuses b,Context ctx,Special
   l.setStyle(Style.parse("accurate,magic,accurate"));
   style=l.getStyle();}
  int magic=ctx.getMagic(), base, speed=weapon.getAttackSpeed(), stanceBonus=0;
- if(weapon.getSubcategory().equals("salamander")){base=salamanderMaxHit(weapon,magic);
- }else if(style.isAutocast()){if(l.getSpell()==null|| SpellRules.immune(m,l.getSpell().getSpellbook()))return Dps.ZERO;
+ if(weapon.getSubcategory().equals("salamander")){base=salamanderMaxHit(weapon,magic);}else if(style.isAutocast()){if(l.getSpell()==null|| SpellRules.immune(m,l.getSpell().getSpellbook()))return Dps.ZERO;
   base=SpellRules.maxHit(l,ctx);
-  speed=castSpeed(l);
- }else{base=spec!=null?SpecialDamage.builtInMax(weapon,magic):poweredStaffMaxHit(weapon,magic);
+  speed=castSpeed(l);}else{base=spec!=null?SpecialDamage.builtInMax(weapon,magic):poweredStaffMaxHit(weapon,magic);
   if(base<=0)return Dps.ZERO;
   stanceBonus=style.getStance().equals("accurate")?2:0;}
  String name=lower(weapon);
@@ -560,8 +548,7 @@ boolean isSlayerHelm(Gear head){String n=lower(head);
  return n.startsWith("slayer helmet")|| n.startsWith("black mask")||(n.endsWith("slayer helmet")|| n.endsWith("slayer helmet (i)"));}
 
 private boolean hasVoid(Outfit l,String helm){String body=lower(l.get(BODY)), legs=lower(l.get(LEGS));
- return named(l,HEAD,helm)&& lower(l.get(HANDS)).startsWith("void knight gloves")&&(body.startsWith("void knight top")|| body.startsWith("elite void top"))
-  &&(legs.startsWith("void knight robe")|| legs.startsWith("elite void robe"));}
+ return named(l,HEAD,helm)&& lower(l.get(HANDS)).startsWith("void knight gloves")&&(body.startsWith("void knight top")|| body.startsWith("elite void top"))&&(legs.startsWith("void knight robe")|| legs.startsWith("elite void robe"));}
 
 private boolean isEliteVoid(Outfit l){return lower(l.get(BODY)).startsWith("elite void top")&& lower(l.get(LEGS)).startsWith("elite void robe");}
 

@@ -14,8 +14,7 @@ import static java.lang.Math.*;
  * for 10 hits, up to 5 stacks, and are mitigated as ranged damage. The kill time T solves
  * direct damage x T + expected damage over time by T = HP, so short kills gain little.
  */
-@lombok.experimental.UtilityClass
-public class StatusEffects{
+@lombok.experimental.UtilityClass public class StatusEffects{
 
 private final Names.NameList VENOM_HELMS=Names.list("venom helms");
 
@@ -28,8 +27,7 @@ private final Sources NONE=new Sources(0,0,0,0,0,List.of());
 
 
 /** Chances per attack (already multiplied by accuracy), severities, and the burn mitigation factor. */
-@Value
-static class Sources{
+@Value static class Sources{
  double poisonChance;
  int poisonSeverity;
  double venomChance, burnChance;
@@ -101,13 +99,11 @@ Sources sources(Outfit l,Context ctx,double accuracy){Monster m=ctx.getMonster()
  if(venom>0){if(!immunity.isVenomImmune()){
    // Venom replaces poison on the shared timer; earlier poison is ignored.
    poison=0;
-   notes.add("venom");
-  }else if(immunity.isVenomBecomesPoison()){poison=1-(1-poison)*(1-venom);
+   notes.add("venom");}else if(immunity.isVenomBecomesPoison()){poison=1-(1-poison)*(1-venom);
    // Venom that lands as poison has this severity.
    severity=max(severity,26);
    venom=0;
-   notes.add("venom becomes poison");
-  }else{venom=0;}}
+   notes.add("venom becomes poison");}else{venom=0;}}
  if(poison>0){if(immunity.isPoisonImmune())poison=0;
   else if(!notes.contains("venom becomes poison"))notes.add("poison");}
 
@@ -139,8 +135,7 @@ Dps apply(Outfit l,Context ctx,Dps r){Monster m=ctx.getMonster();
  double extra;
  String when;
  if(infinite|| hp<=0){extra=fight.steadyPerTick();
-  when="sustained";
- }else{double ticks=fight.killTime(direct,hp);
+  when="sustained";}else{double ticks=fight.killTime(direct,hp);
   extra=hp/ticks-direct;
   when=String.format(Locale.ROOT,"over a %.0fs kill",ticks*SECONDS_PER_TICK);}
  if(extra<=1e-9)return r;

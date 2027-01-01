@@ -14,15 +14,12 @@ public class Outfit{
 private static final int SLOT_COUNT=Slot.values().length;
 private final Gear[] items=new Gear[SLOT_COUNT];
 
-@Getter @Setter
-private Style style;
+@Getter @Setter private Style style;
 
-@Getter @Setter
-private Spell spell;
+@Getter @Setter private Spell spell;
 
 /** Darts loaded into a blowpipe-type weapon (they do not occupy the ammo slot). */
-@Getter @Setter
-private Gear loadedAmmo;
+@Getter @Setter private Gear loadedAmmo;
 
 public Gear get(Slot slot){return items[slot.ordinal()];}
 

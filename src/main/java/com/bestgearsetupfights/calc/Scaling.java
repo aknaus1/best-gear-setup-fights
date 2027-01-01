@@ -12,27 +12,20 @@ import static java.lang.Math.*;
  * Chambers of Xeric scales levels and HP, Theatre of Blood scales HP, Tombs of Amascut scales HP
  * and multiplies the target's defence roll by its raid level, and The Fractured Archive scales boss HP.
  */
-@lombok.experimental.UtilityClass
-public class Scaling{
+@lombok.experimental.UtilityClass public class Scaling{
 
 private final int COX_CM_PERCENT=50;
 
 
 /** Party inputs. CoX uses the highest party combat and HP levels, normally the player's own. */
-@Value
-@Builder(toBuilder=true)
-public static class Settings{
- @Builder.Default
- int partySize=1;
+@Value @Builder(toBuilder=true) public static class Settings{
+ @Builder.Default int partySize=1;
  int toaRaidLevel, toaPathLevel;
  boolean coxChallengeMode;
- @Builder.Default
- int partyMaxCombat=126;
- @Builder.Default
- int partyMaxHitpoints=99;
+ @Builder.Default int partyMaxCombat=126;
+ @Builder.Default int partyMaxHitpoints=99;
  /** Average party Mining level, used for CoX guardian HP. */
- @Builder.Default
- int partyAverageMining=99;}
+ @Builder.Default int partyAverageMining=99;}
 
 public enum Raid{
  NONE, COX, TOB, TOB_ENTRY, TOA, TFA}
@@ -159,8 +152,7 @@ private void cox(Monster m,Settings s){boolean magicDefends=coxMagicIsDefensive(
    hpScale=addPercent(hpScale,COX_CM_PERCENT);}
   offence=max(1,offence*levelScale/99);
   defence=max(1,defence*levelScale/99);
-  hp=max(5,hp*hpScale/126);
- }else{
+  hp=max(5,hp*hpScale/126);}else{
   // Everything else scales with the party's highest levels and its size. The highest Hitpoints level
   // maps onto 55-99 for levels; the highest combat level (60-126) scales HP. Party-scaled offence and
   // defence are percentages by the number of extra party members.

@@ -10,8 +10,7 @@ import lombok.Value;
  * {@code together} lists rooms that move as one (a path's puzzle and boss), and {@code pick} lists rooms of which one
  * is fought. Rooms are group indices; an order names every group once.
  */
-@Value
-public class Layout{
+@Value public class Layout{
 public static final Layout NONE=new Layout(false,false,Set.of(),List.of(),List.of());
 
 boolean ordered;
@@ -63,8 +62,7 @@ public int place(List<Integer>order,int group,Set<Integer>excluded){return units
 /** Distinct moving paths in layout order, or all included paths for position labels. */
 private List<List<Integer>>units(List<Integer>order){return units(order,fixed);}
 
-private List<List<Integer>>units(List<Integer>order,Set<Integer>excluded){return order.stream().filter(g->!excluded.contains(g)).map(this::unit).distinct()
-		.collect(java.util.stream.Collectors.toCollection(ArrayList::new));}
+private List<List<Integer>>units(List<Integer>order,Set<Integer>excluded){return order.stream().filter(g->!excluded.contains(g)).map(this::unit).distinct().collect(java.util.stream.Collectors.toCollection(ArrayList::new));}
 
 /** The rooms left out, with one room in of each the raid has a choice of: the first not left out, else its first. */
 public Set<Integer>excluded(Set<Integer>stored){Set<Integer>out=new TreeSet<>(stored);
@@ -103,11 +101,9 @@ private void permute(List<List<Integer>>paths,List<Integer>prefix,FightChoices b
 static Layout parse(String raid,JsonObject json,List<Fights.Group>groups){if(json==null)return NONE;
 	List<String>labels=new ArrayList<>();
 	groups.forEach(group->labels.add(group.label));
-	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),
-		lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
+	Layout layout=new Layout(flag(json,"order"),flag(json,"remove"),json.has("fixed")?new TreeSet<>(rooms(raid,json.getAsJsonArray("fixed"),labels)):Set.of(),lists(raid,json,"together",labels),lists(raid,json,"pick",labels));
 	Set<Integer>listed=new HashSet<>();
-	for(var lists:List.of(layout.together,layout.picks)){for(var list:lists){for(int g:list){if(!listed.add(g)||layout.fixed.contains(g))throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");}}
-	}
+	for(var lists:List.of(layout.together,layout.picks)){for(var list:lists){for(int g:list){if(!listed.add(g)||layout.fixed.contains(g))throw new IllegalStateException(raid+": "+labels.get(g)+" is in its layout twice");}}}
 	return layout;}
 
 static boolean flag(JsonObject json,String name){return json.has(name)&&json.get(name).getAsBoolean();}

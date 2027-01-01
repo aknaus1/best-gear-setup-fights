@@ -20,8 +20,7 @@ import static net.runelite.api.gameval.ItemID.*;
  * line shows. Prayer is the setup's offensive prayer and the target's recommended overhead ({@link Overheads}), kept on
  * throughout; a target without advice needs none.
  */
-@lombok.experimental.UtilityClass
-public class Supplies{
+@lombok.experimental.UtilityClass public class Supplies{
 
 final String SUPER_RESTORE="Super restore", SANFEW="Sanfew serum";
 private final Map<String,Integer> DRAIN_EFFECTS=Names.exact("prayer drain");
@@ -43,8 +42,7 @@ final int ALTERNATIVES=3;
 
 
 /** One kind of carried supply: its bank ids (its own first, then alternatives) and how many to bring. */
-@Value
-public static class Supply{
+@Value public static class Supply{
  String name;
  List<Integer> ids;
  int count;}
@@ -127,8 +125,7 @@ public Supply cure(Setup setup,Monster monster,IntPredicate excluded){if(setup==
  var antivenom=doses(ANTIVENOM_4,EXTENDED_ANTIVENOM_4);
  var bottles=new LinkedHashMap<String,List<Integer>>();
  if("venom".equals(monster.getPoisons())){bottles.put("Anti-venom+",antivenom);
-  bottles.put("Anti-venom",doses(ANTIVENOM4));
- }else if("poison".equals(monster.getPoisons())){bottles.put("Superantipoison",doses(_4DOSE2ANTIPOISON));
+  bottles.put("Anti-venom",doses(ANTIVENOM4));}else if("poison".equals(monster.getPoisons())){bottles.put("Superantipoison",doses(_4DOSE2ANTIPOISON));
   bottles.put("Antidote++",doses(ANTIDOTE__4));
   bottles.put("Anti-venom+",antivenom);}
  String name=null;

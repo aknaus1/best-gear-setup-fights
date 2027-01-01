@@ -9,8 +9,7 @@ import lombok.*;
  * Monster stats from the bundled OSRS Wiki snapshot (tools/wiki_monsters.py), in the plugin's monster
  * schema. Nothing is downloaded at runtime. Variants are keyed by name because several share an NPC id.
  */
-@RequiredArgsConstructor(access=AccessLevel.PRIVATE)
-public final class Monsters{
+@RequiredArgsConstructor(access=AccessLevel.PRIVATE) public final class Monsters{
 
 private static volatile Monsters instance;
 

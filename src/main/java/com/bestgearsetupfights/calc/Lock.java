@@ -8,8 +8,7 @@ import lombok.Value;
  * A user constraint on one equipment slot: a specific item, always empty, or always filled with
  * the fill-mode item (prayer / defence) even when that costs DPS.
  */
-@Value
-public class Lock{
+@Value public class Lock{
 
 public enum Kind{
  ITEM, EMPTY, FILL}
@@ -35,8 +34,7 @@ public static Map<Slot,Lock> parse(String text){Map<Slot,Lock> out=new EnumMap<>
   if(kv.length!=2)continue;
   try{Slot slot=Slot.valueOf(kv[0].trim());
    String v=kv[1].trim();
-   out.put(slot,v.equalsIgnoreCase("empty")?empty():v.equalsIgnoreCase("fill")?fill():item(Integer.parseInt(v)));
-  }catch(IllegalArgumentException ignored){
+   out.put(slot,v.equalsIgnoreCase("empty")?empty():v.equalsIgnoreCase("fill")?fill():item(Integer.parseInt(v)));}catch(IllegalArgumentException ignored){
    // skip malformed entries (NumberFormatException is an IllegalArgumentException)
   }}
  return out;}}

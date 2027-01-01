@@ -20,8 +20,7 @@ private ItemMenus(){}
 static JPopupMenu create(Gear item,Slot slot,boolean locked,BestGearSetupPlugin plugin){var menu=new JPopupMenu();
  String name=item==null?"":Game.titleCase(item.getName());
  if(slot!=null){String slotName=slot.getDisplayName().toLowerCase(Locale.ROOT);
-  if(locked){add(menu,"Unlock "+slotName+" slot",()-> plugin.setLock(slot,null));
-  }else if(item!=null){add(menu,"Lock "+slotName+" to "+name,()-> plugin.setLock(slot,Lock.item(item.getId())));}
+  if(locked){add(menu,"Unlock "+slotName+" slot",()-> plugin.setLock(slot,null));}else if(item!=null){add(menu,"Lock "+slotName+" to "+name,()-> plugin.setLock(slot,Lock.item(item.getId())));}
   add(menu,"Lock "+slotName+" to another item...",()-> plugin.chooseLockItem(slot));
   if(slot!=Slot.WEAPON&&!locked){add(menu,"Keep "+slotName+" slot empty",()-> plugin.setLock(slot,Lock.empty()));
    add(menu,"Always fill "+slotName+" for defence / prayer",()-> plugin.setLock(slot,Lock.fill()));}}

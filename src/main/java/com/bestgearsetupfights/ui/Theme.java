@@ -97,8 +97,7 @@ static JsonObject parse(String json){
  // Longer than any real theme, short enough that a pasted mistake can't fill the config.
  if(json==null|| json.length()>20_000)return null;
  try{var parsed=new JsonParser().parse(json);
-  return parsed.isJsonObject()?parsed.getAsJsonObject():null;
- }catch(JsonParseException| IllegalStateException e){return null;}}
+  return parsed.isJsonObject()?parsed.getAsJsonObject():null;}catch(JsonParseException| IllegalStateException e){return null;}}
 
 JsonElement value(String key){var value=data().get(key);
  if(value!=null)return value;

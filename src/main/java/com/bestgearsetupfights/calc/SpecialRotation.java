@@ -23,8 +23,7 @@ static final int FULL_ENERGY=100;
 private SpecialRotation(){}
 
 /** Whole-kill damage rates with specs, and the specs used per kill. */
-@Value
-public static class Blend{
+@Value public static class Blend{
  Dps result;
  double specsPerKill;}
 
@@ -55,8 +54,7 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
  if(opening*damage>=hp){
   // The opening specs kill the target alone.
   seconds=hp/rate;
-  specs=hp/damage;
- }else{double initial=opening*interval;
+  specs=hp/damage;}else{double initial=opening*interval;
   seconds=initial+(hp-opening*damage)/sustained;
   specs=opening+share*(seconds-initial)/interval;}
  double spent=specs*interval;
@@ -73,8 +71,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
  if(energy<=0|| hp<=0|| start.getPrimaryDps()<=0)return null;
  int capacity=FULL_ENERGY/energy;
  double[] r;
- if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);
- }else{
+ if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);}else{
   // The regenerated energy banked over one kill opens the next; a fraction is a spec on some kills. A
   // bar holds only so many specs, so energy regenerated beyond it is spent during the kill instead.
   double interval=fight.spec(Specials.NONE).interval();
@@ -96,8 +93,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
  return new Blend(start.withDamageRates(total,primary),r[1]);}
 
 /** Expected kill time and specs used from a point in the opening. */
-@RequiredArgsConstructor
-private static final class DrainKill{
+@RequiredArgsConstructor private static final class DrainKill{
  private final Fight fight;
  private final SpecialAttack.Drain drain;
  private final int energy;

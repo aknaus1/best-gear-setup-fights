@@ -9,8 +9,7 @@ import net.runelite.api.gameval.ItemID;
  * A piece of equipment or a weapon from the bundled data. Weapons carry the extra
  * weapon-only fields (speed, styles, ammunition); armour leaves them at their defaults.
  */
-@Data
-public class Gear implements Cloneable{
+@Data public class Gear implements Cloneable{
 
 /** Historical Leagues rewards, by name; Gson skips static fields. */
 private static final Names.NameList LEAGUE_EQUIPMENT=Names.list("league equipment");
@@ -45,7 +44,7 @@ private List<Integer> variants;
 private transient Slot slot;
 /** Derived from the names and id; cleared by their setters. Transient keeps them out of Gson and equals. */
 private transient String lowerCombatName;
-@lombok.Setter(lombok.AccessLevel.NONE)private transient String familyName;
+@lombok.Setter(lombok.AccessLevel.NONE) private transient String familyName;
 private transient Boolean dmmEquipment;
 /** A cosmetic copy of earned gear (dragon defender (t), ornamented Void): its ornament kit alone doesn't buy it. */
 private transient boolean earnedCosmetic;
@@ -74,8 +73,7 @@ Gear copy(){try{Gear copy=(Gear)super.clone();
   if(styles!=null)copy.styles=new ArrayList<>(styles);
   if(ammunition!=null)copy.ammunition=new ArrayList<>(ammunition);
   if(variants!=null)copy.variants=new ArrayList<>(variants);
-  return copy;
- }catch(CloneNotSupportedException e){throw new AssertionError(e);}}
+  return copy;}catch(CloneNotSupportedException e){throw new AssertionError(e);}}
 
 public List<String> getStyles(){return styles==null?Collections.emptyList():styles;}
 

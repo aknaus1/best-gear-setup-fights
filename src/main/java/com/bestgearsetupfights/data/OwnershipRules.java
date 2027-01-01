@@ -9,8 +9,7 @@ import java.util.function.Supplier;
 import net.runelite.client.game.ItemVariationMapping;
 
 /** Ownership identities are separate from RuneLite's resale and broad cosmetic families. */
-@lombok.experimental.UtilityClass
-public class OwnershipRules{
+@lombok.experimental.UtilityClass public class OwnershipRules{
 
 /** RuneLite's injected Gson: plugins may not create their own (Plugin Hub disallowed API). */
 private volatile Gson gson;
@@ -34,8 +33,7 @@ private static final class Rules{
    for(Gear item:catalogue().getEquipment().allItems()){boolean charge=CHARGE_STATES.matches(item.getName()), upgrade=EARNED.matches(item.getName());
     for(int id:item.allIds()){equipmentFamilies.add(ItemVariationMapping.map(id));
      if(charge)states.put(id,item.getId());
-     if(upgrade)earned.add(id);}}
-  }catch(IOException e){throw new UncheckedIOException(e);}
+     if(upgrade)earned.add(id);}}}catch(IOException e){throw new UncheckedIOException(e);}
   // Zero-stat hilts are absent from the equipment snapshot, but each tier is a separate unlock.
   for(int hilt:Gear.HILTS.values())equipmentFamilies.add(ItemVariationMapping.map(hilt));
   // Reviewed charge states sharing their base's identity; ornament blowpipes keep their own.

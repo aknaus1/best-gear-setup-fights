@@ -6,8 +6,7 @@ import lombok.Data;
 /**
  * A stat boost for one skill: level + base + floor(level * percent / 100).
  */
-@Data
-public class Potion{
+@Data public class Potion{
 
 private int id;
 private String name;

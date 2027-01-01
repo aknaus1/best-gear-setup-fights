@@ -9,8 +9,7 @@ import javax.swing.*;
 import net.runelite.client.ui.*;
 
 /** Low-level Swing helpers for both sidebars. */
-@lombok.experimental.UtilityClass
-class PanelParts{
+@lombok.experimental.UtilityClass class PanelParts{
 
 
 JPanel left(Component c){JPanel p=darkPanel(new BorderLayout());

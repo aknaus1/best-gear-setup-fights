@@ -11,8 +11,7 @@ import lombok.RequiredArgsConstructor;
  * name-lists.json; superior variants share their base monster's rule. Requirements that are only recommended
  * (insulated boots, slayer gloves, witchwood icon) or only needed to start a fight (wall beasts) are notes.
  */
-@lombok.experimental.UtilityClass
-public class SlayerEquipment{
+@lombok.experimental.UtilityClass public class SlayerEquipment{
 
 private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters"), WYRMS=Names.list("wyrms");
 /** One rule per row of name-lists.json's "slayer equipment", each from the monster's OSRS Wiki page. */
@@ -62,8 +61,7 @@ String lockConflict(Monster monster,Limits settings,Slot slot,Gear item){for(Rul
    return monster.getDisplayName()+" requires "+rule.items+" in the "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot";}
  return null;}
 
-@RequiredArgsConstructor
-private static final class Rule{
+@RequiredArgsConstructor private static final class Rule{
  private final Slot slot;
  private final String items;
  /** Waived by the Elite Kourend & Kebos Diary. */

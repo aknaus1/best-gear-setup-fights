@@ -112,7 +112,7 @@ public class RaidPlannerTest
 		assertEquals(106, FightSearch.boulder(8, 4));
 		Map<Integer, Long> gear = new HashMap<>();
 		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
-			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291})
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462, 27291, net.runelite.api.gameval.ItemID.LIGHTBEARER})
 			gear.put(id, 1L);
 		var owned = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
 		var job = FightSearch.Job.builder().fight(TOA).account(owned).raidLevel(400)
@@ -133,7 +133,14 @@ public class RaidPlannerTest
 		assertEquals("Shadows", akkha.get(1).getLabel());
 		assertEquals("Last stand", akkha.get(2).getLabel());
 		assertEquals(Combat.MELEE, akkha.get(2).getStyle());
-		var normal = plan(job.choices(FightChoices.NONE.withManual(true)));
+		var baseline = plan(job.choices(options.option(Toa.RINGS, false)));
+		assertTrue(raid.getTotalSeconds() <= baseline.getTotalSeconds() + 1e-6);
+		var locks = Map.of(Slot.RING, Lock.item(11773));
+		var locked = plan(job.choices(options).account(owned.toBuilder().locks(locks).build()));
+		check(locked, 16, Map.of());
+		assertTrue(locked.getGroups().stream().flatMap(g -> g.getRows().stream())
+			.allMatch(row -> row.getOutfit().get(Slot.RING).getId() == 11773));
+		var normal = plan(job.account(owned).choices(FightChoices.NONE.withManual(true)));
 		assertTrue(normal.getSavings().isEmpty());
 		assertEquals(1, normal.getGroups().get(1).getRows().size());
 		assertEquals(5, normal.getGroups().get(2).getRows().size());

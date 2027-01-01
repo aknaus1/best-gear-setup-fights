@@ -9,8 +9,7 @@ import lombok.Value;
  * One weapon combat style, parsed from the catalogue's "name,type,stance" strings,
  * e.g. "flick,slash,accurate", "rapid,ranged,rapid", "spell,magic,magic".
  */
-@Value
-public class Style{
+@Value public class Style{
 
 public enum Type{
  /** ATLATL is never parsed from a style string; see {@link Weapons#tabType}. */

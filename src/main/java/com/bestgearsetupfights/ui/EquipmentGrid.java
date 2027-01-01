@@ -35,8 +35,7 @@ class EquipmentGrid extends JPanel{
 static final int SLOT_SIZE=44;
 private static final Color TILE=new Color(0x3E3529), TILE_EDGE=new Color(0x5A4D3B);
 /** #3D6FC4 at alpha 150. */
-private static final Color FILLED=new Color(0x963D6FC4,true),LOCKED=new Color(0xFF981F),BLOCKED=new Color(0xFF4D4D),OWNED=new Color(0x6BD56B),BUY=new Color(0xFFD24D),
- UNTRADEABLE=new Color(0xFF9F40), WORN=new Color(0x7CF07C);
+private static final Color FILLED=new Color(0x963D6FC4,true),LOCKED=new Color(0xFF981F),BLOCKED=new Color(0xFF4D4D),OWNED=new Color(0x6BD56B),BUY=new Color(0xFFD24D),UNTRADEABLE=new Color(0xFF9F40), WORN=new Color(0x7CF07C);
 private static final Composite FADED=AlphaComposite.SrcOver.derive(.35f);
 private static final Stroke TICK=Controls.roundStroke(1.75f), SHADOW=Controls.roundStroke(3.5f),FRAME=new BasicStroke(2f), SHACKLE=new BasicStroke(1.5f);
 private static final String FOOTER="<i>Click: swaps; right-click: options</i>";
@@ -109,14 +108,12 @@ private final class SlotBox extends JComponent{
   if(item==null){details=null;
    marker=null;
    String reason=blocked?"Can't use: "+escape(lock.getProblem()):null;
-   setToolTipText(shown==null?tip(reason,escape(slot.getDisplayName()+(locked?": "+lockDescription():" (empty)")),FOOTER):tip(reason,"<b>Locked to "+name(shown)+"</b>",
-     escape(lock.getEffect()),"<i>Right-click to unlock</i>"));
+   setToolTipText(shown==null?tip(reason,escape(slot.getDisplayName()+(locked?": "+lockDescription():" (empty)")),FOOTER):tip(reason,"<b>Locked to "+name(shown)+"</b>",escape(lock.getEffect()),"<i>Right-click to unlock</i>"));
    return;}
   boolean owned=plugin.owns(item);
   marker=owned?OWNED:!item.isTradeable()&&!plugin.shopPriced(item)?UNTRADEABLE:BUY;
   // Reserve the second and third lines for the live location and worn state.
-  details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,
-   excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
+  details=new String[]{"<b>"+name(item)+"</b>",null,null,priceNote(owned,quantity),darts?"Loaded in blowpipe":null,filled?"Filled for defence or prayer":null,locked?escape(lockDescription()):null,excludedVariant()?"Variant of an excluded item":null,variants(),FOOTER};
   setToolTipText(tooltip(null));}
 
  private String priceNote(boolean owned,int quantity){boolean ammo=Weapons.consumedPerAttack(item), counted=ammo&& quantity>0;
@@ -173,8 +170,7 @@ private final class SlotBox extends JComponent{
   int w=getWidth(), h=getHeight();
 
   var tile=sprites.get(SpriteID.Miscgraphics.EQUIPMENT_SLOT_TILE,refresh);
-  if(tile!=null){pen.drawImage(tile,0,0,w,h,null);
-  }else{pen.setColor(TILE);
+  if(tile!=null){pen.drawImage(tile,0,0,w,h,null);}else{pen.setColor(TILE);
    pen.fillRoundRect(0,0,w-1,h-1,8,8);
    pen.setColor(TILE_EDGE);
    pen.drawRoundRect(0,0,w-1,h-1,8,8);}
@@ -187,8 +183,7 @@ private final class SlotBox extends JComponent{
    pen.setComposite(normal);
    pen.setColor(BLOCKED);
    pen.setStroke(FRAME);
-   pen.drawLine(8,h-8,w-8,8);
-  }else{Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
+   pen.drawLine(8,h-8,w-8,8);}else{Controls.center(pen,this,item==null?sprites.get(placeholderSprite(slot),refresh):icon);}
 
   if(marker!=null){pen.setColor(marker);
    pen.fillPolygon(new int[]{w-9,w-2,w-2},new int[]{h-2,h-2,h-9},3);}

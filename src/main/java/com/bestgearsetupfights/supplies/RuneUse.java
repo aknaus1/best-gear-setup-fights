@@ -5,8 +5,7 @@ import java.util.*;
 import lombok.*;
 
 /** Expected base runes consumed per kill by attack and support spells. */
-@Getter @RequiredArgsConstructor(access=AccessLevel.PRIVATE)
-public final class RuneUse{
+@Getter @RequiredArgsConstructor(access=AccessLevel.PRIVATE) public final class RuneUse{
 
 private static final RuneUse EMPTY=new RuneUse(Collections.emptyMap(),Collections.emptyMap(),0,0);
 

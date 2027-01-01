@@ -15,9 +15,8 @@ private CosmeticVariants(){}
 /** Whether the two items share a combat identity and everything the search scores. */
 public static boolean equivalent(Gear a,Gear b){if(a==b)return true;
  // Each bonus no lower both ways is each bonus equal.
- return Optimizer.noWorseBonuses(a,b)&& Optimizer.noWorseBonuses(b,a)&& Double.compare(a.getMagicStr(),b.getMagicStr())==0&& a.getSlot()==b.getSlot()
-  && a.getCombatId()==b.getCombatId()&& a.getLowerCombatName().equals(b.getLowerCombatName())&& a.getAttackSpeed()==b.getAttackSpeed()&& a.isTwoHanded()==b.isTwoHanded()
-  && a.getSubcategory().equals(b.getSubcategory())&& a.getStyles().equals(b.getStyles())&& a.getAmmunition().equals(b.getAmmunition())
+ return Optimizer.noWorseBonuses(a,b)&& Optimizer.noWorseBonuses(b,a)&& Double.compare(a.getMagicStr(),b.getMagicStr())==0&& a.getSlot()==b.getSlot()&& a.getCombatId()==b.getCombatId()&& a.getLowerCombatName().equals(b.getLowerCombatName())
+  && a.getAttackSpeed()==b.getAttackSpeed()&& a.isTwoHanded()==b.isTwoHanded()&& a.getSubcategory().equals(b.getSubcategory())&& a.getStyles().equals(b.getStyles())&& a.getAmmunition().equals(b.getAmmunition())
   // The uncharged Tonalztics is folded with the charged one but throws a tile shorter.
   && AttackReach.baseRange(a)==AttackReach.baseRange(b);}
 

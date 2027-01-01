@@ -21,13 +21,11 @@ private final CombatModifiers modifiers;
 /** Target stats at a given HP (after pre-fight drains), or null when they do not depend on HP. */
 private final IntFunction<Monster> healthStates;
 /** Whether a thrall can attack the target, worked out on first use: the same for every setup. */
-@Getter(AccessLevel.NONE)private Boolean thrallTarget;
+@Getter(AccessLevel.NONE) private Boolean thrallTarget;
 
-public Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall){
- this(monster,levels,onTask,attack,strength,ranged,magic,prayers,thrall,1,0,CombatModifiers.NONE,null);}
+public Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall){this(monster,levels,onTask,attack,strength,ranged,magic,prayers,thrall,1,0,CombatModifiers.NONE,null);}
 
-@Builder(toBuilder=true, access=AccessLevel.PRIVATE)
-private Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall,int aoeTargets,int targetDistance,
+@Builder(toBuilder=true, access=AccessLevel.PRIVATE) private Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall,int aoeTargets,int targetDistance,
  CombatModifiers modifiers,IntFunction<Monster> healthStates){this.monster=monster;
  this.levels=levels;
  this.onTask=onTask;

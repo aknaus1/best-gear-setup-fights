@@ -33,31 +33,25 @@ static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accurac
   effectHit=rubyRule.mean(Math.max(1,damage));
   effectMiss=effectHit;
   missBecomesAccurate=true;
-  effectMax=rubyRule.maximum(Math.max(1,damage));
- }else if(ammo.startsWith("diamond ")){chance=0.10*diary;
+  effectMax=rubyRule.maximum(Math.max(1,damage));}else if(ammo.startsWith("diamond ")){chance=0.10*diary;
   long effectRoll=max*(zaryte?126:115)/100;
   effectHit=HitDamage.average(rule,0,effectRoll);
   effectMiss=effectHit;
   missBecomesAccurate=true;
-  effectMax=rule.maximum(effectRoll);
- }else if(ammo.startsWith("onyx ")&&!monster.hasAttribute("undead")){chance=0.11*diary;
+  effectMax=rule.maximum(effectRoll);}else if(ammo.startsWith("onyx ")&&!monster.hasAttribute("undead")){chance=0.11*diary;
   long effectRoll=max*(zaryte?132:120)/100;
   effectHit=HitDamage.average(rule,0,effectRoll);
   effectMiss=-1;
-  effectMax=rule.maximum(effectRoll);
- }else{int bonus;
+  effectMax=rule.maximum(effectRoll);}else{int bonus;
   boolean missProc;
   if(ammo.startsWith("opal ")){chance=0.05*diary;
    bonus=ctx.getRanged()/(zaryte?9:10);
-   missProc=true;
-  }else if(ammo.startsWith("pearl ")){chance=0.06*diary;
+   missProc=true;}else if(ammo.startsWith("pearl ")){chance=0.06*diary;
    int divisor=monster.hasAttribute("fiery")?15:20;
    bonus=ctx.getRanged()/(zaryte?divisor-2:divisor);
-   missProc=true;
-  }else if(ammo.startsWith("dragonstone ")&&!monster.hasAttribute("dragon")&&!monster.hasAttribute("fiery")&&!monster.hasAttribute("dragonfire immune")){chance=0.06*diary;
+   missProc=true;}else if(ammo.startsWith("dragonstone ")&&!monster.hasAttribute("dragon")&&!monster.hasAttribute("fiery")&&!monster.hasAttribute("dragonfire immune")){chance=0.06*diary;
    bonus=ctx.getRanged()*2/(zaryte?9:10);
-   missProc=false;
-  }else{return null;}
+   missProc=false;}else{return null;}
   effectHit=HitDamage.average(rule,min,max,h-> Effects.damage(l,ctx,h)+bonus);
   // A miss that procs stays inaccurate, so flat armour does not reduce it.
   effectMiss=missProc?rule.meanInaccurate(bonus):-1;
@@ -65,11 +59,9 @@ static Result calculate(Outfit l,Context ctx,Mitigation.Rule rule,double accurac
  double onHit=guaranteed?1:chance;
  double average=accuracy*(onHit*effectHit+(1-onHit)*normal)+(effectMiss>=0?(1-accuracy)*chance*effectMiss:0);
  double accurate=missBecomesAccurate?accuracy+(1-accuracy)*chance:accuracy;
- return new Result(average,Math.max(normalMax,effectMax),accurate,String.format(java.util.Locale.ROOT,"%s: %s proc%s",ammo,guaranteed?"guaranteed on hit":String.format(java.util.Locale.ROOT,"%.1f%%",chance*100),
-   hp>0?"; target HP "+hp:""));}
+ return new Result(average,Math.max(normalMax,effectMax),accurate,String.format(java.util.Locale.ROOT,"%s: %s proc%s",ammo,guaranteed?"guaranteed on hit":String.format(java.util.Locale.ROOT,"%.1f%%",chance*100),hp>0?"; target HP "+hp:""));}
 
-@Value
-static class Result{
+@Value static class Result{
  double average;
  int maximum;
  double accuracy;

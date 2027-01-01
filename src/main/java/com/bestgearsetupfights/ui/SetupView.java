@@ -37,8 +37,7 @@ import static net.runelite.api.gameval.ItemID.*;
  * prayers and potions used, and the other setups found for the selected tab. Clicking a slot in the grid opens its
  * what-if swaps under it; clicking one shows the setup with that item instead, recalculated, until Undo.
  */
-@RequiredArgsConstructor(access=AccessLevel.PACKAGE)
-abstract class SetupView extends JPanel{
+@RequiredArgsConstructor(access=AccessLevel.PACKAGE) abstract class SetupView extends JPanel{
 
 /** Whether the statistics box shows more than its DPS line; closed until opened, then kept for the session. */
 static boolean statsOpen;
@@ -198,8 +197,7 @@ final class StyleTab extends JComponent{
   Integer id=WEAPONS.get(type);
   if(id!=null){var img=itemManager.getImage(id);
    img.onLoaded(this::repaint);
-   icon=img;
-  }else{icon=skillIcons.getSkillImage(type==Type.MAGIC?Skill.MAGIC:Skill.RANGED);}
+   icon=img;}else{icon=skillIcons.getSkillImage(type==Type.MAGIC?Skill.MAGIC:Skill.RANGED);}
   setPreferredSize(new Dimension(TAB_SIZE,TAB_SIZE));
   compare();
   onClick(this,()->{onPick.accept(type,null);
@@ -338,8 +336,7 @@ JPanel statsBox(Dps d,Thrall thrall,RuneUse runes,boolean sunfire,boolean powere
  if(hp<=0){line(box,"No fixed HP",null,"Kill time and per-kill estimates are unavailable");
   return box;}
  line(box,"Est. KPH: "+tenth(d.getDps()*3600/hp),null,"DPS / enemy HP; continuous combat, no downtime");
- if(runes!=null&&!runes.getAttack().isEmpty()){line(box,"Runes/kill: "+runeEntries(runes.getAttack(),sunfire),"runesPerKill","Expected per kill, minus staff and tome supply");
- }else if(poweredStaff){line(box,"Runes/kill: uses charges, not counted","runesPerKill",null);}
+ if(runes!=null&&!runes.getAttack().isEmpty()){line(box,"Runes/kill: "+runeEntries(runes.getAttack(),sunfire),"runesPerKill","Expected per kill, minus staff and tome supply");}else if(poweredStaff){line(box,"Runes/kill: uses charges, not counted","runesPerKill",null);}
  if(runes!=null&&!runes.getSupport().isEmpty())
   line(box,"Support/kill: "+runeEntries(runes.getSupport(),sunfire),"supportRunesPerKill","Averaged over duration, without the Master Combat Achievements reward");
  return box;}
@@ -411,8 +408,7 @@ private JPanel specBox(SpecialPlan plan,Outfit worn){var box=framed(new BorderLa
  if(icons.getComponentCount()>0)box.add(icons,WEST);
  String uses=newWeapon?"switch":plan.getOffhand()!=null?"add off-hand":"same weapon";
  var spec=plan.getSpec();
- var label=stat(tint("#FF9F40",escape(titleCase(special.getName())))+" spec ("+special.getEnergy()+"%)"+"<br>~"+tenth(plan.getSpecsPerKill())+" per kill, "+uses
-  +"<br>Max "+spec.getMaxHit()+(special.getKind()==SpecialAttack.Kind.ZORYA?" total":"")+", "+tenth(spec.getAccuracy()*100)+"% acc");
+ var label=stat(tint("#FF9F40",escape(titleCase(special.getName())))+" spec ("+special.getEnergy()+"%)"+"<br>~"+tenth(plan.getSpecsPerKill())+" per kill, "+uses+"<br>Max "+spec.getMaxHit()+(special.getKind()==SpecialAttack.Kind.ZORYA?" total":"")+", "+tenth(spec.getAccuracy()*100)+"% acc");
  // The label already shows energy, specs per kill, max hit and accuracy; the icons show the spec weapon.
  box.setToolTipText("Without specs: "+fmt(plan.getOrdinary().getDps())+" DPS"+(newWeapon?"; switch weapons for it":""));
  box.add(label);
@@ -440,8 +436,7 @@ JPanel costBox(Outfit l,SpecialPlan special){long total=0, ownedValue=0;
   long units=ammo?max(0,ammoCount):1;
   long ownedUnits=!held?0:ammo?min(units,plugin.heldQuantity(item)):1;
   if(ItemCosts.isKnown(price)){total+=price*units;
-   ownedValue+=price*ownedUnits;
-  }else{if(ownedUnits<units)unpriced++;
+   ownedValue+=price*ownedUnits;}else{if(ownedUnits<units)unpriced++;
    continue;}
   // A plan quotes the missing quantity. The single setup quotes the shop once per unowned item.
   long missing=units-ownedUnits;
@@ -470,8 +465,7 @@ private JPanel styleRow(Outfit l,List<Potion> potions){var row=darkPanel(new Bor
  var style=l.getStyle();
  String name="", sub="";
  if(spell!=null){name=spell.toString();
-  sub=style!=null&& style.isManualCast()?"Manual cast":"Autocast";
- }else if(style!=null){name=style.getType()==Type.MAGIC&& Weapons.isPoweredStaff(l.getWeapon())?"Built-in spell":titleCase(style.getName());
+  sub=style!=null&& style.isManualCast()?"Manual cast":"Autocast";}else if(style!=null){name=style.getType()==Type.MAGIC&& Weapons.isPoweredStaff(l.getWeapon())?"Built-in spell":titleCase(style.getName());
   sub=typeName(style.getType())+", "+titleCase(style.getStance());}
  var label=centredStat("<center>"+tint("#FF9F40",escape(name))+"<br>"+escape(sub)+"</center>");
  if(style!=null){int range=AttackReach.range(l.getWeapon(),style);
@@ -493,8 +487,7 @@ private JPanel styleRow(Outfit l,List<Potion> potions){var row=darkPanel(new Bor
 
  JPanel boosts=darkPanel(new GridLayout(0,5,2,0));
  addPrayerIcons(boosts);
- if(results.isMarkOfDarkness()&& spell!=null&& spell.getLowerName().contains("demonbane")&& target().hasAttribute("demon")){var mark=new SpriteIcon(MARK_OF_DARKNESS,
-   "Mark of Darkness (boosts demonbane spells against demons)");
+ if(results.isMarkOfDarkness()&& spell!=null&& spell.getLowerName().contains("demonbane")&& target().hasAttribute("demon")){var mark=new SpriteIcon(MARK_OF_DARKNESS,"Mark of Darkness (boosts demonbane spells against demons)");
   mark.setComponentPopupMenu(ItemMenus.of("Exclude Mark of Darkness",()-> plugin.setSpellRule("mark of darkness",SpellRule.BLOCK)));
   boosts.add(mark);}
  var thrall=thrall();
