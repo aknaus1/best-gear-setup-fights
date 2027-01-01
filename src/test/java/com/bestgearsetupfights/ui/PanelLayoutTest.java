@@ -77,6 +77,11 @@ public class PanelLayoutTest
 				view.showResult(raid, job);
 				view.show(-1, 0);
 				assertTrue(said(view, "Ranking upgrades"));
+				view.showError("Invalid budget");
+				assertFalse(said(view, "Ranking upgrades"));
+				view.render();
+				assertFalse(said(view, "Ranking upgrades"));
+				view.showResult(raid, job);
 				var picker = named(view, "pageTitle");
 				view.showUpgrades(queen, List.of("Stale purchase"));
 				assertFalse(said(view, "Stale purchase"));

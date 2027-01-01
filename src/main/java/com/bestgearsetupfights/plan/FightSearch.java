@@ -319,11 +319,7 @@ try{var best=solve(job,listener,stop);
  if(job.fight.is("toa")&&result.initial!=null&&choices.toa.contains(Toa.DEATH)&&!result.has(Toa.DEATH))result.tips.add(Fights.tip("charge"));
  if(stopped(stop))return;
  listener.done(result,choices);
- if(job.ranks(result)&&!stopped(stop)){var tips=new ArrayList<String>();
-  try{upgrades(job,choices,result,tips,stop);}
-  catch(Exception e){log.warn("Upgrade comparison failed",e);
-   tips.add("Upgrade comparison unavailable.");}
-  if(!stopped(stop))listener.upgrades(result,tips);}}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
+ if(job.ranks(result))upgrades(job,choices,result,listener,stop);}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
   listener.failed(e);}}}
 
 private Map.Entry<FightChoices,Result>solve(Job job,Listener listener,BooleanSupplier stop)throws IOException{var baseChoices=job.choices.in(job.fight);
@@ -378,33 +374,53 @@ if(!stopped(stop)){var order=Map.Entry.<FightChoices,Result>comparingByValue(COV
  return best;}
 return null;}
 
-/** Re-plan each purchase on the same path order, with no other purchases. */
-private void upgrades(Job job,FightChoices layout,Result plan,List<String>tips,BooleanSupplier stop)throws IOException{
-var choices=layout.withManual(true).option(Toa.VALUES,false);
+/** Yield the search thread between purchases so swaps and in-raid work can run. */
+private void upgrades(Job job,FightChoices layout,Result plan,Listener listener,BooleanSupplier stop){
 var account=job.account.toBuilder().mode(SearchMode.OWNED_ONLY).build();
-var trial=job.toBuilder().choices(choices);
-// Keep purchase trials out of the shared cache.
-var base=solve(trial.account(account).build(),null,stop);
-if(base==null)return;
-if(rows(base.getValue()).anyMatch(r->!Double.isFinite(r.seconds))){tips.add(Fights.tip("coverage"));
- return;}
-var engine=rows(plan).findFirst().orElseThrow().engine();
+var trial=job.toBuilder().choices(layout.withManual(true).option(Toa.VALUES,false));
+var gains=new TreeMap<Double,List<String>>(Comparator.reverseOrder());
 var kit=new LinkedHashSet<>(FightPlan.items(plan.initial));
 kit.addAll(plan.carried);
 rows(plan).filter(r->r.outfit!=null).forEach(r->kit.addAll(FightPlan.items(r.outfit)));
-var gains=new TreeMap<Double,List<String>>(Comparator.reverseOrder());
-kit.removeIf(item->engine.itemCost(item)<=0||engine.itemCost(item)>account.budget);
-for(var item:kit){long cost=engine.itemCost(item);
- var held=new HashMap<>(account.owned.quantities);
- held.put(item.getId(),(long)Math.max(1,account.ammoCount));
- var one=account.toBuilder().owned(OwnedItems.Snapshot.of(held)).build();
- var next=solve(trial.account(one).build(),null,stop);
- if(next==null)return;
- double gain=base.getValue().getTotalSeconds()-next.getValue().getTotalSeconds();
- if(gain>=.05&&COVERAGE.compare(next.getValue(),base.getValue())==0)
- gains.computeIfAbsent(gain,k->new ArrayList<>()).add(Game.titleCase(item.getName())+" ("+Budget.format(cost)+")"+String.format(Locale.ROOT," %.1fs, %.2fs/M",gain,gain*1e6/cost));}
-tips.add(gains.isEmpty()?Fights.tip("alone"):Fights.tip("purchases"));
-gains.values().stream().flatMap(List::stream).limit(5).forEach(tips::add);}
+submit(new Runnable(){
+ Result base;
+ Iterator<Gear>items;
+ public void run(){
+  if(stopped(stop))return;
+  List<String>tips;
+  try{tips=step();}
+  catch(Throwable e){log.warn("Upgrade comparison failed",e);
+   tips=List.of("Upgrade comparison unavailable.");}
+  if(stopped(stop))return;
+  if(tips==null)submit(this);
+  else listener.upgrades(plan,tips);}
+
+ private List<String>step()throws IOException{
+  var engine=rows(plan).findFirst().orElseThrow().engine();
+  var item=base==null?null:items.next();
+  var buyer=account;
+  if(item!=null){var held=new HashMap<>(account.owned.quantities);
+   held.put(item.getId(),(long)Math.max(1,account.ammoCount));
+   buyer=account.toBuilder().owned(OwnedItems.Snapshot.of(held)).build();}
+  var result=solve(trial.account(buyer).build(),null,stop);
+  if(result==null)return List.of("Upgrade comparison unavailable.");
+  var next=result.getValue();
+  if(item==null){
+   base=next;
+   if(incomplete(base))return List.of(Fights.tip("coverage"));
+   kit.removeIf(gear->engine.itemCost(gear)<=0||engine.itemCost(gear)>account.budget);
+   items=kit.iterator();
+  }else{
+   long cost=engine.itemCost(item);
+   double gain=base.getTotalSeconds()-next.getTotalSeconds();
+   if(gain>=.05&&COVERAGE.compare(next,base)==0)
+   gains.computeIfAbsent(gain,k->new ArrayList<>()).add(Game.titleCase(item.getName())+" ("+Budget.format(cost)+")"+String.format(Locale.ROOT," %.1fs, %.2fs/M",gain,gain*1e6/cost));}
+  if(items.hasNext())return null;
+  var tips=new ArrayList<String>();
+  tips.add(gains.isEmpty()?Fights.tip("alone"):Fights.tip("purchases"));
+  gains.values().stream().flatMap(List::stream).limit(5).forEach(tips::add);
+  return tips;}
+});}
 
 private static boolean stopped(BooleanSupplier stop){return stop.getAsBoolean();}
 private static boolean incomplete(Result r){return r.initial==null||rows(r).anyMatch(row->!Double.isFinite(row.seconds));}

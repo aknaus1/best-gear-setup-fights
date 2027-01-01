@@ -109,6 +109,7 @@ final transient List<AbstractButton>buttons=new ArrayList<>();
 final transient List<JComponent>details=new ArrayList<>();
 boolean expanded;
 boolean invocationsOpen;
+static final List<String>RANKING=List.of("Ranking upgrades...");
 JPanel rankings;
 transient List<String>purchases=List.of();
 /** What the page being built says first in its Search details. */
@@ -319,13 +320,14 @@ var label=pageGroup==LAYOUT?"Planning...":"Planning from the searches...";
 status(layouts>1?"Layout "+layout+"/"+layouts:label,(int)(fraction*100),false);}
 
 public void showError(String message){searching=null;
+if(purchases==RANKING)showUpgrades(result,List.of());
 status("The plan failed: "+message,-1,true);}
 
 public void showResult(Result planned,FightSearch.Job plannedWith){showResult(planned,plannedWith,plannedWith.choices);}
 
 public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices resolved){if(fight==null||!planned.fight.key.equals(fight.key))return;
 result=planned;
-purchases=plannedWith.ranks(planned)?List.of("Ranking upgrades..."):List.of();
+purchases=plannedWith.ranks(planned)?RANKING:List.of();
 spellbook=fight.isRaid()?FightResult.book(planned):null;
 recommendation=resolved;
 job=plannedWith;
