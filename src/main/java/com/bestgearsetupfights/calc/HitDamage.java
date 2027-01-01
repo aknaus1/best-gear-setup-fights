@@ -3,17 +3,17 @@ package com.bestgearsetupfights.calc;
 import java.util.function.LongUnaryOperator;
 
 /** Per-hitsplat damage operations. Misses are separate from successful zero rolls. */
-final class HitDamage {
+final class HitDamage{
 
 private HitDamage(){}
 
 static double average(Mitigation.Rule rule,long min,long max){
-	if(min==0 && max==0) return rule.mean(1);
-	return rule.average(min,max)+(min==0 && max>0 ? (rule.mean(1)-rule.mean(0))/(max+1.0) : 0);
+	if(min==0 && max==0)return rule.mean(1);
+	return rule.average(min,max)+(min==0 && max>0?(rule.mean(1)-rule.mean(0))/(max+1.0):0);
 }
 
 static double average(Mitigation.Rule rule,long min,long max,LongUnaryOperator transform){
-	return averageTransformed(rule,min,max,h -> Math.max(1,transform.applyAsLong(h)));
+	return averageTransformed(rule,min,max,h-> Math.max(1,transform.applyAsLong(h)));
 }
 
 /**
@@ -22,7 +22,7 @@ static double average(Mitigation.Rule rule,long min,long max,LongUnaryOperator t
  */
 static double bestOf(Mitigation.Rule rule,long max,int rolls,LongUnaryOperator transform){
 	double sum=0, below=0;
-	for(long hit=0; hit<=max; hit++){
+	for(long hit=0;hit<=max;hit++){
 		double atMost=Math.pow((hit+1)/(max+1.0),rolls);
 		sum+=(atMost-below)*rule.mean(Math.max(1,transform.applyAsLong(hit)));
 		below=atMost;
@@ -32,7 +32,6 @@ static double bestOf(Mitigation.Rule rule,long max,int rolls,LongUnaryOperator t
 
 static double averageTransformed(Mitigation.Rule rule,long min,long max,LongUnaryOperator transform){
 	double sum=0;
-	for(long hit=min; hit<=max; hit++) sum+=rule.mean(transform.applyAsLong(hit));
+	for(long hit=min;hit<=max;hit++)sum+=rule.mean(transform.applyAsLong(hit));
 	return sum/(max-min+1.0);
-}
-}
+}}

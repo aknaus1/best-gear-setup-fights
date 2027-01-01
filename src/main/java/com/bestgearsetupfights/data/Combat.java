@@ -1,6 +1,6 @@
 package com.bestgearsetupfights.data;
 
-public enum Combat {
+public enum Combat{
 
 MELEE, RANGED, MAGIC
 }

@@ -40,7 +40,9 @@ python tools/sync_engine.py <path-to-a-best-gear-setup-checkout>
 which rewrites the package names, records the source commit in `ENGINE_VERSION` and every copied file's hash in
 `tools/engine-manifest.txt`. `EngineMirrorTest` fails if a mirrored file differs from that manifest, so fix engine
 bugs in Best Gear Setup and sync again. The tool's `UNUSED` list names host-only classes; they are
-left out to save size, so take a class off the list if new code needs it. Anything the planner needs that the engine
+left out to save size. The sync also omits unused host methods listed in `HOST_ONLY`. If a signature changes,
+review the list and its tests before syncing. The generator compacts Java spacing and checks that the sequence
+of Java tokens is unchanged by formatting. Keep edits to shared code in the source plugin. Anything the planner needs that the engine
 keeps package-private goes in `calc/EngineAccess.java`, which the tool leaves alone.
 
 ## Before you open a pull request

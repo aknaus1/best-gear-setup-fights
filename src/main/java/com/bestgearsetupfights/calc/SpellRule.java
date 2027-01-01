@@ -1,7 +1,7 @@
 package com.bestgearsetupfights.calc;
 
 /** How a combat spell participates in autocast searches. */
-public enum SpellRule {
+public enum SpellRule{
 
 ALLOW, BLOCK, FORCE
 }

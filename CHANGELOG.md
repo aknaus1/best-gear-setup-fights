@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Omit unused host methods from the standalone engine copy and compact its formatting during sync, checking that formatting preserves Java tokens.
+
 - Plan ToA baboon switches by attacks needed per target. On the exposed Warden core only, compare melee specials in its gear as well as the room's starting gear.
 - Simplify raid inventory fitting and result handling and align the engine adapter's indentation with the planner to stay within the source size limit.
 - Prefer Ice Barrage or Ice Burst for Maiden's grouped Nylocas and flag single-target freezes.
