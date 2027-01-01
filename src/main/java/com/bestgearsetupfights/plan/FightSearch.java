@@ -27,6 +27,8 @@ public class FightSearch {
 public static final List<String> SPELLBOOKS=Arrays.asList("standard","ancient","arceuus");
 /** Searched targets kept: a few fights' and raids' worth, each a handful of setups. */
 private static final int CACHE_SIZE=128;
+/** Assumed cluster sizes for the add waves in the Archive. */
+private static final Map<String,Integer> CLUSTERS=Map.of("undead binder",2,"jelly (dreadnoth)",3);
 
 @Value
 @Builder(toBuilder=true)
@@ -245,7 +247,7 @@ private final class Batch {
 		// Scaling and phase changes leave the raid classification intact. Potions can still boost unscaled targets.
 		Scaling.Settings own=paths==0 || !Scaling.toaPath(monster) ? scaling
 			: scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,paths)).build();
-		List<Object> key=Arrays.asList(job.data,name,target.getPhase(),allowed,freeze,
+		List<Object> key=Arrays.asList(job.data,name,target.getPhase(),target.finalQuadrant(),allowed,freeze,
 			Scaling.raid(monster)==Scaling.Raid.NONE ? 0 : own,account.getLevels(),
 			limits,account.getModifiers(),account.getOwned(),priced(limits) ? account.getPrices() : null,account.getExcludedPrayers(),
 			account.getLockedPrayers(),onTask,job.unlockedPrayers,handed,account.isThrall());
@@ -302,7 +304,8 @@ public static Row current(Job job,Row original,int group,int index,Outfit entry,
 	}
 	if(choices.getNoMelee().contains(index)) phase=phase.withoutMelee();
 	var prior=original.getSearched();
-	var monster=drains.apply(prior.getEngine().getMonster());
+	// P3 and P4 share an NPC id, so the host cannot distinguish pre-reset hits.
+	var monster=(phase.finalQuadrant() ? Specials.NONE : drains).apply(prior.getEngine().getMonster());
 	var allowed=limits(job);
 	var limits=allowed.toBuilder().spellbooks(allowed.getSpellbooks().contains(book) ? Set.of(book) : Set.of())
 		.killSpecials(false).build();
@@ -407,10 +410,11 @@ static Comparator<Result> byStyle(int party,boolean freeze){
 /** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 private static Set<Combat> classes(Fights.Fight fight,Fights.Target target){
 	var classes=EnumSet.noneOf(Combat.class);
-	for(Fights.Group group : fight.getGroups()){
-		for(Fights.Target t : group.getTargets()){
+	for(var group : fight.getGroups()){
+		for(var t : group.getTargets()){
 			if(t.getMonster().equals(target.getMonster()) && t.getPhase()==target.getPhase()){
-				classes.addAll(t.getStyles().isEmpty() ? EnumSet.allOf(Combat.class) : t.getStyles());
+				if(t.getStyles().isEmpty()) return Set.of();
+				classes.addAll(t.getStyles());
 			}
 		}
 	}
@@ -456,6 +460,15 @@ Monster scaled(Monster base,Fights.Target target,Scaling.Settings scaling){
 	Monster scaled=Scaling.apply(base,scaling);
 	scaled.setPhase(target.getPhase());
 	EncounterPhases.applyStats(scaled);
+	// Wiki: The Fractured Archive/Strategies, Ocellus phase 4. Both stances share the new stats.
+	if(target.finalQuadrant()){
+		scaled.setDefenceLevel(166);
+		scaled.setDefenceFloor(150);
+		scaled.setDefMagic(100);
+		scaled.setDefRanged(100);
+		scaled.setDefLight(100);
+		scaled.setDefHeavy(100);
+	}
 	return scaled;
 }
 
@@ -487,6 +500,8 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat> styles,Account
 	Context ctx=new Context(monster,levels,onTask,boosted[0],boosted[1],boosted[2],boosted[3],
 		prayers(data,account,unlockedPrayers),account.isThrall() && limits.getSpellbooks().contains("arceuus"))
 		.withModifiers(account.getModifiers()).withHealthStates(hp -> MonsterStates.atHealth(scaled,hp));
+	Integer cluster=CLUSTERS.get(monster.getLowerName());
+	if(cluster!=null) ctx=ctx.withFightOptions(cluster,limits.getTargetDistance());
 	// What the fight hands out is had in every mode. The kept engine starts afresh: a search's optimizer holds every
 	// special attack it scored, too much to keep for a raid's targets.
 	var given=givenItems(data);
@@ -494,7 +509,7 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat> styles,Account
 	EngineAccess engine=EngineAccess.of(data,ctx,limits,had,id -> quantities.getOrDefault(id,0L),account.getPrices());
 	TargetSearch tabs=new TargetSearch(limits,engine::optimizer);
 	var types=new ArrayList<>(limits.getStyles());
-	if(!styles.isEmpty()) types.removeIf(t -> !styles.contains(EngineAccess.classOf(t)));
+	if(!styles.isEmpty()) types.removeIf(type -> !styles.contains(EngineAccess.classOf(type)));
 	var typed=new EnumMap<Style.Type,List<Setup>>(Style.Type.class);
 	var setups=new EnumMap<Combat,List<Setup>>(Combat.class);
 	for(int i=0;i<types.size() && !cancelled.getAsBoolean();i++){

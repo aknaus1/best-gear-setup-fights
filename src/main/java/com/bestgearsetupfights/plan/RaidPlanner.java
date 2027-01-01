@@ -205,7 +205,7 @@ private void freeze(State state){
 			double seconds=time(0,o)[1];
 			if(seconds>=fastest) continue;
 			state.used[0][1]=o;
-			if(slots(state)<=limit && allowed(state)){
+			if(fits(state)){
 				fastest=seconds;
 				best=o;
 			}
@@ -238,7 +238,7 @@ private State dressed(State state){
 		var worn=switchTo(state.worn,setup,part,locked);
 		State next=worn==null ? null : new State(state,worn);
 		if(next!=null && (part==HELD ? slots(next)<=slots(state)
-			: slots(next)<=limit && allowed(next))){
+			: fits(next))){
 			state=next;
 		}
 	}
@@ -305,7 +305,7 @@ private State fit(State state){
 	State full=state;
 	var dropped=new ArrayList<Gear>();
 	for(int drops=slots(state); drops>=0 && !cancelled.getAsBoolean()
-		&& (slots(state) > limit || !allowed(state)); drops--){
+		&& !fits(state); drops--){
 		int size=slots(state);
 		State next=null;
 		Gear drop=null;
@@ -324,7 +324,7 @@ private State fit(State state){
 		dropped.add(drop);
 		state=next;
 	}
-	return slots(state) > limit || !allowed(state)
+	return !fits(state)
 		? start(state.worn,Collections.nCopies(groups.size(),null)) : refill(full,dropped,state);
 }
 
@@ -338,7 +338,7 @@ private State refill(State full,List<Gear> dropped,State state){
 		for(Gear item : dropped){
 			State next=full;
 			for(Gear other : dropped){next=other==item ? next : without(next,other);}
-			if(next.total() < best.total()-1e-9 && slots(next)<=limit && allowed(next)){
+			if(next.total() < best.total()-1e-9 && fits(next)){
 				best=next;
 				back=item;
 			}
@@ -583,7 +583,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			add.removeAll(available);
 			add.remove(ammo);
 			add.removeIf(FightPlan::given);
-			if(add.size()>free || !allowed(state,items(h).toArray(new Gear[0]))) continue;
+			if(add.size()>free || !allowed(state,List.of(h))) continue;
 			var one=specs.get(g).allocate(trial,List.of(h));
 			if(one.isEmpty()) continue;
 			double gain=state.totals[g]-Arrays.stream(specs.get(g).seconds(plan.getUsed(),one)).sum();
@@ -617,9 +617,7 @@ private List<List<Spec>> specs(State state,Set<Gear> extra){
 			Gear ammo=stored==null ? pocket(state.worn,taking) : null;
 			boolean load=ammo!=null && items.remove(ammo);
 			items.removeIf(FightPlan::given);
-			var loaded=new HashSet<Gear>();
-			taking.forEach(h -> loaded.addAll(items(h)));
-			if(items.size()>free || !allowed(state,loaded.toArray(new Gear[0]))) continue;
+			if(items.size()>free || !allowed(state,taking)) continue;
 			var plan=new ArrayList<List<Spec>>();
 			double sum=0;
 			for(int g=0;g<groups.size();g++){
@@ -723,9 +721,11 @@ private static Set<Gear> kit(State state){
 	return all;
 }
 
-private boolean allowed(State state,Gear... extra){
+private boolean fits(State state){return slots(state)<=limit && groups.get(0).allowed.test(kit(state));}
+
+private boolean allowed(State state,List<Outfit> extra){
 	var all=kit(state);
-	Collections.addAll(all,extra);
+	extra.forEach(o -> all.addAll(items(o)));
 	return groups.get(0).allowed.test(all);
 }
 

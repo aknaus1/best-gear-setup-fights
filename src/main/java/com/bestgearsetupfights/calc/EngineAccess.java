@@ -57,7 +57,7 @@ private EngineAccess(Game data,Context ctx,Limits limits,Optimizer optimizer,BiF
 	slayerEquipment=SlayerEquipment.applies(monster,limits);
 	// Settled here, on the thread that makes it, so nothing is filled in later while two threads read it.
 	optimizer.isFireProtectionRequired();
-	Lock lock=limits.getLocks().get(Slot.CAPE);
+	var lock=limits.getLocks().get(Slot.CAPE);
 	recovery=limits.isRequireAtlatlAmmoRecovery() && data.getItems(Slot.CAPE).stream().anyMatch(cape ->
 		Weapons.isAmmoRecoveryCape(cape) && optimizer.getAccess().usable(cape) && (lock==null
 			|| lock.getKind()==Lock.Kind.FILL || lock.getKind()==Lock.Kind.ITEM && lock.getItemId()==cape.getId()));
@@ -103,13 +103,13 @@ public Optimizer optimizer(Limits other){return maker.apply(other,0);}
 
 /** Search a wave's legal attack modes before the per-weapon and DPS cuts. */
 public List<Setup> wave(Style.Type type,int ticks,BooleanSupplier cancelled){
-	Limits only=limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
+	var only=limits.toBuilder().styles(Set.of(type)).resultsPerClass(1).killSpecials(false).build();
 	return maker.apply(only,ticks).optimize(classOf(type),cancelled,f -> {});
 }
 
 /** Costs from now on read these prices, which no search unpriced by them reads. */
 public void prices(Map<Integer, Long> now){
-	if(prices != null) prices.set(now);
+	if(prices!=null) prices.set(now);
 }
 
 public int getTargetHitpoints(){return ctx.getTargetHitpoints();}
@@ -151,7 +151,7 @@ public Dps specStats(Outfit held){return Calc.calculate(held, specCtx);}
 
 /** Search thread: the optimizer a result tab's what-if swaps are worked out with; the search's own without a maker. */
 public Optimizer recalculator(Style.Type type){
-	return maker == null ? optimizer : recalculators.computeIfAbsent(type,
+	return maker==null ? optimizer : recalculators.computeIfAbsent(type,
 		t -> optimizer(limits.toBuilder().styles(EnumSet.of(t)).build()));
 }
 
@@ -165,7 +165,7 @@ public double dps(Outfit outfit, Specials drains){
 		? getTargetHitpoints() / (0.6 * Effects.castSpeed(outfit)) : stats(outfit).getDps();
 	if(!protectedSetup(outfit)) return 0;
 	var hit=Calc.calculate(outfit,ctx.withDrains(drains));
-	double rate=hit.getPrimaryDps();
+	double rate=hit.getDps();
 	if(!baboon(monster.getLowerName()) || rate<=0) return rate;
 	// A max hit cannot spill into the next baboon. Other styles need at least one successful attack.
 	double hp=getTargetHitpoints();
@@ -183,7 +183,7 @@ public boolean maxes(Style.Type type){return Rules.alwaysMax(monster,classOf(typ
 private static final String CRUMBLE = "crumble undead";
 
 public boolean crumble(Outfit outfit){
-	return monster.getId() == 8063 && outfit != null && Mitigation.spell(outfit).equals(CRUMBLE);
+	return monster.getId()==8063 && outfit!=null && Mitigation.spell(outfit).equals(CRUMBLE);
 }
 
 /** Try a hand cast without changing Vorkath gear, or a legal autocast staff when manual casting is off. */
@@ -200,7 +200,7 @@ public boolean addCasts(List<Outfit> pool, BooleanSupplier cancelled){
 				.killSpecials(false).build()).optimize(Combat.MAGIC, cancelled, f -> {})
 				.forEach(s -> pool.add(s.getLoadout()));
 		} else for(int i = 0; i < size; i++){
-			Outfit cast = pool.get(i).copy();
+			var cast=pool.get(i).copy();
 			cast.setStyle(Style.MANUAL_CAST);
 			cast.setSpell(spell);
 			pool.add(cast);
@@ -217,25 +217,25 @@ public Antifire antifire(){
 
 /** The setup's attacks on this target, as a result shows them. */
 public Dps stats(Outfit outfit){
-	Dps hit = Calc.calculate(outfit, ctx);
+	var hit=Calc.calculate(outfit, ctx);
 	return crumble(outfit) ? Calc.result(getTargetHitpoints() * hit.getAccuracy(), getTargetHitpoints(),
 		hit.getAccuracy(), hit.getAttackSpeedTicks(), "Crumble Undead kills the spawn on hit") : hit;
 }
 
 /** Seconds, expected weapon damage, chance of any hit, independent thrall damage and chance of two drains. */
 public double[] spec(Outfit held, Specials drains){
-	SpecialAttack attack = special(held);
-	if(attack == null || !protectedEquipment(held)) return new double[5];
-	Context context = specCtx.withDrains(drains);
-	Dps spec = Calc.calculate(held, context);
+	var attack=special(held);
+	if(attack==null || !protectedEquipment(held)) return new double[5];
+	var context=specCtx.withDrains(drains);
+	var spec=Calc.calculate(held, context);
 	double seconds = spec.interval();
-	double thrall = spec.getPrimaryDps() > 0 && SupportSpell.thrall(held, context) ? context.getThrall().getDps() : 0;
+	double thrall = spec.getPrimaryDps()>0 && SupportSpell.thrall(held, context) ? context.getThrall().getDps() : 0;
 	double accuracy = spec.getAccuracy();
 	double both = 0;
 	switch(attack.getKind()){
 		case TONALZTICS:
 			// A miss leaves the second throw unchanged. A hit lowers Defence before its roll.
-			Context lowered = context.withDrains(Specials.NONE.withTonalztics(1));
+			var lowered=context.withDrains(Specials.NONE.withTonalztics(1));
 			both = accuracy * Calc.calculate(held, lowered).getAccuracy();
 			accuracy = 1 - Math.pow(1 - accuracy, 2);
 			break;
@@ -252,7 +252,7 @@ public double[] spec(Outfit held, Specials drains){
 		default:
 			break;
 	}
-	double weapon = Math.max(0, spec.getPrimaryDps() - thrall) * seconds;
+	double weapon = Math.max(0, spec.getDps() - thrall) * seconds;
 	return new double[]{seconds, weapon, accuracy, thrall * seconds, both};
 }
 
@@ -267,24 +267,24 @@ public List<Outfit> specOutfits(Outfit worn, Combat cls, BooleanSupplier cancell
 	var out=new ArrayList<Outfit>();
 	for(var weapon : optimizer.specWeapons(cls)){
 		if(cancelled.getAsBoolean()) return List.of();
-		Outfit base = optimizer.specLoadout(worn, weapon);
-		if(base == null) continue;
+		var base=optimizer.specLoadout(worn, weapon);
+		if(base==null) continue;
 		var way=best.get(weapon);
 		double top = -1;
 		if(way==null) for(var o : optimizer.options(weapon,cls,true)){
-			Outfit held = base.copy();
+			var held=base.copy();
 			o.apply(held);
 			if(!limits.getStyles().contains(tabType(held))) continue;
 			var special=special(held);
-			double dps = special != null && special.getEnergy() > 0 ? specStats(held).getPrimaryDps() : -1;
+			double dps = special!=null && special.getEnergy() > 0 ? specStats(held).getDps() : -1;
 			if(dps > top){
 				top = dps;
 				way = o;
 			}
 		}
-		if(way == null) continue;
+		if(way==null) continue;
 		if(top > 0) best.put(weapon, way);
-		Outfit held = base.copy();
+		var held=base.copy();
 		way.apply(held);
 		if(protectedEquipment(held)) out.add(held);
 	}
@@ -292,11 +292,11 @@ public List<Outfit> specOutfits(Outfit worn, Combat cls, BooleanSupplier cancell
 }
 
 /** The held setup's damaging special attack on this target, or null. */
-public SpecialAttack special(Outfit held){return held.getStyle() == null ? null : SpecialAttack.of(held, specCtx);}
+public SpecialAttack special(Outfit held){return held.getStyle()==null ? null : SpecialAttack.of(held, specCtx);}
 
 /** Required protection (dragonfire, Slayer equipment) and, when required, an ammunition recovery cape. */
 public boolean protectedSetup(Outfit l){
-	return protectedEquipment(l) && (!recovery || l.getStyle() == null
+	return protectedEquipment(l) && (!recovery || l.getStyle()==null
 		|| !Weapons.firesRecoverableAmmo(l.getWeapon(), Weapons.classOf(l.getStyle()))
 		|| Weapons.isAmmoRecoveryCape(l.get(Slot.CAPE)));
 }
@@ -319,15 +319,15 @@ public boolean expensive(Gear item){return optimizer.getAccess().expensive(item)
 
 /** The worn setup holding a setup's planned spec weapon (with its off-hand and ammunition), or null without one. */
 public static Outfit specOutfit(Outfit worn, SpecialPlan special){
-	if(special == null) return null;
-	Outfit held = worn.copy();
-	if(special.getWeapon() != worn.getWeapon()){
+	if(special==null) return null;
+	var held=worn.copy();
+	if(special.getWeapon()!=worn.getWeapon()){
 		held.set(Slot.WEAPON, special.getWeapon());
 		held.setLoadedAmmo(special.getLoadedAmmo());
 		if(special.getWeapon().isTwoHanded()) held.set(Slot.SHIELD, null);
 	}
-	if(special.getOffhand() != null) held.set(Slot.SHIELD, special.getOffhand());
-	if(special.getAmmo() != null) held.set(Slot.AMMO, special.getAmmo());
+	if(special.getOffhand()!=null) held.set(Slot.SHIELD, special.getOffhand());
+	if(special.getAmmo()!=null) held.set(Slot.AMMO, special.getAmmo());
 	held.setStyle(special.getStyle());
 	held.setSpell(special.getSpell());
 	return held;
@@ -335,18 +335,18 @@ public static Outfit specOutfit(Outfit worn, SpecialPlan special){
 
 /** Special energy regained per second in the setup: lightbearer doubles it. */
 public static double regen(Outfit l){
-	Gear ring = l.get(Slot.RING);
-	return SpecialRotation.REGEN_PER_SECOND * (ring != null && ring.getId() == ItemID.LIGHTBEARER ? 2 : 1);
+	var ring=l.get(Slot.RING);
+	return SpecialRotation.REGEN_PER_SECOND * (ring!=null && ring.getId()==ItemID.LIGHTBEARER ? 2 : 1);
 }
 
 /** The combat class the setup attacks with, or null without a style. */
-public static Combat classOf(Outfit l){return l.getStyle() == null ? null : Weapons.classOf(l.getStyle());}
+public static Combat classOf(Outfit l){return l.getStyle()==null ? null : Weapons.classOf(l.getStyle());}
 
 /** The combat class a result tab attacks with. */
 public static Combat classOf(Style.Type type){return Weapons.classOf(type);}
 
 /** The result tab the setup belongs to (stab, slash, ..., atlatl), or null without a style. */
 public static Style.Type tabType(Outfit l){
-	return l.getStyle() == null ? null : Weapons.tabType(l.getWeapon(), l.getStyle());
+	return l.getStyle()==null ? null : Weapons.tabType(l.getWeapon(), l.getStyle());
 }
 }

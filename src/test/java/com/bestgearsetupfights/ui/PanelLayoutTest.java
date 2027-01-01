@@ -470,6 +470,50 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void finalQuadrantDoesNotClaimTrackedDrainsFromPhaseThree() throws Exception
+	{
+		var kit = OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L, 9144, 100L));
+		var account = Account.builder().owned(kit).build();
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, "the fractured archive", account);
+			var job = Panels.job(account).toBuilder().data(data).fight(plan.getFight()).party(4).build();
+			FightSection[] section = new FightSection[1];
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = section[0] = Panels.section(new HashMap<>(), data);
+				view.setFight(plan.getFight(), 0);
+				view.showResult(plan, job);
+				view.raid("tfa", kit, search, "standard");
+			});
+			var view = section[0];
+			for (int phase : List.of(2, 3, 4))
+			{
+				SwingUtilities.invokeAndWait(() ->
+				{
+					view.show(room(plan.getFight(), "Ocellus"), phase);
+					assertTrue(view.encounter(Map.of("monsters", List.of("ocellus (phase 3)"), "npcId", 16677,
+						"drains", Map.of("specElderMaul", 1))));
+				});
+				drainWorker(search);
+				SwingUtilities.invokeAndWait(() ->
+				{
+					Container live = (Container) named(view, "inRaid");
+					assertNotNull(live);
+					String shown = String.join(" ", texts(live));
+					assertEquals(shown, phase == 2, shown.contains("Tracked drains"));
+					assertTrue(text(live, "defence"), text(live, "defence").contains(phase == 2 ? ">163<" : ">166<"));
+				});
+			}
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void liveRaidUsesTheKitAndObservedDrainsWithoutChangingThePlan() throws Exception
 	{
 		Account account = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 6585, 1L)))
@@ -557,13 +601,14 @@ public class PanelLayoutTest
 				List<Supplies.Supply> test = prayer.restores(plan, account, room ->
 				{
 					visited.add(room.getGroup().getLabel());
-					return 50;
+					return prayer == RaidPrayer.TFA ? 80 : 50;
 				});
 				assertEquals(key, prayer == RaidPrayer.TOA ? List.of("Baboons", "Ba-Ba", "Kephri", "Akkha", "Zebak")
 					: prayer == RaidPrayer.TOB ? List.of("Maiden", "Bloat", "Nylocas", "Sotetseg")
-					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel()), visited);
+					: List.of("Archive Guardian", plan.getGroups().get(1).getGroup().getLabel(),
+						plan.getGroups().get(2).getGroup().getLabel()), visited);
 				assertEquals("Super restore", test.get(0).getName());
-				assertEquals(key, prayer == RaidPrayer.TOA ? 2 : 1, test.get(0).getCount());
+				assertEquals(key, prayer == RaidPrayer.TOB ? 1 : 2, test.get(0).getCount());
 				List<Supplies.Supply> actual = FightResult.raidRestores(plan, account);
 				assertFalse(key, actual.isEmpty());
 				SwingUtilities.invokeAndWait(() ->

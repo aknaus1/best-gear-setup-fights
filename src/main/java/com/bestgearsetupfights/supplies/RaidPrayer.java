@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 public enum RaidPrayer {
 TOA("last ghost before Wardens","Wardens"),
 TOB("last chest before Xarpus","Xarpus"),
-TFA("resupply before room 3",null);
+TFA("quartermaster after room 3","Dagon'hai");
 
 @Getter
 private final String stop;
@@ -28,10 +28,10 @@ public static RaidPrayer forPlan(FightPlanner.Result plan){
 /** Sum the selected rooms before resupply, rounding to bottles only once for the whole route. */
 public List<Supplies.Supply> restores(FightPlanner.Result plan,Account account,
 	ToDoubleFunction<FightPlanner.Result> points){
-	// Use the catalog boundary even if a room is missing. Only the Archive counts selected rooms.
+	// The first room after resupply in catalog order, even when that room is skipped.
 	var rooms=plan.getFight().getGroups();
 	long end=rooms.stream().takeWhile(room -> !room.getLabel().equals(boss)).count();
-	double drain=plan.getGroups().stream().limit(this==TFA ? 2 : Long.MAX_VALUE)
+	double drain=plan.getGroups().stream()
 		.filter(room -> rooms.indexOf(room.getGroup()) < end).mapToDouble(points).sum();
 	List<Supplies.Supply> out=new ArrayList<>();
 	Supplies.addRestores(out,drain,account.getLevels().getPrayer(),account.getHeld().getIds()::contains);

@@ -73,7 +73,7 @@ public static class Target {
 	/** The boss state applied to the monster. */
 	Phase phase;
 	/** Combat classes that may attack it; empty for any. */
-	Set<Combat> styles;
+	@lombok.With(lombok.AccessLevel.PRIVATE) Set<Combat> styles;
 	/**
 	 * Its health bar: targets with the same one are one NPC, so drains carry over. The catalog's, else the fight
 	 * for a share below 1, null for several targets (count above 1), which no drain is planned for, else its own.
@@ -105,20 +105,23 @@ public static class Target {
 		return work(party,hitpoints)/count(party)*(split ? Math.max(1,party) : 1);
 	}
 
+	/** Ocellus keeps his NPC id but resets his defences on the last platform. */
+	public boolean finalQuadrant(){return "ocellus p4".equals(bar);}
+
 	/** A share below 1: its health bar is shared with other phases, so pre-fight drains carry over. */
 	public boolean isShared(){return work < count;}
 
 	/** Whether excluding melee leaves an alternative attack class. */
 	public boolean canPreventMelee(){
-		return allows(Combat.MELEE) && (allows(Combat.RANGED) || allows(Combat.MAGIC));
+		return allows(Combat.MELEE) && styles.size()!=1;
 	}
 
 	/** Apply the player's restriction without changing the catalog or enabling a forbidden style. */
 	public Target withoutMelee(){
 		if(!canPreventMelee()){return this;}
-		Set<Combat> allowed=EnumSet.of(Combat.RANGED,Combat.MAGIC);
-		allowed.removeIf(style -> !allows(style));
-		return new Target(label,monster,work,phase,Set.copyOf(allowed),bar,hp,split,count,counts,forms);
+		var allowed=styles.isEmpty() ? EnumSet.allOf(Combat.class) : EnumSet.copyOf(styles);
+		allowed.remove(Combat.MELEE);
+		return withStyles(Set.copyOf(allowed));
 	}
 
 	public boolean allows(Combat style){return styles.isEmpty() || styles.contains(style);}
@@ -212,14 +215,14 @@ static Map<String,Fight> parse(JsonObject json){
 				var row=group.getAsJsonObject();
 				String label=row.get("label").getAsString();
 				groups.add(new Group(label,targets(key+": "+label,row.getAsJsonArray("phases")),
-					row.has("icon") ? row.get("icon").getAsInt() : 0,row.has("sprite") ? row.get("sprite").getAsInt() : 0));
+					(int)number(row,"icon",0),(int)number(row,"sprite",0)));
 			}
 		} else {
 			groups.add(new Group(name,targets(key,body.getAsJsonArray("phases")),0,0));
 		}
-		fights.put(key,new Fight(key,name,body.has("note") ? body.get("note").getAsString() : null,
-			List.copyOf(groups),body.has("raid") ? body.get("raid").getAsString() : null,
-			body.has("task") && body.get("task").getAsBoolean(),body.has("wilderness") && body.get("wilderness").getAsBoolean(),
+		fights.put(key,new Fight(key,name,text(body,"note",null),
+			List.copyOf(groups),text(body,"raid",null),
+			Layout.flag(body,"task"),Layout.flag(body,"wilderness"),
 			Layout.parse(key,body.getAsJsonObject("layout"),groups)));
 	}
 	return fights;
@@ -239,12 +242,16 @@ private static List<Target> targets(String fight,JsonArray rows){
 		double share=fraction(row.get("share"));
 		double[] counts=row.has("count") && row.get("count").isJsonObject() ? hp(row.get("count")) : null;
 		double count=counts!=null ? team(counts,1) : fraction(row.get("count"));
-		targets.add(new Target(row.has("label") ? row.get("label").getAsString() : Game.titleCase(monster),monster,
-			count*share,row.has("phase") ? Phase.valueOf(row.get("phase").getAsString()) : Phase.STANDARD,styles,
-			row.has("bar") ? row.get("bar").getAsString() : share < 1 ? fight : count > 1 ? null : monster+targets.size(),
-			hp(row.get("hp")),row.has("split") && row.get("split").getAsBoolean(),count,counts,Set.copyOf(forms)));
+		targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,
+			count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,
+			text(row,"bar",share < 1 ? fight : count > 1 ? null : monster+targets.size()),
+			hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));
 	}
 	return List.copyOf(targets);
+}
+
+private static String text(JsonObject row,String key,String fallback){
+	return row.has(key) ? row.get(key).getAsString() : fallback;
 }
 
 private static double number(JsonObject row,String key,double fallback){
