@@ -279,4 +279,35 @@ public class FightChoicesTest
 	{
 		return FightChoices.targetKeys(Fights.get(raid)).indexOf(key);
 	}
+
+	@Test
+	public void archiveOptionsRoundTripIndependentlyOfRoute()
+	{
+		String key = "the fractured archive";
+		var options = FightChoices.NONE.withDagonCaster(true).withXarthFreezer(true).withCrystals(true)
+			.withTeamRalos(1).withTeamMaul(2).withTeamBgs(0);
+		for (var chosen : java.util.List.of(options, options.withManual(true), options.in(Fights.get(key))))
+		{
+			String tombs = "tombs of amascut";
+			var toa = FightChoices.NONE.option(Toa.BUTTERFLY, true).option(Toa.HEAL, true).in(Fights.get(tombs));
+			var saved = java.util.Map.of(key, chosen.in(Fights.get(key)), tombs, toa);
+			assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
+		}
+		assertTrue(FightChoices.NONE.teamAuto());
+		assertFalse(options.teamAuto());
+	}
+
+	@Test
+	public void theatreRolesAndTeamHitsSurviveOtherRaidsSettings()
+	{
+		var archive = FightChoices.NONE.withXarthFreezer(true).withManual(true)
+			.withTeamRalos(1).withTeamMaul(0).withTeamBgs(2).in(Fights.get("the fractured archive"));
+		var tombs = FightChoices.NONE.option(Toa.HEAL, true).option(Toa.WALK, true);
+		var theatre = FightChoices.NONE.preset("North freeze").withGroupMax(0, 3)
+			.withTeam(0, List.of(2, 1, 75, 10)).withTeam(3, List.of(0, 0, 0, 0));
+		var saved = Map.of("theatre of blood", theatre, "tombs of amascut", tombs, "the fractured archive", archive);
+		String text = FightChoices.format(saved);
+		assertTrue(text, text.contains("maiden=3f/2/1/75/10"));
+		assertEquals(saved, FightChoices.parse(text));
+	}
 }

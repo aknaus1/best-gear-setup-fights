@@ -153,7 +153,19 @@ A raid with rooms to choose opens on a **Layout** page before the others, each r
   The planner compares area damage for pairs of Moia's binders and groups of three Dreadnoth
   jellies. It estimates three jellies per player for each of six slams, plus the seven half-health
   jellies at the end. Spreading the adds out reduces the value of multi-target weapons and spells.
-  For Ocellus, the planner splits the final quarter of the last health bar evenly between
+  On **Layout**, tick **Dagon'hai caster** for all four elemental spells and +75 Magic attack
+  on the Standard spellbook without thralls, or **Xarth freezer** for a guaranteed corpse freeze.
+  Auto favours routes where the selected duty fits
+  after checking target coverage. Select both to compare duties. Manual layouts use the selected
+  boss's duty only. **Going in** lists the spells, gear changes and required accuracy.
+  **Ocellus void bombs** adds one Rift, Siphon and Augmenter per team to the estimate.
+  **Assign team specials** sets teammate counts for Tonalztics of ralos, Elder maul and Bandos godsword.
+  With specials enabled and Expected drains, each teammate attempts one opener per eligible boss
+  health bar, using your levels and their weapon alone. Assignments use at most party size minus one,
+  in the order shown. Only their drains count. Leave this off to assume the team uses your drain.
+  The estimate splits Bork's health equally between maximum armour and the early cannon stun.
+  Auto favours sustained ranged attacks on the Blade while allowing melee specials. Pick a
+  style to override that preference. For Ocellus, the planner splits the final quarter of the last health bar evenly between
   airborne and grounded setups. Each excludes the style he deflects.
   The two setups share the new Defence level of 166, which can be drained to 150. The split is an
   estimate. Both stances use the same NPC as phase three, so select their pages manually.

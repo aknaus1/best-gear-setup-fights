@@ -26,19 +26,14 @@ public int boost(int level){return Math.max(0,level+baseIncrease+level*percentag
  * Eligible for "best available": usable anywhere (not raid, Nightmare Zone or Deadman only), and not a
  * Zamorak / Saradomin brew, which boost on paper but drain other stats and are rarely a combat choice.
  */
-public boolean isUnrestricted(){
-	String n=getName().toLowerCase(java.util.Locale.ROOT);
-	return getAttributes().isEmpty()&&!n.equals("zamorak brew")&&!n.equals("saradomin brew");
-}
+public boolean isUnrestricted(){String n=getName().toLowerCase(java.util.Locale.ROOT);
+	return getAttributes().isEmpty()&&!n.equals("zamorak brew")&&!n.equals("saradomin brew");}
 
 /**
  * Handed out inside a raid (Chambers of Xeric overloads, Tombs of Amascut smelling salts): never banked, so
  * ownership doesn't apply, and only usable against that raid's monsters.
  */
 public boolean isRaidSupply(){
-	for(String attribute:getAttributes()){
-		String a=attribute.toLowerCase(java.util.Locale.ROOT);
-		if(a.equals("xerician")|| a.equals("tombs of amascut"))return true;
-	}
-	return false;
-}}
+	for(String attribute:getAttributes()){String a=attribute.toLowerCase(java.util.Locale.ROOT);
+		if(a.equals("xerician")|| a.equals("tombs of amascut"))return true;}
+	return false;}}

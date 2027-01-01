@@ -15,8 +15,6 @@ static{
 		var values=e.getValue().getAsJsonArray();
 		SPRITES.put(e.getKey(),values.get(0).getAsInt());
 		LEVELS.put(e.getKey(),values.get(1).getAsInt());
-	});
-}
+	});}
 
-private PrayerBook(){}
-}
+private PrayerBook(){}}

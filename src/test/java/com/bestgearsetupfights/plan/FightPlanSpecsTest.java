@@ -33,6 +33,7 @@ public class FightPlanSpecsTest
 	private double thrallDamage;
 	private double drainBonus = 0.5;
 	private int players = 1;
+	private List<FightPlan.Spec> team = List.of();
 	private double followUp;
 	private double both;
 	private double fresh;
@@ -116,6 +117,12 @@ public class FightPlanSpecsTest
 		public int players(int phase)
 		{
 			return players;
+		}
+
+		@Override
+		public List<FightPlan.Spec> team()
+		{
+			return team;
 		}
 
 		@Override
@@ -452,6 +459,19 @@ public class FightPlanSpecsTest
 		var seconds = planner.seconds(List.of(worn), List.of(new FightPlan.Spec(hammer, 0, 1, false)));
 		// One guaranteed 40 and one expected 20 deal 30 per player, with no Defence reduction.
 		assertEquals(3 + (300 - 30) / 10.0, seconds[0], 1e-9);
+	}
+
+	@Test
+	public void assignedOpenersCarryOnlyTheirDrainsThroughTheSharedBar()
+	{
+		Outfit worn = outfit(gear(Slot.WEAPON, 10, 10, 10));
+		team = List.of(new FightPlan.Spec(outfit(specWeapon(true, 50, 100, 0.5, true)), 0, 2, true));
+		double[] work = {300, 300, 300};
+		var planner = new FightPlan.Specs(work, new String[]{"a", "a", "b"}, work, fight, true, new int[3]);
+		// Zero, one and two independent teammate hits. No personal attack delay or credit for their damage.
+		double expected = 0.25 * 300 / 10 + 0.5 * 300 / 15 + 0.25 * 300 / 20;
+		assertArrayEquals(new double[]{expected, expected, 30},
+			planner.seconds(Collections.nCopies(3, worn), List.of()), 1e-9);
 	}
 
 	@Test

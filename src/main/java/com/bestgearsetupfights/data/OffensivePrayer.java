@@ -12,5 +12,4 @@ public class OffensivePrayer{
 
 String name;
 double accuracyPercent, damagePercent;
-int prayerLevel, defenceLevel;
-}
+int prayerLevel, defenceLevel;}

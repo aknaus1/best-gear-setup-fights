@@ -29,10 +29,9 @@ void prepare(FightPlan.Plan plan,List<Outfit> kit,int limit){
 	shields=0;
 	shield=0;
 	for(int i=0;i<index;i++){
-		if(model.shield(i) && plan.getSeconds()[i]<1e8){
+		if(model.shield(i)&&plan.getSeconds()[i]<1e8){
 			shield+=plan.getSeconds()[i];
-			shields++;
-		}
+			shields++;}
 	}
 	if(shields>0) shield/=shields;
 	var used=plan.getUsed().get(index);
@@ -44,8 +43,7 @@ void prepare(FightPlan.Plan plan,List<Outfit> kit,int limit){
 		int hit=model.stats(o,index).getMaxHit();
 		if(hit>finish){
 			finish=hit;
-			name=item.getWeapon().getName();
-		}
+			name=item.getWeapon().getName();}
 	}
 }
 
@@ -56,7 +54,7 @@ double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Doubl
 	double left=hp,seconds=0;
 	int downs=0,next=0,uses=0;
 	boolean finished=false;
-	StringJoiner counts=notes==null ? null : new StringJoiner("/");
+	StringJoiner counts=notes==null?null:new StringJoiner("/");
 	while(left>0){
 		// Bound very inaccurate off-style candidates.
 		if(downs>=100) return 1e9;
@@ -75,28 +73,23 @@ double time(Outfit used,List<FightPlan.Spec> specs,List<String> notes,List<Doubl
 				damage=hit[1];
 				if(++uses==spec.getUses()){
 					next++;
-					uses=0;
-				}
+					uses=0;}
 			// Substitute a stronger final swing only when another normal attack cannot fit.
 			} else if(speed>=ticks && finish>damage && left>damage){
 				damage=finish;
-				finished=true;
-			}
+				finished=true;}
 			attacks++;
 			seconds+=Math.min(ticks,speed)*0.6*Math.min(1,left/damage);
 			left-=damage;
 			if(left<1e-7) left=0;
-			ticks-=speed;
-		}
-		if(counts!=null) counts.add(""+attacks);
-	}
+			ticks-=speed;}
+		if(counts!=null) counts.add(""+attacks);}
 	if(notes!=null) notes.add("Core estimate: "+downs+" down, "+counts+" attacks by down."
-		+(specs.stream().anyMatch(s -> s.getPhase()==index) ? " Specials first." : "")
-		+(finished ? " Finish full windows with "+name+"." : ""));
-	return seconds;
-}
+		+(specs.stream().anyMatch(s->s.getPhase()==index)?" Specials first.":"")
+		+(finished?" Finish full windows with "+name+".":""));
+	return seconds;}
 
-double duration(double seconds){return seconds+(shields==2 ? shield : 0);}
+double duration(double seconds){return seconds+(shields==2?shield:0);}
 
-static int window(double left,double hp){return left*5>=hp*4 ? 21 : left*5>=hp*3 ? 29 : 37;}
+static int window(double left,double hp){return left*5>=hp*4?21:left*5>=hp*3?29:37;}
 }

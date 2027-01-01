@@ -26,15 +26,13 @@ private SpecialRotation(){}
 @Value
 public static class Blend{
 	Dps result;
-	double specsPerKill;
-}
+	double specsPerKill;}
 
 /** The fight's ordinary attacks and special attack once some drains have landed. */
 public interface Fight{
 	Dps ordinary(Specials drains);
 
-	Dps spec(Specials drains);
-}
+	Dps spec(Specials drains);}
 
 /**
  * Blend ordinary attacks with damage specs over a kill of the target's HP, or null when the spec never helps.
@@ -44,8 +42,7 @@ public interface Fight{
  * @param energy   energy each spec costs, in percent
  * @param regen    energy regenerated per second, in percent
  */
-public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mode,double regen){
-	double ordinaryDps=ordinary.getPrimaryDps(), rate=spec.getPrimaryDps();
+public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mode,double regen){double ordinaryDps=ordinary.getPrimaryDps(), rate=spec.getPrimaryDps();
 	double interval=spec.interval();
 	if(energy<=0 || hp<=0 || interval<=0 || rate<=ordinaryDps)return null;
 	// Share of fight time spent speccing on regenerated energy alone.
@@ -58,16 +55,13 @@ public static Blend blend(Dps ordinary,Dps spec,int energy,int hp,SpecEnergy mod
 	if(opening*damage>=hp){
 		// The opening specs kill the target alone.
 		seconds=hp/rate;
-		specs=hp/damage;
-	}else{
+		specs=hp/damage;}else{
 		double initial=opening*interval;
 		seconds=initial+(hp-opening*damage)/sustained;
-		specs=opening+share*(seconds-initial)/interval;
-	}
+		specs=opening+share*(seconds-initial)/interval;}
 	double spent=specs*interval;
 	double dps=(spent*spec.getDps()+(seconds-spent)*ordinary.getDps())/seconds;
-	return new Blend(ordinary.withDamageRates(dps,hp/seconds),specs);
-}
+	return new Blend(ordinary.withDamageRates(dps,hp/seconds),specs);}
 
 /**
  * Open each kill with draining specs and finish at the drained stats, or null when the target can't be
@@ -80,9 +74,7 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
 	if(energy<=0 || hp<=0 || start.getPrimaryDps()<=0)return null;
 	int capacity=FULL_ENERGY/energy;
 	double[] r;
-	if(mode==SpecEnergy.FULL_BAR){
-		r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);
-	}else{
+	if(mode==SpecEnergy.FULL_BAR){r=new DrainKill(fight,drain,energy,regen,allMiss).path(capacity,Specials.NONE,hp);}else{
 		// The regenerated energy banked over one kill opens the next; a fraction is a spec on some kills. A
 		// bar holds only so many specs, so energy regenerated beyond it is spent during the kill instead.
 		double interval=fight.spec(Specials.NONE).interval();
@@ -96,17 +88,13 @@ public static Blend draining(Fight fight,SpecialAttack.Drain drain,int energy,in
 			int whole=(int)opening;
 			double fraction=opening-whole;
 			r=kill.path(whole,Specials.NONE,hp);
-			if(fraction>0){
-				var more=kill.path(whole+1,Specials.NONE,hp);
+			if(fraction>0){var more=kill.path(whole+1,Specials.NONE,hp);
 				r[0]+=fraction*(more[0]-r[0]);
-				r[1]+=fraction*(more[1]-r[1]);
-			}}
-	}
+				r[1]+=fraction*(more[1]-r[1]);}}}
 	double seconds=r[0];
 	if(!(seconds>0)|| Double.isInfinite(seconds))return null;
 	double primary=hp/seconds, total=primary*start.getDps()/start.getPrimaryDps();
-	return new Blend(start.withDamageRates(total,primary),r[1]);
-}
+	return new Blend(start.withDamageRates(total,primary),r[1]);}
 
 /** Expected kill time and specs used from a point in the opening. */
 @RequiredArgsConstructor
@@ -119,8 +107,7 @@ private static final class DrainKill{
 	private final boolean allMiss;
 
 	/** {seconds, specs} with the given opening specs still to throw and HP left. */
-	double[] path(int left,Specials drains,double hp){
-		if(left<=0)return remainder(drains,hp);
+	double[] path(int left,Specials drains,double hp){if(left<=0)return remainder(drains,hp);
 		var spec=fight.spec(drains);
 		double seconds=spec.interval();
 		double perSpec=spec.getPrimaryDps()*seconds, accuracy=max(0,min(1,spec.getAccuracy()));
@@ -133,29 +120,20 @@ private static final class DrainKill{
 		var miss=prepend(seconds,path(left-1,drains,hp));
 		hit[0]=accuracy*hit[0]+(1-accuracy)*miss[0];
 		hit[1]=accuracy*hit[1]+(1-accuracy)*miss[1];
-		return hit;
-	}
+		return hit;}
 
-	private static double[] prepend(double seconds,double[] rest){
-		rest[0]+=seconds;
+	private static double[] prepend(double seconds,double[] rest){rest[0]+=seconds;
 		rest[1]++;
-		return rest;
-	}
+		return rest;}
 
 	/**
 	 * The rest of the kill at the drained stats, speccing for damage on any energy regenerated meanwhile
 	 * (drains from those specs are not applied).
 	 */
-	private double[] remainder(Specials drains,double hp){
-		double ordinary=fight.ordinary(drains).getPrimaryDps();
-		if(regen>0){
-			var spec=fight.spec(drains);
+	private double[] remainder(Specials drains,double hp){double ordinary=fight.ordinary(drains).getPrimaryDps();
+		if(regen>0){var spec=fight.spec(drains);
 			double seconds=spec.interval();
-			if(seconds>0 && spec.getPrimaryDps()>ordinary){
-				double share=min(1,regen*seconds/energy);
+			if(seconds>0 && spec.getPrimaryDps()>ordinary){double share=min(1,regen*seconds/energy);
 				double time=hp/(share*spec.getPrimaryDps()+(1-share)*ordinary);
-				return new double[]{time,share*time/seconds};
-			}}
-		return new double[]{ordinary>0?hp/ordinary:Double.POSITIVE_INFINITY,0};
-	}}
-}
+				return new double[]{time,share*time/seconds};}}
+		return new double[]{ordinary>0?hp/ordinary:Double.POSITIVE_INFINITY,0};}}}

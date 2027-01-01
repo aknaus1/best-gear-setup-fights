@@ -24,8 +24,7 @@ private final IntFunction<Monster> healthStates;
 @Getter(AccessLevel.NONE)private Boolean thrallTarget;
 
 public Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,int magic,Map<Combat,OffensivePrayer> prayers,boolean thrall){
-	this(monster,levels,onTask,attack,strength,ranged,magic,prayers,thrall,1,0,CombatModifiers.NONE,null);
-}
+	this(monster,levels,onTask,attack,strength,ranged,magic,prayers,thrall,1,0,CombatModifiers.NONE,null);}
 
 @Builder(toBuilder=true, access=AccessLevel.PRIVATE)
 private Context(Monster monster,Levels levels,boolean onTask,int attack,int strength,int ranged,
@@ -42,23 +41,18 @@ private Context(Monster monster,Levels levels,boolean onTask,int attack,int stre
 	this.aoeTargets=Math.max(1,Math.min(12,aoeTargets));
 	this.targetDistance=targetDistance;
 	this.modifiers=modifiers;
-	this.healthStates=healthStates;
-}
+	this.healthStates=healthStates;}
 
 /** Whether thralls were requested; Lombok skips this getter because {@link #getThrall()} shares its name. */
 public boolean isThrall(){return thrall;}
 
 /** The thrall added to setups that can cast one, or null when thralls are off or Magic is below 38. */
-public Thrall getThrall(){
-	if(!thrall)return null;
-	return levels==null?Thrall.GREATER:Thrall.forLevel(levels.getMagic());
-}
+public Thrall getThrall(){if(!thrall)return null;
+	return levels==null?Thrall.GREATER:Thrall.forLevel(levels.getMagic());}
 
 /** Whether thralls can be resurrected for this fight and some thrall type can damage the target. */
-boolean thrallTarget(){
-	if(thrallTarget==null)thrallTarget=Thrall.eligibleType(monster)!=null;
-	return thrallTarget;
-}
+boolean thrallTarget(){if(thrallTarget==null)thrallTarget=Thrall.eligibleType(monster)!=null;
+	return thrallTarget;}
 
 /** Grouped identical targets in multicombat; one target disables area damage. */
 public Context withFightOptions(int targets,int distance){return toBuilder().aoeTargets(targets).targetDistance(distance).build();}
@@ -70,20 +64,15 @@ public Context withModifiers(CombatModifiers buffs){return toBuilder().modifiers
 public Context withHealthStates(IntFunction<Monster> states){return toBuilder().healthStates(states).build();}
 
 /** The same fight after further drains land on the target, at every HP state too. */
-Context withDrains(Specials drains){
-	if(!drains.isAny())return this;
+Context withDrains(Specials drains){if(!drains.isAny())return this;
 	IntFunction<Monster> states=healthStates==null?null:hp-> drains.apply(healthStates.apply(hp));
-	return toBuilder().monster(drains.apply(monster)).healthStates(states).build();
-}
+	return toBuilder().monster(drains.apply(monster)).healthStates(states).build();}
 
 /** The same fight with the target at the given HP. */
-Context atTargetHp(int hp){
-	Monster target=healthStates==null?monster:healthStates.apply(hp);
-	return toBuilder().monster(target).modifiers(modifiers.toBuilder().monsterHitpoints(hp).build()).build();
-}
+Context atTargetHp(int hp){Monster target=healthStates==null?monster:healthStates.apply(hp);
+	return toBuilder().monster(target).modifiers(modifiers.toBuilder().monsterHitpoints(hp).build()).build();}
 
 public OffensivePrayer getPrayer(Combat combatClass){return prayers.get(combatClass);}
 
 /** Effective target HP at the start of this fight, clamped to its scaled maximum. */
-public int getTargetHitpoints(){return modifiers.targetHp(monster);}
-}
+public int getTargetHitpoints(){return modifiers.targetHp(monster);}}

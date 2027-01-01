@@ -775,6 +775,31 @@ public class RaidPlannerTest
 	}
 
 	@Test
+	public void archiveTeammatesCanDrainWithoutUsBringingTheirWeapons() throws Exception
+	{
+		var choices = FightChoices.NONE.withManual(true).withTeamRalos(0).withTeamMaul(0).withTeamBgs(0);
+		var account = account(Map.of(Slot.WEAPON, Lock.item(9185))).toBuilder()
+			.filters(Limits.builder().killSpecials(true).build()).build();
+		var job = FightSearch.Job.builder().fight(Fights.get("the fractured archive")).account(account)
+			.party(4).switchSlots(0);
+		var plain = plan(job.choices(choices));
+		var mixed = choices.withTeamRalos(1).withTeamMaul(1).withTeamBgs(1);
+		for (var assigned : List.of(choices.withTeamRalos(1), choices.withTeamMaul(1), choices.withTeamBgs(1), mixed))
+		{
+			var raid = plan(job.choices(assigned));
+			assertTrue(raid.getTotalSeconds() < plain.getTotalSeconds());
+			assertEquals(9185, raid.getWorn().getWeapon().getId());
+			assertTrue(raid.getCarried().isEmpty());
+			assertTrue(raid.getGroups().stream().allMatch(room -> room.getSpecs().isEmpty()));
+		}
+		assertEquals(plan(job.party(1).choices(choices)).getTotalSeconds(), plan(job.choices(mixed)).getTotalSeconds(), 0);
+		assertEquals(plan(job.party(2).choices(choices.withTeamRalos(1))).getTotalSeconds(),
+			plan(job.choices(choices.withTeamRalos(7))).getTotalSeconds(), 0);
+		var onlyDamage = account.toBuilder().filters(Limits.builder().killSpecials(true).drainSpecs(DrainSpecs.DAMAGE_ONLY).build()).build();
+		assertEquals(plain.getTotalSeconds(), plan(job.party(4).account(onlyDamage).choices(mixed)).getTotalSeconds(), 0);
+	}
+
+	@Test
 	public void everyRaidCanTradeARegularSwitchForASpecialWhenFull() throws Exception
 	{
 		Map<Integer, Long> gear = new HashMap<>();
@@ -785,7 +810,6 @@ public class RaidPlannerTest
 		{
 			String name = fight.getName();
 			var kit = new HashMap<>(gear);
-			// Include an abyssal bludgeon so the Archive fills all five slots before adding specials.
 			if ("tfa".equals(fight.getRaid())) kit.put(13263, 1L);
 			var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(kit));
 			var job = FightSearch.Job.builder().fight(fight).choices(FightChoices.NONE.withManual(true)).party(4).switchSlots(5);
@@ -805,8 +829,18 @@ public class RaidPlannerTest
 			assertTrue(name, specs.getTotalSeconds() < regular.getTotalSeconds());
 			if ("tfa".equals(fight.getRaid()))
 			{
+				// At five slots a damage switch can now beat the claws. Allow room to carry both spec weapons.
+				var pair = plan(job.switchSlots(12));
+				check(pair, 12, Map.of());
+				// Without the bludgeon, dropping a whole switch previously left a profitable slot empty.
+				var original = account.filters(Limits.builder().killSpecials(false).build())
+					.owned(OwnedItems.Snapshot.of(gear)).build();
+				var refilled = plan(job.switchSlots(5).account(original));
+				check(refilled, 5, Map.of());
+				assertEquals(5, refilled.getSlots());
+				assertTrue(refilled.getTotalSeconds() < plan(job.switchSlots(4)).getTotalSeconds());
 				// Both attacks belong to the same boss and share one energy bar.
-				var uses = specs.getGroups().stream().filter(g -> g.getGroup().getLabel().equals("Ezekiel"))
+				var uses = pair.getGroups().stream().filter(g -> g.getGroup().getLabel().equals("Ezekiel"))
 					.findFirst().orElseThrow().getSpecs();
 				assertEquals(2, uses.size());
 				assertEquals(uses.get(0).getRow(), uses.get(1).getRow());

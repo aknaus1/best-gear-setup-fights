@@ -12,5 +12,4 @@ NONE("None",-1,-1),REGULAR("Antifire",_4DOSE1ANTIDRAGON,_4DOSE2ANTIDRAGON),SUPER
 private final String label;
 private final int itemId, extendedId;
 
-@Override public String toString(){return label;}
-}
+@Override public String toString(){return label;}}

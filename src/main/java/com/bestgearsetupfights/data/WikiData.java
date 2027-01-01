@@ -30,23 +30,20 @@ private static final class Snapshot{
 	private List<Gear> weapons;
 	private List<Spell> spells;
 	private Map<String,List<Prayer>> prayers;
-	private Map<String,List<Potion>> potions;
-}
+	private Map<String,List<Potion>> potions;}
 
 /** The catalogue if something has already loaded it, otherwise null; never loads. */
 public static WikiData loaded(){return instance;}
 
 public static WikiData get(Gson gson)throws IOException{
 	var loaded=instance;
-	return loaded==null?load(gson):loaded;
-}
+	return loaded==null?load(gson):loaded;}
 
 private static synchronized WikiData load(Gson gson)throws IOException{
 	if(instance!=null)return instance;
 	instance=read(gson,"/com/bestgearsetupfights/wiki-gamedata.json.gz",Snapshot.class,"equipment",root-> new WikiData(new Game(
 		Collections.emptyList(),root.equipment,root.weapons,root.spells,root.prayers,root.potions),date(root.retrievedUtc)));
-	return instance;
-}
+	return instance;}
 
 /**
  * Builds from a bundled gzipped snapshot read with the client's Gson; {@code what} names the snapshot in errors. A
@@ -55,14 +52,11 @@ private static synchronized WikiData load(Gson gson)throws IOException{
 static <S, T> T read(Gson gson,String resource,Class<S> type,String what,Function<S,T> build)throws IOException{
 	var in=WikiData.class.getResourceAsStream(resource);
 	if(in==null)throw new IOException("Bundled Wiki "+what+" data is missing");
-	try(Reader reader=new InputStreamReader(new GZIPInputStream(in),StandardCharsets.UTF_8)){
-		return build.apply(gson.fromJson(reader,type));
-	}catch(RuntimeException e){throw new IOException("Bundled Wiki "+what+" data is unreadable",e);}
-}
+	try(Reader reader=new InputStreamReader(new GZIPInputStream(in),StandardCharsets.UTF_8)){return build.apply(gson.fromJson(reader,type));}catch(RuntimeException e){
+		throw new IOException("Bundled Wiki "+what+" data is unreadable",e);}}
 
 /** The snapshot date (yyyy-mm-dd) of a retrieval time. */
 static String date(String retrievedUtc){return retrievedUtc!=null && retrievedUtc.length()>=10?retrievedUtc.substring(0,10):"unknown date";}
 
 /** The bundled equipment with the bundled Wiki monster list. */
-public Game gameData(Gson gson)throws IOException{return equipment.withMonsters(gson,Monsters.get(gson).getSummaries());}
-}
+public Game gameData(Gson gson)throws IOException{return equipment.withMonsters(gson,Monsters.get(gson).getSummaries());}}

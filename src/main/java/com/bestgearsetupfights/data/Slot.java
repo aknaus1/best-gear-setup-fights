@@ -13,5 +13,4 @@ private final String apiKey, displayName;
 
 public static Slot fromApiKey(String key){
 	for(Slot s:values())if(s.apiKey.equals(key))return s;
-	return null;
-}}
+	return null;}}

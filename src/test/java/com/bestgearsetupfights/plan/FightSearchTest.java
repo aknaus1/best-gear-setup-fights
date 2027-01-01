@@ -458,7 +458,8 @@ public class FightSearchTest
 		var plan = plan(job);
 		var boss = plan.getGroups().get(4);
 		var phases = boss.getGroup().getTargets();
-		assertEquals(5, phases.size());
+		assertEquals(8, phases.size());
+		assertEquals(5, boss.getRows().size());
 		assertNotEquals(phases.get(2).getBar(), phases.get(3).getBar());
 		assertEquals(phases.get(3).getBar(), phases.get(4).getBar());
 		assertFalse(phases.get(3).allows(Combat.MELEE));
@@ -490,11 +491,42 @@ public class FightSearchTest
 		assertTrue(gear.containsAll(FightPlan.items(rows.get(3).getOutfit())));
 		assertTrue(gear.containsAll(FightPlan.items(rows.get(4).getOutfit())));
 
-		int grounded = raid.getGroups().stream().mapToInt(group -> group.getTargets().size()).sum() - 1;
+		int grounded = raid.getGroups().stream().mapToInt(group -> group.getTargets().size()).sum() - 4;
 		var current = FightSearch.current(job, rows.get(4), raid.getGroups().size() - 1, grounded, plan.getWorn(),
 			Specials.NONE.withElderMaul(2), "standard", () -> false);
 		assertEquals("P3 drains on the same NPC must not leak into P4", 166,
 			current.getSearched().getEngine().getMonster().getDefenceLevel());
+	}
+
+	@Test
+	public void archiveRolesKeepBombWorkOptionalAndSeparateBorksStun() throws Exception
+	{
+		var raid = Fights.get("the fractured archive");
+		int bork = LayoutTest.room(raid, "Bork and the Smorks");
+		var route = FightChoices.NONE.withManual(true).withIncluded(LayoutTest.room(raid, "Ezekiel"), false)
+			.withIncluded(bork, true);
+		var kit = owning(4151, 12954, 9185, 9144, 3204, 13263);
+		var result = plan(job(raid, kit).party(4).choices(route.withCrystals(true)).build());
+		var guardian = result.getGroups().get(0).getRows().get(0);
+		var melee = guardian.getSearched().getSetups().get(Combat.MELEE);
+		assertNotNull(melee);
+		assertTrue(melee.stream().anyMatch(setup -> setup.getLoadout().getWeapon().getId() == 3204));
+		assertTrue(melee.stream().noneMatch(setup -> setup.getLoadout().getWeapon().getId() == 4151));
+		var ogre = result.getGroups().get(1).getRows();
+		assertEquals(3, ogre.size());
+		assertEquals(Phase.BORK_25, ogre.get(1).getSearched().getEngine().getMonster().getPhase());
+		assertEquals(Phase.BORK_STUNNED, ogre.get(2).getSearched().getEngine().getMonster().getPhase());
+		assertEquals(1, ogre.get(2).getStats().getAccuracy(), 0);
+		var rows = result.getGroups().get(4).getRows();
+		assertEquals(8, rows.size());
+		assertEquals("ocellus (phase 3)", raid.boss());
+		assertEquals(Combat.RANGED, rows.get(1).getStyle());
+		assertEquals("void rift", rows.get(5).getMonster());
+		assertEquals("void siphon", rows.get(6).getMonster());
+		assertEquals("void augmenter", rows.get(7).getMonster());
+		assertEquals(1, rows.get(5).getStats().getAccuracy(), 0);
+		assertEquals(1, rows.get(6).getStats().getAccuracy(), 0);
+		assertEquals(5, plan(job(raid, kit).party(4).choices(route).build()).getGroups().get(4).getRows().size());
 	}
 
 	@Test
@@ -535,10 +567,10 @@ public class FightSearchTest
 	{
 		Fights.Fight raid = Fights.get("the fractured archive");
 		int bork = LayoutTest.room(raid, "Bork and the Smorks");
-		int smorks = raid.getGroups().subList(0, bork).stream().mapToInt(g -> g.getTargets().size()).sum();
-		FightChoices pick = FightChoices.NONE.withStyle(smorks, Style.Type.ATLATL);
 		FightPlanner.Result reference = plan(job(raid, FEW).build());
-		assertFalse(selected.getExcluded().contains(bork));
+		int winner = selected.getExcluded().contains(bork) ? LayoutTest.room(raid, "Ezekiel") : bork;
+		int first = raid.getGroups().subList(0, winner).stream().mapToInt(g -> g.getTargets().size()).sum();
+		FightChoices pick = FightChoices.NONE.withStyle(first, Style.Type.ATLATL);
 		FightPlanner.Result auto = plan(job(raid, FEW).choices(pick).build());
 		assertFalse(auto.getNotes().isEmpty());
 		assertEquals(reference.getTotalSeconds(), auto.getTotalSeconds(), 1e-8);

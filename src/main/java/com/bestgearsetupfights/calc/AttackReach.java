@@ -18,26 +18,20 @@ private AttackReach(){}
 public static int distance(Monster monster,int requested){
 	if(isZuk(monster)){
 		// Five-tile attacks cannot reach Zuk. Auto uses nine tiles for shield corner coverage.
-		return requested<=0?9:Math.max(6,requested);
-	}
+		return requested<=0?9:Math.max(6,requested);}
 	if(isAbyssalPortal(monster)){
 		// The portal sits deeper in the room: only seven-tile attacks reach it.
-		return Math.max(7,requested);
-	}
+		return Math.max(7,requested);}
 	if(isVespula(monster)&& requested<=0){
 		// Vespula flies over the far side of the room; Auto fights from the portal's reach.
-		return 7;
-	}
+		return 7;}
 	String name=monster.getLowerName();
 	boolean zulrah=monster.getId()>=2042 && monster.getId()<=2044 || name.startsWith("zulrah");
-	return Math.max(zulrah || isOlmHead(monster)?2:1,requested);
-}
+	return Math.max(zulrah || isOlmHead(monster)?2:1,requested);}
 
 /** Olm's head is a separate target; restrictions must not apply to either hand. */
-public static boolean isOlmHead(Monster monster){
-	String name=monster.getLowerName();
-	return monster.getId()==7551 || monster.getId()==7554|| name.startsWith("great olm")&& name.contains("head");
-}
+public static boolean isOlmHead(Monster monster){String name=monster.getLowerName();
+	return monster.getId()==7551 || monster.getId()==7554|| name.startsWith("great olm")&& name.contains("head");}
 
 /** The Inferno's final boss, excluding the wave's other NPCs. */
 public static boolean isZuk(Monster monster){return monster.getId()==7706 || named(monster,"tzkal-zuk");}
@@ -55,45 +49,35 @@ public static boolean isKraken(Monster monster){return monster.getId()==492 || m
 public static boolean isMeleeBlocked(Monster monster){return isZuk(monster)|| isKraken(monster)|| monster.getId()==5535 || named(monster,"enormous tentacle");}
 
 private static boolean flying(Monster monster){
-	return monster.hasAttribute("flying")|| in(FLYING_IDS,monster)|| FLYING.matches(monster.getLowerName().replace('\u2019','\''));
-}
+	return monster.hasAttribute("flying")|| in(FLYING_IDS,monster)|| FLYING.matches(monster.getLowerName().replace('\u2019','\''));}
 
 private static boolean named(Monster monster,String target){return versionOf(monster.getLowerName().replace('\u2019','\''),target);}
 
 /** Melee legality independent of the selected tile distance or missing monster tags. */
-public static boolean meleeAllowed(Monster monster,Gear weapon){
-	String type=weapon.getSubcategory();
+public static boolean meleeAllowed(Monster monster,Gear weapon){String type=weapon.getSubcategory();
 	boolean salamander=type.equals("salamander"), polearm=type.equals("polearm");
 	if(in(AVIANSIES,monster)|| named(monster,"aviansie")|| named(monster,"reanimated aviansie"))return salamander;
-	return!isMeleeBlocked(monster)&&(polearm ||!isOlmHead(monster)&&(salamander ||!flying(monster)));
-}
+	return!isMeleeBlocked(monster)&&(polearm ||!isOlmHead(monster)&&(salamander ||!flying(monster)));}
 
 /** Whether this weapon style can attack from the selected distance in this encounter. */
-public static boolean canReach(Monster monster,Gear weapon,Style style,int requested){
-	if(style.isMelee()&&!meleeAllowed(monster,weapon))return false;
+public static boolean canReach(Monster monster,Gear weapon,Style style,int requested){if(style.isMelee()&&!meleeAllowed(monster,weapon))return false;
 	int distance=distance(monster,requested), range=range(weapon,style);
 	// Unknown equipment can still be used adjacent to ordinary monsters. Never assume it can safespot.
-	return range>=distance || range==0 && distance==1;
-}
+	return range>=distance || range==0 && distance==1;}
 
 /**
  * Maximum tile distance for a normal attack with this style; 0 means unknown.
  * Longrange adds two tiles, capped at ten. Ranges follow the OSRS Wiki weapon combat tables.
  */
-public static int range(Gear weapon,Style style){
-	if(weapon.getSubcategory().equals("salamander"))return 1;
+public static int range(Gear weapon,Style style){if(weapon.getSubcategory().equals("salamander"))return 1;
 	if(style.isMelee())return weapon.getSubcategory().equals("polearm")?2:1;
 	if(style.isAutocast())return 10;
 	int base=baseRange(weapon);
-	return base==0?0:Math.min(10,base+(style.getStance().equals("longrange")?2:0));
-}
+	return base==0?0:Math.min(10,base+(style.getStance().equals("longrange")?2:0));}
 
-static int baseRange(Gear weapon){
-	String name=weapon.getLowerCombatName().replace("corrupted ",""), subcategory=weapon.getSubcategory();
+static int baseRange(Gear weapon){String name=weapon.getLowerCombatName().replace("corrupted ",""), subcategory=weapon.getSubcategory();
 	if(subcategory.equals("thrown")&& weapon.getId()==28919 && name.startsWith("tonalztics of ralos")){
 		// The uncharged Tonalztics shares the charged item's name.
-		return 6;
-	}
+		return 6;}
 	var ranges=REACH.get(subcategory);
-	return ranges==null?0:ranges.get(name,0);
-}}
+	return ranges==null?0:ranges.get(name,0);}}

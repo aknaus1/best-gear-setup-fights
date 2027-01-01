@@ -102,16 +102,23 @@ SPACES = re.compile(QUOTED + r"| +(?=[:?(){}=!+-])|(?<=[:?(){}=!;+-]) +", re.S)
 
 def joins(before, tail):
     """Fold expression continuations, short conditionals and adjacent closing braces."""
-    if not before or not tail or before.endswith(";") or len(before) + len(tail) > 170:
+    if not before or not tail or len(before) + len(tail) > 170:
         return False
     if any(marker in before + tail for marker in ("//", "/*", "*/")):
         return False
     if tail.startswith("*") or before.lstrip().startswith("*"):
         return False
+    # Closing braces need no separate line. A short header can keep its
+    # action on the same line. Never add a second statement to that line.
+    if tail.startswith("}") and (";" not in before or ";" not in tail):
+        return True
+    if before.endswith(";"):
+        return False
+    if before.endswith("{") and ";" not in before and tail.endswith(";"):
+        return before.endswith(("){", "else{", "try{"))
     return (tail.startswith(("+", "?", ":", "||", "&&", ".")) or
             before.endswith(("(", ",", "=", "||", "&&", "+", "?", ":")) or
-            before.endswith(")") and tail.endswith(";") or
-            tail == "}" and before.strip() == "}")
+            before.endswith(")") and tail.endswith(";"))
 
 
 def compact(text):
@@ -120,11 +127,11 @@ def compact(text):
     out = []
     for line in plain.splitlines():
         tail = line.lstrip()
-        if out and joins(out[-1], tail):
-            out[-1] += tail
-        elif (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
-              and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
+        if (tail == "}" and len(out) > 1 and out[-2].endswith("{") and out[-1].endswith(";")
+              and ";" not in out[-2] and len(out[-2]) + len(out[-1]) < 170 and "//" not in out[-2] + out[-1]):
             out[-2:] = [out[-2] + out[-1].lstrip() + "}"]
+        elif out and joins(out[-1], tail):
+            out[-1] += tail
         else:
             out.append(line)
     result = "\n".join(out) + "\n"

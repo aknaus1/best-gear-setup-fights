@@ -14,23 +14,17 @@ private PotionChoice(){}
 
 /** Boosted level for one skill from the best potion {@code available} accepts, plus raid supplies usable against
  * {@code target} (null for none). */
-public static int boostedLevel(Game data,String skill,int level,Predicate<Potion> available,Monster target){
-	Potion p=resolve(data,skill,level,available,target);
-	return p==null?level:p.boost(level);
-}
+public static int boostedLevel(Game data,String skill,int level,Predicate<Potion> available,Monster target){Potion p=resolve(data,skill,level,available,target);
+	return p==null?level:p.boost(level);}
 
 /** The best potion for a skill, or null for no boost; only potions {@code available} accepts, plus raid supplies
  * usable against {@code target} (null for none). */
-public static Potion resolve(Game data,String skill,int level,Predicate<Potion> available,Monster target){
-	Potion best=null;
+public static Potion resolve(Game data,String skill,int level,Predicate<Potion> available,Monster target){Potion best=null;
 	int bestLevel=level;
 	for(Potion p:data.getPotions(skill)){
-		if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){
-			best=p;
-			bestLevel=p.boost(level);
-		}}
-	return best;
-}
+		if(bestCandidate(p,target)&& available.test(p)&& p.boost(level)>bestLevel){best=p;
+			bestLevel=p.boost(level);}}
+	return best;}
 
 private static boolean bestCandidate(Potion p,Monster target){return p.isUnrestricted()|| target!=null && p.isRaidSupply()&& restriction(p,target)==null;}
 
@@ -47,7 +41,5 @@ static String restriction(Potion potion,Monster target){
 				break;
 			case "nmz":return "only usable in Nightmare Zone";
 			case "deadman":return "only usable in Deadman mode";
-			default:return "restricted ("+attribute+")";
-		}}
-	return null;
-}}
+			default:return "restricted ("+attribute+")";}}
+	return null;}}

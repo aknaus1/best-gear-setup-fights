@@ -16,9 +16,9 @@ import lombok.Setter;
  * Adapts the shared setup controls to a fight plan. Prices and ownership come from its account.
  * While hosted, changes to rules and supplies are sent to the host through its message protocol.
  */
-public class BestGearSetupPlugin implements SetupActions {
+public class BestGearSetupPlugin implements SetupActions{
 /** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
-public interface Host {
+public interface Host{
 	/** Run a what-if calculation off the Swing thread. */
 	default void offThread(Runnable work){
 	}
@@ -62,28 +62,22 @@ public BestGearSetupPlugin(Game data,Host host){
 public Game getGameData(){return data;}
 
 public OwnedItems getOwnedItems(){
-	OwnedItems held=host.ownedItems();
-	return held==null ? NONE : held;
-}
+	var held=host.ownedItems();
+	return held==null?NONE:held;}
 
-public void offThread(Runnable work,Runnable dropped){
-	host.offThread(work);
-}
+public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
 /** The bank follows the whole fight, which the plugin lays out when a plan is shown. */
 public void setBankHighlightedSetup(Setup setup,List<Potion> potions,List<Supplies.Supply> supplies){
 }
 
 public List<Supplies.Supply> tripSupplies(Setup setup,SearchResults results,List<Potion> potions){
-	if(raid)
-		return List.of();
-	Set<Integer> owned=account.getHeld().getIds();
-	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),
-		owned::contains,results.getAntifire(),getExcluded()::contains);
-}
+	if(raid)return List.of();
+	var owned=account.getHeld().getIds();
+	return Supplies.plan(setup,results,potions,getKillsPerTrip(),fillFood(),owned::contains,results.getAntifire(),getExcluded()::contains);}
 
 /** Whether the bank fills remaining inventory slots with food. */
-public boolean fillFood(){return !"false".equals(host.setting("fillFood"));}
+public boolean fillFood(){return!"false".equals(host.setting("fillFood"));}
 
 public boolean isSunfireRunes(){return "true".equals(host.setting("sunfireRunes"));}
 
@@ -93,48 +87,39 @@ public int getKillsPerTrip(){return number("killsPerTrip",1);}
 public int getAmmoCount(){return account.getAmmoCount();}
 
 private int number(String key,int fallback){
-	try {
+	try{
 		String value=host.setting(key);
-		return value==null ? fallback : Integer.parseInt(value.trim());
-	} catch(NumberFormatException e){
-		return fallback;
-	}
+		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}
 }
 
 public static int spellSprite(String name){return Runes.sprite(name);}
 
 public void setSpellRule(String name,SpellRule rule){
-	SpellFilter changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
+	var changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
 	host.set("blockedSpells",SpellFilter.format(changed.getBlocked()));
-	host.set("forcedSpells",SpellFilter.format(changed.getForced()));
-}
+	host.set("forcedSpells",SpellFilter.format(changed.getForced()));}
 
 /** Exclude this book alongside the player's existing spellbook exclusions. */
 public void excludeSpellbook(String book){
-	Set<String> books=names(host.setting("excludedSpellbooks"));
-	if(books.add(book)){host.set("excludedSpellbooks",String.join(",",books));}
-}
+	var books=names(host.setting("excludedSpellbooks"));
+	if(books.add(book))host.set("excludedSpellbooks",String.join(",",books));}
 
 public void setPrayerExcluded(String name,boolean excluded){
-	Set<String> names=names(host.setting("excludedPrayers"));
-	if(excluded ? names.add(name.toLowerCase(Locale.ROOT)) : names.remove(name.toLowerCase(Locale.ROOT))){
-		host.set("excludedPrayers",String.join(",",names));
-	}
+	var names=names(host.setting("excludedPrayers"));
+	if(excluded?names.add(name.toLowerCase(Locale.ROOT)):names.remove(name.toLowerCase(Locale.ROOT))){
+		host.set("excludedPrayers",String.join(",",names));}
 }
 
 /** Lower-case names of a comma-separated list, in its order. */
 public static Set<String> names(String csv){
 	Set<String> names=new LinkedHashSet<>();
-	for(String part : csv==null ? new String[0] : csv.split(",")){
-		if(!part.trim().isEmpty()){names.add(part.trim().toLowerCase(Locale.ROOT));}
-	}
-	return names;
-}
+	for(String part:csv==null?new String[0]:csv.split(",")){
+		if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
+	return names;}
 
 /** The result's thrall icon can turn off thralls. */
 public void setConfig(String key,Object value){
-	if("thrall".equals(key)){host.set(key,String.valueOf(value));}
-}
+	if("thrall".equals(key))host.set(key,String.valueOf(value));}
 
 /**
  * A rule setting as last asked for, until what is stored changes since: a change asked of Best Gear Setup may not be
@@ -142,43 +127,32 @@ public void setConfig(String key,Object value){
  */
 private String latest(String key){
 	String stored=host.setting(key);
-	String[] mine=asked.get(key);
-	if(mine!=null && Objects.equals(mine[1],stored)){return mine[0];}
+	var mine=asked.get(key);
+	if(mine!=null&&Objects.equals(mine[1],stored))return mine[0];
 	asked.remove(key);
-	return stored;
-}
+	return stored;}
 
 private void ask(String key,String value){
 	String before=host.setting(key);
 	host.set(key,value);
 	// Kept only until it is stored: standalone that is at once.
-	if(Objects.equals(host.setting(key),value)){
-		asked.remove(key);
-	} else {
-		asked.put(key,new String[]{value,before});
-	}
+	if(Objects.equals(host.setting(key),value)){asked.remove(key);}else{asked.put(key,new String[]{value,before});}
 }
 
 public void setLock(Slot slot,Lock lock){
-	Map<Slot,Lock> locks=Lock.parse(latest("locks"));
-	if(lock==null){
-		locks.remove(slot);
-	} else {
-		locks.put(slot,lock);
-	}
-	ask("locks",Lock.format(locks));
-}
+	var locks=Lock.parse(latest("locks"));
+	if(lock==null){locks.remove(slot);}else{locks.put(slot,lock);}
+	ask("locks",Lock.format(locks));}
 
 /** Best Gear Setup's item search, else a list of the slot's items. */
 public void chooseLockItem(Slot slot){
 	if(host.chooseLock(slot)){return;}
 	Map<String,Integer> items=new TreeMap<>();
-	data.getItems(slot).forEach(item -> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
+	data.getItems(slot).forEach(item-> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
 	JComboBox<String> box=new JComboBox<>(items.keySet().toArray(new String[0]));
 	if(JOptionPane.showConfirmDialog(null,box,"Lock "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot to",
-		JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION && box.getSelectedItem()!=null){
-		setLock(slot,Lock.item(items.get(box.getSelectedItem())));
-	}
+		JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&box.getSelectedItem()!=null){
+		setLock(slot,Lock.item(items.get(box.getSelectedItem())));}
 }
 
 /** The items excluded as last asked for, else as stored. */
@@ -187,23 +161,18 @@ public Set<Integer> getExcluded(){return ids(latest("excluded"));}
 /** The item ids of a comma-separated list, leaving out what isn't one. */
 public static Set<Integer> ids(String csv){return Names.ids(names(csv),new TreeSet<>());}
 
-public void setExcluded(int itemId,boolean excluded){
-	setExcluded(Collections.singleton(itemId),excluded);
-}
+public void setExcluded(int itemId,boolean excluded){setExcluded(Collections.singleton(itemId),excluded);}
 
 public void setExcluded(Collection<Integer> itemIds,boolean excluded){
-	Set<Integer> ids=getExcluded();
-	if(excluded ? ids.addAll(itemIds) : ids.removeAll(itemIds)){
-		ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));
-	}
+	var ids=getExcluded();
+	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){
+		ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));}
 }
 
 @Override
 public boolean isManual(int id){return getOwnedItems().isManual(id);}
 
-public void setManualOwned(int itemId,boolean owned){
-	host.owned(itemId,owned);
-}
+public void setManualOwned(int itemId,boolean owned){host.owned(itemId,owned);}
 
 public boolean fieldGuideActive(){return false;}
 
@@ -211,31 +180,24 @@ public void lookUpInFieldGuide(int itemId){
 }
 
 /** Other currency required for an item sold only outside coin shops. */
-public String shopCurrency(Gear item){
-	return account.getShops()==null ? null : account.getShops().otherPrice(item);
-}
+public String shopCurrency(Gear item){return account.getShops()==null?null:account.getShops().otherPrice(item);}
 
 public boolean shopPriced(Gear item){return account.getShops()!=null && account.getShops().stocks(item);}
 
 public boolean owns(Gear item){
-	Set<Integer> owned=account.getHeld().getIds();
-	return owned.contains(item.getId()) || item.getOwnershipVariants().stream().anyMatch(owned::contains);
-}
+	var owned=account.getHeld().getIds();
+	return owned.contains(item.getId())||item.getOwnershipVariants().stream().anyMatch(owned::contains);}
 
 public boolean wears(Gear item){return getOwnedItems().isWorn(item.getId(),item.getOwnershipVariants());}
 
-public Set<String> itemLocations(Gear item){
-	return getOwnedItems().locations(item.getId(),item.getOwnershipVariants());
-}
+public Set<String> itemLocations(Gear item){return getOwnedItems().locations(item.getId(),item.getOwnershipVariants());}
 
 public long heldQuantity(Gear item){
-	Map<Integer,Long> quantities=account.getHeld().getQuantities();
+	var quantities=account.getHeld().getQuantities();
 	long held=quantities.getOrDefault(item.getId(),0L);
-	for(int variant : item.getOwnershipVariants()){
-		if(variant!=item.getId()){held=OwnedItems.add(held,quantities.getOrDefault(variant,0L));}
-	}
-	return held;
-}
+	for(int variant:item.getOwnershipVariants()){
+		if(variant!=item.getId())held=OwnedItems.add(held,quantities.getOrDefault(variant,0L));}
+	return held;}
 
 public long price(Gear item){return Account.price(item,account.getShops(),account.getPrices());}
 }

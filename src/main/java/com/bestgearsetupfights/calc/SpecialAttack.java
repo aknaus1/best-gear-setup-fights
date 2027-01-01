@@ -94,53 +94,40 @@ private static final List<Entry> MAGIC=entries(TABLE.getAsJsonArray("magic"));
 long minimum(long unscaledMax){return unscaledMax*minimumPercent/100;}
 
 /** Apply the maximum-hit multipliers in order. */
-long scaleMax(long max){
-	for(int i=0;i+1<damage.length;i+=2)max=max*damage[i]/damage[i+1];
-	return max;
-}
+long scaleMax(long max){for(int i=0;i+1<damage.length;i+=2)max=max*damage[i]/damage[i+1];
+	return max;}
 
 long scaleAccuracy(long roll){return roll*accuracyNumerator/accuracyDenominator;}
 
 /** Spec for the loadout's weapon and attack class, or null when it has no damaging special attack. */
-public static SpecialAttack of(Outfit l,Context ctx){
-	Gear weapon=l.getWeapon();
+public static SpecialAttack of(Outfit l,Context ctx){Gear weapon=l.getWeapon();
 	if(weapon==null || l.getStyle()==null)return null;
 	String n=Mitigation.lower(weapon);
 	var type=l.getStyle().getType();
 	boolean melee=l.getStyle().isMelee(), ranged=type==Style.Type.RANGED;
 	if(ranged && n.startsWith("scorching bow")&&!ctx.getMonster().hasAttribute("demon")){
 		// Scorching shackles fail against non-demons.
-		return null;
-	}
-	if(melee && n.startsWith("soulreaper axe")){
-		int stacks=Math.max(0,Math.min(5,ctx.getModifiers().getSoulreaperStacks()));
+		return null;}
+	if(melee && n.startsWith("soulreaper axe")){int stacks=Math.max(0,Math.min(5,ctx.getModifiers().getSoulreaperStacks()));
 		// Uses the current stacks; with none it is not a damaging spec.
-		return stacks==0?null:new SpecialAttack("Soulreaper axe",0,Kind.SOULREAPER,1,100+12*stacks,100,new int[0],null,false,0,0,Drain.NONE);
-	}
+		return stacks==0?null:new SpecialAttack("Soulreaper axe",0,Kind.SOULREAPER,1,100+12*stacks,100,new int[0],null,false,0,0,Drain.NONE);}
 	for(Entry entry:melee?MELEE:ranged?RANGED:MAGIC)if(entry.match.matches(n)&&(!entry.bloodMoon || Effects.bloodMoon(l)))return entry.spec;
-	return null;
-}
+	return null;}
 
 /** One special-attacks.json row: the weapons it applies to and their special. */
 @AllArgsConstructor
-private static final class Entry{
-	final Names.NameList match;
+private static final class Entry{final Names.NameList match;
 	final boolean bloodMoon;
-	final SpecialAttack spec;
-}
+	final SpecialAttack spec;}
 
-private static List<Entry> entries(JsonArray rows){
-	List<Entry> entries=new ArrayList<>();
-	for(var element:rows){
-		var row=element.getAsJsonObject();
+private static List<Entry> entries(JsonArray rows){List<Entry> entries=new ArrayList<>();
+	for(var element:rows){var row=element.getAsJsonObject();
 		var accuracy=ints(row,"accuracy",1,1);
 		var spec=new SpecialAttack(row.get("name").getAsString(),row.get("energy").getAsInt(),
 			Kind.valueOf(string(row,"kind","SINGLE")),integer(row,"hits",1),accuracy[0],accuracy[1],
 			ints(row,"damage"),string(row,"defence",null),flag(row,"alwaysHits"),integer(row,"minimum",0),integer(row,"delay",0),Drain.valueOf(string(row,"drain","NONE")));
-		entries.add(new Entry(Names.NameList.of(row.get("match")),flag(row,"bloodMoon"),spec));
-	}
-	return Collections.unmodifiableList(entries);
-}
+		entries.add(new Entry(Names.NameList.of(row.get("match")),flag(row,"bloodMoon"),spec));}
+	return Collections.unmodifiableList(entries);}
 
 private static String string(JsonObject row,String key,String fallback){return row.has(key)?row.get(key).getAsString():fallback;}
 
@@ -151,5 +138,4 @@ private static boolean flag(JsonObject row,String key){return row.has(key)&& row
 private static int[] ints(JsonObject row,String key,int... fallback){return row.has(key)?Mitigation.ints(row.getAsJsonArray(key)):fallback;}
 
 /** Spec energy needed per attack; zero for Soulreaper, which spends stacks instead. */
-public String describe(){return name+" special"+(energy>0?" ("+energy+"% energy)":" (spends stacks)");}
-}
+public String describe(){return name+" special"+(energy>0?" ("+energy+"% energy)":" (spends stacks)");}}
