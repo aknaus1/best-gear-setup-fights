@@ -46,17 +46,17 @@ if(name(o,Slot.HEAD).startsWith("void mage helm")&& name(o,Slot.HANDS).startsWit
 return level+9;}
 
 /** Preserve the real combat times. Only the gear search ranks a shortfall ahead of damage. */
-double rate(Outfit o,EngineAccess engine,boolean planning,FightChoices c){if(!cast(o)||!engine.protectedSetup(o))return 0;
-int missing=minimum(o,engine)-bonus(o);
-if(planning&&missing>0)return 0.01/(1+missing);
-return stats(o,engine,c).dps;}
+double rate(Outfit o,EngineAccess engine,boolean planning,FightChoices c,int party){if(!engine.protectedSetup(o)||c.freeze&&!cast(o))return 0;
+if(planning&&c.freeze){int missing=minimum(o,engine)-bonus(o);
+	if(missing>0)return 0.01/(1+missing);}
+return stats(o,engine,c,party).dps;}
 
-Dps stats(Outfit o,EngineAccess engine,FightChoices c){var hit=engine.stats(o);
+Dps stats(Outfit o,EngineAccess engine,FightChoices c,int party){var hit=engine.stats(o);
 // Solo covers the stack plus three isolated crabs. Only the stack receives splash damage.
-int n=hit.targetsHit;
-if(n>1&&c.cox("Crabs")==2)hit=hit.withDamageRates((n+3)/(n/hit.dps+3/hit.primaryDps),hit.primaryDps);
+int n=c.stack(party);
+if(hit.targetsHit>1&&c.assignments(party)>n)hit=hit.withDamageRates((n+3)/(n/hit.dps+3/hit.primaryDps),hit.primaryDps);
 
-if(hit.accuracy<=0||bonus(o)<minimum(o,engine))return hit;
+if(!c.freeze||hit.accuracy<=0||bonus(o)<minimum(o,engine))return hit;
 double a=hit.accuracy;
 return hit.toBuilder().accuracy(1).dps(hit.dps/a).primaryDps(hit.primaryDps/a).averageHit(hit.averageHit/a).build();}
 

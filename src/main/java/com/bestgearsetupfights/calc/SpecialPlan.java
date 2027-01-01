@@ -28,5 +28,6 @@ public double specsPerKill;
 public long extraCost;
 /** Items to buy for the spec that have no current price. */
 public int unpricedItems;
+public String energy;
 
 }

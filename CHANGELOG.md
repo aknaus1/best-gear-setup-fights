@@ -5,6 +5,15 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Run tests in batches to keep raid and panel fixtures within the test worker's heap.
+- Match the shared engine's compact indentation in the affected planner, account and panel code.
+- Fall back to a bronze axe at Muttadiles when the chosen freeze cannot be used with the kit and settings.
+- Keep Archive shield breaks, sword and blade damage, censer hits and Tekton repairs in in-raid estimates.
+- Wait for a confirmed bank snapshot before ranking Tombs upgrades in hosted and standalone plans.
+- Count all ten crabs per Maiden wave for default solo Hard Mode assignments.
+- Keep Verzik red crab and Prinkipas defence drains from carrying over to separate enemies.
+- Show the planned Tombs special attack costs with Overly Draining and liquid adrenaline.
+
 - Add Entry and Hard Mode Theatre plans with mode-specific targets, health and supplies.
 - Compare attack cycles at Xarpus and Verzik, Vasilias switch delays and Dawnbringer rotations.
 - Use the corrected 35% energy cost for Dawnbringer in planning and on the gear panel.

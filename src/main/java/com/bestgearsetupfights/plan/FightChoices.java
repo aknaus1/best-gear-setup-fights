@@ -119,7 +119,7 @@ public int stack(int party){int duty=cox("Crabs");
 return duty==3?crabs(party)/2:duty==4||duty==0&&!role.startsWith("Range")&&!role.startsWith("North")?1:Math.max(1,crabs(party)-3);}
 
 double assignments(int party){int duty=cox("Crabs");
-return duty==2?crabs(party):duty==3||stack(party)>1?stack(party):crabs(party)/(double)party;}
+return duty==2||duty==0&&party==1?crabs(party):duty==3||stack(party)>1?stack(party):crabs(party)/(double)party;}
 
 public FightChoices option(Toa option,boolean on){var set=new TreeSet<>(toa);
 var help=Set.of(Toa.SOME,Toa.LESS,Toa.NONE);

@@ -898,7 +898,7 @@ for(var main:specWeapons(cls)){var base=specLoadout(worn,main);
    var specAmmo=held.get(AMMO)==worn.get(AMMO)?null:held.get(AMMO);
    int unpriced=same?0:(access.unpriced(main)?1:0)+(access.unpriced(held.getLoadedAmmo())?1:0);
    unpriced+=(access.unpriced(offhand)?1:0)+(access.unpriced(specAmmo)?1:0);
-   best=new Specced(new SpecialPlan(main,offhand,specAmmo,o.style,o.spell,held.getLoadedAmmo(),spec,opening,ordinary,drained,blend.specsPerKill,extra,unpriced),blend.result,worn);
+   best=new Specced(new SpecialPlan(main,offhand,specAmmo,o.style,o.spell,held.getLoadedAmmo(),spec,opening,ordinary,drained,blend.specsPerKill,extra,unpriced,null),blend.result,worn);
    bestScore=score;}}}
 return best;}
 

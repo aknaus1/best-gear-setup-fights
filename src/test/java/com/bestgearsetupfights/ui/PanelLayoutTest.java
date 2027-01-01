@@ -59,6 +59,37 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void adrenalineCostGetsItsOwnLineInTheHostedCorePanel() throws Exception
+	{
+		var held = new HashMap<Integer, Long>();
+		for (int id : new int[]{12926, 11230, 25865, 23971, 23975, 23979, 22109, 22981, 19547, 19553, 12002,
+			27275, 21018, 21021, 21024, 21295, 13239, 22954, 26219, 1215, 11832, 11834, 11773, 7462})
+			held.put(id, 1L);
+		var gear = Account.builder().owned(OwnedItems.Snapshot.of(held)).build();
+		var options = FightChoices.NONE.withManual(true).option(Toa.ADRENALINE, true);
+		var search = Panels.search();
+		try
+		{
+			var raid = Panels.plan(search, data, "tombs of amascut", gear, options);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(new HashMap<>(), data);
+				view.setHosted(true);
+				view.setFight(raid.getFight(), -1);
+				view.showResult(raid, Panels.job(gear).toBuilder().party(4).choices(options).build());
+				view.show(5, 3);
+				for (int i = 0; i < 3; i++) Panels.layOut(view, HOSTED_WIDTH);
+				assertTrue(said(view, "<br>Spec (12.5%)<br>"));
+				assertEquals(List.of(), Panels.overflow(view, HOSTED_WIDTH));
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void baboonsKeepTheRaidAndFollowBothLevelsOfEachStyle() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
@@ -298,7 +329,7 @@ public class PanelLayoutTest
 		spell.setSpellbook("ancient");
 		outfit.setSpell(spell);
 		FightPlanner.Row cast = new FightPlanner.Row(later.getLabel(), later.getMonster(), null, 4, outfit,
-			Combat.MAGIC, Style.Type.MAGIC, List.of(), 10, later.getStats(), later.getSearched());
+			Combat.MAGIC, Style.Type.MAGIC, List.of(), 10, later.getStats(), later.getSearched(), 0, 0);
 		FightPlanner.Result plan = new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(), queen.getSlotLimit(), List.of(queen.getRows().get(0), cast), List.of(), 0, List.of(), List.of());
 		assertTrue(FightResult.spells(queen).isEmpty());
 		JLabel[] icon = new JLabel[1];
@@ -843,7 +874,7 @@ public class PanelLayoutTest
 		{
 			FightPlanner.Row timed = new FightPlanner.Row(row.getLabel(), row.getMonster(), row.getPicked(),
 				row.getMaxSwitches(), row.getOutfit(), row.getStyle(), row.getTab(), row.getSwitchedIn(),
-				seconds, row.getStats(), row.getSearched());
+				seconds, row.getStats(), row.getSearched(), 0, 0);
 			FightPlanner.Result first = new FightPlanner.Result(plan.getFight(), room.getGroup(), room.getWorn(),
 				List.of(), 0, List.of(timed), List.of(), 0, List.of(), List.of());
 			FightPlanner.Result raid = new FightPlanner.Result(plan.getFight(), null, plan.getWorn(), List.of(), 0, List.of(), List.of(), 0, List.of(), List.of(first));
@@ -1816,7 +1847,7 @@ public class PanelLayoutTest
 	public void incompletePlansNeverShowACompletionTime()
 	{
 		FightPlanner.Row missing = new FightPlanner.Row("Missing", "", null, 0, null, null, null, List.of(),
-			Double.POSITIVE_INFINITY, null, null);
+			Double.POSITIVE_INFINITY, null, null, 0, 0);
 		FightPlanner.Result empty = new FightPlanner.Result(queen.getFight(), null, null, List.of(), 8,
 			List.of(missing), List.of(), 0, List.of(), List.of());
 		assertEquals("no damage", FightSection.combatTime(empty));
@@ -2257,7 +2288,7 @@ public class PanelLayoutTest
 			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).mode(SearchMode.UNLIMITED).build()));
 			assertNull("nothing a bank would add", named(view, "fightWarnings"));
 			List<FightPlanner.Row> rows = new ArrayList<>(queen.getRows());
-			rows.add(new FightPlanner.Row("Unhurt", "x", null, 4, null, null, null, Collections.emptyList(), Double.POSITIVE_INFINITY, null, null));
+			rows.add(new FightPlanner.Row("Unhurt", "x", null, 4, null, null, null, Collections.emptyList(), Double.POSITIVE_INFINITY, null, null, 0, 0));
 			view.showResult(new FightPlanner.Result(queen.getFight(), null, queen.getWorn(), queen.getCarried(),
 				queen.getSlotLimit(), rows, queen.getSpecs(), queen.getEnergy(), queen.getNotes(), queen.getGroups()),
 				Panels.job(Account.builder().build()));

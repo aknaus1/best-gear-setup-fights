@@ -73,8 +73,8 @@ return args.length==0?text:String.format(Locale.ROOT,text,args);}
 	/** Combat classes that may attack it; empty for any. */
 	@lombok.With(lombok.AccessLevel.PRIVATE)public Set<Combat> styles;
 	/**
-	 * Its health bar: targets with the same one are one NPC, so drains carry over. The catalog's, else the fight
-	 * for a share below 1, null for several targets (count above 1), which no drain is planned for, else its own.
+	 * Its health bar: targets with the same one are one NPC, so drains carry over. The catalog's, else null for
+	 * several targets (count above 1), which no drain is planned for, the fight for a share below 1, else its own.
 	 */
 	public String bar;
 	/** Damage per count in place of the target's hitpoints: base, per player, from, cap; null for its hitpoints. */
@@ -204,7 +204,7 @@ for(var element:rows){var row=element.getAsJsonObject();
 	double share=fraction(row.get("share"));
 	double[] counts=row.has("count")&&row.get("count").isJsonObject()?hp(row.get("count")):null;
 	double count=counts!=null?team(counts,1):fraction(row.get("count"));
-	targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,text(row,"bar",share<1?fight:count>1?null:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
+	targets.add(new Target(text(row,"label",Game.titleCase(monster)),monster,count*share,Phase.valueOf(text(row,"phase","STANDARD")),styles,text(row,"bar",count>1?null:share<1?fight:monster+targets.size()),hp(row.get("hp")),Layout.flag(row,"split"),count,counts,Set.copyOf(forms)));}
 return List.copyOf(targets);}
 
 private static String text(JsonObject row,String key,String fallback){return row.has(key)?row.get(key).getAsString():fallback;}

@@ -32,8 +32,8 @@ public class FightResultTest
 		darts.setSlot(Slot.AMMO);
 		Outfit loaded = new Outfit();
 		loaded.setLoadedAmmo(darts);
-		Row row = new Row("Blowpipe", "zulrah", null, 0, loaded, null, null, List.of(), 1, null, null);
-		SpecUse spec = new SpecUse(loaded, "Spec", 0, 1, false);
+		Row row = new Row("Blowpipe", "zulrah", null, 0, loaded, null, null, List.of(), 1, null, null, 0, 0);
+		SpecUse spec = new SpecUse(loaded, "Spec", 0, 1, false, null);
 		for (int scenario = 0; scenario < 4; scenario++)
 		{
 			Result part = new Result(Fights.get("zulrah"), null, scenario == 0 ? loaded : new Outfit(),
