@@ -5,6 +5,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Keep the selected raid open through boss transformations, larger Nylocas waves and raid adds so Active encounter can follow the next room.
 - Count teammates' opening drains on shared targets and show damage specials that follow them. Full-bar plans can spend recovered energy during a phase.
 - Start each raid room with 100% special attack energy and share it across the room's phases.
 - Reserve Dawnbringer for special attacks in Verzik's first phase, leaving both player-supplied spec choices available.

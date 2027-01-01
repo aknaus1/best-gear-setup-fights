@@ -197,7 +197,8 @@ ammunition. Raids are planned as before.
 ## Good to know
 
 - Plans use bundled data. Use the page picker or arrows to see a phase or room. While hosted, **Best setup** and
-  **Active encounter** can select a matching page in the current plan. The bank layout keeps the whole kit.
+  **Active encounter** can select a matching page in the current plan. Raid adds without a planned setup keep
+  the current page open. Theatre of Blood variants use the corresponding normal-mode pages. The bank layout keeps the whole kit.
 - Combat times use expected damage. The planner tracks landed and missed specials separately, uses mean damage
   on a hit and reserves energy for all planned attempts. It does not simulate each normal damage roll, overkill,
   movement or switch timing. Phase
