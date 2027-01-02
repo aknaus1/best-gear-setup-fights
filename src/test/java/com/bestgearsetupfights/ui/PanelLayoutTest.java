@@ -396,12 +396,12 @@ public class PanelLayoutTest
 	}
 
 	@Test
-	public void raidPlansHaveFiveChoicesPlusTombsInvocations() throws Exception
+	public void raidOptionsStaySeparateFromSharedSettings() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
 			var controls = Map.of(
-				"chambers of xeric", Set.of("challengeMode", "Approach", "Extra players", "No prep", "Team role"),
+				"chambers of xeric", Set.of("Approach", "Extra players", "No prep", "Team role"),
 				"theatre of blood", Set.of("Mode", "Supplies", "Dawn", "Purple", "tobRole"),
 				"the fractured archive", Set.of("autoLayout", "Learner", "dagonCaster", "xarthFreezer", "crystals"),
 				"tombs of amascut", Set.of("autoLayout", "toaSAFE", "toaADRENALINE", "toaBUTTERFLY", "keris"));
@@ -449,7 +449,7 @@ public class PanelLayoutTest
 	{
 		for (Component c : root.getComponents())
 		{
-			if (!c.isVisible() || "layoutRows".equals(c.getName())) continue;
+			if (!c.isVisible() || "layoutRows".equals(c.getName()) || c instanceof FightSettings) continue;
 			if (c instanceof JCheckBox || c instanceof JSpinner || c instanceof JComboBox)
 				assertTrue(found.add(c.getName()));
 			else if (c instanceof Container) collectPlanOptions((Container) c, found);
@@ -1116,7 +1116,7 @@ public class PanelLayoutTest
 				view.setHosted(false);
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
-				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
+				assertEquals(fight.isPartySized(), named(view, "partySize") != null);
 				// Settings, raid layout, entry gear, then the targets in route order.
 				Layout layout = fight.getLayout();
 				Set<Integer> out = layout.excluded(Collections.emptySet());
@@ -1334,7 +1334,7 @@ public class PanelLayoutTest
 	}
 
 	/**
-	 * Bosses have switch controls on the first page. Raids use shared settings. The Chambers of Xeric Settings
+	 * Bosses and raids have shared switch settings on the first page. The Chambers of Xeric Settings
 	 * page uses Challenge Mode: Best Gear Setup's where it shows the plan.
 	 */
 	@Test
@@ -1346,12 +1346,21 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("zulrah"), -1);
-			assertNull(named(view, "raidSwitchSlots"));
+			assertNotNull(named(view, "raidSwitchSlots"));
 			((JSpinner) named(view, "switchSlots")).setValue(5);
 			assertEquals("5", saved.get("switchSlots"));
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH - 12));
 
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			assertNull(named(view, "miningLevel"));
+			assertEquals(300, ((JSpinner) named(view, "raidLevel")).getValue());
+			for (String key : List.of("maxSwitches", "raidSwitchSlots", "partySize", "raidLevel", "pathLevel"))
+			{
+				((JSpinner) named(view, key)).setValue(3);
+				assertEquals(key, "3", saved.get(key));
+			}
 			view.setFight(Fights.get("theatre of blood"), -1);
+			assertNull(named(view, "raidLevel"));
 			assertNull(named(view, "challengeMode"));
 			view.setFight(Fights.get("chambers of xeric"), -1);
 			assertEquals("Settings", text(view, "pageTitle"));
@@ -1382,9 +1391,9 @@ public class PanelLayoutTest
 					}
 
 					@Override
-					public void challengeMode(boolean on)
+					public void set(String key, String value)
 					{
-						theirs.put("coxChallengeMode", String.valueOf(on));
+						theirs.put(key, value);
 					}
 				});
 			hosted.setHosted(true);

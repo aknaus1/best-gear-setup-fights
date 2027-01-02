@@ -132,6 +132,12 @@ final class Panels
 		return new FightSection.Actions()
 		{
 			@Override
+			public boolean raidSettings()
+			{
+				return true;
+			}
+
+			@Override
 			public void plan()
 			{
 				saved.merge("plans", "1", (a, b) -> String.valueOf(Integer.parseInt(a) + 1));

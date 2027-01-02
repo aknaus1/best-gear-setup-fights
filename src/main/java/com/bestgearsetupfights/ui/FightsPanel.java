@@ -12,15 +12,14 @@ import static com.bestgearsetupfights.ui.PanelParts.*;
 import static com.bestgearsetupfights.ui.Sidebar.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import net.runelite.client.ui.ColorScheme;
-import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.*;
 
 /**
  * This plugin's own side panel, for when Best Gear Setup isn't showing the fight plan: what Best Gear Setup otherwise
  * supplies (the fight, the mode and budget, the party and raid settings and a button to plan) above the same plan
  * section, built from the same controls. Swing thread only.
  */
-public class FightsPanel extends net.runelite.client.ui.PluginPanel{
+public class FightsPanel extends PluginPanel{
 private final transient FightsConfig config;
 private final transient FightSection section;
 private final transient List<Fights.Fight> fights=new ArrayList<>(Fights.all());
@@ -36,29 +35,25 @@ private boolean syncing;
 
 public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions actions){this.config=config;
 	this.section=section;
+	int firstRaid=fights.size();
 	fights.addAll(Fights.raids());
 	var content=new JPanel();
 	column(content);
 
-	var title=new JLabel("Best Gear Setup: Fights");
-	title.setFont(FontManager.getRunescapeBoldFont());
-	title.setForeground(ColorScheme.BRAND_ORANGE);
-	title.setBorder(new EmptyBorder(0,0,4,0));
-	content.add(left(title));
+	content.add(left(bold("Best Gear Setup: Fights",ColorScheme.BRAND_ORANGE,0,4)));
 
-	List<String> names=new ArrayList<>();
+	var names=new ArrayList<String>();
 	fights.forEach(fight-> names.add(fight.name));
 	picker=combo("fight",names,fight().name);
 	// The raids follow the boss fights, below a line.
-	int firstRaid=Fights.all().size();
-	ListCellRenderer<?super String> plain=picker.getRenderer();
-	picker.setRenderer((list,value,index,selected,focus)->{Component c=plain.getListCellRendererComponent(list,value,index,selected,focus);
-		if(index!=firstRaid){return c;}
-		JPanel line=clearPanel(new BorderLayout());
+	var plain=picker.getRenderer();
+	picker.setRenderer((list,value,index,selected,focus)->{var c=plain.getListCellRendererComponent(list,value,index,selected,focus);
+		if(index!=firstRaid)return c;
+		var line=clearPanel(new BorderLayout());
 		line.setBorder(BorderFactory.createMatteBorder(1,0,0,0,ColorScheme.LIGHT_GRAY_COLOR));
 		line.add(c);
 		return line;});
-	picker.addActionListener(e->{if(!syncing){Fights.Fight picked=fights.get(Math.max(0,picker.getSelectedIndex()));
+	picker.addActionListener(e->{if(!syncing){var picked=fights.get(Math.max(0,picker.getSelectedIndex()));
 			actions.save("fight",picked.key);
 			section.setFight(picked,-1);
 			label(picked);}});
@@ -99,19 +94,15 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	holder.setAlignmentX(LEFT_ALIGNMENT);
 	content.add(holder);
 
-	JPanel tip=Controls.framed(null,5,7,Theme.color("accent"));
+	var tip=Controls.framed(null,5,7,Theme.color("accent"));
 	clearColumn(tip);
 	tip.setName("recommendation");
-	JLabel kicker=small("COMPANION PLUGIN",Theme.color("accent"));
+	var kicker=small("COMPANION PLUGIN",Theme.color("accent"));
 	Controls.ownColours(kicker);
-	var name=new JLabel("Best Gear Setup");
-	name.setFont(FontManager.getRunescapeBoldFont());
-	name.setForeground(Color.WHITE);
-	name.setBorder(new EmptyBorder(3,0,0,0));
 	tip.add(clear(kicker));
-	tip.add(clear(name));
+	tip.add(clear(bold("Best Gear Setup",Color.WHITE,3,0)));
 	tip.add(clear(text(Sidebar.tip("search"),ColorScheme.LIGHT_GRAY_COLOR)));
-	for(var point:new String[]{"Uses your bank and storage","Item locks and gear rules","One panel for both"}){JLabel line=small(point,Color.WHITE);
+	for(var point:List.of("Uses your bank and storage","Item locks and gear rules","One panel for both")){var line=small(point,Color.WHITE);
 		line.setIcon(new Tick());
 		line.setIconTextGap(6);
 		line.setBorder(new EmptyBorder(2,0,1,0));
@@ -125,7 +116,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	where.add(text(Sidebar.tip("plugin"),Color.WHITE));
 	tip.add(spacer(5));
 	tip.add(clear(where));
-	JPanel tipRow=clear(tip);
+	var tipRow=clear(tip);
 	tipRow.setBorder(new EmptyBorder(10,0,0,0));
 	content.add(tipRow);
 
@@ -133,10 +124,9 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	takeBack();}
 
 /** The saved fight, else the first. */
-private Fights.Fight fight(){Fights.Fight saved=Fights.get(config.fight());
-	return saved!=null?saved:fights.get(0);}
+private Fights.Fight fight(){return Objects.requireNonNullElse(Fights.get(config.fight()),fights.get(0));}
 
-private void label(Fights.Fight shown){if(plan.isEnabled()){plan.setText(shown.isRaid()?"Plan raid":"Plan fight");}}
+private void label(Fights.Fight shown){if(plan.isEnabled())plan.setText(shown.isRaid()?"Plan raid":"Plan fight");}
 
 /** What follows from the settings: the budget only with its mode, and the card's count of changed settings. */
 private void follow(){budgetRow.setVisible(mode.getSelectedItem()==SearchMode.BUDGET);
@@ -181,12 +171,11 @@ public static BufferedImage icon(){return icon(1,ColorScheme.BRAND_ORANGE);}
 
 /** The same picture, {@code scale} times the size, its shield in this colour. */
 static BufferedImage icon(int scale,Color fill){var icon=new BufferedImage(16*scale,16*scale,BufferedImage.TYPE_INT_ARGB);
-	Graphics2D g=icon.createGraphics();
+	var g=icon.createGraphics();
 	g.scale(scale,scale);
 	g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-	var shield=new Polygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
 	g.setColor(fill);
-	g.fillPolygon(shield);
+	g.fillPolygon(new int[]{2,13,13,7,2},new int[]{2,2,8,14,8},5);
 	g.setColor(ColorScheme.DARKER_GRAY_COLOR);
 	g.setStroke(new BasicStroke(1.6f));
 	g.drawLine(4,4,11,11);

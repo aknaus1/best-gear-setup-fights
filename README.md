@@ -22,7 +22,7 @@ Use the arrows to step through the plan or pick a page from the dropdown. New pl
 The result pages keep the same height as you move between targets. Each shows equipment, attack style,
 potions, prayers, gear cost and alternative setups. Click the DPS box for max hit and accuracy.
 
-- **Settings** holds the choices for this fight or raid, including **Max switches** and **Switch slots** for bosses.
+- **Settings** shows the shared **Fight plan** defaults, **Raid scaling** for raids, and the choices for this fight or raid.
 - **Layout** shows the room order for raids. Theatre of Blood has a fixed route.
 - **Going in** shows what to wear and lists switches and special attack weapons under **Carried**.
   Search details shows combat time and the switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows which potions to
@@ -58,7 +58,7 @@ Allow the Standard spellbook and Magic. If manual casting is disabled, a compati
 ## Raids
 
 Choose a raid at the end of the fight list. Set **Party size**, **Max switches** and **Raid switch slots**
-in the [shared settings](#settings). The planner builds one inventory for the entire route. Each raid has
+on **Settings** or in the [shared settings](#settings). The planner builds one inventory for the entire route. Each raid has
 five choices on its own **Settings** page. Tombs invocations have a separate section on that page.
 
 | Raid | Choices |
@@ -271,11 +271,13 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   **Going in** sit below the worn gear. Darts to load before entry appear beside the pre-pots, including darts for a carried blowpipe.
   The pouch, any loose runes, Book of the dead, carried boosts,
   restores and food fill the free inventory slots. Older hosts show the runes in inventory.
-- **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
-  Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
-  raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card).
-  **Challenge Mode** on the Chambers Settings page updates that setting too. For bosses such as The
-  Nightmare, change Party size on the **Settings** page for that fight.
+- **One set of settings.** On the **Settings** page, **Fight plan** shares Max switches, Switch slots and
+  Raid switch slots with Best Gear Setup's **Assumptions**. Use **Max for this fight** to override the default
+  for one boss. For bosses such as The Nightmare, Party size stays separate from raid party size.
+  **Raid scaling** shows the settings for the selected raid. Change party size for any raid, raid and path levels
+  for Tombs, Challenge Mode for Chambers, and Mining for Chambers or Tombs. These changes also update
+  **Assumptions**. With an older host, edit the dimmed values there. Best Gear Setup also supplies the mode,
+  budget, item locks and excluded items.
 - **Yama.** For **Full fight**, set **Assumptions > Pre-fight preparation > Elder maul hits** to **1** to
   assume one successful special before combat. Both Yama phases use the reduced Defence. The Judge and
   void flares are unaffected. This assumption costs no special attack energy in the plan.

@@ -49,6 +49,9 @@ public interface Actions extends BestGearSetupPlugin.Host{
 /** Whether the host can put pouch runes outside inventory cells. */
 default boolean bankSections(){return false;}
 
+/** Whether Best Gear Setup accepts numeric raid edits. */
+default boolean raidSettings(){return false;}
+
 /** Refresh the hosted inventory highlights when the displayed phase changes. */
 default void publishLayout(){}
 
@@ -61,8 +64,12 @@ void plan();
 /** Save a setting of this plugin's config group. */
 void save(String key,String value);
 
-/** Sets the Chambers of Xeric's Challenge Mode where the plan reads it: Best Gear Setup's setting while it shows the plan. */
-default void challengeMode(boolean on){save("challengeMode",String.valueOf(on));}
+/** Settings supplied by Best Gear Setup, including while an offer is pending. */
+default String host(String key){return setting(key);}
+
+default int hostSetting(String key,int fallback){
+ try{return Integer.parseInt(host(key));}
+ catch(NumberFormatException e){return fallback;}}
 
 /** Every fight's choices as saved for the account in use, or null to read this plugin's setting. */
 default String choices(){return null;}
@@ -203,6 +210,11 @@ active=true;
 searching=null;
 status("Planning...",0,false);
 actions.plan();}
+
+/** Refresh open editors immediately. Result pages redraw together when the plan arrives. */
+public void settingChanged(String key){
+if(!active||pageGroup<ENTRY||"maxSwitches".equals(key))render();
+replan();}
 
 /** Plan the shown fight again if a plan was asked for it, e.g. with new items or settings. */
 public void replan(){if(active)plan();}
@@ -696,26 +708,24 @@ pair.add(first);
 pair.add(second);
 return pair;}
 
-private JPanel setting(String label,String key,int min,int max,int value,String help){
-return captioned(label,spinner(key,min,max,value,v->actions.save(key,String.valueOf(v))),tip(help));}
-
 private void settings(JPanel into,FightChoices choices){
+if(hosted||fight.isRaid())into.add(heading("Fight plan"));
+var shared=new FightSettings(config,actions,false);
+into.add(shared);
+if(fight.isPartySized())shared.scaling(fight,hosted&&fight.isRaid());
 if(!fight.isRaid()){
 	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
 	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
-	var max=captioned("Max switches",fightMax,"Max switches for this fight"+tip("max"));
-	into.add(pair(max,setting("Switch slots","switchSlots",0,27,config.switchSlots(),"slots")));
-	if(hosted&&fight.isPartySized())into.add(setting("Party size","partySize",1,100,config.partySize(),"players"));
+	into.add(captioned("Max for this fight",fightMax,tip("max")));
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
-	if(fight.wilderness&&!hosted)into.add(setting("Wilderness items risked","wildernessItems",0,28,config.wildernessItems(),"risk"));
+	if(fight.wilderness&&!hosted)shared.add("wildernessItems","Items risked",0,28,config::wildernessItems,0,"risk");
 	if(result!=null&&result.initial!=null&&unreachable(result)==0)addDuration(into);
 	return;}
+into.add(heading("Raid options"));
 if(FightChoices.supportsAuto(fight)){into.add(tick("autoLayout","Auto route",choices().automatic(fight),tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
-if(fight.is("cox")){
-	into.add(tick("challengeMode","Challenge Mode",challenge(),tip("challenge"),actions::challengeMode));
-	options(into,choices,"chambers");
-}else if(fight.is("toa"))tombs(into,choices);
+if(fight.is("cox"))options(into,choices,"chambers");
+else if(fight.is("toa"))tombs(into,choices);
 else if(fight.is("tfa")){
 	options(into,choices,"archive");
 	into.add(tick("dagonCaster","Dagon'hai caster",choices.dagonCaster,tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
@@ -970,7 +980,7 @@ private void tombs(JPanel into,FightChoices choices){
 	var keris=combo("keris",heals,heals.get(choices.toa.contains(Toa.EXTRA)?2:choices.toa.contains(Toa.HEAL)?1:0));
 	keris.setFocusable(true);
 	keris.addActionListener(e->choose(c->c.option(Toa.HEAL,keris.getSelectedIndex()>0).option(Toa.EXTRA,keris.getSelectedIndex()==2),true));
-	into.add(captioned("Sun keris heals",keris,"Reserve the keris, special energy and 50 Prayer per heal."));
+	into.add(captioned("Sun keris heals",keris,tip("heals")));
 
 	long count=choices.toa.stream().filter(Toa.INVOCATIONS::contains).count();
 	var list=new JPanel();
@@ -978,7 +988,7 @@ private void tombs(JPanel into,FightChoices choices){
 	for(var option:Toa.INVOCATIONS)toaOption(list,choices,option);
 	var toggle=fold(into,"Invocations ("+count+")",list,invocationsOpen,on->invocationsOpen=on);
 	toggle.setName("invocations");
-	toggle.setToolTipText("Set the total raid level separately in raid settings.");
+	toggle.setToolTipText(tip("invocations"));
 }
 
 private JButton fold(JPanel into,String title,JPanel list,boolean open,Consumer<Boolean>changed){
@@ -1051,9 +1061,7 @@ image.onLoaded(show);
 show.run();}
 
 /** The first path's level: Best Gear Setup's setting where it shows the plan, else this plugin's. */
-private int pathLevel(){var theirs=hosted?actions.setting("toaPathLevel"):null;
-try{return theirs==null?config.pathLevel():Integer.parseInt(theirs.trim());
-}catch(NumberFormatException e){return 0;}}
+private int pathLevel(){return hosted?actions.hostSetting("toaPathLevel",0):config.pathLevel();}
 
 /**
  * Drags a Layout row: it follows the pointer while the others make room where it would be dropped, and letting go

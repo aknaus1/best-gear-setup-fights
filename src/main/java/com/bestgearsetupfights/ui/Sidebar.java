@@ -3,7 +3,7 @@ package com.bestgearsetupfights.ui;
 import java.awt.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.*;
 import static com.bestgearsetupfights.ui.PanelParts.*;
 
 /** Controls and spacing specific to the Fights sidebar. */
@@ -18,16 +18,18 @@ String tip(String key){return com.bestgearsetupfights.plan.Fights.tip(key);}
 JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 
 /** A section heading: bold, in the theme's accent. */
-JPanel heading(String text){var header=new JLabel(text);
-	header.setFont(FontManager.getRunescapeBoldFont());
-	header.setForeground(Theme.color("accent"));
-	header.setBorder(new EmptyBorder(8,0,2,0));
-	JPanel row=left(header);
+JPanel heading(String text){var header=bold(text,Theme.color("accent"),8,2);
 	Controls.ownColours(header);
-	return row;}
+	return left(header);}
+
+JLabel bold(String text,Color color,int top,int bottom){var header=new JLabel(text);
+	header.setFont(FontManager.getRunescapeBoldFont());
+	header.setForeground(color);
+	header.setBorder(new EmptyBorder(top,0,bottom,0));
+	return header;}
 
 /** Small grey text that wraps to the width it is given. */
-JPanel note(String text){return left(text(text,net.runelite.client.ui.ColorScheme.LIGHT_GRAY_COLOR));}
+JPanel note(String text){return left(text(text,ColorScheme.LIGHT_GRAY_COLOR));}
 
 /** Small wrapping text in this colour. */
 JTextArea text(String text,Color color){var area=new JTextArea(text);
@@ -44,7 +46,7 @@ JTextArea text(String text,Color color){var area=new JTextArea(text);
 	return area;}
 
 /** The component at its own size in the middle of a full-width row. */
-JPanel centred(Component c){JPanel row=clearPanel(new FlowLayout(FlowLayout.CENTER,0,0));
+JPanel centred(Component c){var row=clearPanel(new FlowLayout(FlowLayout.CENTER,0,0));
 	row.add(c);
 	row.setAlignmentX(Component.LEFT_ALIGNMENT);
 	return row;}
@@ -78,21 +80,22 @@ private JPanel field(String caption,JComponent control,String tip,boolean inline
 	return wrap;}
 
 /** A row of a column that lets what holds it show through. */
-JPanel clear(Component c){JPanel row=left(c);
+JPanel clear(Component c){var row=left(c);
 	row.setOpaque(false);
 	return row;}
 
 /** A whole-number spinner styled as a field; {@code onChange} hears the values the player sets. */
 JSpinner spinner(String name,int min,int max,int value,java.util.function.IntConsumer onChange){var spinner=new JSpinner(new SpinnerNumberModel(Math.max(min,Math.min(max,value)),min,max,1));
 	spinner.setName(name);
-	spinner.setEditor(new JSpinner.NumberEditor(spinner,"#"));
-	((JSpinner.DefaultEditor)spinner.getEditor()).getTextField().setColumns(3);
+	var editor=new JSpinner.NumberEditor(spinner,"#");
+	spinner.setEditor(editor);
+	editor.getTextField().setColumns(3);
 	Controls.field(spinner);
 	spinner.addChangeListener(e->onChange.accept(((Number)spinner.getValue()).intValue()));
 	return spinner;}
 
 /** A drop-down styled as a field, which doesn't take the keyboard. */
-<T> JComboBox<T> combo(String name,java.util.List<T> values,T selected){JComboBox<T> box=new JComboBox<>();
+<T> JComboBox<T> combo(String name,java.util.List<T> values,T selected){var box=new JComboBox<T>();
 	values.forEach(box::addItem);
 	box.setSelectedItem(selected);
 	box.setName(name);
@@ -100,7 +103,7 @@ JSpinner spinner(String name,int min,int max,int value,java.util.function.IntCon
 	box.setFont(FontManager.getRunescapeSmallFont());
 	Controls.field(box);
 	// Sized by the column it is in, not by its longest entry.
-	box.setPrototypeDisplayValue(null);
-	box.setMinimumSize(new Dimension(0,box.getPreferredSize().height));
-	box.setPreferredSize(new Dimension(40,box.getPreferredSize().height));
+	int height=box.getPreferredSize().height;
+	box.setMinimumSize(new Dimension(0,height));
+	box.setPreferredSize(new Dimension(40,height));
 	return box;}}
