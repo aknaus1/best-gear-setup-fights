@@ -436,7 +436,7 @@ if(!hosted){var heading=heading(fight.isRaid()?"Raid plan":"Fight plan");
 body.add(feedback);
 if(result!=null)addWarnings();
 pages=pages(choices);
-if(following)advance(choices);
+if(following)advance(choices,lastRoom);
 pager=clearPanel(new BorderLayout());
 pager.setName("pager");
 pager.setAlignmentX(LEFT_ALIGNMENT);
@@ -588,19 +588,21 @@ recalculate();}
 /** Follow room boundaries independently of the page the player happens to be reading. */
 public void cleared(String room){
  if(raid==null||room.equals(lastRoom))return;
- lastRoom=room;
- if(fight!=null&&fight.is(raid)&&advance(effective())){
+ if(fight!=null&&fight.is(raid)){
+  // A non-combat room or the final clear has no next target to remember.
+  if(!advance(effective(),room))return;
   observed=-1;
   show(pageGroup,pageTarget);
   following=true;}
+ lastRoom=room;
 }
 
 /** Reapply the boundary if Auto finishes resolving a new route. A page turn stops this until the next clear. */
-private boolean advance(FightChoices choices){
+private boolean advance(FightChoices choices,String room){
  var order=choices.order(fight);
  int start=0;
- if(lastRoom!=null&&!lastRoom.isEmpty()){
-  var room=lastRoom.replace('\u2019','\'').toLowerCase(Locale.ROOT);
+ if(room!=null&&!room.isEmpty()){
+  room=room.replace('\u2019','\'').toLowerCase(Locale.ROOT);
   // Only Apmeken has a separate puzzle page. Each path clear opens its own boss.
   var path=Map.of("path of apmeken","Ba-Ba","path of het","Akkha","path of crondis","Zebak","path of scabaras","Kephri").get(room);
   for(int g:order){

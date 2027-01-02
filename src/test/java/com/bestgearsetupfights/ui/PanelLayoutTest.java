@@ -771,6 +771,24 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void unplannedClearDoesNotLoseTheRoomWhenReopeningTheRaid() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			var raid = Fights.get("chambers of xeric");
+			view.setFight(raid, -1);
+			view.raid("cox", null, null, null);
+			view.cleared("TEKTON");
+			assertEquals("Ice demon", text(view, "pageTitle"));
+			view.cleared("SCAVENGERS");
+			view.setFight(Fights.get("theatre of blood"), -1);
+			view.setFight(raid, -1);
+			assertEquals("Ice demon", text(view, "pageTitle"));
+		});
+	}
+
+	@Test
 	public void standaloneRaidFollowsOnlyPlayablePagesAndRespectsManualNavigation() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->

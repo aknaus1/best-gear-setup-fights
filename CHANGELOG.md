@@ -5,9 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
-- Open the first included target on raid entry and advance to the next planned room when the current room is cleared. Keep the current room through temporary spectating and connection loss.
+- Open the first included target on raid entry and advance to the next planned room when the current room is cleared. Keep your place through temporary spectating, connection loss and unplanned room clears.
 - Remove unused reports for retired scout and route comparisons. Test the candidate plans directly.
-
 - Include cooked Hunter meats when filling fight and raid inventories with food.
 - Remember trip food in standalone plans without changing gear searches. Simplify container tracking and the settings adapter.
 
