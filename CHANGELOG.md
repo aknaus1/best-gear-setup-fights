@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Remove unused raid ammunition when the last weapon that needs it drops out of the plan.
+
 - Show raid gear first on Going in. Fold supply estimates, strategy and upgrades into Plan details.
 - Flag locked weapons on partial raid plans and shorten each target warning.
 

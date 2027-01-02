@@ -15,6 +15,7 @@ import com.bestgearsetupfights.plan.FightPlanner.Row;
 import com.bestgearsetupfights.plan.FightPlanner.SpecUse;
 import com.bestgearsetupfights.plan.Fights;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,10 +43,10 @@ public class FightResultTest
 			Result plan = scenario == 3 ? new Result(Fights.get("tombs of amascut"), null, new Outfit(),
 				List.of(), 20, List.of(), List.of(), 100, List.of(), List.of(part)) : part;
 			List<List<Integer>> preparation = new ArrayList<>();
-			assertTrue(FightResult.inventory(null, null, plan, preparation, List.of(), List.of()).isEmpty());
+			assertTrue(FightResult.inventory(null, null, plan, preparation, List.of(), List.of(), new HashMap<>()).isEmpty());
 			assertEquals(List.of(List.of(2, 11230)), preparation);
 			assertEquals(List.of(darts), new ArrayList<>(FightResult.gear(plan)));
-			assertTrue(FightResult.inventory(null, null, plan, null, List.of(), List.of()).isEmpty());
+			assertTrue(FightResult.inventory(null, null, plan, null, List.of(), List.of(), new HashMap<>()).isEmpty());
 		}
 	}
 

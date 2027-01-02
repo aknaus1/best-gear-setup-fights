@@ -659,7 +659,7 @@ public class PanelLayoutTest
 			com.bestgearsetupfights.BestGearSetupPlugin plugin =
 				new com.bestgearsetupfights.BestGearSetupPlugin(data, Panels.saving(saved));
 			plugin.setAccount(account);
-			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of(), List.of());
+			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of(), List.of(), new HashMap<>());
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			List<List<Integer>> preparation = new ArrayList<>();

@@ -642,20 +642,27 @@ private Plan forSpecs(Plan plan,List<Outfit>held){if(plan.freeAmmo!=null)return 
 Gear stack=pocket(plan.initial,held);
 return stack==null||plan.carried.contains(stack)?plan:plan.withFreeAmmo(stack);}
 
+/** Replace one slot without changing a cached outfit. */
+Outfit equip(Outfit o,Slot slot,Gear item){var next=o.copy();
+next.set(slot,item);
+return next;}
+
+/** The stack this weapon actually fires, excluding incidental ammo and loaded darts. */
+Gear fired(Outfit o){return Weapons.firesAmmoSlot(o.getWeapon())?o.get(AMMO):null;}
+
 /** A free ammo slot can hold a later ranged weapon's stack from the start. */
-Outfit armed(Outfit initial,List<Outfit>choices){if(initial.get(AMMO)==null){for(var o:choices){if(Weapons.firesAmmoSlot(o.getWeapon())&&o.get(AMMO)!=null){var ready=initial.copy();
-   ready.set(AMMO,o.get(AMMO));
-   return ready;}}}
+Outfit armed(Outfit initial,List<Outfit>choices){if(initial.get(AMMO)==null){for(var o:choices){var ammo=fired(o);
+ if(ammo!=null)return equip(initial,AMMO,ammo);}}
 return initial;}
 
 /** Dizana's quiver can supply one extra arrow or bolt stack. The normal slot takes priority. */
-Gear pouch(Outfit initial,Outfit o){Gear primary=initial.get(AMMO),ammo=o.get(AMMO),cape=o.get(Slot.CAPE);
-if(primary==null||ammo==null||primary.equals(ammo)||cape==null||!cape.getLowerCombatName().contains("dizana's")||!Weapons.firesAmmoSlot(o.getWeapon())||o.getWeapon().getAmmunition().contains(primary.getCombatId()))return null;
+Gear pouch(Outfit initial,Outfit o){Gear primary=initial.get(AMMO),ammo=fired(o),cape=o.get(Slot.CAPE);
+if(primary==null||ammo==null||primary.equals(ammo)||cape==null||!cape.getLowerCombatName().contains("dizana's")||o.getWeapon().getAmmunition().contains(primary.getCombatId()))return null;
 var name=ammo.getLowerCombatName();
 return name.contains("arrow")||name.contains("bolt")?ammo:null;}
 
 Gear pocket(Outfit initial,List<Outfit>outfits){for(var o:outfits){Gear ammo=pouch(initial,o);
- if(ammo!=null&&outfits.stream().noneMatch(other->ammo.equals(other.get(AMMO))&&Weapons.firesAmmoSlot(other.getWeapon())&&pouch(initial,other)==null))return ammo;}
+ if(ammo!=null&&outfits.stream().noneMatch(other->ammo.equals(fired(other))&&pouch(initial,other)==null))return ammo;}
 return null;}
 
 /** Whether two setups wear the same items in every slot but the weapon, shield and ammunition. */
@@ -676,7 +683,7 @@ if(Objects.equals(weapon,to.getWeapon())){set.setStyle(to.getStyle());
  set.setLoadedAmmo(to.getLoadedAmmo());}
 // A weapon switched in without its ammunition can't fire what the worn setup left in the slot.
 Gear ammo=set.get(AMMO);
-if(weapon!=null&&Weapons.firesAmmoSlot(weapon)&&(ammo==null||!weapon.getAmmunition().contains(ammo.getCombatId())))return null;
+if(Weapons.firesAmmoSlot(weapon)&&(ammo==null||!weapon.getAmmunition().contains(ammo.getCombatId())))return null;
 return set;}
 
 /**
