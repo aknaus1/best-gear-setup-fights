@@ -140,7 +140,7 @@ public class RaidPlannerTest
 	@Test
 	public void toaOptionsSurviveLayoutAndUseRealGear() throws Exception
 	{
-		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.complementOf(EnumSet.of(Toa.SOME, Toa.LESS, Toa.PARTNER, Toa.MEDIC, Toa.SAFE, Toa.UPGRADES)));
+		var options = FightChoices.NONE.withManual(true).withToa(EnumSet.complementOf(EnumSet.of(Toa.PATHSEEKER, Toa.PATHMASTER, Toa.SOME, Toa.LESS, Toa.PARTNER, Toa.MEDIC, Toa.SAFE, Toa.UPGRADES)));
 		var saved = Map.of(TOA.getKey(), options);
 		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
 		assertEquals(options, options.in(TOA));
@@ -154,7 +154,7 @@ public class RaidPlannerTest
 			gear.put(id, 1L);
 		var owned = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear)).build();
 		var job = FightSearch.Job.builder().fight(TOA).account(owned).raidLevel(400)
-			.pathLevel(2).switchSlots(16).choices(options);
+			.switchSlots(16).choices(options);
 		var raid = plan(job);
 		check(raid, 16, Map.of());
 		assertEquals(raid.getSlots(), raid.getSavings().size());

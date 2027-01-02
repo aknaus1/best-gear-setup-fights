@@ -205,7 +205,9 @@ Set your total raid level separately.
 
 Expand **Invocations** to match your [raid settings](https://oldschool.runescape.wiki/w/Tombs_of_Amascut/Strategies).
 
-- **Walk the Path** averages HP over six possible level rolls. Otherwise all paths start at **ToA path level**.
+- Under **Invocations**, choose **Pathseeker** (level 1), **Pathfinder** (level 2) or **Pathmaster** (level 3).
+  Clear the selection to start all paths at level 0. The plan ignores the path level used for single monsters.
+- **Walk the Path** can be combined with any starting level. It averages HP over six possible level rolls for later paths.
 - **Overly Draining** sets special costs to 100% before adrenaline.
 - **More Overlords** adds a soldier and a spitting scarab. **Medic!** adds eight swarms.
 - **On a Diet** excludes solid food and **Dehydration** excludes healing potions.
@@ -238,7 +240,7 @@ earlier tracked drains.
 - **Switch slots** (default 8): the inventory slots the whole fight's switch gear may take.
 - **Raid switch slots** (default 20): the inventory slots a raid's carried items may take, for every room together.
 - **Party size**, for fights whose health or share of the work depends on it (The Nightmare and the raids).
-- **ToA raid level** (default 300) and **ToA path level** (default 0, before Walk the Path), and **CoX Challenge Mode**, which scale those
+- **ToA raid level** (default 300) and **CoX Challenge Mode**, which scale those
   raids' targets as Best Gear Setup does.
 - **On a Slayer task** (default off, on the plan's first page): plan a boss fight with the slayer helmet's task bonus; raids never use it. Alchemical Hydra, Araxxor and the
   Abyssal Sire can only be fought on task, so they are always planned with it. In Best Gear Setup's panel there is
@@ -283,7 +285,7 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   Bosses use **Switch slots** and raids use **Raid switch slots**. Both defaults are in Best Gear
   Setup's **Assumptions**. Use **Max for this fight** to override the default
   for one boss. For bosses such as The Nightmare, Party size stays separate from raid party size.
-  **Raid scaling** shows the settings for the selected raid. Change party size for any raid, raid and path levels
+  **Raid scaling** shows the settings for the selected raid. Change party size for any raid, raid level
   for Tombs, Challenge Mode for Chambers, and Mining for Chambers or Tombs. These changes also update
   **Assumptions**. With an older host, edit the dimmed values there. Best Gear Setup also supplies the mode,
   budget, item locks and excluded items.

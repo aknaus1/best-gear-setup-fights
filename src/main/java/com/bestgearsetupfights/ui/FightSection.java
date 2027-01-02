@@ -519,7 +519,7 @@ if(account.shopsUnavailable){summary=tip("shops");
 }else{if(bank)issues.add(tip("bank"));
  if(issues.isEmpty())return;
  var weapon=result.initial.getWeapon();
- summary=fight.isRaid()&&FightSearch.unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
+ summary=fight.isRaid()&&unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
  ?Game.titleCase(weapon.getName())+" locked. Try unlocking."
  :issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 issues.remove(summary);
@@ -536,6 +536,9 @@ body.add(spacer(4));}
 
 /** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut and The Fractured Archive 8), at least 1. */
 public static int party(Fights.Fight fight,int size){return max(1,min(fight.is("tob")?5:fight.is("toa")||fight.is("tfa")?8:100,size));}
+
+/** Targets nothing the plan may use damages, in its rooms too. */
+private static long unreachable(Result plan){return plan.rows.stream().filter(r->!Double.isFinite(r.seconds)).count()+plan.groups.stream().mapToLong(FightSection::unreachable).sum();}
 
 private static JPanel tick(String key,String text,boolean value,String tip,Consumer<Boolean>onChange){return clear(Sidebar.check(key,text,value,tip,onChange));}
 
@@ -565,7 +568,7 @@ var position=caption(at+1+" of "+pages.size()+time);
 pagePosition=position;
 baseline=position.getText();
 position.setName("pagePosition");
-if(page.group==ENTRY&&result!=null&&FightSearch.unreachable(result)>0){position.setForeground(ERROR_COLOR);
+if(page.group==ENTRY&&result!=null&&unreachable(result)>0){position.setForeground(ERROR_COLOR);
  ownColours(position);}
 var titles=new ArrayList<String>();
 pages.forEach(p->titles.add(p.title));
@@ -778,7 +781,7 @@ if(!fight.isRaid()){
 	options.add(captioned("Max for this fight",fightMax,tip("max")));
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!fight.task&&!hosted)options.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
-	if(result!=null&&result.initial!=null&&FightSearch.unreachable(result)==0)addDuration(options);
+	if(result!=null&&result.initial!=null&&unreachable(result)==0)addDuration(options);
 	return;}
 options.add(heading("Raid options"));
 if(FightChoices.supportsAuto(fight)){options.add(tick("autoLayout","Auto route",choices().automatic(fight),tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
@@ -804,7 +807,7 @@ if(worn==null||view==null)return into;
 var plan=pack(choices,!hosted||actions.bankSections());
 Row against=plan.against;
 if(against==null)return into;
-long unreachable=FightSearch.unreachable(result);
+long unreachable=unreachable(result);
 information.add("Combat: "+combatTime(result)+(unreachable>0?", leaving out "+unreachable+" target"+(unreachable>1?"s":"")+" nothing damages":""));
 var mode=account.mode;
 information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
@@ -994,8 +997,10 @@ for(int g:order){var unit=layout.unit(g);
  unit.stream().map(this::group).filter(room->room.icon>0||room.sprite>0).findFirst().ifPresent(room->roomIcon(name,room));
  name.setMinimumSize(new Dimension(0,0));
  if(paths&&moves){int position=layout.place(order,g,out);
-  int low=FightSearch.pathLevel(pathLevel(),position==3&&choices.toa.contains(Toa.WALK)?1:0);
-  int high=choices.toa.contains(Toa.WALK)?FightSearch.pathLevel(pathLevel(),position):low;
+  boolean walk=choices.toa.contains(Toa.WALK);
+  int start=choices.pathLevel();
+  int low=FightSearch.pathLevel(start,position==3&&walk?1:0);
+  int high=walk?FightSearch.pathLevel(start,position):low;
   name.setText(names+(position<0?" (skipped)":" (level "+low+(high>low?"-"+high:"")+")"));}
  row.add(name);
  if(moves){var drag=drag(rows,row,g,order);
@@ -1115,9 +1120,6 @@ var image=items.getImage(room.icon);
 Runnable show=()->label.setIcon(new ImageIcon(ImageUtil.resizeImage(image,18,16)));
 image.onLoaded(show);
 show.run();}
-
-/** The first path's level: Best Gear Setup's setting where it shows the plan, else this plugin's. */
-private int pathLevel(){return hosted?actions.hostSetting("toaPathLevel",0):config.pathLevel();}
 
 /**
  * Drags a Layout row: it follows the pointer while the others make room where it would be dropped, and letting go
@@ -1523,7 +1525,7 @@ return combo(name,values,values.get(chosen==null?0:min(11,max(0,chosen))+1));}
 private static Integer picked(JComboBox<String>combo){return combo.getSelectedIndex()<=0?null:combo.getSelectedIndex()-1;}
 
 static String combatTime(Result plan){double seconds=plan.getTotalSeconds();
-return seconds<=0?"no damage":(FightSearch.unreachable(plan)>0?"partial ":"")+time(seconds);}
+return seconds<=0?"no damage":(unreachable(plan)>0?"partial ":"")+time(seconds);}
 
 /** Total extra seconds for this encounter, independent of gear search and energy regeneration. */
 private void addDuration(JPanel into){var key="downtime_"+fight.key.replaceAll("[^a-z0-9]","_");

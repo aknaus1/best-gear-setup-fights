@@ -39,9 +39,8 @@ public Fights.Fight fight;
 @Builder.Default public int switchSlots=FightPlanner.DEFAULT_SWITCH_SLOTS;
 @Builder.Default public int maxSwitches=FightPlanner.DEFAULT_MAX_SWITCHES;
 @Builder.Default public FightChoices choices=FightChoices.NONE;
-/** Tombs of Amascut raid and path levels, and Chambers of Xeric's Challenge Mode. */
+/** Tombs of Amascut raid level, and Chambers of Xeric's Challenge Mode. */
 int raidLevel;
-int pathLevel;
 boolean challengeMode;
 public boolean looseRunes;
 
@@ -166,7 +165,7 @@ private final Map<List<Object>,Evaluation>pending=new LinkedHashMap<>();
 Batch(Job job){this.job=job;
  onTask=job.fight.isTask()||job.onTask;
  var levels=job.account.levels;
- scaling=Scaling.Settings.builder().partySize(job.choices.scale(job.party)).toaRaidLevel(job.raidLevel).toaPathLevel(job.pathLevel).coxChallengeMode(job.challengeMode).partyAverageMining(job.account.modifiers.getMiningLevel()).partyMaxCombat(levels.combatLevel()).partyMaxHitpoints(levels.hitpoints).build();}
+ scaling=Scaling.Settings.builder().partySize(job.choices.scale(job.party)).toaRaidLevel(job.raidLevel).toaPathLevel(job.choices.pathLevel()).coxChallengeMode(job.challengeMode).partyAverageMining(job.account.modifiers.getMiningLevel()).partyMaxCombat(levels.combatLevel()).partyMaxHitpoints(levels.hitpoints).build();}
 
 List<Route>routes(FightChoices choices)throws IOException{var layouts=choices.automatic(job.fight)?job.fight.layout.alternatives(job.fight,choices):List.of(choices);
  var account=job.account;
@@ -238,8 +237,8 @@ void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
    monster.setAttributes(task.base.getAttributes());
    monster.setMagicLevel(1);
    monster.setImmuneThrall(true);
-   monster.setHitpoints(boulder(job.party,pathLevel(job.pathLevel,task.earlier)));}else if(task.earlier>0){int hp=0;
-   for(int extra:ROLLS[task.earlier])hp+=Scaling.apply(task.base,scaling.toBuilder().toaPathLevel(pathLevel(job.pathLevel,extra)).build()).getHitpoints();
+   monster.setHitpoints(boulder(job.party,pathLevel(scaling.toaPathLevel,task.earlier)));}else if(task.earlier>0){int hp=0;
+   for(int extra:ROLLS[task.earlier])hp+=Scaling.apply(task.base,scaling.toBuilder().toaPathLevel(pathLevel(scaling.toaPathLevel,extra)).build()).getHitpoints();
    monster.setHitpoints(Math.round(hp/6f));}
   var searched=engine.search(job.data,monster,task.styles,task.account,task.limits,onTask,job.unlockedPrayers,task.potions,cluster(job,task.target.monster),stop,f->{if(listener!=null&&!stopped(stop))listener.progress((step+f)/steps);});
   if(stopped(stop))return;
@@ -380,7 +379,7 @@ submit(new Runnable(){
   var next=result.getValue();
   if(item==null){
    base=next;
-   if(base.initial==null||unreachable(base)>0)return List.of(Fights.tip("coverage"));
+   if(incomplete(base))return List.of(Fights.tip("coverage"));
    kit.removeIf(gear->engine.itemCost(gear)<=0||engine.itemCost(gear)>account.budget);
    items=kit.iterator();
   }else{
@@ -396,14 +395,14 @@ submit(new Runnable(){
 });}
 
 private static boolean stopped(BooleanSupplier stop){return stop.getAsBoolean();}
-/** Count targets the plan cannot damage across every room. */
-public static long unreachable(Result plan){return rows(plan).filter(row->!Double.isFinite(row.seconds)).count();}
+private static boolean incomplete(Result r){return r.initial==null||rows(r).anyMatch(row->!Double.isFinite(row.seconds));}
 
 private static Stream<Row>rows(Result plan){return plan.parts().stream().flatMap(group->group.rows.stream());}
 
 // Total seconds omits impossible targets. Compare spellbooks for the same route by the picks they honour,
 // then compare routes by time for equal coverage unless a pinned weapon needs priority too.
-private static final Comparator<Result>COVERAGE=Comparator.comparingLong(FightSearch::unreachable);
+private static final Comparator<Result>COVERAGE=Comparator.comparingLong(plan->
+rows(plan).filter(row->!Double.isFinite(row.seconds)).count());
 static final Comparator<Result>BY_TIME=COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 private static final Comparator<Result>BY_STYLE=COVERAGE.thenComparing(plan->plan.getRole()==null).thenComparingLong(plan->-rows(plan).filter(row->row.picked!=null&&row.picked==row.tab).count())
 .thenComparingInt(plan->plan.getRole()==null?0:plan.getRole().getSwitches()).thenComparing(plan->plan.rows.stream().noneMatch(row->row.engine().crumble(row.outfit)));

@@ -460,6 +460,43 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void startingPathInvocationsReplaceTheOldLevelAndKeepWalkIndependent() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			for (boolean hosted : new boolean[]{true, false})
+			{
+				var saved = new HashMap<String, String>();
+				saved.put(hosted ? "toaPathLevel" : "pathLevel", "3");
+				var view = Panels.section(saved, data);
+				view.setHosted(hosted);
+				view.setFight(Fights.get("tombs of amascut"), -1);
+				assertEquals(0, view.choices().pathLevel());
+				((JButton) named(view, "invocations")).doClick(0);
+				((JCheckBox) named(view, "toaWALK")).doClick(0);
+				int level = 0;
+				for (Toa option : List.of(Toa.PATHSEEKER, Toa.PATHFINDER, Toa.PATHMASTER))
+				{
+					((JCheckBox) named(view, "toa" + option)).doClick(0);
+					view.render();
+					assertEquals(++level, view.choices().pathLevel());
+					assertTrue(view.choices().toa.contains(Toa.WALK));
+					assertTrue(((JCheckBox) named(view, "toa" + option)).isSelected());
+					assertEquals("Invocations (2)", ((JButton) named(view, "invocations")).getText());
+					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
+				}
+				view.show(FightSection.LAYOUT, 0);
+				assertTrue(text(view, "layoutName0").endsWith("(level 3)"));
+				assertEquals("Zebak (level 4-6)", text(view, "layoutName4"));
+				view.show(FightSection.SETTINGS, 0);
+				((JCheckBox) named(view, "toaPATHMASTER")).doClick(0);
+				assertEquals(0, view.choices().pathLevel());
+				assertEquals("3", saved.get(hosted ? "toaPathLevel" : "pathLevel"));
+			}
+		});
+	}
+
+	@Test
 	public void requireSaltsReservesWholePathsOnlyInAuto() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
@@ -1516,7 +1553,8 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("tombs of amascut"), -1);
 			assertNull(named(view, "miningLevel"));
 			assertEquals(300, ((JSpinner) named(view, "raidLevel")).getValue());
-			for (String key : List.of("maxSwitches", "raidSwitchSlots", "partySize", "raidLevel", "pathLevel"))
+			assertNull(named(view, "pathLevel"));
+			for (String key : List.of("maxSwitches", "raidSwitchSlots", "partySize", "raidLevel"))
 			{
 				((JSpinner) named(view, key)).setValue(3);
 				assertEquals(key, "3", saved.get(key));
@@ -1745,7 +1783,7 @@ public class PanelLayoutTest
 	public void pathsAreOrderedAndBossesPicked() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();
-		saved.put("pathLevel", "2");
+		saved.put("choices", FightChoices.format(Map.of("tombs of amascut", FightChoices.NONE.option(Toa.PATHFINDER, true))));
 		FightSection[] view = new FightSection[1];
 		Fights.Fight toa = Fights.get("tombs of amascut");
 		Fights.Fight tfa = Fights.get("the fractured archive");

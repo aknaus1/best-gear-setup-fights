@@ -37,9 +37,8 @@ public FightSettings(FightsConfig config,FightSection.Actions actions,Fight figh
 	if(raid)add(heading("Raid scaling"));
 	boolean host=raid&&hosted;
 	add(host?"raidPartySize":"partySize",host?"Raid party size":"Party size",1,100,host?null:config::partySize,1,"players");
-	if(fight==null||fight.is("toa")){
+	if(fight==null||fight.is("toa"))
 		add(host?"toaRaidLevel":"raidLevel","ToA raid level",0,600,host?null:config::raidLevel,host?0:300,"raidLevel");
-		add(host?"toaPathLevel":"pathLevel","ToA path level",0,6,host?null:config::pathLevel,0,"pathLevel");}
 	if(host&&(fight.is("cox")||fight.is("toa")))add("miningLevel","Mining (0 = yours)",0,99,null,0,"mining");
 	if(fight==null||fight.is("cox")){
 		var key=host?"coxChallengeMode":"challengeMode";

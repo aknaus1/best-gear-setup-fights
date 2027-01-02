@@ -35,10 +35,6 @@ default int raidSwitchSlots(){return FightPlanner.DEFAULT_RAID_SLOTS;}
 @ConfigItem(keyName="raidLevel",name="ToA raid level",position=6,description="Scales ToA boss hitpoints and Defence.")
 default int raidLevel(){return 300;}
 
-@Range(max=6)
-@ConfigItem(keyName="pathLevel",name="ToA path level",position=7,description="Starting level of all paths, before any Walk the Path rolls.")
-default int pathLevel(){return 0;}
-
 @ConfigItem(keyName="challengeMode",name="CoX Challenge Mode",position=8,description="Apply Challenge Mode scaling.")
 default boolean challengeMode(){return false;}
 
