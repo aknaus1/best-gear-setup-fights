@@ -67,7 +67,7 @@ for(var g:groups){var room=new Specs(g.work,g.bar,g.cap,g.model,true,g.maxSwitch
  specs.add(room);}}
 
 /** The going-in setup, each group's base and each target's setup. */
-private static final class State{
+static final class State{
 final Outfit initial;
 final Outfit[] bases;
 final Outfit[][] used;
@@ -89,6 +89,21 @@ State map(int room,UnaryOperator<Outfit>change){var next=new State(this,room<0?c
  for(int g=0;g<bases.length;g++)if(room<0||g==room){next.bases[g]=change.apply(bases[g]);
   next.used[g]=Arrays.stream(used[g]).map(change).toArray(Outfit[]::new);}
  return next;}
+
+/** Fitting can leave a discarded weapon's ammo on melee and magic outfits.
+ * Consider only stacks in this state for removal, but check selected specials too before dropping one.
+ */
+State trimAmmo(List<Outfit>kit,boolean promote){
+ var unused=new HashSet<Gear>();
+ for(var o:sets())unused.add(o.get(AMMO));
+ unused.add(initial.get(AMMO));
+ unused.removeIf(a->!Weapons.isAmmunition(a));
+ for(var o:kit)unused.remove(fired(o));
+ if(unused.isEmpty())return this;
+ // A promoted stack can come solely from a special. If rescoring replaces that special,
+ // do not promote again: every subsequent retry must strictly shrink the set of stacks.
+ var stored=promote&&unused.contains(initial.get(AMMO))?pocket(initial,kit):null;
+ return map(-1,o->unused.contains(o.get(AMMO))?equip(o,AMMO,stored):o);}
 
 double total(){return Arrays.stream(totals).sum();}
 
@@ -162,22 +177,17 @@ best=dressed(honour(best));
 if(root.n>1&&root.model.freeze(1))freeze(best);
 // Discard wave speed and freeze accuracy preferences before pricing specials or reporting times.
 groups.forEach(g->g.model.specsOff=false);
-var normal=score(best);
+var normal=score(best,true);
 if(normal==null||!normal.has(Toa.RINGS)||locked.contains(Slot.RING))return normal;
 var ring=root.engine.data.findItem(net.runelite.api.gameval.ItemID.LIGHTBEARER);
 if(ring==null||!root.engine.usable(ring))return normal;
 var winner=normal;
 for(int i=-1;i<groups.size();i++){var trial=best.map(i,o->equip(o,Slot.RING,ring));
  if(!fits(trial))continue;
- var other=score(trial);
+ var other=score(trial,true);
  if(other==null)return null;
  if(FightSearch.BY_TIME.compare(other,winner)<0)winner=other;}
 return winner;}
-
-private Result score(State state){forget();
-for(int g=0;g<groups.size();g++){if(groups.get(g).model.core()>=0)specs.get(g).prepare(plain(state,g),state.sets());
- state.totals[g]=total(g,state.used[g]);}
-return stopped()?null:result(state);}
 
 /** A freezer swaps from the actual Maiden outfit. Try all subsets of the damage and accuracy kits. */
 private void freeze(State state){var maiden=root;
@@ -541,7 +551,11 @@ while(!stopped()){Gear add=null;
  extra.addAll(addItems);}
 return uses;}
 
-private Result result(State state){var extra=new LinkedHashSet<Gear>();
+private Result score(State state,boolean promote){forget();
+for(int g=0;g<groups.size();g++){if(groups.get(g).model.core()>=0)specs.get(g).prepare(plain(state,g),state.sets());
+ state.totals[g]=total(g,state.used[g]);}
+if(stopped())return null;
+var extra=new LinkedHashSet<Gear>();
 var notes=new LinkedHashSet<String>();
 var r=root.request;
 var c=r.choices;
@@ -568,17 +582,11 @@ if(c.mutt(r.fight)==2)for(var g:groups)if(g.group.label.equals("Muttadiles")){va
 double energy=100;
 List<List<Spec>>uses=r.limits.killSpecials?specs(state,extra):Collections.nCopies(groups.size(),List.of());
 if(stopped())return null;
-// Fitting the shared kit can drop a weapon but leave its stack on melee or magic outfits.
-// Only remove stacks no remaining weapon fires, after selecting specials. Re-score with the freed slots.
-var unused=new HashSet<Gear>();
-if(!locked.contains(AMMO))for(var o:kit)if(Weapons.isAmmunition(o.get(AMMO)))unused.add(o.get(AMMO));
 uses.forEach(room->room.forEach(s->kit.add(s.held)));
-for(var o:kit)if(Weapons.firesAmmoSlot(o.getWeapon()))unused.remove(o.get(AMMO));
- if(!unused.isEmpty()){
- // Promote a quivered stack only if its primary is removed. Each retry drops at least one stack.
- var stored=unused.contains(state.initial.get(AMMO))?pocket(state.initial,state.sets()):null;
- purple=zgs=null;
- return score(state.map(-1,o->unused.contains(o.get(AMMO))?equip(o,AMMO,stored):o));}
+if(!locked.contains(AMMO)){
+ var clean=state.trimAmmo(kit,promote);
+ if(clean!=state){purple=zgs=null;
+  return score(clean,false);}}
 var tips=new ArrayList<String>();
 var results=Arrays.asList(new Result[groups.size()]);
 for(int g:route()){var group=groups.get(g);
@@ -646,7 +654,7 @@ for(var item:result.carried){if(stopped())return;
 upgrades.keySet().stream().sorted(Comparator.comparing(upgrades::get).reversed()).limit(3).forEach(item->
 result.tips.add(Fights.tip("upgrade",item.getName(),upgrades.get(item))));}
 
-private static boolean needsSlot(Outfit initial,Gear stored,Outfit o){return stored!=null&&stored.equals(o.get(AMMO))&&Weapons.firesAmmoSlot(o.getWeapon())&&pouch(initial,o)==null;}
+private static boolean needsSlot(Outfit initial,Gear stored,Outfit o){return stored!=null&&stored.equals(fired(o))&&pouch(initial,o)==null;}
 
 /** A room that specifies no ammo keeps the entry stack. The quiver remains available separately. */
 static Outfit roomBase(Outfit entry,Outfit base){if(base.get(AMMO)!=null||entry.get(AMMO)==null)return base;

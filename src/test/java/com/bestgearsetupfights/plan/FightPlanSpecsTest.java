@@ -230,6 +230,38 @@ public class FightPlanSpecsTest
 	}
 
 	@Test
+	public void removingUnusedEntryArrowsKeepsBoltsForASpecialOnlyCrossbow()
+	{
+		Gear arrows = gear(Slot.AMMO, 0);
+		arrows.setName("Dragon arrow");
+		arrows.setRangedStr(60);
+		Gear bolts = gear(Slot.AMMO, 0);
+		bolts.setName("Dragon bolts");
+		bolts.setRangedStr(122);
+		Gear cape = gear(Slot.CAPE, 0);
+		cape.setName("Dizana's quiver");
+		Gear special = specWeapon(false, 50, 100, 1, false);
+		special.setAmmunition(List.of(bolts.getId()));
+		alsoHeld.put(special.getId(), bolts);
+		Outfit entry = outfit(gear(Slot.WEAPON, 10), arrows, cape);
+		var state = new RaidPlanner.State(entry, 1);
+		state.bases[0] = entry;
+		state.used[0] = new Outfit[]{entry};
+		var before = plan(1, new int[]{1}, new double[]{400}, entry);
+		assertEquals(bolts, before.getFreeAmmo());
+		var clean = state.trimAmmo(before.outfits(), true);
+		assertEquals(arrows, state.initial.get(Slot.AMMO));
+		assertEquals(bolts, clean.initial.get(Slot.AMMO));
+		assertEquals(bolts, clean.bases[0].get(Slot.AMMO));
+		assertEquals(bolts, clean.used[0][0].get(Slot.AMMO));
+		var after = plan(1, new int[]{1}, new double[]{400}, clean.initial);
+		assertEquals(List.of(special), after.getCarried());
+		assertFalse(after.getSpecs().isEmpty());
+		assertSame(clean, clean.trimAmmo(after.outfits(), false));
+		assertNull(clean.trimAmmo(List.of(clean.initial), false).initial.get(Slot.AMMO));
+	}
+
+	@Test
 	public void raidRoomWithNoAmmoCanSpecFromEitherLoadedStackWithOneClick()
 	{
 		Gear arrows = gear(Slot.AMMO, 0);
