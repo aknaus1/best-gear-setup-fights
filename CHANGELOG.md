@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Include cooked Hunter meats when filling fight and raid inventories with food.
+- Remember trip food in standalone plans without changing gear searches. Simplify container tracking and the settings adapter.
+
 - Apply the Elder maul hits set in Best Gear Setup's Assumptions to Yama's full fight.
 
 - Remove unused raid ammunition when the last weapon that needs it drops out of the plan.

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.account.OwnedItems;
 import com.bestgearsetupfights.calc.Dps;
 import com.bestgearsetupfights.calc.Outfit;
 import com.bestgearsetupfights.data.Potion;
@@ -20,6 +21,7 @@ import com.bestgearsetupfights.supplies.Supplies;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -102,6 +104,21 @@ public class FightInventoryTest
 			.filter(c -> !c.isEmpty() && c.get(0) == FightResult.SPELL && !c.contains(ItemID.DIVINE_RUNE_POUCH))
 			.map(c -> c.get(1)).collect(Collectors.toSet());
 		assertEquals(Set.of(ItemID.AIRRUNE, ItemID.FIRERUNE, ItemID.EARTHRUNE, ItemID.WATERRUNE, ItemID.WRATHRUNE), packed);
+	}
+
+	@Test
+	public void raidFoodUsesHeldHunterMeatWithSharksAsAnAlternative()
+	{
+		var raid = new FightPlanner.Result(Fights.get("theatre of blood"), null, null,
+			List.of(), 0, List.of(), List.of(), 0, List.of(), List.of());
+		var plugin = new BestGearSetupPlugin(null, Panels.saving(new HashMap<>(Map.of("fillFood", "true"))));
+		var stacks = Map.of(ItemID.ANTELOPEMOON_COOKED, 28L, ItemID.SHARK, 28L);
+		var held = new OwnedItems.Snapshot(stacks.keySet(), stacks);
+		var account = Account.builder().held(held).build();
+		var packed = FightResult.inventory(plugin, account, raid, null, List.of(), List.of(), new HashMap<>());
+		assertEquals(Packing.CELLS, packed.size());
+		var food = List.of(FightResult.FOOD, ItemID.ANTELOPEMOON_COOKED, ItemID.SHARK);
+		for (var cell : packed) assertEquals(food, cell);
 	}
 
 	@Test
