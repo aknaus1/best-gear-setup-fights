@@ -107,7 +107,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Wear ammunition on entry and load a compatible second stack into Dizana's quiver, even when only a special attack needs it. A third stack counts as a switch.
 - Count only carried gear against the switch slot limit.
-- Prefer Crumble Undead for Vorkath’s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
+- Prefer Crumble Undead for Vorkathâ€™s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
 - Add an optional Maiden freeze setup and separate controls for melee, ranged and magic Nylocas waves.
 - Standalone plans check which prayers your account has unlocked and keep saved unlocks until levels load.
 
