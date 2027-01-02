@@ -18,17 +18,14 @@ or prayer restores change without rerunning the gear search.
 
 ## What a plan shows
 
-A plan is one card of pages, stepped through with the arrows beside the page's name, or picked from its list. The
-card keeps one height whichever page shows. In Best Gear Setup the list shows each page's monster, and its monster
-search each raid's final boss.
+Use the arrows to step through the plan or pick a page from the dropdown. New plans open on **Settings**.
+The result pages keep the same height as you move between targets. Each shows equipment, attack style,
+potions, prayers, gear cost and alternative setups. Click the DPS box for max hit and accuracy.
 
-Every page is Best Gear Setup's own result view: the style tabs, the equipment, the attack style, potions and
-prayers, the DPS box (click it for max hit, accuracy and the rest), the cost of the fight's gear, worn and carried,
-the other setups found, and a collapsed details section.
-
+- **Settings** holds the choices for this fight or raid, including **Max switches** and **Switch slots** for bosses.
+- **Layout** shows the room order for raids. Theatre of Blood has a fixed route.
 - **Going in** shows what to wear and lists switches and special attack weapons under **Carried**.
-  Boss fights also have **Max switches** and **Switch slots** here. Search details shows combat time and the
-  switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows which potions to
+  Search details shows combat time and the switch slots used. **Pre pot** shows boosts to use before entry. **Bring in** shows which potions to
   carry. A boost can appear in both rows. For raids, Bring in includes prayer restores and outside boosts
   used in later rooms. The raid bank layout packs the outside boosts and restores that fit.
 - **A page per phase:** the whole setup worn in that phase and its figures, with the phase's **Max switches** above
@@ -43,7 +40,7 @@ Each target page covers only its share of the fight, including repeated enemies 
 Previewing an item changes its DPS preview while the timer stays with the plan. **Partial** means the time
 only covers targets you can damage. **No damage** means there is no timed combat.
 
-For a boss fight, set **Downtime (sec)** on **Going in** to allow for movement or phase changes.
+For a boss fight, set **Downtime (sec)** on **Settings** to allow for movement or phase changes.
 [Kalphite Queen's transformation](https://oldschool.runescape.wiki/w/Kalphite_Queen) defaults to 12 seconds.
 Other bosses start at zero. RuneLite saves this per encounter. A complete plan shows combat and total
 time when you add downtime. It does not affect gear or special attack energy. Raids show combat time only.
@@ -61,17 +58,17 @@ Allow the Standard spellbook and Magic. If manual casting is disabled, a compati
 ## Raids
 
 Choose a raid at the end of the fight list. Set **Party size**, **Max switches** and **Raid switch slots**
-in [Settings](#settings). The planner builds one inventory for the entire route. Each raid has five
-planning choices. Tombs invocations have a separate section.
+in [Settings](#settings). The planner builds one inventory for the entire route. Each raid has five choices
+on its **Settings** page. Tombs invocations have a separate section on that page.
 
-| Raid | Where | Choices |
-| --- | --- | --- |
-| [Chambers of Xeric](#chambers-of-xeric) | Layout | Challenge Mode, Approach, Extra players, Preparation, Olm role |
-| [Theatre of Blood](#theatre-of-blood) | Going in | Mode, Supplies, Dawnbringer, Purple crab, Team role |
-| [The Fractured Archive](#the-fractured-archive) | Layout | Auto route, Gear plan, Dagon'hai caster, Xarth freezer, Ocellus void bombs |
-| [Tombs of Amascut](#tombs-of-amascut) | Layout | Auto route, Prioritize completion, Adrenaline at core, Butterfly Akkha, Sun keris heals |
+| Raid | Choices |
+| --- | --- |
+| [Chambers of Xeric](#chambers-of-xeric) | Challenge Mode, Approach, Extra players, Preparation, Olm role |
+| [Theatre of Blood](#theatre-of-blood) | Mode, Supplies, Dawnbringer, Purple crab, Team role |
+| [The Fractured Archive](#the-fractured-archive) | Auto route, Gear plan, Dagon'hai caster, Xarth freezer, Ocellus void bombs |
+| [Tombs of Amascut](#tombs-of-amascut) | Auto route, Prioritize completion, Adrenaline at core, Butterfly Akkha, Sun keris heals |
 
-**Layout** sets the route. In Tombs and the Archive, **Auto route** favours routes where your gear can damage
+Use **Layout** to review or change the route. In Tombs and the Archive, **Auto route** favours routes where your gear can damage
 more targets, then compares duties and combat time. Drag a path or pick a boss to switch to manual.
 Turn Auto route off to keep the suggested route or back on to compare routes again.
 
@@ -277,8 +274,8 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
 - **One set of settings.** Max switches, Switch slots and Raid switch slots are a **Fight plan** card in Best Gear
   Setup's **Assumptions**. The mode, budget, item locks and excluded items are Best Gear Setup's, and so are a
   raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card).
-  **Challenge Mode** on the Chambers Layout page updates that setting too. For bosses such as The
-  Nightmare, change Party size on Going in.
+  **Challenge Mode** on the Chambers Settings page updates that setting too. For bosses such as The
+  Nightmare, change Party size on the **Settings** page for that fight.
 - **Yama.** For **Full fight**, set **Assumptions > Pre-fight preparation > Elder maul hits** to **1** to
   assume one successful special before combat. Both Yama phases use the reduced Defence. The Judge and
   void flares are unaffected. This assumption costs no special attack energy in the plan.

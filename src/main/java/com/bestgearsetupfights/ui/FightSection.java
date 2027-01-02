@@ -36,7 +36,7 @@ import static com.bestgearsetupfights.ui.Sidebar.*;
 import static com.bestgearsetupfights.ui.Controls.*;
 
 /**
- * A fight's plan as pages: first the gear to wear going in and what to carry, then each phase or raid target. A page
+ * A fight's plan as pages: settings, raid layout, entry gear, then each phase or raid target. A target page
  * is Best Gear Setup's own result view of that target, with its style tabs, equipment, figures, cost and other
  * setups, under a pager and the Max switches choices; picking a style tab plans the target with that style. The
  * result pages keep one height. Best Gear Setup shows it in place of its result while the plan is
@@ -81,13 +81,9 @@ static final int COLUMNS=5;
 static final int WIDTH=150;
 static final Color MUTED=ColorScheme.LIGHT_GRAY_COLOR;
 static final Color ERROR_COLOR=new Color(0xFF6B6B);
-/** The pager's first page, with the gear worn going in, in place of a room. */
-static final int ENTRY=-1;
-/** No page was turned to yet, so the pager starts where the fight does. */
+/** Negative groups identify pages before the first target. */
+@lombok.experimental.PackagePrivate static final int SETTINGS=-4,LAYOUT=-3,ENTRY=-1;
 static final int UNSET=-2;
-/** The pager's page with a raid's layout. */
-static final int LAYOUT=-3;
-/** The up arrow of a Layout row, beside the shared chevrons' directions. */
 
 final transient FightsConfig config;
 final transient ItemManager items;
@@ -115,7 +111,7 @@ transient List<String>purchases=List.of();
 /** What the page being built says first in its Search details. */
 final transient List<String>information=new ArrayList<>();
 final JPanel body=new JPanel();
-/** The room, or {@link #ENTRY}, and the target in it that the pager shows. */
+/** The selected page's group and target. */
 int pageGroup=UNSET;
 int pageTarget;
 @Getter transient Fights.Fight fight;
@@ -448,19 +444,24 @@ ownColours(rule);
 body.add(rule);
 body.add(spacer(4));
 
-// A layout edit and its new plan should not each build every hidden gear view.
+// A settings or layout edit and its new plan should not each build every hidden gear view.
 // Keep the result pages together at one height once the player leaves the editor.
-editing=pages.get(at()).group==LAYOUT&&(active||result!=null);
+int selected=at();
+editing=pages.get(selected).group<ENTRY&&(active||result!=null);
 content=clearPanel(new CardLayout());
 content.setName("pageContent");
 content.setAlignmentX(LEFT_ALIGNMENT);
 int fallback=choices.maximum(config.maxSwitches());
-for(int i=0;i<(editing?1:pages.size());i++){Page page=pages.get(i);
+for(int i=0;i<pages.size();i++){if(editing&&i!=selected)continue;
+ Page page=pages.get(i);
  var column=new JPanel();
  clearColumn(column);
  information.clear();
- if(page.group==LAYOUT){layout(column,choices);
- }else if(page.group==ENTRY){goingIn(column,choices);
+ if(page.group==SETTINGS){settings(column,choices);
+ }else if(page.group==LAYOUT){layout(column,choices);
+ }else if(page.group==ENTRY){
+  if(result==null)column.add(unplanned());
+  details(result==null?column:equipment(column,choices),result);
  }else{target(column,page,choices,fallback,null);
   details(column,planned(page.group));}
  // At the top of the room the tallest page takes.
@@ -509,16 +510,13 @@ private static JPanel tick(String key,String text,boolean value,String tip,Consu
 
 private static String lines(Collection<String>lines){return lines.stream().map(PanelParts::escape).collect(Collectors.joining("<br>"));}
 
-/**
- * The page the pager is at: the searched target's room at first, else the layout if there is one, then where it was left;
- * the going-in gear too when that room has no page.
- */
-private int at(){int room=pageGroup!=UNSET?pageGroup:focus>=0?focus:LAYOUT;
-int at=-1;
-int goingIn=0;
-for(int i=0;i<pages.size();i++){if(pages.get(i).group==room&&(at<0||pages.get(i).target==pageTarget))at=i;
- goingIn=pages.get(i).group==ENTRY?i:goingIn;}
-return at<0?goingIn:at;}
+/** Start at Settings unless a room was requested. Fall back to Going in for an omitted room. */
+private int at(){int room=pageGroup==UNSET?focus<0?SETTINGS:focus:pageGroup;
+int at=-1,entry=0;
+for(int i=0;i<pages.size();i++){var p=pages.get(i);
+ if(p.group==ENTRY)entry=i;
+ if(p.group==room&&(at<0||p.target==pageTarget))at=i;}
+return at<0?entry:at;}
 
 /**
  * Show the pager's page: its place and time over a row of the kind Best Gear Setup's Version picker has, with an
@@ -531,7 +529,7 @@ pageTarget=page.target;
 var choices=effective();
 boolean skipped=skipped(page,choices);
 Row row=row(page,choices);
-String time=page.group==LAYOUT?"":page.group==ENTRY?result==null?"":" · "+combatTime(result):skipped?" · skipped":row==null?"":" · "+time(row.seconds);
+String time=page.group==ENTRY?result==null?"":" · "+combatTime(result):skipped?" · skipped":row==null?"":" · "+time(row.seconds);
 var position=caption(at+1+" of "+pages.size()+time);
 pagePosition=position;
 baseline=position.getText();
@@ -698,31 +696,38 @@ pair.add(first);
 pair.add(second);
 return pair;}
 
-/** The first page: the plan's time and switch slots, the gear to wear going in as a result, and what to carry. */
-private void goingIn(JPanel into,FightChoices choices){boolean raid=fight.isRaid();
-if(!raid){
+private JPanel setting(String label,String key,int min,int max,int value,String help){
+return captioned(label,spinner(key,min,max,value,v->actions.save(key,String.valueOf(v))),tip(help));}
+
+private void settings(JPanel into,FightChoices choices){
+if(!fight.isRaid()){
 	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
 	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
 	var max=captioned("Max switches",fightMax,"Max switches for this fight"+tip("max"));
-	into.add(pair(max,captioned("Switch slots",spinner("switchSlots",0,27,config.switchSlots(),v->actions.save("switchSlots",String.valueOf(v))),tip("slots"))));
-}
-if(hosted&&!raid&&fight.isPartySized()){into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),tip("players")));}
-// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
-if(!raid&&!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
-if(fight.wilderness&&!hosted){into.add(captioned("Wilderness items risked",spinner("wildernessItems",0,28,config.wildernessItems(),v->actions.save("wildernessItems",String.valueOf(v))),tip("risk")));}
-if(result!=null){
- var notes=equipment(into,choices);
- details(notes,result);}
-if(fight.is("tob")){
-	if(hosted||result!=null)into.add(heading("Raid plan"));
+	into.add(pair(max,setting("Switch slots","switchSlots",0,27,config.switchSlots(),"slots")));
+	if(hosted&&fight.isPartySized())into.add(setting("Party size","partySize",1,100,config.partySize(),"players"));
+	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
+	if(!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
+	if(fight.wilderness&&!hosted)into.add(setting("Wilderness items risked","wildernessItems",0,28,config.wildernessItems(),"risk"));
+	if(result!=null&&result.initial!=null&&unreachable(result)==0)addDuration(into);
+	return;}
+if(FightChoices.supportsAuto(fight)){into.add(tick("autoLayout","Auto route",choices().automatic(fight),tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
+if(fight.is("cox")){
+	into.add(tick("challengeMode","Challenge Mode",challenge(),tip("challenge"),actions::challengeMode));
+	options(into,choices,"chambers");
+}else if(fight.is("toa"))tombs(into,choices);
+else if(fight.is("tfa")){
+	options(into,choices,"archive");
+	into.add(tick("dagonCaster","Dagon'hai caster",choices.dagonCaster,tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
+	into.add(tick("xarthFreezer","Xarth freezer",choices.xarthFreezer,tip("xarth"),on->choose(c->c.withXarthFreezer(on),true)));
+	into.add(tick("crystals","Ocellus void bombs",choices.crystals,tip("bombs"),on->choose(c->c.withCrystals(on),true)));
+}else if(fight.is("tob")){
 	options(into,choices,"theatre");
 	var role=combo("tobRole",FightChoices.ROLES,choices.role);
 	role.setFocusable(true);
 	role.addItemListener(e->{if(e.getStateChange()==java.awt.event.ItemEvent.SELECTED)choose(c->c.preset((String)e.getItem()),true);});
 	into.add(captioned("Team role",role,tip("role")));
-}
-if(result==null){into.add(unplanned());
- details(into,null);}}
+}}
 
 /** Draw the kit first. Return the container for further details. */
 private JPanel equipment(JPanel into,FightChoices choices){boolean raid=fight.isRaid();
@@ -732,7 +737,6 @@ var plan=pack(choices,!hosted||actions.bankSections());
 Row against=plan.against;
 if(against==null)return into;
 long unreachable=unreachable(result);
-if(!raid&&unreachable==0)addDuration(into);
 information.add("Combat: "+combatTime(result)+(unreachable>0?", leaving out "+unreachable+" target"+(unreachable>1?"s":"")+" nothing damages":""));
 var mode=account.mode;
 information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
@@ -831,9 +835,8 @@ strip.setBackground(Theme.color("rowFill"));
 ownColours(strip);
 return strip;}
 
-/** A page of the pager: the going-in gear, a phase, or one target of a raid's room. */
+/** A planning page or a target. */
 @Value private static class Page{
-/** The room, or {@link #ENTRY}. */
 int group;
 int target;
 Fights.Target phase;
@@ -845,7 +848,8 @@ private Fights.Group group(int index){return fight.groups.get(index);}
 
 private List<Page>pages(FightChoices choices){var all=new ArrayList<Page>();
 if(job!=null&&job.party==1)choices=choices.option(Toa.PARTNER,false);
-if(fight.layout.isEditable())all.add(new Page(LAYOUT,0,null,-1,"Layout"));
+all.add(new Page(SETTINGS,0,null,-1,"Settings"));
+if(fight.isRaid())all.add(new Page(LAYOUT,0,null,-1,"Layout"));
 all.add(new Page(ENTRY,0,null,-1,"Going in"));
 int[] offsets=new int[fight.groups.size()];
 for(int g=1;g<offsets.length;g++)offsets[g]=offsets[g-1]+group(g-1).targets.size();
@@ -872,21 +876,9 @@ var out=choices.excluded;
 boolean paths=fight.is("toa");
 IntPredicate shown=g->ticked(g)||!out.contains(g);
 boolean auto=choices().automatic(fight);
-if(hosted)into.add(heading("Raid plan"));
-if(FightChoices.supportsAuto(fight)){into.add(tick("autoLayout","Auto route",auto,tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
 boolean cm=challenge();
-if(fight.is("cox")){
-	into.add(tick("challengeMode","Challenge Mode",cm,tip("challenge"),actions::challengeMode));
-	options(into,choices,"chambers");
-}else if(paths)tombs(into,choices);
-else if(fight.is("tfa")){
-	options(into,choices,"archive");
-	into.add(tick("dagonCaster","Dagon'hai caster",choices.dagonCaster,tip("dagon"),on->choose(c->c.withDagonCaster(on),true)));
-	into.add(tick("xarthFreezer","Xarth freezer",choices.xarthFreezer,tip("xarth"),on->choose(c->c.withXarthFreezer(on),true)));
-	into.add(tick("crystals","Ocellus void bombs",choices.crystals,tip("bombs"),on->choose(c->c.withCrystals(on),true)));
-}
 into.add(heading("Route"));
-into.add(note(cm?tip("fixed"):auto?(result==null||!job.choices.in(fight).automatic(fight)?tip("fastest"):"Estimated combat time: "+combatTime(result)+".")+(paths?tip("dragAuto"):tip("manualBoss")):paths?tip("drag"):layout.removable?tip("scout"):tip("pairs")));
+if(layout.isEditable())into.add(note(cm?tip("fixed"):auto?(result==null||!job.choices.in(fight).automatic(fight)?tip("fastest"):"Estimated combat time: "+combatTime(result)+".")+(paths?tip("dragAuto"):tip("manualBoss")):paths?tip("drag"):layout.removable?tip("scout"):tip("pairs")));
 if(paths)into.add(note(choices.toa.contains(Toa.WALK)?tip("paths"):tip("startingLevel")));
 into.add(spacer(4));
 if(!cm&&layout.removable)roomPicker(into,choices,order);
@@ -929,7 +921,7 @@ for(int g:order){var unit=layout.unit(g);
   continue;}
  var names=new StringJoiner(" · ");
  unit.forEach(room->names.add(group(room).label));
- var name=small(names.toString(),Color.WHITE);
+ var name=small(names+(out.contains(g)?" (skipped)":""),Color.WHITE);
  name.setName("layoutName"+g);
  // A path's row has its boss's icon, the puzzle having none.
  unit.stream().map(this::group).filter(room->room.icon>0||room.sprite>0).findFirst().ifPresent(room->roomIcon(name,room));
@@ -957,7 +949,7 @@ for(int g:order){var unit=layout.unit(g);
  rows.add(row,g,moves);}
 rows.at.keySet().retainAll(rows.rooms);
 into.add(rows);
-if(!auto&&!layout.removable&&!choices.route.isEmpty()){into.add(spacer(4));
+if(paths&&!auto&&!choices.route.isEmpty()){into.add(spacer(4));
  into.add(left(layoutAction("layoutReset","Reset layout",tip("restoreOrder"),c->c.withOrder(List.of()),false)));}}
 
 private void options(JPanel into,FightChoices choices,String section){for(var option:Fights.HELP.getAsJsonArray(section)){var parts=option.getAsJsonArray();
@@ -1415,7 +1407,7 @@ return ids;}
 /** Turn the pager to a room's target, or with -1 to the going-in gear. */
 void show(int group,int target){pageGroup=group;
 pageTarget=target;
-if(content==null||editing&&group!=LAYOUT){render();
+if(content==null||editing){render();
 }else{turn();
  revalidate();
  repaint();
