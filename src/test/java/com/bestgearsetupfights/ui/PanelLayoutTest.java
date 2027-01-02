@@ -1410,6 +1410,61 @@ public class PanelLayoutTest
 		});
 	}
 
+	/** A saved spinner step and the next plan must not detach a held arrow or its keyboard editor. */
+	@Test
+	public void spinnerSurvivesSettingsFeedback() throws Exception
+	{
+		for (boolean hosted : new boolean[]{false, true})
+		{
+			String key = hosted ? "toaRaidLevel" : "switchSlots";
+			var saved = new HashMap<>(Map.of(key, hosted ? "300" : "5"));
+			var steps = new java.util.concurrent.CountDownLatch(2);
+			var release = new java.util.concurrent.atomic.AtomicReference<Runnable>();
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setHosted(hosted);
+				view.setFight(hosted ? Fights.get("tombs of amascut") : queen.fight, -1);
+				view.plan();
+				overflow(view, hosted ? HOSTED_WIDTH : WIDTH);
+				var spinner = (JSpinner) named(view, key);
+				var arrow = (AbstractButton) named(spinner, "Spinner.nextButton");
+				assertNotNull(arrow);
+				spinner.addChangeListener(e -> SwingUtilities.invokeLater(() ->
+				{
+					view.settingChanged(key);
+					steps.countDown();
+				}));
+				release.set(() ->
+				{
+					mouse(arrow, java.awt.event.MouseEvent.MOUSE_RELEASED);
+					assertSame(key, spinner, named(view, key));
+					assertEquals(saved.get(key), spinner.getValue().toString());
+					if (!hosted)
+					{
+						view.showResult(queen, Panels.job(Account.builder().build()));
+						assertSame(spinner, named(view, key));
+					}
+				});
+				mouse(arrow, java.awt.event.MouseEvent.MOUSE_PRESSED);
+			});
+			try
+			{
+				assertTrue(key, steps.await(5, java.util.concurrent.TimeUnit.SECONDS));
+			}
+			finally
+			{
+				SwingUtilities.invokeAndWait(release.get());
+			}
+		}
+	}
+
+	private static void mouse(AbstractButton button, int event)
+	{
+		button.dispatchEvent(new java.awt.event.MouseEvent(button, event, System.currentTimeMillis(),
+			0, 1, 1, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1));
+	}
+
 	/**
 	 * Bosses and raids have shared switch settings on the first page. The Chambers of Xeric Settings
 	 * page uses Challenge Mode: Best Gear Setup's where it shows the plan.
