@@ -6,7 +6,11 @@ import static org.mockito.Mockito.when;
 
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
+import com.bestgearsetupfights.account.OwnedItems;
+import com.bestgearsetupfights.calc.Limits;
+import com.bestgearsetupfights.calc.Lock;
 import com.bestgearsetupfights.calc.SearchMode;
+import com.bestgearsetupfights.data.Slot;
 import com.bestgearsetupfights.data.Game;
 import com.bestgearsetupfights.plan.*;
 import java.awt.*;
@@ -15,6 +19,7 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
@@ -272,34 +277,58 @@ final class Panels
 
 	static FightPlanner.Result plan(FightSearch search, Game data, String fight, Account account, FightChoices choices) throws Exception
 	{
-		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
 		Fights.Fight planned = Fights.get(fight);
-		search.start(FightSearch.Job.builder().data(data).account(account).fight(planned).choices(choices).party(planned.isRaid() ? 4 : 1)
-			.raidLevel(300).switchSlots(planned.isRaid() ? FightPlanner.DEFAULT_RAID_SLOTS : FightPlanner.DEFAULT_SWITCH_SLOTS)
-			.build(),
-			gen -> new FightSearch.Listener()
+		return plan(search, FightSearch.Job.builder().data(data).account(account).fight(planned).choices(choices)
+			.party(planned.isRaid() ? 4 : 1).raidLevel(300)
+			.switchSlots(planned.isRaid() ? FightPlanner.DEFAULT_RAID_SLOTS : FightPlanner.DEFAULT_SWITCH_SLOTS).build());
+	}
+
+	static FightPlanner.Result plan(FightSearch search, FightSearch.Job job) throws Exception
+	{
+		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
+		search.start(job, gen -> new FightSearch.Listener()
+		{
+			@Override
+			public void progress(double fraction)
 			{
-				@Override
-				public void progress(double fraction)
-				{
-				}
+			}
 
-				@Override
-				public void done(FightPlanner.Result result, FightChoices resolved)
-				{
-					done.complete(result);
-				}
+			@Override
+			public void done(FightPlanner.Result result, FightChoices resolved)
+			{
+				done.complete(result);
+			}
 
-				@Override
-				public void failed(Throwable e)
-				{
-					done.completeExceptionally(e);
-				}
-			});
+			@Override
+			public void failed(Throwable e)
+			{
+				done.completeExceptionally(e);
+			}
+		});
 		return done.get(10, TimeUnit.MINUTES);
 	}
 
 	/** The job a result shown in the panel was planned with. */
+	static final String SCOUT = "chambers of xeric:|tekton=x|";
+
+	/** A large Chambers raid with manual casting disabled and an optional melee weapon lock. */
+	static FightSearch.Job chambers(Game data, boolean locked)
+	{
+		var raid = Fights.get("chambers of xeric");
+		var choices = FightChoices.parse(SCOUT).get(raid.key).raidPlan(raid);
+		var held = new HashMap<Integer, Long>();
+		for (int id : new int[]{ItemID.EMBERLIGHT, 12954, 10551, 9185, 9144, 2503, 12899, 4091, 4093, 1712, 6737,
+			12018, 12625, 3024, 6685, 19553, 19547, 22981, 21003, 13235, 13237, 13239, 11832, 11834, 11920})
+		{
+			held.put(id, 100L);
+		}
+		var kit = Account.builder().owned(OwnedItems.Snapshot.of(held)).levelsKnown(true)
+			.filters(Limits.builder().preventManualCast(true).build()).build();
+		var gear = locked ? kit.toBuilder().locks(Map.of(Slot.WEAPON, Lock.item(ItemID.EMBERLIGHT))).build() : kit;
+		return FightSearch.Job.builder().data(data).account(gear).fight(raid).choices(choices)
+			.party(23).switchSlots(12).maxSwitches(6).build();
+	}
+
 	static FightSearch.Job job(Account account)
 	{
 		return FightSearch.Job.builder().account(account).build();

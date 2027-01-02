@@ -45,7 +45,9 @@ tasks.withType(JavaCompile).configureEach {
 // Pass -Dbgsf.* options (e.g. -Dbgsf.oracle.cases=5000) through to the test JVM.
 test {
 	// Release each batch's catalogues and Swing fixtures before planning the next batch.
-	forkEvery = 12
+	maxHeapSize = '1g'
+	// Full-height images need a fresh worker when rendered alongside the layout tests.
+	forkEvery = System.getProperty('bgsf.shots') ? 1 : 12
 	systemProperties System.properties.findAll { it.key.toString().startsWith('bgsf.') }
 }
 

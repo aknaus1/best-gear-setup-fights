@@ -59,6 +59,56 @@ public class PanelLayoutTest
 	private static FightPlanner.Result queen;
 
 	@Test
+	public void chambersShowsTheKitBeforeOptionalPlanDetails() throws Exception
+	{
+		var job = Panels.chambers(data, true);
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, job);
+			assertTrue(plan.tips.toString(), plan.tips.stream().anyMatch(t -> t.startsWith("Team overload doses")));
+			SwingUtilities.invokeAndWait(() ->
+			{
+				for (boolean hosted : new boolean[]{true, false})
+				{
+					var saved = new HashMap<>(Map.of("choices", Panels.SCOUT));
+					var view = Panels.section(saved, data);
+					view.setHosted(hosted);
+					view.setFight(job.fight, -1);
+					view.showResult(plan, job);
+					view.show(-1, 0);
+					var before = view.inventory(null);
+					var summary = String.join(" ", texts(view));
+					assertTrue(summary, summary.contains("Emberlight locked"));
+					assertFalse(summary, summary.contains("no usable setup"));
+					assertFalse(summary, summary.contains("Meat tree"));
+					assertFalse(summary, summary.contains("overload doses"));
+					assertNotNull(named(view, "styleTabs"));
+					assertNotNull(named(view, "carried"));
+					assertTrue(openDetails(view));
+					var extra = String.join(" ", texts(view));
+					assertTrue(extra, extra.contains("Party size: 23"));
+					assertTrue(extra, extra.contains("Team overload doses"));
+					assertTrue(extra, extra.contains("Meat tree"));
+					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
+					view.render();
+					assertTrue(String.join(" ", texts(view)).contains("Team overload doses"));
+					assertTrue(openDetails(view));
+					assertFalse(String.join(" ", texts(view)).contains("Team overload doses"));
+					assertEquals(before, view.inventory(null));
+					assertEquals(Panels.SCOUT, saved.get("choices"));
+					assertNull(saved.get("plans"));
+					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
+				}
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void upgradesUpdateOnlyTheMatchingPlanWithoutReplacingControls() throws Exception
 	{
 		var gear = Account.builder().owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 11907, 1L, 9185, 1L, 9144, 1L))).build();
@@ -77,6 +127,7 @@ public class PanelLayoutTest
 				view.showResult(raid, job);
 				view.show(-1, 0);
 				assertTrue(said(view, "Ranking upgrades"));
+				assertFalse(String.join(" ", texts(view)).contains("Ranking upgrades"));
 				view.showError("Invalid budget");
 				assertFalse(said(view, "Ranking upgrades"));
 				view.render();
@@ -88,7 +139,9 @@ public class PanelLayoutTest
 				view.showUpgrades(raid, List.of("Purchase comparison"));
 				assertSame(picker, named(view, "pageTitle"));
 				assertFalse(said(view, "Ranking upgrades"));
-				assertTrue(said(view, "Purchase comparison"));
+				assertFalse(String.join(" ", texts(view)).contains("Purchase comparison"));
+				assertTrue(openDetails(view));
+				assertTrue(String.join(" ", texts(view)).contains("Purchase comparison"));
 				view.render();
 				assertTrue(said(view, "Purchase comparison"));
 				for (int i = 0; i < 3; i++) Panels.layOut(view, HOSTED_WIDTH);
@@ -186,10 +239,10 @@ public class PanelLayoutTest
 	public void styleChoicesFollowTheTargetsClasses()
 	{
 		List<Fights.Target> nylocas = Fights.get("theatre of blood").getGroups().get(2).getTargets();
-		assertEquals(Arrays.asList(null, Style.Type.STAB, Style.Type.SLASH, Style.Type.CRUSH), FightSection.styles(nylocas.get(0)));
-		assertEquals(Arrays.asList(null, Style.Type.RANGED, Style.Type.ATLATL), FightSection.styles(nylocas.get(1)));
-		assertEquals(Arrays.asList(null, Style.Type.MAGIC), FightSection.styles(nylocas.get(2)));
-		assertEquals(Style.Type.values().length + 1, FightSection.styles(Fights.get("zulrah").getGroups().get(0).getTargets().get(0)).size());
+		assertEquals(Arrays.asList(null, Style.Type.STAB, Style.Type.SLASH, Style.Type.CRUSH), styles(nylocas.get(0)));
+		assertEquals(Arrays.asList(null, Style.Type.RANGED, Style.Type.ATLATL), styles(nylocas.get(1)));
+		assertEquals(Arrays.asList(null, Style.Type.MAGIC), styles(nylocas.get(2)));
+		assertEquals(Style.Type.values().length + 1, styles(Fights.get("zulrah").getGroups().get(0).getTargets().get(0)).size());
 	}
 
 	@Test
@@ -487,7 +540,7 @@ public class PanelLayoutTest
 			FightPlanner.Row row = plan.getRows().get(0);
 			assertNotNull(row.getSearched().getEngine().thrall());
 			assertNull(row.getSearched().tab(Style.Type.MAGIC).getEngine().thrall());
-			assertEquals("fire strike", FightResult.setups(row, plan.getGroup().getTargets().get(0), null)
+			assertEquals("fire strike", FightResult.setups(row, plan.getGroup().getTargets().get(0), null, null)
 				.get(Style.Type.MAGIC).get(0).getLoadout().getSpell().getLowerName());
 			assertEquals("arceuus", FightResult.book(plan));
 			assertFalse("A raid committed to thralls must not offer Standard spells from its alternative search",
@@ -884,7 +937,9 @@ public class PanelLayoutTest
 						assertEquals("Stamina potion", supplies.get(2).getName());
 						assertEquals(1, supplies.get(2).getCount());
 						assertFalse(plan.getSavings().isEmpty());
-						assertTrue(texts(section).contains(Sidebar.tip("value")));
+						assertFalse(String.join(" ", texts(section)).contains("Switch slots:"));
+						assertTrue(openDetails(section));
+						assertTrue(String.join(" ", texts(section)).contains("Switch slots:"));
 					}
 					String label = ((JTextArea) named(section, "raidPrayer")).getText();
 					assertTrue(label.contains(Supplies.summary(actual)));
@@ -2044,7 +2099,7 @@ public class PanelLayoutTest
 			view.show(0, 0);
 			FightPlanner.Row phase = queen.getRows().get(0);
 			List<com.bestgearsetupfights.calc.Setup> setups = FightResult.setups(phase,
-				queen.getGroup().getTargets().get(0), null).get(phase.getTab());
+				queen.getGroup().getTargets().get(0), null, null).get(phase.getTab());
 			Gear other = setups.stream().map(s -> s.getLoadout().getWeapon())
 				.filter(w -> w != null && w != phase.getOutfit().getWeapon()).findFirst().get();
 			click(setupRow(view, Game.titleCase(other.getName())));
@@ -2102,12 +2157,19 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() -> assertNull(named(view[0], "auto0")));
 	}
 
-	/** Unfolds the Search details, which every page then shows. */
-	private static boolean openDetails(Container in)
+	/** The style tabs a target allows, after Auto. */
+	private static List<Style.Type> styles(Fights.Target target)
+	{
+		var allowed = new ArrayList<Style.Type>(Collections.singletonList(null));
+		Arrays.stream(Style.Type.values()).filter(target::allows).forEach(allowed::add);
+		return allowed;
+	}
+
+	static boolean openDetails(Container in)
 	{
 		for (Component c : in.getComponents())
 		{
-			if (c instanceof javax.swing.JButton && "Search details".equals(((javax.swing.JButton) c).getText()))
+			if (c instanceof javax.swing.JButton && Arrays.asList("Search details", "Plan details").contains(((javax.swing.JButton) c).getText()))
 			{
 				((javax.swing.JButton) c).doClick();
 				return true;
@@ -2418,7 +2480,7 @@ public class PanelLayoutTest
 			FightSection view = Panels.section(new HashMap<>(), data);
 			Fights.Fight raid = Fights.get("tombs of amascut");
 			view.setFight(raid, -1);
-			List<String> notes = List.of("Room A: nothing allowed damages it.", "Room B: no Magic setup was found.");
+			List<String> notes = List.of("Room A: no usable setup.", "Room B: no Magic setup was found.");
 			FightPlanner.Result room = new FightPlanner.Result(raid, raid.getGroups().get(0), null, List.of(), 8, List.of(), List.of(), 0, notes, List.of());
 			FightPlanner.Result empty = new FightPlanner.Result(raid, null, null, List.of(), 8,
 				List.of(), List.of(), 0, notes, List.of(room));
