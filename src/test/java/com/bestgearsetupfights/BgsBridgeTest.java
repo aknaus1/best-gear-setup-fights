@@ -107,10 +107,15 @@ public class BgsBridgeTest
 		});
 	}
 
-	private void hostRaid(String raid) throws Exception
+	private void raidImages()
 	{
 		when(plugin.itemManager.getImage(anyInt())).thenAnswer(i ->
 			new AsyncBufferedImage(plugin.clientThread, 36, 32, BufferedImage.TYPE_INT_ARGB));
+	}
+
+	private void hostRaid(String raid) throws Exception
+	{
+		raidImages();
 		host();
 		picks = false;
 		receive("bestgearsetupfights", "account", snapshot(1, raid));
@@ -1505,12 +1510,46 @@ public class BgsBridgeTest
 		assertEquals(Set.of(4151), view.getExcluded());
 	}
 
+	@Test
+	public void hostedRaidScalingEditsGoThroughTheHost() throws Exception
+	{
+		raidImages();
+		plugin.bridge.offer();
+		receive("bestgearsetupfights", "hosted", "version", 1, "raidSettings", true);
+		when(plugin.configManager.getConfiguration("bestgearsetup", "toaRaidLevel")).thenReturn("350");
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.section.setFight(com.bestgearsetupfights.plan.Fights.get("tombs of amascut"), -1);
+			assertEquals(350, ((javax.swing.JSpinner) find(plugin.section, "toaRaidLevel")).getValue());
+			assertNull(find(plugin.section, "partySize"));
+			for (String key : List.of("raidPartySize", "toaRaidLevel", "toaPathLevel", "miningLevel"))
+			{
+				var spinner = (javax.swing.JSpinner) find(plugin.section, key);
+				assertTrue(key, spinner.isEnabled());
+				spinner.setValue(4);
+				assertEquals("set", last().getName());
+				assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "key", key, "value", "4"), last().getData());
+			}
+		});
+		when(plugin.configManager.getConfiguration("bestgearsetup", "toaRaidLevel")).thenReturn("425");
+		plugin.onConfigChanged(changed("bestgearsetup", "toaRaidLevel"));
+		flush();
+		assertEquals(425, ((javax.swing.JSpinner) find(plugin.section, "toaRaidLevel")).getValue());
+		verify(plugin.configManager, never()).setConfiguration(eq("bestgearsetup"), anyString(), anyString());
+	}
+
 	/** Best Gear Setup's Challenge Mode is asked of it, never written to its settings from here. */
 	@Test
 	public void challengeModeIsAskedOfTheHost() throws Exception
 	{
+		raidImages();
 		host();
-		plugin.challengeMode(true);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			plugin.section.setFight(com.bestgearsetupfights.plan.Fights.get("chambers of xeric"), -1);
+			assertFalse(find(plugin.section, "raidPartySize").isEnabled());
+			((javax.swing.JCheckBox) find(plugin.section, "challengeMode")).doClick(0);
+		});
 		assertEquals("bestgearsetup", last().getNamespace());
 		assertEquals("set", last().getName());
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "key", "coxChallengeMode", "value", "true"), last().getData());

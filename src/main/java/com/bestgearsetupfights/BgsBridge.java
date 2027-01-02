@@ -54,7 +54,7 @@ private final UnaryOperator<Map<Integer,Long>>relevant;
 
 @Getter private volatile boolean hosted;
 /** The host has separate bank rows for pouch runes and pre-pots. */
-@Getter private boolean bankSections;
+@Getter private boolean bankSections,raidSettings;
 /** The plan's entry is picked in Best Gear Setup's Version picker, or a raid is searched, so the plan shows there. */
 @Getter private volatile boolean selected;
 /** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
@@ -155,6 +155,7 @@ if(!Integer.valueOf(1).equals(data.get("version")))return;
 if("hosted".equals(name)){swing(()->{
   // A late answer to an offer already withdrawn or handed back is ignored.
   if(offered){bankSections=Boolean.TRUE.equals(data.get("bankSections"));
+   raidSettings=Boolean.TRUE.equals(data.get("raidSettings"));
    hosted=true;
    // What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
    followed=account;

@@ -93,7 +93,7 @@ search=new FightSearch(gson);
 // Before the panels: they draw the account's saved choices as they are built.
 profile=configManager.getRSProfileKey();
 section=new FightSection(config,itemManager,spriteManager,this);
-hostedSettings=new FightSettings(config,this,false);
+hostedSettings=new FightSettings(config,this,null,true);
 panel=new FightsPanel(config,section,this);
 navButton=NavigationButton.builder().tooltip("Best Gear Setup: Fights").icon(FightsPanel.icon()).priority(9).panel(panel).build();
 clientToolbar.addNavigation(navButton);
@@ -198,7 +198,7 @@ void onUnhosted(){if(panel==null)return;
 Theme.setCustom("");
 Theme.use(Theme.CLASSIC);
 ownedItems.setHosted(false);
-hostedSettings=new FightSettings(config,this,false);
+hostedSettings=new FightSettings(config,this,null,true);
 panel.takeBack();
 nav(true);}
 
@@ -271,6 +271,8 @@ return hosting==null?null:hosting.getAccount();}
 private Fights.Fight targetFight(){var shared=shared();
 return Fights.forTarget(shared==null?null:shared.getTarget());}
 
+public boolean raidSettings(){return bridge!=null&&bridge.isRaidSettings();}
+
 public boolean bankSections(){return bridge!=null&&bridge.isBankSections();}
 
 private boolean hosted(){return bridge!=null&&bridge.isHosted();}
@@ -279,7 +281,7 @@ private boolean loggedIn(){return client.getGameState()==GameState.LOGGED_IN;}
 private int bit(int id){return client.getVarbitValue(id);}
 private String saved(String group,String key){return configManager.getRSProfileConfiguration(group,key);}
 
-private String host(String key){return configManager.getConfiguration(HOST,key);}
+public String host(String key){return configManager.getConfiguration(HOST,key);}
 
 private int ammoCount(){return Math.max(0,hostSetting("ammoCount",0));}
 
@@ -304,10 +306,6 @@ account.modifiers(CombatModifiers.builder().miningLevel(override>0&&override<=99
 .currentHitpoints(hostSetting("currentHitpoints",0)).soulreaperStacks(hostSetting("soulreaperStacks",0)).unlocks(unlocks==null?Names.exact("unlock flags").keySet():BestGearSetupPlugin.names(unlocks))
 .kandarinDiary(Boolean.parseBoolean(saved(HOST,"detectedKandarinHard"))).build());}
 
-/** A whole-number setting of Best Gear Setup's, or the fallback when none is saved. */
-private int hostSetting(String key,int fallback){try{return Integer.parseInt(host(key));
- }catch(RuntimeException e){return fallback;}}
-
 public void save(String key,String value){var account=profile;
 if("choices".equals(key)&&account!=null){configManager.setConfiguration(GROUP,account,key,value);
  return;}
@@ -322,9 +320,6 @@ return account==null?null:configManager.getConfiguration(GROUP,account,"choices"
 
 /** A rule or supply setting: Best Gear Setup's while it shows the plan, else this plugin's own copy of it. */
 public String setting(String key){return configManager.getConfiguration(hosted()&&!key.startsWith("downtime_")?HOST:GROUP,key);}
-
-public void challengeMode(boolean on){if(hosted()){bridge.set("coxChallengeMode",String.valueOf(on));
- }else{save("challengeMode",String.valueOf(on));}}
 
 /** A rule the result's menus changed: Best Gear Setup stores its own, and the plan follows the change. */
 public void set(String key,String value){if(hosted()){bridge.set(key,value);
@@ -621,13 +616,11 @@ invokeLater(()->{if(panel==null)return;
  if(own){panel.reload();
   hostedSettings.reload();
   // The choices are redrawn and planned by the control that saved them.
-  if(!"choices".equals(key)){
-   // The fight's and phases' default Max switches is shown with their choices.
-   if("maxSwitches".equals(key))section.render();
-   section.replan();}
+  if(!"choices".equals(key))section.settingChanged(key);
   }else if(hosted()){if("theme".equals(key)||"customTheme".equals(key)){theme();
    section.render();
-   }else if(HOST_RAID_KEYS.has(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){section.replan();
+   }else if(HOST_RAID_KEYS.has(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){
+    section.settingChanged(key);
    }else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
    publishLayout();}}
  });}}

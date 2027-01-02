@@ -40,6 +40,26 @@ public class PanelRenderTest
 		return out;
 	}
 
+	@Test
+	public void settings() throws Exception
+	{
+		File out = directory();
+		Game data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			for (boolean hosted : new boolean[]{true, false})
+			{
+				view.setHosted(hosted);
+				for (String key : java.util.List.of("zulrah", "chambers of xeric", "tombs of amascut", "theatre of blood", "the fractured archive"))
+				{
+					view.setFight(Fights.get(key), -1);
+					write(view, hosted ? 196 : PluginPanel.PANEL_WIDTH, new File(out, (hosted ? "host-" : "own-") + key + ".png"));
+				}
+			}
+		});
+	}
+
 	/** Compare the same Chambers kit with and without a weapon lock, including a partial plan's warnings. */
 	@Test
 	public void chambersGoingIn() throws Exception

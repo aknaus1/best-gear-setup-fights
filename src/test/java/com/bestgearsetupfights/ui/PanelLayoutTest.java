@@ -396,12 +396,12 @@ public class PanelLayoutTest
 	}
 
 	@Test
-	public void raidPlansHaveFiveChoicesPlusTombsInvocations() throws Exception
+	public void raidOptionsStaySeparateFromSharedSettings() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
 			var controls = Map.of(
-				"chambers of xeric", Set.of("challengeMode", "Approach", "Extra players", "No prep", "Team role"),
+				"chambers of xeric", Set.of("Approach", "Extra players", "No prep", "Team role"),
 				"theatre of blood", Set.of("Mode", "Supplies", "Dawn", "Purple", "tobRole"),
 				"the fractured archive", Set.of("autoLayout", "Learner", "dagonCaster", "xarthFreezer", "crystals"),
 				"tombs of amascut", Set.of("autoLayout", "toaSAFE", "toaADRENALINE", "toaBUTTERFLY", "keris"));
@@ -413,6 +413,9 @@ public class PanelLayoutTest
 				for (var entry : controls.entrySet())
 				{
 					view.setFight(Fights.get(entry.getKey()), -1);
+					assertNotNull(named(view, "maxSwitches"));
+					assertNotNull(named(view, "raidSwitchSlots"));
+					assertNull(named(view, "switchSlots"));
 					var found = new HashSet<String>();
 					collectPlanOptions((Container) named(view, "pageContent"), found);
 					assertEquals(entry.getKey(), entry.getValue(), found);
@@ -449,7 +452,7 @@ public class PanelLayoutTest
 	{
 		for (Component c : root.getComponents())
 		{
-			if (!c.isVisible() || "layoutRows".equals(c.getName())) continue;
+			if (!c.isVisible() || "layoutRows".equals(c.getName()) || c instanceof FightSettings) continue;
 			if (c instanceof JCheckBox || c instanceof JSpinner || c instanceof JComboBox)
 				assertTrue(found.add(c.getName()));
 			else if (c instanceof Container) collectPlanOptions((Container) c, found);
@@ -1188,7 +1191,7 @@ public class PanelLayoutTest
 				view.setHosted(false);
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
-				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
+				assertEquals(fight.isPartySized(), named(view, "partySize") != null);
 				// Settings, raid layout, entry gear, then the targets in route order.
 				Layout layout = fight.getLayout();
 				Set<Integer> out = layout.excluded(Collections.emptySet());
@@ -1227,6 +1230,8 @@ public class PanelLayoutTest
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
 					assertEquals(at, page == 1 && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
 					assertEquals(at, page == 1 && !fight.isRaid(), named(view, "fightMax") != null);
+					assertEquals(at, page == 1 && !fight.isRaid(), named(view, "switchSlots") != null);
+					assertEquals(at, page == 1 && fight.isRaid(), named(view, "raidSwitchSlots") != null);
 					assertEquals(at, page > entry && fight.isRaid(), find(view, "include") != null);
 					if (layout.isRemovable())
 					{
@@ -1405,8 +1410,63 @@ public class PanelLayoutTest
 		});
 	}
 
+	/** A saved spinner step and the next plan must not detach a held arrow or its keyboard editor. */
+	@Test
+	public void spinnerSurvivesSettingsFeedback() throws Exception
+	{
+		for (boolean hosted : new boolean[]{false, true})
+		{
+			String key = hosted ? "toaRaidLevel" : "switchSlots";
+			var saved = new HashMap<>(Map.of(key, hosted ? "300" : "5"));
+			var steps = new java.util.concurrent.CountDownLatch(2);
+			var release = new java.util.concurrent.atomic.AtomicReference<Runnable>();
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setHosted(hosted);
+				view.setFight(hosted ? Fights.get("tombs of amascut") : queen.fight, -1);
+				view.plan();
+				overflow(view, hosted ? HOSTED_WIDTH : WIDTH);
+				var spinner = (JSpinner) named(view, key);
+				var arrow = (AbstractButton) named(spinner, "Spinner.nextButton");
+				assertNotNull(arrow);
+				spinner.addChangeListener(e -> SwingUtilities.invokeLater(() ->
+				{
+					view.settingChanged(key);
+					steps.countDown();
+				}));
+				release.set(() ->
+				{
+					mouse(arrow, java.awt.event.MouseEvent.MOUSE_RELEASED);
+					assertSame(key, spinner, named(view, key));
+					assertEquals(saved.get(key), spinner.getValue().toString());
+					if (!hosted)
+					{
+						view.showResult(queen, Panels.job(Account.builder().build()));
+						assertSame(spinner, named(view, key));
+					}
+				});
+				mouse(arrow, java.awt.event.MouseEvent.MOUSE_PRESSED);
+			});
+			try
+			{
+				assertTrue(key, steps.await(5, java.util.concurrent.TimeUnit.SECONDS));
+			}
+			finally
+			{
+				SwingUtilities.invokeAndWait(release.get());
+			}
+		}
+	}
+
+	private static void mouse(AbstractButton button, int event)
+	{
+		button.dispatchEvent(new java.awt.event.MouseEvent(button, event, System.currentTimeMillis(),
+			0, 1, 1, 1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1));
+	}
+
 	/**
-	 * Bosses have switch controls on the first page. Raids use shared settings. The Chambers of Xeric Settings
+	 * Bosses and raids have shared switch settings on the first page. The Chambers of Xeric Settings
 	 * page uses Challenge Mode: Best Gear Setup's where it shows the plan.
 	 */
 	@Test
@@ -1423,7 +1483,16 @@ public class PanelLayoutTest
 			assertEquals("5", saved.get("switchSlots"));
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH - 12));
 
+			view.setFight(Fights.get("tombs of amascut"), -1);
+			assertNull(named(view, "miningLevel"));
+			assertEquals(300, ((JSpinner) named(view, "raidLevel")).getValue());
+			for (String key : List.of("maxSwitches", "raidSwitchSlots", "partySize", "raidLevel", "pathLevel"))
+			{
+				((JSpinner) named(view, key)).setValue(3);
+				assertEquals(key, "3", saved.get(key));
+			}
 			view.setFight(Fights.get("theatre of blood"), -1);
+			assertNull(named(view, "raidLevel"));
 			assertNull(named(view, "challengeMode"));
 			view.setFight(Fights.get("chambers of xeric"), -1);
 			assertEquals("Settings", text(view, "pageTitle"));
@@ -1454,9 +1523,9 @@ public class PanelLayoutTest
 					}
 
 					@Override
-					public void challengeMode(boolean on)
+					public void set(String key, String value)
 					{
-						theirs.put("coxChallengeMode", String.valueOf(on));
+						theirs.put(key, value);
 					}
 				});
 			hosted.setHosted(true);
@@ -2479,7 +2548,8 @@ public class PanelLayoutTest
 		Map<String, String> saved = new HashMap<>();
 		SwingUtilities.invokeAndWait(() ->
 		{
-			FightSettings hosted = new FightSettings(Panels.config(saved), Panels.saving(saved), false);
+			FightSettings hosted = new FightSettings(Panels.config(saved), Panels.saving(saved), null, true);
+			assertNotNull(named(hosted, "switchSlots"));
 			assertNull(named(hosted, "partySize"));
 			assertNull(named(hosted, "challengeMode"));
 			assertEquals(0, hosted.changed());
@@ -2488,7 +2558,7 @@ public class PanelLayoutTest
 			assertEquals(1, hosted.changed());
 			assertEquals(Collections.emptyList(), overflow(hosted, HOSTED_WIDTH - 12));
 
-			FightSettings own = new FightSettings(Panels.config(saved), Panels.saving(saved), true);
+			FightSettings own = new FightSettings(Panels.config(saved), Panels.saving(saved), null, false);
 			assertEquals(12, ((JSpinner) named(own, "raidSwitchSlots")).getValue());
 			assertNotNull(named(own, "partySize"));
 			saved.put("maxSwitches", "3");
