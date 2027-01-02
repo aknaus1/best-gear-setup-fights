@@ -6,7 +6,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Show raid gear first on Going in. Fold supply estimates, strategy and upgrades into Plan details.
-- Flag locked weapons on partial raid plans and shorten the list of affected targets.
+- Flag locked weapons on partial raid plans and shorten each target warning.
 
 - Sync the shared encounter ID table and equipped weight checks for Shellbane gryphon. Update the mirror checks for the shared helpers.
 

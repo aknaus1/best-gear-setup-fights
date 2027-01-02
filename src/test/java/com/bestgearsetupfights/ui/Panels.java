@@ -308,7 +308,6 @@ final class Panels
 		return done.get(10, TimeUnit.MINUTES);
 	}
 
-	/** The job a result shown in the panel was planned with. */
 	static final String SCOUT = "chambers of xeric:|tekton=x|";
 
 	/** A large Chambers raid with manual casting disabled and an optional melee weapon lock. */
@@ -329,6 +328,7 @@ final class Panels
 			.party(23).switchSlots(12).maxSwitches(6).build();
 	}
 
+	/** The job a result shown in the panel was planned with. */
 	static FightSearch.Job job(Account account)
 	{
 		return FightSearch.Job.builder().account(account).build();

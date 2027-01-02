@@ -345,6 +345,7 @@ render();}
 public void showUpgrades(Result plan,List<String>tips){if(result!=plan)return;
 purchases=tips;
 if(rankings!=null){rankings.setText(String.join("\n",tips));
+ rankings.setVisible(!tips.isEmpty());
  rankings.revalidate();
  rankings.repaint();
  actions.redrawn();}}
@@ -484,7 +485,7 @@ if(account.shopsUnavailable){summary=tip("shops");
  if(issues.isEmpty())return;
  var weapon=result.initial.getWeapon();
  summary=fight.isRaid()&&unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
- ?Game.titleCase(weapon.getName())+" locked. Unlock for swaps."
+ ?Game.titleCase(weapon.getName())+" locked. Try unlocking."
  :issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 issues.remove(summary);
 var brief=html(escape(summary)+(issues.isEmpty()?"":" Show details"),WIDTH);
@@ -713,7 +714,7 @@ if(result!=null){
  var notes=equipment(into,choices);
  details(notes,result);}
 if(fight.is("tob")){
-	if(hosted)into.add(heading("Raid plan"));
+	if(hosted||result!=null)into.add(heading("Raid plan"));
 	options(into,choices,"theatre");
 	var role=combo("tobRole",FightChoices.ROLES,choices.role);
 	role.setFocusable(true);
@@ -796,6 +797,7 @@ if(!carried.isEmpty()){var heading=heading("Carried");
  used.setBorder(new EmptyBorder(8,4,2,0));
  heading.add(used,BorderLayout.EAST);
  into.add(heading);
+ if(!result.savings.isEmpty())information.add("Switch savings can overlap.");
  var strip=iconStrip("carried");
  for(var item:carried){
   // Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.

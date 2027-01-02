@@ -83,8 +83,9 @@ public class PanelLayoutTest
 					assertFalse(summary, summary.contains("no usable setup"));
 					assertFalse(summary, summary.contains("Meat tree"));
 					assertFalse(summary, summary.contains("overload doses"));
-					assertNotNull(named(view, "styleTabs"));
-					assertNotNull(named(view, "carried"));
+					Panels.layOut(view, hosted ? HOSTED_WIDTH : WIDTH);
+					assertTrue(SwingUtilities.convertPoint(named(view, "styleTabs"), 0, 0, view).y
+						< SwingUtilities.convertPoint(named(view, "carried"), 0, 0, view).y);
 					assertTrue(openDetails(view));
 					var extra = String.join(" ", texts(view));
 					assertTrue(extra, extra.contains("Party size: 23"));
@@ -100,6 +101,17 @@ public class PanelLayoutTest
 					assertNull(saved.get("plans"));
 					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
 				}
+			});
+			var unlocked = Panels.chambers(data, false);
+			var complete = Panels.plan(search, unlocked);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(new HashMap<>(Map.of("choices", Panels.SCOUT)), data);
+				view.setFight(unlocked.fight, -1);
+				view.showResult(complete, unlocked);
+				view.show(-1, 0);
+				assertNotNull(named(view, "styleTabs"));
+				assertFalse(String.join(" ", texts(view)).contains("Emberlight locked"));
 			});
 		}
 		finally
