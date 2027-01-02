@@ -1145,7 +1145,7 @@ public class BgsBridgeTest
 			assertSame(picture, ((javax.swing.ImageIcon) cell.getIcon()).getImage());
 			cell = (javax.swing.JLabel) pages.getRenderer().getListCellRendererComponent(
 				new javax.swing.JList<>(), pages.getItemAt(0), -1, false, false);
-			assertNull("Going in has none", cell.getIcon());
+			assertNull("Settings has none", cell.getIcon());
 		});
 	}
 
@@ -1226,8 +1226,11 @@ public class BgsBridgeTest
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
 			"wornSlots", Map.of("HEAD", 10828, "WEAPON", 12926),
 			"inventory", List.of(List.of(0, 11785), List.of(0, 22323)), "specItems", List.of(11785), "preparation", List.of(),
-			"phaseGear", List.of(10828, 12926)), last().getData());
+			"phaseGear", List.of()), last().getData());
 		Object bank = last().getData().get("inventory");
+		SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) find(plugin.section, "pageNext")).doClick(0));
+		assertEquals("Going in shows the starting outfit", List.of(10828, 12926), last().getData().get("phaseGear"));
+		assertSame(bank, last().getData().get("inventory"));
 		assertTrue(encounter("zulrah (magma)"));
 		assertEquals(List.of(10828, 22323), last().getData().get("phaseGear"));
 		assertSame("Page changes reuse the whole bank layout", bank, last().getData().get("inventory"));
