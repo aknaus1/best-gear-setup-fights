@@ -824,21 +824,21 @@ public class FightSearchTest
 			new Layout(true, false, Collections.emptySet(), Collections.emptyList(), Collections.emptyList()));
 		assertEquals(Arrays.asList(2, 6, 6, 3), Arrays.asList(FightSearch.pathLevel(2, 0), FightSearch.pathLevel(5, 1),
 			FightSearch.pathLevel(4, 3), FightSearch.pathLevel(-1, 3)));
-		var walk = FightChoices.NONE.option(Toa.WALK, true).withManual(true);
+		var walk = FightChoices.NONE.option(Toa.WALK, true).option(Toa.PATHSEEKER, true).withManual(true);
 		FightChoices reversed = walk.withOrder(Arrays.asList(1, 0));
 
-		plan(job(paths, FEW).choices(walk).party(1).raidLevel(300).pathLevel(1).build());
+		plan(job(paths, FEW).choices(walk).party(1).raidLevel(300).build());
 		int zebakFirst = health("zebak");
 		int baBaSecond = health("ba-ba");
-		plan(job(paths, FEW).party(1).raidLevel(300).pathLevel(1).choices(reversed).build());
+		plan(job(paths, FEW).party(1).raidLevel(300).choices(reversed).build());
 		int zebakSecond = health("zebak");
 		assertTrue(zebakSecond + " after " + zebakFirst, zebakSecond > zebakFirst);
 		assertTrue(health("ba-ba") + " before " + baBaSecond, health("ba-ba") < baBaSecond);
 		// The second path gains one level in four of six outcomes.
-		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true)).party(1).raidLevel(300).pathLevel(2).build());
+		plan(job(paths, FEW).choices(FightChoices.NONE.withManual(true).option(Toa.PATHFINDER, true)).party(1).raidLevel(300).build());
 		assertEquals(zebakSecond, Math.round((zebakFirst + 2 * health("zebak")) / 3f));
 		search.clear();
-		plan(job(paths, FEW).choices(reversed.option(Toa.WALK, false)).party(1).raidLevel(300).pathLevel(1).build());
+		plan(job(paths, FEW).choices(reversed.option(Toa.WALK, false)).party(1).raidLevel(300).build());
 		assertEquals(zebakFirst, health("zebak"));
 	}
 

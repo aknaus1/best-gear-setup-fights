@@ -1522,7 +1522,8 @@ public class BgsBridgeTest
 			plugin.section.setFight(com.bestgearsetupfights.plan.Fights.get("tombs of amascut"), -1);
 			assertEquals(350, ((javax.swing.JSpinner) find(plugin.section, "toaRaidLevel")).getValue());
 			assertNull(find(plugin.section, "partySize"));
-			for (String key : List.of("raidPartySize", "toaRaidLevel", "toaPathLevel", "miningLevel"))
+			assertNull(find(plugin.section, "toaPathLevel"));
+			for (String key : List.of("raidPartySize", "toaRaidLevel", "miningLevel"))
 			{
 				var spinner = (javax.swing.JSpinner) find(plugin.section, key);
 				assertTrue(key, spinner.isEnabled());

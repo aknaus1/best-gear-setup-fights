@@ -1,7 +1,6 @@
 {
   "raidPartySize": true,
   "toaRaidLevel": true,
-  "toaPathLevel": true,
   "coxChallengeMode": true,
   "excludedPrayers": true,
   "blockedSpells": true,

@@ -90,12 +90,6 @@ final class Panels
 			}
 
 			@Override
-			public int pathLevel()
-			{
-				return saved.containsKey("pathLevel") ? Integer.parseInt(saved.get("pathLevel")) : FightsConfig.super.pathLevel();
-			}
-
-			@Override
 			public boolean challengeMode()
 			{
 				return Boolean.parseBoolean(saved.get("challengeMode"));

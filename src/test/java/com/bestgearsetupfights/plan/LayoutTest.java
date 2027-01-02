@@ -64,7 +64,7 @@ public class LayoutTest
 		int zebak = room(TOA, "Zebak");
 		FightChoices one = FightChoices.NONE.withRaidPotions(puzzle, false).requireSalts(TOA, baba, true);
 		assertEquals(12, TOA.getLayout().alternatives(TOA, one).size());
-		FightChoices two = one.requireSalts(TOA, kephri, true);
+		FightChoices two = one.requireSalts(TOA, kephri, true).raidPlan(TOA);
 		assertFalse(two.canRequireSalts(TOA, zebak));
 		assertFalse(one.canRequireSalts(TOA, room(TOA, "Wardens")));
 		assertFalse(one.withManual(true).canRequireSalts(TOA, baba));

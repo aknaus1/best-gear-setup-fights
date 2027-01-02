@@ -997,8 +997,10 @@ for(int g:order){var unit=layout.unit(g);
  unit.stream().map(this::group).filter(room->room.icon>0||room.sprite>0).findFirst().ifPresent(room->roomIcon(name,room));
  name.setMinimumSize(new Dimension(0,0));
  if(paths&&moves){int position=layout.place(order,g,out);
-  int low=FightSearch.pathLevel(pathLevel(),position==3&&choices.toa.contains(Toa.WALK)?1:0);
-  int high=choices.toa.contains(Toa.WALK)?FightSearch.pathLevel(pathLevel(),position):low;
+  boolean walk=choices.toa.contains(Toa.WALK);
+  int start=choices.pathLevel();
+  int low=FightSearch.pathLevel(start,position==3&&walk?1:0);
+  int high=walk?FightSearch.pathLevel(start,position):low;
   name.setText(names+(position<0?" (skipped)":" (level "+low+(high>low?"-"+high:"")+")"));}
  row.add(name);
  if(moves){var drag=drag(rows,row,g,order);
@@ -1118,9 +1120,6 @@ var image=items.getImage(room.icon);
 Runnable show=()->label.setIcon(new ImageIcon(ImageUtil.resizeImage(image,18,16)));
 image.onLoaded(show);
 show.run();}
-
-/** The first path's level: Best Gear Setup's setting where it shows the plan, else this plugin's. */
-private int pathLevel(){return hosted?actions.hostSetting("toaPathLevel",0):config.pathLevel();}
 
 /**
  * Drags a Layout row: it follows the pointer while the others make room where it would be dropped, and letting go
@@ -1305,6 +1304,7 @@ if(raid){int g=page.group;
  if(ticked(g)){checks.add(inRow);
  }else{into.add(inRow);}
  if(included&&wave)checks.add(tick("wave"+index,target.label,!choices.skipped.contains(index),tip("wave"),on->choose(c->c.withWave(index,on),true)));
+ if(choices.canRequireSalts(fight,g))checks.add(tick("requireSalts"+g,"Require salts",choices.requiredSalts.contains(fight.layout.unit(g).get(0)),tip("salts"),on->choose(c->c.requireSalts(fight,g,on),true)));
  var own=choices.groupMax.get(g);
  var roomMax=maxCombo("roomMax"+g,fallback,own);
  roomMax.addActionListener(e->choose(c->c.withGroupMax(g,picked(roomMax)),true));

@@ -83,7 +83,7 @@ public int scale(int players){return Math.min(100,players+cox("Extra players"));
  */
 public FightChoices raidPlan(Fight fight){
 	if(!fight.isRaid())return this;
-	var plan=withBoss(null).withChambers(Map.of()).withPlain(Set.of()).withRequiredSalts(Set.of())
+	var plan=withBoss(null).withChambers(Map.of()).withPlain(Set.of())
 		.withTeam(Map.of()).withTeamMaul(-1).withTeamRalos(-1).withTeamBgs(-1);
 	switch(fight.raid){
 	case "cox":
@@ -139,9 +139,12 @@ return duty==3?crabs(party)/2:duty==4||duty==0&&!role.startsWith("Range")&&!role
 double assignments(int party){int duty=cox("Crabs");
 return duty==2||duty==0&&party==1?crabs(party):duty==3||stack(party)>1?stack(party):crabs(party)/(double)party;}
 
+/** Level on entry, before Walk the Path adds levels to later paths. */
+public int pathLevel(){return toa.contains(Toa.PATHMASTER)?3:toa.contains(Toa.PATHFINDER)?2:toa.contains(Toa.PATHSEEKER)?1:0;}
+
 public FightChoices option(Toa option,boolean on){var set=new TreeSet<>(toa);
-var help=Set.of(Toa.SOME,Toa.LESS,Toa.NONE);
-if(on&&help.contains(option))set.removeAll(help);
+if(on)for(var group:List.of(Set.of(Toa.SOME,Toa.LESS,Toa.NONE),Set.of(Toa.PATHSEEKER,Toa.PATHFINDER,Toa.PATHMASTER)))
+	if(group.contains(option))set.removeAll(group);
 if(on&&option==Toa.EXTRA)set.add(Toa.HEAL);
 if(!on&&option==Toa.HEAL)set.remove(Toa.EXTRA);
 return withToa(toggle(set,option,on));}

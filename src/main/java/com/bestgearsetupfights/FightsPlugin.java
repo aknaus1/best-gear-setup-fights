@@ -359,7 +359,6 @@ var choices=view.choices();
 boolean theirs=fight.isRaid()&&hosted();
 int party=theirs?hostSetting("raidPartySize",1):config.partySize();
 int raidLevel=theirs?hostSetting("toaRaidLevel",0):config.raidLevel();
-int pathLevel=theirs?hostSetting("toaPathLevel",0):config.pathLevel();
 boolean challengeMode=theirs?flag("coxChallengeMode"):config.challengeMode();
 long[] risk=wildernessRisk();
 var searching=search;
@@ -370,7 +369,7 @@ clientThread.invokeLater(()->{if(searching!=search)return;
   invokeLater(()->shown(view,fight,()->view.showError(e.getMessage())));
   return;}
  var job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
- .maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel).looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
+ .maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
  .arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.shared||config.unlockedPrayers()).wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
  searching.start(job,generation->new FightSearch.Listener(){
   private void update(Runnable action){invokeLater(()->{if(searching==search&&searching.isCurrent(generation))shown(view,fight,action);
