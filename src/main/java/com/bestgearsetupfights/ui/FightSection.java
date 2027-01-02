@@ -1034,11 +1034,12 @@ private void presets(FightChoices choices,String section){for(var option:Fights.
 
 private void tombs(FightChoices choices){
 	for(var option:List.of(Toa.SAFE,Toa.ADRENALINE,Toa.BUTTERFLY))toaOption(options,choices,option);
-	var heals=List.of("None","Wardens","Akkha + Wardens");
-	var keris=combo("keris",heals,heals.get(choices.toa.contains(Toa.EXTRA)?2:choices.toa.contains(Toa.HEAL)?1:0));
-	keris.setFocusable(true);
-	keris.addActionListener(e->choose(c->c.option(Toa.HEAL,keris.getSelectedIndex()>0).option(Toa.EXTRA,keris.getSelectedIndex()==2),true));
-	options.add(captioned("Sun keris heals",keris,tip("heals")));
+	var heals=List.of("None","Wardens","Akkha+Wardens");
+	var box=combo("keris",heals,heals.get(choices.toa.contains(Toa.EXTRA)?2:choices.toa.contains(Toa.HEAL)?1:0));
+	box.setPreferredSize(null);
+	box.setFocusable(true);
+	box.addActionListener(e->choose(c->c.option(Toa.HEAL,box.getSelectedIndex()>0).option(Toa.EXTRA,box.getSelectedIndex()==2),true));
+	options.add(inline("Sun keris heals",box,tip("heals")));
 
 	long count=choices.toa.stream().filter(Toa.INVOCATIONS::contains).count();
 	var list=stack();
