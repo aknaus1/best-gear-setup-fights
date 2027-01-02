@@ -642,10 +642,13 @@ private Plan forSpecs(Plan plan,List<Outfit>held){if(plan.freeAmmo!=null)return 
 Gear stack=pocket(plan.initial,held);
 return stack==null||plan.carried.contains(stack)?plan:plan.withFreeAmmo(stack);}
 
+/** Replace one slot without changing a cached outfit. */
+Outfit equip(Outfit o,Slot slot,Gear item){var next=o.copy();
+next.set(slot,item);
+return next;}
+
 /** A free ammo slot can hold a later ranged weapon's stack from the start. */
-Outfit armed(Outfit initial,List<Outfit>choices){if(initial.get(AMMO)==null){for(var o:choices){if(Weapons.firesAmmoSlot(o.getWeapon())&&o.get(AMMO)!=null){var ready=initial.copy();
-   ready.set(AMMO,o.get(AMMO));
-   return ready;}}}
+Outfit armed(Outfit initial,List<Outfit>choices){if(initial.get(AMMO)==null){for(var o:choices){if(Weapons.firesAmmoSlot(o.getWeapon())&&o.get(AMMO)!=null)return equip(initial,AMMO,o.get(AMMO));}}
 return initial;}
 
 /** Dizana's quiver can supply one extra arrow or bolt stack. The normal slot takes priority. */

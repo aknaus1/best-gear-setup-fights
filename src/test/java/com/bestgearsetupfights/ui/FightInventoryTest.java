@@ -39,11 +39,11 @@ public class FightInventoryTest
 		assertEquals("arceuus", FightResult.book(raid));
 		assertEquals(Set.of(ItemID.DEATHRUNE, ItemID.BLOODRUNE, ItemID.SOULRUNE), raid.getUtilityRunes());
 		var prep = new ArrayList<List<Integer>>();
-		var packed = FightResult.inventory(null, null, raid, prep, List.of(), List.of());
+		var packed = FightResult.inventory(null, null, raid, prep, List.of(), List.of(), new HashMap<>());
 		assertEquals(1, packed.size());
 		assertTrue(packed.get(0).contains(ItemID.DIVINE_RUNE_POUCH));
 		assertEquals(raid.getUtilityRunes(), prep.stream().map(c -> c.get(1)).collect(Collectors.toSet()));
-		assertEquals(4, FightResult.inventory(null, null, raid, null, List.of(), List.of()).size());
+		assertEquals(4, FightResult.inventory(null, null, raid, null, List.of(), List.of(), new HashMap<>()).size());
 		raid.getUtilityRunes().addAll(List.of(ItemID.BOOK_OF_THE_DEAD, ItemID.BLOODRUNE, ItemID.FIRERUNE, ItemID.COSMICRUNE));
 		assertEquals(24, RaidKit.tombs(raid, job));
 	}
@@ -95,7 +95,7 @@ public class FightInventoryTest
 		assertEquals(spells, new ArrayList<>(FightResult.spells(raid).keySet()));
 		var plugin = new BestGearSetupPlugin(null, Panels.saving(new HashMap<>()));
 		var prep = new ArrayList<List<Integer>>();
-		var inventory = FightResult.inventory(plugin, Account.builder().build(), raid, prep, List.of(), List.of());
+		var inventory = FightResult.inventory(plugin, Account.builder().build(), raid, prep, List.of(), List.of(), new HashMap<>());
 		assertEquals(3, prep.size());
 		assertTrue(inventory.stream().anyMatch(c -> c.contains(ItemID.DIVINE_RUNE_POUCH)));
 		var packed = Stream.concat(prep.stream(), inventory.stream())
@@ -117,20 +117,20 @@ public class FightInventoryTest
 		ranging.setId(ItemID._4DOSERANGERSPOTION);
 		List<Potion> later = List.of(ranging, ranging);
 		List<List<Integer>> preparation = new ArrayList<>();
-		List<List<Integer>> boosts = FightResult.inventory(plugin, account, raid, preparation, List.of(), later);
+		List<List<Integer>> boosts = FightResult.inventory(plugin, account, raid, preparation, List.of(), later, new HashMap<>());
 		assertTrue(preparation.isEmpty());
 		assertEquals(1, boosts.size());
 		assertEquals(List.of(FightResult.BOOST, ranging.getId()), boosts.get(0).subList(0, 2));
 		assertTrue(boosts.get(0).contains(ItemID._4DOSEDIVINERANGE));
 
 		settings.put("fillFood", "true");
-		List<List<Integer>> filled = FightResult.inventory(plugin, account, raid, preparation, List.of(), later);
+		List<List<Integer>> filled = FightResult.inventory(plugin, account, raid, preparation, List.of(), later, new HashMap<>());
 		assertEquals(Packing.CELLS, filled.size());
 		assertEquals(boosts.get(0), filled.get(0));
 		assertTrue(filled.subList(1, filled.size()).stream().allMatch(cell -> cell.equals(List.of(FightResult.FOOD, ItemID.SHARK))));
 
 		Supplies.Supply prayer = new Supplies.Supply("Prayer potion", List.of(ItemID._4DOSEPRAYERRESTORE), Packing.CELLS);
-		List<List<Integer>> packed = FightResult.inventory(plugin, account, raid, null, List.of(prayer), later);
+		List<List<Integer>> packed = FightResult.inventory(plugin, account, raid, null, List.of(prayer), later, new HashMap<>());
 		assertEquals(Packing.CELLS, packed.size());
 		assertEquals(boosts.get(0), packed.get(0));
 		assertEquals(Packing.CELLS - 1, packed.stream().filter(cell -> cell.get(0) == FightResult.RESTORE).count());

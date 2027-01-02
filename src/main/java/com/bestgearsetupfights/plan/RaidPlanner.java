@@ -10,6 +10,7 @@ import com.bestgearsetupfights.plan.FightPlanner.*;
 import com.bestgearsetupfights.supplies.Supplies.Supply;
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
 import static java.util.stream.Collectors.toList;
 import static java.util.Objects.requireNonNullElse;
 import static java.lang.Math.max;
@@ -82,6 +83,12 @@ State(State from,Outfit initial){this.initial=initial;
  bases=from.bases.clone();
  used=from.used.clone();
  totals=from.totals.clone();}
+
+/** Apply to one room, or to the whole kit including entry. Leave the original search keys untouched. */
+State map(int room,UnaryOperator<Outfit>change){var next=new State(this,room<0?change.apply(initial):initial);
+ for(int g=0;g<bases.length;g++)if(room<0||g==room){next.bases[g]=change.apply(bases[g]);
+  next.used[g]=Arrays.stream(used[g]).map(change).toArray(Outfit[]::new);}
+ return next;}
 
 double total(){return Arrays.stream(totals).sum();}
 
@@ -160,18 +167,12 @@ if(normal==null||!normal.has(Toa.RINGS)||locked.contains(Slot.RING))return norma
 var ring=root.engine.data.findItem(net.runelite.api.gameval.ItemID.LIGHTBEARER);
 if(ring==null||!root.engine.usable(ring))return normal;
 var winner=normal;
-for(int i=-1;i<groups.size();i++){var trial=new State(best,i<0?ring(best.initial,ring):best.initial);
- for(int g=0;g<groups.size();g++)if(i<0||i==g){trial.bases[g]=ring(best.bases[g],ring);
-  trial.used[g]=Arrays.stream(best.used[g]).map(o->ring(o,ring)).toArray(Outfit[]::new);}
+for(int i=-1;i<groups.size();i++){var trial=best.map(i,o->equip(o,Slot.RING,ring));
  if(!fits(trial))continue;
  var other=score(trial);
  if(other==null)return null;
  if(FightSearch.BY_TIME.compare(other,winner)<0)winner=other;}
 return winner;}
-
-private Outfit ring(Outfit o,Gear ring){var next=o.copy();
-next.set(Slot.RING,ring);
-return next;}
 
 private Result score(State state){forget();
 for(int g=0;g<groups.size();g++){if(groups.get(g).model.core()>=0)specs.get(g).prepare(plain(state,g),state.sets());
@@ -231,8 +232,7 @@ return books;}
 /** The going-in setups tried: group bases, those sharing the most items with the other bases first. */
 private static List<Outfit>goingIn(List<Plan>plans){var bases=plans.stream().filter(Objects::nonNull).map(Plan::getWorn).map(o->{if(!given(o.getWeapon()))return o;
  // Enter in the armour, then take the pickaxe from the room.
- var entry=o.copy();
- entry.set(Slot.WEAPON,null);
+ var entry=equip(o,Slot.WEAPON,null);
  entry.setStyle(null);
  return entry;
  }).distinct().collect(toList());
@@ -310,9 +310,7 @@ for(int g=0;g<groups.size();g++){var base=state.bases[g];
  if(at==null){bases.add(base);}else{
   // All pickaxes share the same styles. Price losing this one against the legal room spawn.
   var iron=item.getSubcategory().equals("pickaxe")?groups.get(g).engine.roomPick():null;
-  if(iron!=null){var pickup=base.copy();
-   pickup.set(Slot.WEAPON,iron);
-   bases.add(pickup);}
+  if(iron!=null)bases.add(equip(base,Slot.WEAPON,iron));
   var seen=new HashSet<List<Gear>>();
   var slots=paired(at)?HELD:EnumSet.of(at);
   for(var from:sets){if(paired(at)&&given(from.getWeapon()))continue;
@@ -570,6 +568,17 @@ if(c.mutt(r.fight)==2)for(var g:groups)if(g.group.label.equals("Muttadiles")){va
 double energy=100;
 List<List<Spec>>uses=r.limits.killSpecials?specs(state,extra):Collections.nCopies(groups.size(),List.of());
 if(stopped())return null;
+// Fitting the shared kit can drop a weapon but leave its stack on melee or magic outfits.
+// Only remove stacks no remaining weapon fires, after selecting specials. Re-score with the freed slots.
+var unused=new HashSet<Gear>();
+if(!locked.contains(AMMO))for(var o:kit)if(Weapons.isAmmunition(o.get(AMMO)))unused.add(o.get(AMMO));
+uses.forEach(room->room.forEach(s->kit.add(s.held)));
+for(var o:kit)if(Weapons.firesAmmoSlot(o.getWeapon()))unused.remove(o.get(AMMO));
+ if(!unused.isEmpty()){
+ // Promote a quivered stack only if its primary is removed. Each retry drops at least one stack.
+ var stored=unused.contains(state.initial.get(AMMO))?pocket(state.initial,state.sets()):null;
+ purple=zgs=null;
+ return score(state.map(-1,o->unused.contains(o.get(AMMO))?equip(o,AMMO,stored):o));}
 var tips=new ArrayList<String>();
 var results=Arrays.asList(new Result[groups.size()]);
 for(int g:route()){var group=groups.get(g);
@@ -588,7 +597,6 @@ for(int g:route()){var group=groups.get(g);
  if(given(plain.initial.getWeapon())&&Double.isFinite(seconds[0]))group.notes.add(Fights.tip("pick"));
  results.set(g,group.result(Arrays.stream(seconds).allMatch(Double::isInfinite)?null:plan,adjusted,timing));
  group.notes.forEach(note->notes.add(group.group.label+": "+note));}
-uses.forEach(room->room.forEach(s->kit.add(s.held)));
 if(verzik&&purple==null&&duty!=2&&kit.stream().noneMatch(engine::poisons))notes.add(Fights.tip(duty==1?"noPoison":"purple"));
 var carried=new ArrayList<>(pool(state));
 carried.addAll(extra);
@@ -624,8 +632,7 @@ for(var item:result.carried){if(stopped())return;
    for(var spec:uses.get(g)){var set=spec.held;
     Slot slot=slotOf(set,item);
     if(slot!=null){if(slot==Slot.WEAPON|| slot==AMMO&& Weapons.firesAmmoSlot(set.getWeapon()))continue;
-     set=set.copy();
-     set.set(slot,less.bases[g].get(slot));}
+     set=equip(set,slot,less.bases[g].get(slot));}
     if(!held.contains(set))held.add(set);}
    kept=room.allocate(plan.withEnergy(energy),held);}
   var rotation=room.rotate(plan.used,kept,enter(g,energy,plan)-reserve(g));
@@ -643,9 +650,7 @@ private static boolean needsSlot(Outfit initial,Gear stored,Outfit o){return sto
 
 /** A room that specifies no ammo keeps the entry stack. The quiver remains available separately. */
 static Outfit roomBase(Outfit entry,Outfit base){if(base.get(AMMO)!=null||entry.get(AMMO)==null)return base;
-var equipped=base.copy();
-equipped.set(AMMO,entry.get(AMMO));
-return equipped;}
+return equip(base,AMMO,entry.get(AMMO));}
 
 /** A room starting on quivered ammo can switch back to the entry stack without a click. */
 static Gear freeAmmo(Outfit entry,Outfit base,Gear stored){return stored!=null&&stored.equals(base.get(AMMO))?entry.get(AMMO):stored;}

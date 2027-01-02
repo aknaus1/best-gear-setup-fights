@@ -34,6 +34,34 @@ public class RaidPlannerTest
 	private static final Fights.Fight TOA = Fights.get("tombs of amascut");
 
 	@Test
+	public void theatreDropsBoltsOnlyWhenItDropsTheCrossbows() throws Exception
+	{
+		Map<Integer, Long> gear = new HashMap<>();
+		for (int id : new int[]{4151, 34681, 34696, 12899, 12926, 11230, 12954}) gear.put(id, 100L);
+		var account = account(Map.of()).toBuilder().owned(OwnedItems.Snapshot.of(gear))
+			.filters(Limits.builder().killSpecials(false).build()).build();
+		var job = FightSearch.Job.builder().fight(TOB).account(account).party(5).maxSwitches(4)
+			.choices(FightChoices.NONE.withWeapon(4, Style.Type.RANGED, 12926));
+		var tight = plan(job.switchSlots(2));
+		assertFalse(tight.carried.stream().anyMatch(item -> item.getId() == 34681 || item.getId() == 34696));
+		assertNull(tight.initial.get(Slot.AMMO));
+		for (var room : tight.groups)
+		{
+			assertNull(room.initial.get(Slot.AMMO));
+			for (var row : room.rows)
+			{
+				assertTrue(Double.isFinite(row.seconds));
+				assertNull(row.outfit.get(Slot.AMMO));
+			}
+		}
+		var roomy = plan(job.switchSlots(3));
+		assertTrue(roomy.carried.stream().anyMatch(item -> item.getId() == 34681));
+		assertEquals(34696, roomy.initial.get(Slot.AMMO).getId());
+		var pinned = account.toBuilder().locks(Map.of(Slot.AMMO, Lock.item(34696))).build();
+		assertEquals(34696, plan(job.account(pinned).switchSlots(2)).initial.get(Slot.AMMO).getId());
+	}
+
+	@Test
 	public void toaGuideKitHonoursPinnedBowAndBudgetGear() throws Exception
 	{
 		Map<Integer, Long> gear = new HashMap<>();

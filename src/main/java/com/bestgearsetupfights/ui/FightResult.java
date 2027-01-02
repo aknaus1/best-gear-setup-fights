@@ -182,10 +182,8 @@ return "After two paths take "+first+". Before Wardens take "+(!late?"Life":earl
 	 * the gear alone before the panel is built. Raids reserve a cure before packing one of each outside boost for later rooms, then
 	 * the restores needed before resupply. A host with preparation rows takes three runes out of that slot
 	 * count, leaving the pouch itself and any book or further runes in the inventory.
+	 * Collect the bottles for Going in in the same pass.
 	 */
-static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,Result plan,List<List<Integer>> preparation,List<Supply> restores,List<Potion> laterBoosts){return inventory(plugin,account,plan,preparation,restores,laterBoosts,null);}
-
-/** Collect the bottles for Going in in the same pass that assigns the bank's inventory cells. */
 static List<List<Integer>> inventory(BestGearSetupPlugin plugin,Account account,Result plan,List<List<Integer>> preparation,List<Supply> restores,List<Potion> laterBoosts,Map<Integer,String> bottles){
 Set<Integer> runes=new LinkedHashSet<>(plan.utilityRunes);
 if(plugin!=null&& plan.getRole()!=null)runes.addAll(plan.getRole().runes());
@@ -197,7 +195,7 @@ if(cure!=null){int id=cure.getIds().get(0);
 	ids.put(id,cure.getIds());
 	counts.put(id,1);
 	kinds.put(id,ANTI);
-	if(bottles!=null)bottles.put(id,cure.getName());}
+	bottles.put(id,cure.getName());}
 for(Row row:plugin==null?List.<Row>of():rows(plan)){var engine=row.engine();
 	var setup=planned(engine,row,null,null);
 	runes.addAll(Runes.required(setup));
@@ -205,17 +203,17 @@ for(Row row:plugin==null?List.<Row>of():rows(plan)){var engine=row.engine();
 	var results=results(row.searched,Map.of(row.tab,List.of(setup)),account,null);
 	var potions=potionsFor(results,row.tab,row.style);
 	for(var supply:plugin.tripSupplies(setup,results,potions)){int first=supply.getIds().get(0);
-		if(bottles!=null&&!Supplies.isFood(first))bottles.put(first,supply.getName());
+		if(!Supplies.isFood(first))bottles.put(first,supply.getName());
 		ids.putIfAbsent(first,supply.getIds());
 		counts.merge(first,supply.getCount(),Math::max);
 		kinds.put(first,Supplies.isFood(first)||supply.getIds().contains(ItemID._4DOSEPOTIONOFSARADOMIN)?FOOD:supply.getIds().contains(ItemID._4DOSEPRAYERRESTORE)?RESTORE:potions.stream().anyMatch(potion-> BoostAccess.itemIds(potion).contains(first))?BOOST:ANTI);}}
 for(var potion:laterBoosts){int id=potion.getId();
-	if(bottles!=null)bottles.put(id,Game.titleCase(potion.getName()));
+	bottles.put(id,Game.titleCase(potion.getName()));
 	ids.put(id,new ArrayList<>(BoostAccess.itemIds(potion)));
 	counts.put(id,1);
 	kinds.put(id,BOOST);}
 for(var restore:plan.supplies.isEmpty()?restores:plan.supplies){int first=restore.getIds().get(0);
-	if(bottles!=null)bottles.put(first,restore.getName());
+	bottles.put(first,restore.getName());
 	ids.put(first,restore.getIds());
 	counts.put(first,restore.getCount());
 	kinds.put(first,first==6685?FOOD:first==12625?BOOST:first==11808||first==11090?GEAR:RESTORE);}
@@ -250,7 +248,7 @@ if(plugin!=null&&plan.fight.isRaid()&&plugin.fillFood()&&free>0){
 while(!cells.isEmpty()&&cells.get(cells.size()-1).isEmpty())cells.remove(cells.size()-1);
 // Raids show everything assumed up to resupply, even when the player needs to free slots.
 // A boss trip shows only the bottles that fit, in inventory order.
-if(bottles!=null&&!plan.fight.isRaid()){var names=new HashMap<>(bottles);
+if(!plan.fight.isRaid()){var names=new HashMap<>(bottles);
 	bottles.clear();
 	for(var cell:cells)if(!cell.isEmpty()&& names.containsKey(cell.get(1)))bottles.put(cell.get(1),names.get(cell.get(1)));}
 return List.copyOf(cells);}
