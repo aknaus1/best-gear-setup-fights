@@ -106,7 +106,8 @@ JPanel pager;
 static final Icon PLACEHOLDER=new ImageIcon(new BufferedImage(22,20,BufferedImage.TYPE_INT_ARGB));
 /** The pictures asked for, by monster: null while one isn't drawn. */
 final transient Map<String,Icon>pictures=new HashMap<>();
-final JPanel content=clearPanel(new CardLayout());
+final CardLayout cards=new CardLayout();
+final JPanel content=clearPanel(cards);
 FightSettings shared;
 JPanel options;
 boolean editing;
@@ -140,10 +141,10 @@ transient PackedPlan packed;
 /** The job the shown plan was made for, or null. */
 transient FightSearch.Job job;
 transient FightSearch worker;
-transient OwnedItems.Snapshot kit;
+transient Raid snapshot;
 String raid,lastRoom;
 boolean following;
-String activeBook,spellbook;
+String spellbook;
 Object npc;
 int observed=-1;
 Specials drains=Specials.NONE;
@@ -594,14 +595,19 @@ picker.add(title);
 picker.add(arrow("pageNext",Chevron.RIGHT,at+1<pages.size()?pages.get(at+1):null),BorderLayout.EAST);
 pager.removeAll();
 pager.add(picker);
-((CardLayout)content.getLayout()).show(content,"page"+at);
+cards.show(content,"page"+at);
 recalculate();}
 
+/** Client-thread snapshot. The stats array is never modified after capture. */
+@Value public static class Raid{
+OwnedItems.Snapshot kit;
+String book;
+int[] stats;}
+
 /** A settled inventory and worn kit from the matching raid, never the host's bank snapshot. */
-public void raid(String key,OwnedItems.Snapshot held,FightSearch search,String book){activeBook=book;
+public void raid(String key,Raid held,FightSearch search){snapshot=held;
 boolean changed=!Objects.equals(raid,key);
 raid=key;
-kit=held;
 worker=search;
 if(changed){
  observed=-1;
@@ -650,27 +656,27 @@ private boolean advance(FightChoices choices,String room){
  return false;
 }
 
-/** Replace just the visible card. A page turn, new plan, inventory change or raid exit invalidates pending work. */
+/** Replace just the visible card. A page turn, new plan, changed raid snapshot or exit invalidates pending work. */
 private void recalculate(){pending=null;
 if(overlay!=null){content.remove(overlay);
  overlay=null;
  current=null;
  pagePosition.setText(baseline);
- ((CardLayout)content.getLayout()).show(content,"page"+at());
+ cards.show(content,"page"+at());
  revalidate();
  repaint();
  actions.publishLayout();}
-if(kit==null||worker==null||job==null||!raid.equals(fight.raid)||pages.isEmpty())return;
+if(snapshot==null||worker==null||job==null||!raid.equals(fight.raid)||pages.isEmpty())return;
 Page page=pages.get(at());
 if(page.phase==null)return;
 var choices=effective();
 Row original=row(page,choices);
 if(original==null||original.searched==null)return;
-var held=kit;
+var held=snapshot.kit;
 var locks=new HashMap<>(account.locks);
 locks.values().removeIf(l->l.kind==Lock.Kind.ITEM&&!held.ids.contains(l.itemId));
-var local=account.toBuilder().mode(SearchMode.INVENTORY_ONLY).owned(held).held(held).tradeableOnly(false).locks(locks).ammoCount(0).shops(null).thrall(account.thrall&&held.ids.contains(ItemID.BOOK_OF_THE_DEAD)&&!account.excluded.contains(ItemID.BOOK_OF_THE_DEAD)).build();
-var book=activeBook;
+var local=account.toBuilder().mode(SearchMode.INVENTORY_ONLY).live(snapshot.stats).owned(held).held(held).tradeableOnly(false).locks(locks).ammoCount(0).shops(null).thrall(account.thrall&&held.ids.contains(ItemID.BOOK_OF_THE_DEAD)&&!account.excluded.contains(ItemID.BOOK_OF_THE_DEAD)).build();
+var book=snapshot.book;
 var request=job.toBuilder().account(local).choices(choices).build();
 var entry=result.initial;
 var landed=observed==page.index&&!page.phase.reset()?drains:Specials.NONE;
@@ -685,7 +691,7 @@ worker.submit(()->{if(pending!=ticket)return;
   current=updated;
   pagePosition.setText(at()+1+" of "+pages.size()+" · "+time(updated.seconds));
   var column=stack();
-  column.add(note("In raid · Equipment and inventory"+(landed.isAny()?" · Tracked drains":"")));
+  column.add(note("In raid · Carried gear and live stats"+(landed.isAny()?" · Tracked drains":"")));
   column.add(note(Game.titleCase(book)+" spellbook"+(spellbook!=null&&!spellbook.equals(book)?" · Planned "+Game.titleCase(spellbook):"")));
   information.clear();
   target(column,page,choices,choices.maximum(config.maxSwitches()),local);
@@ -697,7 +703,7 @@ worker.submit(()->{if(pending!=ticket)return;
   overlay.setName("inRaid");
   overlay.add(column,BorderLayout.NORTH);
   content.add(overlay,"current");
-  ((CardLayout)content.getLayout()).show(content,"current");
+  cards.show(content,"current");
   actions.redrawn();
   actions.publishLayout();
   revalidate();
@@ -1366,7 +1372,7 @@ if(damaged){int place=local==null?planned.rows.indexOf(row):-1;
  if(local!=null){display=new BestGearSetupPlugin(job.data,actions);
   display.setAccount(local);
   display.setRaid(true);}
- into.add(left(new FightResult(RaidKit.results(row.searched,FightResult.setups(row,prevent?target.withoutMelee():target,specs.isEmpty()?null:specs.get(0),local==null?spellbook:activeBook),local==null?account:local,null),display,items,sprites,skills,row.tab,
+ into.add(left(new FightResult(RaidKit.results(row.searched,FightResult.setups(row,prevent?target.withoutMelee():target,specs.isEmpty()?null:specs.get(0),local==null?spellbook:snapshot.book),local==null?account:local,null),display,items,sprites,skills,row.tab,
  (type,id)->choose(c->id==null?c.withStyle(index,type):c.withWeapon(index,type,id),false),local==null?FightResult.gear(result):FightPlan.items(row.outfit),(local==null?"Planned phase: ":"In raid: ")+time(row.seconds),null)));}}
 
 /**

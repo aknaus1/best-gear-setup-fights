@@ -900,7 +900,7 @@ public class PanelLayoutTest
 		{
 			view[0] = Panels.section(new HashMap<>(), data);
 			view[0].setFight(Fights.get("theatre of blood"), -1);
-			view[0].raid("tob", null, null, null);
+			view[0].raid("tob", null, null);
 			assertEquals("Maiden", text(view[0], "pageTitle"));
 			((AbstractButton) named(view[0], "include0")).doClick(0);
 		});
@@ -921,7 +921,7 @@ public class PanelLayoutTest
 			var view = Panels.section(new HashMap<>(), data);
 			var raid = Fights.get("chambers of xeric");
 			view.setFight(raid, -1);
-			view.raid("cox", null, null, null);
+			view.raid("cox", null, null);
 			view.cleared("TEKTON");
 			assertEquals("Ice demon", text(view, "pageTitle"));
 			view.cleared("SCAVENGERS");
@@ -944,17 +944,17 @@ public class PanelLayoutTest
 				toa.key, FightChoices.NONE.withOrder(List.of(4, 3)).withManual(true))));
 			var view = Panels.section(saved, data);
 			view.setFight(tob, -1);
-			view.raid("toa", null, null, null);
+			view.raid("toa", null, null);
 			assertEquals("Settings", text(view, "pageTitle"));
-			view.raid("tob", null, null, null);
+			view.raid("tob", null, null);
 			assertEquals("Bloat", text(view, "pageTitle"));
 			view.cleared("Bloat");
 			assertTrue(text(view, "pageTitle").endsWith("Ranged waves"));
 			view.show(4, 0);
-			view.raid("tob", null, null, "ancient");
+			view.raid("tob", new FightSection.Raid(OwnedItems.Snapshot.EMPTY, "ancient", new int[]{99, 99, 99, 99}), null);
 			view.render();
 			assertEquals("Xarpus", text(view, "pageTitle"));
-			view.raid("toa", null, null, null);
+			view.raid("toa", null, null);
 			view.setFight(toa, -1);
 			assertEquals("Zebak", text(view, "pageTitle"));
 			view.cleared("Zebak");
@@ -986,7 +986,7 @@ public class PanelLayoutTest
 				var view = section[0] = Panels.section(saved, data);
 				view.setFight(raid, 0);
 				view.showResult(plan, job);
-				view.raid("tob", kit, search, "standard");
+				view.raid("tob", new FightSection.Raid(kit, "standard", new int[]{99, 99, 99, 99}), search);
 				view.show(0, 1);
 			});
 			drainWorker(search);
@@ -997,7 +997,7 @@ public class PanelLayoutTest
 				assertTrue(shown, shown.contains("Standard spellbook") && shown.contains("Planned Ancient"));
 				assertTrue(shown, shown.contains("No freeze"));
 				assertTrue(view.phaseGear().isEmpty());
-				view.raid("tob", kit, search, "ancient");
+				view.raid("tob", new FightSection.Raid(kit, "ancient", new int[]{99, 99, 99, 99}), search);
 			});
 			drainWorker(search);
 			SwingUtilities.invokeAndWait(() ->
@@ -1029,7 +1029,7 @@ public class PanelLayoutTest
 				var view = section[0] = Panels.section(new HashMap<>(), data);
 				view.setFight(plan.getFight(), 0);
 				view.showResult(plan, job);
-				view.raid("tfa", kit, search, "standard");
+				view.raid("tfa", new FightSection.Raid(kit, "standard", new int[]{99, 99, 99, 99}), search);
 			});
 			var view = section[0];
 			for (int phase : List.of(2, 3, 4))
@@ -1075,9 +1075,9 @@ public class PanelLayoutTest
 				view.setFight(plan.getFight(), 3);
 				view.showResult(plan, job);
 				assertTrue(view.phaseGear().contains(4151));
-				view.raid("toa", kit, search, "standard");
+				view.raid("toa", new FightSection.Raid(kit, "standard", new int[]{99, 99, 99, 99}), search);
 				assertNull(named(view, "inRaid"));
-				view.raid("tob", kit, search, "standard");
+				view.raid("tob", new FightSection.Raid(kit, "standard", new int[]{99, 99, 99, 99}), search);
 				assertTrue(view.encounter(Map.of("monsters", List.of("sotetseg (normal)"), "npcId", 8388,
 					"drains", Map.of("specElderMaul", 1))));
 			});
@@ -1099,13 +1099,23 @@ public class PanelLayoutTest
 				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of()));
 			});
 			drainWorker(search);
+			String[] before = new String[1];
 			SwingUtilities.invokeAndWait(() ->
 			{
 				assertTrue(text((Container) named(view, "inRaid"), "defence").contains(">200<"));
+				before[0] = text(view, "pagePosition");
+				view.raid("tob", new FightSection.Raid(kit, "standard", new int[]{118, 118, 99, 99}), search);
+			});
+			drainWorker(search);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				assertNotNull(named(view, "inRaid"));
+				assertNotEquals(before[0], text(view, "pagePosition"));
+				assertSame(plan, view.getResult());
 				view.show(1, 0);
 				view.encounter(Map.of("refresh", true, "npcId", 8388, "drains", Map.of("specDwh", 2)));
 				assertEquals("Bloat", text(view, "pageTitle"));
-				view.raid(null, null, search, null);
+				view.raid(null, null, search);
 			});
 			drainWorker(search);
 			SwingUtilities.invokeAndWait(() ->
@@ -1756,7 +1766,7 @@ public class PanelLayoutTest
 		{
 			var view = Panels.section(new HashMap<>(), data);
 			view.setFight(toa, -1);
-			view.raid("toa", null, null, null);
+			view.raid("toa", null, null);
 			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
 			view.showResult(result, job, winner);
 			assertEquals("Zebak", text(view, "pageTitle"));

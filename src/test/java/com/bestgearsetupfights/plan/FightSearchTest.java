@@ -868,6 +868,49 @@ public class FightSearchTest
 		assertTrue(handed.stream().allMatch(FightSearch.boosts(FEW, FightSearch.limits(FEW), true)));
 	}
 
+	@Test
+	public void liveTombsStatsReplacePrepotsAndPlannedSaltsWithoutChangingThePlan() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var paths = new Fights.Fight("paths", "Paths", null, List.of(toa.groups.get(LayoutTest.room(toa, "Ba-Ba")),
+			toa.groups.get(LayoutTest.room(toa, "Baboons")), toa.groups.get(LayoutTest.room(toa, "Zebak"))),
+			"toa", false, false, new Layout(true, false, Set.of(), List.of(), List.of()));
+		var request = job(paths, FEW).choices(FightChoices.NONE.withManual(true)).raidLevel(300).build();
+		var plan = plan(request);
+		for (int group : List.of(0, 2))
+		{
+			var original = plan.groups.get(group).rows.get(0);
+			assertEquals(group == 2, original.searched.raidPotions);
+			int plannedMagic = original.engine().getMagic();
+			assertEquals(group == 2, plannedMagic > 99);
+			var local = FEW.toBuilder().mode(SearchMode.INVENTORY_ONLY);
+			// No bottle remains after pre-potting. A later brew drain still counts with potions in hand.
+			var high = local.live(new int[]{118, 118, 112, 108}).build();
+			var low = local.owned(owning(4151, 12954, 9185, 9144, 12695, 2444).owned)
+				.live(new int[]{85, 80, 83, 79}).build();
+			int first = paths.groups.subList(0, group).stream().mapToInt(g -> g.targets.size()).sum();
+			var boosted = FightSearch.current(request.toBuilder().account(high).build(), original, group, first,
+				plan.initial, Specials.NONE, "standard", () -> false);
+			var drained = FightSearch.current(request.toBuilder().account(low).build(), original, group, first,
+				plan.initial, Specials.NONE, "standard", () -> false);
+			assertEquals(108, boosted.engine().getMagic());
+			assertEquals(79, drained.engine().getMagic());
+			assertEquals(99, drained.engine().getLevels().magic);
+			assertEquals(99, drained.engine().getLevels().attack);
+			for (var type : List.of(Style.Type.SLASH, Style.Type.RANGED))
+			{
+				var outfit = boosted.searched.typed.get(type).get(0).loadout;
+				var before = boosted.engine().stats(outfit);
+				var after = drained.engine().stats(outfit);
+				assertTrue(type.name(), before.accuracy > after.accuracy);
+				assertTrue(type.name(), before.maxHit > after.maxHit);
+			}
+			var shown = RaidKit.results(drained.searched, drained.searched.typed, low, null);
+			assertTrue(shown.potions.values().stream().allMatch(List::isEmpty));
+			assertEquals(plannedMagic, original.engine().getMagic());
+		}
+	}
+
 	/** Raid scaling leaves the Baboons alone, but the raid's potions boost against them, so the tick searches them apart. */
 	@Test
 	public void anUnscaledRaidTargetIsSearchedApartWithoutTheRaidsPotions() throws Exception

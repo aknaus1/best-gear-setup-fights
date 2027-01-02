@@ -15,6 +15,7 @@ import com.bestgearsetupfights.data.WikiData;
 import com.bestgearsetupfights.plan.FightPlanner;
 import com.bestgearsetupfights.plan.FightPlans;
 import com.bestgearsetupfights.plan.FightSearch;
+import com.bestgearsetupfights.ui.FightSection;
 import com.bestgearsetupfights.calc.Levels;
 import com.bestgearsetupfights.data.Slot;
 import java.util.*;
@@ -428,6 +429,34 @@ public class BgsBridgeTest
 		chunks[0][1][2] = -1;
 		tick();
 		assertPage("Enraged");
+	}
+
+	@Test
+	public void raidPublishesCurrentOffenceOnlyWhenItChanges() throws Exception
+	{
+		var view = plugin.section = mock(FightSection.class);
+		var client = plugin.client;
+		var world = mock(WorldView.class);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getTopLevelWorldView()).thenReturn(world);
+		when(world.isInstance()).thenReturn(true);
+		when(client.getItemContainer(anyInt())).thenReturn(mock(ItemContainer.class));
+		when(client.getVarbitValue(VarbitID.TOA_CLIENT_PARTYSTATUS)).thenReturn(1);
+		when(client.getBoostedSkillLevel(Skill.ATTACK)).thenReturn(117);
+		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(118);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
+		when(client.getBoostedSkillLevel(Skill.MAGIC)).thenReturn(95);
+		var kit = plugin.ownedItems.capture(SearchMode.INVENTORY_ONLY);
+		tick();
+		tick();
+		verify(view).raid("toa", new FightSection.Raid(kit, "standard", new int[]{117, 118, 112, 95}), plugin.search);
+		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(117);
+		tick();
+		verify(view).raid("toa", new FightSection.Raid(kit, "standard", new int[]{117, 117, 112, 95}), plugin.search);
+		when(client.getVarbitValue(VarbitID.TOA_CLIENT_PARTYSTATUS)).thenReturn(0);
+		tick();
+		verify(view).raid(null, null, plugin.search);
+		verifyNoMoreInteractions(view);
 	}
 
 	@Test
