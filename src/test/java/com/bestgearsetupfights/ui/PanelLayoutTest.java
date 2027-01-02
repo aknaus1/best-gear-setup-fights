@@ -741,6 +741,39 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void standaloneRaidFollowsOnlyPlayablePagesAndRespectsManualNavigation() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var tob = Fights.get("theatre of blood");
+			var toa = Fights.get("tombs of amascut");
+			var saved = new HashMap<String, String>();
+			saved.put("choices", FightChoices.format(Map.of(
+				tob.key, FightChoices.NONE.withIncluded(0, false).withWave(3, false),
+				toa.key, FightChoices.NONE.withOrder(List.of(4, 3)).withManual(true))));
+			var view = Panels.section(saved, data);
+			view.setFight(tob, -1);
+			view.raid("toa", null, null, null);
+			assertEquals("Going in", text(view, "pageTitle"));
+			view.raid("tob", null, null, null);
+			assertEquals("Bloat", text(view, "pageTitle"));
+			view.cleared("Bloat");
+			assertTrue(text(view, "pageTitle").endsWith("Ranged waves"));
+			view.show(4, 0);
+			view.raid("tob", null, null, "ancient");
+			view.render();
+			assertEquals("Xarpus", text(view, "pageTitle"));
+			view.raid("toa", null, null, null);
+			view.setFight(toa, -1);
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.cleared("Zebak");
+			assertTrue(text(view, "pageTitle").endsWith("Praying melee"));
+			view.cleared("Akkha");
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+		});
+	}
+
+	@Test
 	public void liveMaidenRequiresAncientsAndDistinguishesThePlannedBook() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
@@ -762,8 +795,8 @@ public class PanelLayoutTest
 				var view = section[0] = Panels.section(saved, data);
 				view.setFight(raid, 0);
 				view.showResult(plan, job);
-				view.show(0, 1);
 				view.raid("tob", kit, search, "standard");
+				view.show(0, 1);
 			});
 			drainWorker(search);
 			var view = section[0];
@@ -1439,6 +1472,29 @@ public class PanelLayoutTest
 			account[0] = "first";
 			view[0].forget();
 			assertEquals(new HashSet<>(Arrays.asList(0, 1)), view[0].choices().getExcluded());
+		});
+	}
+
+	@Test
+	public void entryFollowsTheAutoRouteWhenPlanningFinishesUnlessThePlayerTurnedThePage() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var winner = FightChoices.NONE.withOrder(List.of(room(toa, "Zebak"))).in(toa);
+		var result = new FightPlanner.Result(toa, null, null, List.of(), 8, List.of(), List.of(), 0, List.of(), List.of());
+		var job = Panels.job(Account.builder().build());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			view.setFight(toa, -1);
+			view.raid("toa", null, null, null);
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+			view.showResult(result, job, winner);
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.cleared("Zebak");
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+			view.show(room(toa, "Akkha"), 3);
+			view.showResult(result, job, winner);
+			assertTrue(text(view, "pageTitle").endsWith("Shadows"));
 		});
 	}
 

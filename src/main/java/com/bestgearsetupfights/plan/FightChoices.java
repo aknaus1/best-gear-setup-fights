@@ -107,17 +107,6 @@ public FightChoices raidPlan(Fight fight){
 	}
 }
 
-/** Save room positions only. Re-price both scouts against the next search's bank and options. */
-public FightChoices scout(Fight fight,String key,boolean save){var next=this;
-var rooms=new TreeMap<Integer,Integer>();
-int position=0;
-for(int g:order(fight)){String room=key+fight.groups.get(g).label;
-	if(save)next=next.cox(room,excluded.contains(g)?0:++position);
-	else{int pos=cox(room);
-		if(pos>0)rooms.put(pos,g);
-		next=next.withIncluded(g,pos>0);}}
-return save?next:next.withOrder(new ArrayList<>(rooms.values())).in(fight);}
-
 public int mutt(Fight fight){return includes(fight,"Muttadiles")?cox("Muttadiles"):0;}
 
 public boolean includes(Fight fight,String label){for(int i=0;i<fight.groups.size();i++)if(fight.groups.get(i).label.equals(label))return!excluded.contains(i);

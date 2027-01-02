@@ -17,6 +17,8 @@ import static com.bestgearsetupfights.BgsBridge.HOST;
 import static javax.swing.SwingUtilities.invokeLater;
 import net.runelite.api.*;
 import static net.runelite.api.Skill.*;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
@@ -132,6 +134,7 @@ ownedItems.setHosted(false);
 bridge.withdraw();
 eventBus.unregister(bridge);
 bridge=null;
+exits.clear();
 watching=null;
 carried=null;
 inside=null;
@@ -498,8 +501,54 @@ ownedItems.publish();}
 @Subscribe public void onItemContainerChanged(ItemContainerChanged event){ownedItems.onContainerChanged(event.getContainerId(),event.getItemContainer());}
 
 @Subscribe public void onGameTick(GameTick event){ownedItems.settle();
+if(client.getGameState()==GameState.LOADING)return;
 var key=raid();
-if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);}
+if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);
+if("cox".equals(key))checkExits();
+else exits.clear();}
+
+/** Chambers has no native room splits. Only a blocked exit becoming passable counts. */
+private final Map<WorldPoint,InstanceTemplates>exits=new HashMap<>();
+
+@Subscribe public void onGameObjectSpawned(GameObjectSpawned event){
+ var gate=event.getGameObject();
+ switch(gate.getId()){
+ case 26209:case 29741:case 29749:case 29876:case 30016:case 30017:case 30018:case 30070:
+  var world=gate.getWorldView();
+  if(!world.isTopLevel()||!world.isInstance())return;
+  var tile=gate.getSceneMinLocation();
+  int x=tile.getX(),y=tile.getY(),p=gate.getPlane();
+  var room=InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8]);
+  if(room!=null)exits.put(WorldPoint.fromScene(world,x,y,p),room);
+ }
+}
+
+private void checkExits(){
+ var world=client.getTopLevelWorldView();
+ if(world==null||world.getCollisionMaps()==null)return;
+ exits.entrySet().removeIf(e->{
+  var tile=LocalPoint.fromWorld(world,e.getKey());
+  if(tile==null)return true;
+  int x=tile.getSceneX(),y=tile.getSceneY(),p=world.getPlane();
+  if(InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8])!=e.getValue())return true;
+  if((world.getCollisionMaps()[p].getFlags()[x][y]&CollisionDataFlag.BLOCK_MOVEMENT_OBJECT)!=0)return false;
+  cleared(e.getValue().name().substring(6).replace('_',' '));
+  return true;
+ });
+}
+
+@Subscribe public void onChatMessage(ChatMessage event){
+ if(inside==null||event.getType()!=ChatMessageType.GAMEMESSAGE)return;
+ var text=net.runelite.client.util.Text.removeTags(event.getMessage());
+ if(text.startsWith("Wave '")&&text.contains(" complete!")&&inside.equals("tob"))cleared(text);
+ int end=text.indexOf(". Duration:");
+ if(end>20&&text.startsWith("Challenge complete: "))cleared(text.substring(20,end));
+}
+
+private void cleared(String room){
+ var view=section;
+ if(view!=null)invokeLater(()->{if(view==section)view.cleared(room);});
+}
 
 private void updateRaid(String raid){var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
 var book=raid==null?null:spellbook(bit(VarbitID.SPELLBOOK));
@@ -538,6 +587,7 @@ return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&bit(VarbitID.TFA_CLIENT_SPECTATE_
 @Subscribe public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){var key=event.getNewProfile();
 if(key==null||key.equals(profile))return;
 profile=key;
+exits.clear();
 updateRaid(null);
 remembered=null;
 mining=99;

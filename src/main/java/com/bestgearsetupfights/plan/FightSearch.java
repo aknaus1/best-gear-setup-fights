@@ -70,6 +70,9 @@ default void searching(int search,int searches){}
 /** The layout now being planned, from 1, and the fraction of searches and layouts completed. */
 default void planning(int layout,int layouts,double fraction){}
 
+/** One candidate before the best book and layout are chosen. */
+default void evaluated(FightChoices choices,Set<String>books,Result result){}
+
 void done(Result result,FightChoices layout);
 
 /** Optional purchase comparisons follow the usable plan, without mutating it. */
@@ -293,31 +296,7 @@ return room.result(plan,null,null).rows.get(0);}
 private void run(int gen,Job job,Listener listener){BooleanSupplier stop=()->gen!=generation.get();
 try{var best=solve(job,listener,stop);
  if(best==null)return;
- var c=job.choices;
- var trials=new LinkedHashMap<String,FightChoices>();
- switch(c.cox("Compare")){case 1:trials.put("Speed",c.withBoss(8).cox("Supplies",1).cox("Vanguards",0));
-  trials.put("Easier",c.withBoss(2).cox("Vanguards",1));
-  trials.put("Extra supplies",c.cox("Supplies",2));
-  break;
-  case 2:boolean extra=c.cox("Bottle")==0;
-  trials.put(extra?"+1 potion slot":"Without extra potion",c.cox("Bottle",extra?1:0));
-  break;
-  case 3:if(!job.challengeMode)for(var key:List.of("Scout A","Scout B"))if(c.cox(key+"Great Olm")>0)trials.put(key,c.scout(job.fight,key,false));
-  break;
-  case 4:if(c.includes(job.fight,"Ice demon")){trials.put(Fights.tip("surge"),c.cox("Ice",1));
-   trials.put("Ranged",c.cox("Ice",2));}}
  var result=best.getValue();
- if(c.cox("Compare")>0){var lines=new ArrayList<String>();
-  if(trials.isEmpty())lines.add(Fights.tip("noScout"));
-  else{trials.put("Current",c);
-   for(var trial:trials.entrySet()){var option=trial.getValue();
-    var other=option.equals(c)?best:solve(job.toBuilder().choices(option).build(),listener,stop);
-    if(other==null)return;
-    var r=other.getValue();
-    String score=incomplete(r)?"incomplete":Fights.tip(incomplete(result)?"absolute":"difference",r.getTotalSeconds(),r.getSlots(),r.getTotalSeconds()-result.getTotalSeconds());
-    if(c.cox("Compare")==1&&!incomplete(r))for(var item:r.carried)if(!result.carried.contains(item))score+=" +"+item.getName();
-    lines.add(trial.getKey()+" - "+score);}}
-  result.tips.addAll(0,lines);}
  var choices=best.getKey().in(job.fight);
  if(job.fight.is("toa")&&result.initial!=null&&choices.toa.contains(Toa.DEATH)&&!result.has(Toa.DEATH))result.tips.add(Fights.tip("charge"));
  if(stopped(stop))return;
@@ -335,7 +314,6 @@ int steps=searches+routes.size();
 batch.evaluate(steps,listener,stop);
 
 var plans=new LinkedHashMap<FightChoices,Result>();
-var books=new LinkedHashMap<FightChoices,List<String>>();
 var rates=new HashMap<EngineAccess,Map<Outfit,Double>>();
 var byStyle=byStyle(job.party,baseChoices);
 for(int n=0;n<routes.size()&&!stopped(stop);n++){if(listener!=null)listener.planning(n+1,routes.size(),(searches+n)/(double)steps);
@@ -352,8 +330,7 @@ for(int n=0;n<routes.size()&&!stopped(stop);n++){if(listener!=null)listener.plan
   slots=Math.max(0,Math.min(slots-1,room));}
  if(result!=null){if("vorkath".equals(job.fight.key)&&(result.rows.get(1).picked==null||result.rows.get(1).picked==Style.Type.MAGIC)){if(job.account.excludedSpellbooks.contains("standard"))result.notes.add(Fights.tip("standard"));
    else if(job.account.spells.getBlocked().contains("crumble undead"))result.notes.add(Fights.tip("blocked"));}
-  var allowed=route.limits.spellbooks;
-  if(choices.cox("Books")>0&&allowed.size()==1)books.computeIfAbsent(route.choices,k->new ArrayList<>()).add(Game.titleCase(allowed.iterator().next())+summary(result,choices,job));
+  if(listener!=null)listener.evaluated(choices,route.limits.spellbooks,result);
   plans.merge(route.choices.withToa(baseChoices.toa),result,BinaryOperator.minBy(byStyle));}}
 if(!stopped(stop)){var order=Map.Entry.<FightChoices,Result>comparingByValue(COVERAGE).thenComparingInt(e->e.getValue().getRole()!=null?0:ArchiveRole.room(job.fight,e.getKey())==null?1:2).thenComparing(Map.Entry.comparingByValue(baseChoices.weapons.isEmpty()?BY_TIME:byStyle));
  var best=plans.entrySet().stream().min(order).orElse(null);
@@ -364,13 +341,6 @@ if(!stopped(stop)){var order=Map.Entry.<FightChoices,Result>comparingByValue(COV
    if(axe==null)return null;
    axe.getValue().notes.add(Fights.tip("barrageAxe"));
    return Map.entry(best.getKey(),axe.getValue());}
-  var tips=best.getValue().tips;
-  if(books.containsKey(best.getKey())){tips.add("Spellbooks for this route");
-   tips.addAll(books.get(best.getKey()));}
-  if(plans.size()>1&&baseChoices.cox("Routes")>0){tips.add("Auto routes, best first");
-   plans.entrySet().stream().sorted(order).forEach(e->{var names=new StringJoiner(" / ");
-    for(var pick:job.fight.layout.picks)for(int g:pick)if(!e.getKey().excluded.contains(g))names.add(job.fight.groups.get(g).label);
-    tips.add(names+summary(e.getValue(),e.getKey(),job));});}
   var pending=best.getValue().getAfter();
   pending.forEach(Runnable::run);
   pending.clear();}
@@ -427,11 +397,6 @@ submit(new Runnable(){
 
 private static boolean stopped(BooleanSupplier stop){return stop.getAsBoolean();}
 private static boolean incomplete(Result r){return r.initial==null||rows(r).anyMatch(row->!Double.isFinite(row.seconds));}
-
-private static String summary(Result plan,FightChoices c,Job job){var role=plan.getRole();
-long missing=rows(plan).filter(r->!Double.isFinite(r.seconds)).count();
-return " - "+(missing>0?missing+" unavailable":Math.round(plan.getTotalSeconds())+"s")+", "+plan.getSlots()+" gear + "+RaidKit.spellSlots(plan,job)+" spell slots"
-+(RaidKit.rows(plan).stream().anyMatch(r->r.engine().support(r.outfit).contains(SupportSpell.THRALL))?", thralls":"")+(role!=null?", "+role.getLabel():ArchiveRole.room(plan.fight,c)!=null?", duty unavailable":"");}
 
 private static Stream<Row>rows(Result plan){return plan.parts().stream().flatMap(group->group.rows.stream());}
 

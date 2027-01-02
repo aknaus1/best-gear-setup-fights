@@ -5,6 +5,9 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Open the first included target on raid entry and advance to the next planned room when the current room is cleared.
+- Remove unused reports for retired scout and route comparisons. Test the candidate plans directly.
+
 - Apply the Elder maul hits set in Best Gear Setup's Assumptions to Yama's full fight.
 
 - Remove unused raid ammunition when the last weapon that needs it drops out of the plan.

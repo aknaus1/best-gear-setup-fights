@@ -165,6 +165,7 @@ public class FightSearchTest
 
 	private FightChoices selected;
 	private int lastLayout;
+	private final Map<FightChoices, Map<String, FightPlanner.Result>> candidates = new HashMap<>();
 
 	private FightSearch.Listener listener(CompletableFuture<FightPlanner.Result> done)
 	{
@@ -181,6 +182,14 @@ public class FightSearchTest
 			{
 				assertTrue(fraction >= 0 && fraction < 1);
 				lastLayout = layout;
+				if (layout == 1) candidates.clear();
+			}
+
+			@Override
+			public void evaluated(FightChoices choices, Set<String> books, FightPlanner.Result result)
+			{
+				if (books.size() == 1 && choices.cox("Books") > 0)
+					candidates.computeIfAbsent(choices, key -> new HashMap<>()).put(books.iterator().next(), result);
 			}
 
 			@Override
@@ -586,31 +595,30 @@ public class FightSearchTest
 	{
 		var raid = Fights.get("the fractured archive");
 		var kit = owning(4151, 12954, 9185, 9144, 27610, 11212, ItemID.BOOK_OF_THE_DEAD).toBuilder().thrall(true).build();
-		var choices = FightChoices.NONE.cox("Learner", 1).cox("Books", 1).cox("Routes", 1).cox("Savings", 1);
+		var choices = FightChoices.NONE.cox("Learner", 1).cox("Books", 1).cox("Savings", 1);
 		var result = plan(job(raid, kit).party(4).switchSlots(16).choices(choices).build());
 		assertEquals(24, lastLayout);
 		assertEquals(6, result.getSlotLimit());
 		assertTrue(result.getSlots() > 0 && result.getSlots() <= 6);
 		assertEquals(result.getSlots(), result.getSavings().size());
 		assertTrue(RaidKit.rows(result).stream().allMatch(row -> row.getMaxSwitches() <= 2));
-		var tips = result.getTips();
-		assertEquals(tips.toString(), 8, tips.stream().filter(s -> s.contains(" / ")).count());
-		assertTrue(tips.contains("Spellbooks for this route"));
-		assertTrue(tips.toString(), tips.stream().anyMatch(s -> s.startsWith("Arceuus") && s.contains("thralls")));
-		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Standard")));
-		assertTrue(tips.stream().anyMatch(s -> s.startsWith("Ancient")));
+		assertEquals(8, candidates.size());
+		var books = candidates.get(selected);
+		assertEquals(Set.of("standard", "ancient", "arceuus"), books.keySet());
+		assertTrue(books.containsValue(result));
+		assertTrue(RaidKit.rows(books.get("arceuus")).stream().anyMatch(row ->
+			row.engine().support(row.outfit).contains(com.bestgearsetupfights.calc.SupportSpell.THRALL)));
 		var manual = selected.withManual(true);
 		var none = kit.toBuilder().excludedSpellbooks(Set.copyOf(FightSearch.SPELLBOOKS)).build();
 		result = plan(job(raid, none).choices(manual).build());
-		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Spellbooks for this route")));
+		assertTrue(candidates.isEmpty());
 		var blocked = kit.toBuilder().excludedSpellbooks(Set.of("standard")).build();
 		result = plan(job(raid, blocked).choices(manual.cox("Swords", 1)).build());
 		assertEquals(2, lastLayout);
-		assertTrue(result.getTips().stream().anyMatch(s -> s.startsWith("Ancient")));
-		assertTrue(result.getTips().stream().noneMatch(s -> s.startsWith("Standard")));
+		assertEquals(Set.of("ancient", "arceuus"), candidates.get(selected).keySet());
 		result = plan(job(raid, kit).choices(manual).ancientMagicks(false).arceuusSpells(false).build());
 		assertEquals(1, lastLayout);
-		assertTrue(result.getTips().stream().noneMatch(s -> s.contains(" / ") || s.startsWith("Ancient") || s.startsWith("Arceuus")));
+		assertEquals(Set.of("standard"), candidates.get(selected).keySet());
 	}
 
 	@Test
