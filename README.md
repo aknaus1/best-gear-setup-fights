@@ -87,6 +87,11 @@ weapons, plus Dawnbringer in the Theatre. It can combine a Defence drain and dam
 doesn't count against these limits. **Prevent melee** rules out melee on targets that allow this choice.
 Leaving out a room removes its gear requirements.
 
+With the matching raid selected, entering opens the first included target in your route. Clearing a room
+opens the first included target of the next planned room. You can still browse pages between clears.
+Fights uses the game's completion messages and, in Chambers, the opening of a room's exit barrier.
+Keep the Chambers layout in scout order and the Tombs paths in the order you plan to run them.
+
 Prayer estimates assume full prayer on entry and exclude gaps between targets. Check **Plan details** for
 shortages before the first Theatre chest, the Archive quartermaster after room three or the last Helpful
 Spirit before Wardens. The planner estimates supplies and teammate drains. It can't predict incoming

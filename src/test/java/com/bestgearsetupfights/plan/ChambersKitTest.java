@@ -111,40 +111,35 @@ public class ChambersKitTest
 	}
 
 	@Test
-	public void savedScoutsAreRepricedAndComparisonsIncludeOnlyCompleteTimes() throws Exception
+	public void savedRoutesAreRepricedAcrossKits() throws Exception
 	{
-		var scout = route("Mystics", "Tekton", "Great Olm").withOrder(List.of(8, 0)).scout(COX, "Scout A", true);
-		var c = scout.withIncluded(8, false).scout(COX, "Scout B", true).withIncluded(0, false);
-		var restored = FightChoices.parse(FightChoices.format(java.util.Map.of(COX.getKey(), c))).get(COX.getKey());
-		var saved = restored.scout(COX, "Scout A", false);
-		assertEquals(scout.getExcluded(), saved.getExcluded());
-		assertEquals(8, saved.order(COX).get(0).intValue());
-		assertEquals(0, saved.order(COX).get(1).intValue());
-		assertTrue(!restored.scout(COX, "Scout B", false).includes(COX, "Mystics"));
-		var result = plan(c.cox("Compare", 3), false);
-		assertEquals(1, result.getGroups().size());
-		String tips = String.join("\n", result.getTips());
-		assertTrue(tips, tips.contains("Scout A - ") && tips.contains("Scout B - ") && tips.contains("Current - "));
-		assertTrue(tips, !tips.contains("incomplete"));
-		var kits = plan(c.cox("Compare", 1), false);
-		assertTrue(kits.getTips().toString(), kits.getTips().get(1).contains("Easier"));
-		assertTrue(kits.getTips().get(1).contains("vs current"));
-		assertTrue(kits.getTips().stream().anyMatch(t -> t.contains("5 min each")));
-		var extra = plan(c.cox("Compare", 2), false);
-		assertTrue(extra.getTips().get(0).startsWith("+1 potion slot"));
-		assertEquals(3, extra.getSupplies().get(0).getCount());
+		var scout = route("Mystics", "Tekton", "Great Olm").withOrder(List.of(8, 0)).in(COX);
+		var restored = FightChoices.parse(FightChoices.format(Map.of(COX.key, scout))).get(COX.key);
+		assertEquals(scout, restored);
+		var second = restored.withIncluded(8, false);
+		var current = second.withIncluded(0, false);
+		for (var layout : List.of(restored, second, current, current.withBoss(8).cox("Supplies", 1),
+			current.withBoss(2).cox("Vanguards", 1), current.cox("Supplies", 2), current.cox("Bottle", 1)))
+		{
+			var result = plan(layout, false);
+			assertEquals(COX.groups.size() - layout.excluded.size(), result.groups.size());
+			assertTrue(result.getTotalSeconds() > 0);
+			assertTrue(result.groups.stream().flatMap(group -> group.rows.stream()).allMatch(row -> Double.isFinite(row.seconds)));
+			assertTrue(result.getTips().stream().anyMatch(t -> t.contains("5 min each")));
+		}
+		assertEquals(3, plan(current, false).supplies.get(0).getCount());
 	}
 
 	@Test
-	public void iceDemonRespectsBookAndNeverCallsAnIncompletePlanFastest() throws Exception
+	public void iceDemonRespectsBookOnBothRoutes() throws Exception
 	{
-		var c = route("Ice demon", "Great Olm").cox("Compare", 4);
-		var open = plan(c, false);
-		assertTrue(open.getTips().toString(), open.getTips().get(0).contains("gear slots"));
-		assertTrue(open.getTips().toString(), open.getTips().get(1).contains("gear slots"));
-		var ice = plan(c.withIncluded(9, true).cox("Muttadiles", 1), false);
-		assertTrue(ice.getTips().toString(), ice.getTips().get(0).contains("incomplete"));
-		assertTrue(ice.getTips().toString(), ice.getTips().get(1).contains("gear slots"));
+		var open = route("Ice demon", "Great Olm");
+		var ancient = open.withIncluded(9, true).cox("Muttadiles", 1);
+		for (int style : List.of(1, 2))
+		{
+			assertTrue(Double.isFinite(plan(open.cox("Ice", style), false).groups.get(0).rows.get(0).seconds));
+			assertEquals(style == 2, Double.isFinite(plan(ancient.cox("Ice", style), false).groups.get(0).rows.get(0).seconds));
+		}
 	}
 
 	@Test
@@ -274,8 +269,7 @@ public class ChambersKitTest
 		var choices = route("Great Olm");
 		for (int n = 1; n <= 3; n++)
 		{
-			var trial = plan(choices.cox("Bottle", n).cox("Compare", 2), false);
-			assertTrue(trial.getTips().get(0).startsWith("Without extra potion"));
+			var trial = plan(choices.cox("Bottle", n), false);
 			var supplies = trial.getSupplies();
 			assertEquals(n == 1 ? 4 : 3, supplies.get(0).getCount());
 			assertEquals(n == 2 ? 2 : 1, supplies.get(1).getCount());

@@ -750,6 +750,78 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void excludingTheAutoSelectedRoomKeepsItsCheckboxAvailable() throws Exception
+	{
+		var view = new FightSection[1];
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(new HashMap<>(), data);
+			view[0].setFight(Fights.get("theatre of blood"), -1);
+			view[0].raid("tob", null, null, null);
+			assertEquals("Maiden", text(view[0], "pageTitle"));
+			((AbstractButton) named(view[0], "include0")).doClick(0);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals("Maiden", text(view[0], "pageTitle"));
+			assertFalse(((AbstractButton) named(view[0], "include0")).isSelected());
+			view[0].cleared("Maiden");
+			assertEquals("Bloat", text(view[0], "pageTitle"));
+		});
+	}
+
+	@Test
+	public void unplannedClearDoesNotLoseTheRoomWhenReopeningTheRaid() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			var raid = Fights.get("chambers of xeric");
+			view.setFight(raid, -1);
+			view.raid("cox", null, null, null);
+			view.cleared("TEKTON");
+			assertEquals("Ice demon", text(view, "pageTitle"));
+			view.cleared("SCAVENGERS");
+			view.setFight(Fights.get("theatre of blood"), -1);
+			view.setFight(raid, -1);
+			assertEquals("Ice demon", text(view, "pageTitle"));
+		});
+	}
+
+	@Test
+	public void standaloneRaidFollowsOnlyPlayablePagesAndRespectsManualNavigation() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var tob = Fights.get("theatre of blood");
+			var toa = Fights.get("tombs of amascut");
+			var saved = new HashMap<String, String>();
+			saved.put("choices", FightChoices.format(Map.of(
+				tob.key, FightChoices.NONE.withIncluded(0, false).withWave(3, false),
+				toa.key, FightChoices.NONE.withOrder(List.of(4, 3)).withManual(true))));
+			var view = Panels.section(saved, data);
+			view.setFight(tob, -1);
+			view.raid("toa", null, null, null);
+			assertEquals("Settings", text(view, "pageTitle"));
+			view.raid("tob", null, null, null);
+			assertEquals("Bloat", text(view, "pageTitle"));
+			view.cleared("Bloat");
+			assertTrue(text(view, "pageTitle").endsWith("Ranged waves"));
+			view.show(4, 0);
+			view.raid("tob", null, null, "ancient");
+			view.render();
+			assertEquals("Xarpus", text(view, "pageTitle"));
+			view.raid("toa", null, null, null);
+			view.setFight(toa, -1);
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.cleared("Zebak");
+			assertTrue(text(view, "pageTitle").endsWith("Praying melee"));
+			view.cleared("Akkha");
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+		});
+	}
+
+	@Test
 	public void liveMaidenRequiresAncientsAndDistinguishesThePlannedBook() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
@@ -771,8 +843,8 @@ public class PanelLayoutTest
 				var view = section[0] = Panels.section(saved, data);
 				view.setFight(raid, 0);
 				view.showResult(plan, job);
-				view.show(0, 1);
 				view.raid("tob", kit, search, "standard");
+				view.show(0, 1);
 			});
 			drainWorker(search);
 			var view = section[0];
@@ -1465,6 +1537,34 @@ public class PanelLayoutTest
 			account[0] = "first";
 			view[0].forget();
 			assertEquals(new HashSet<>(Arrays.asList(0, 1)), view[0].choices().getExcluded());
+		});
+	}
+
+	@Test
+	public void entryFollowsTheAutoRouteWhenPlanningFinishesUnlessThePlayerTurnedThePage() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var winner = FightChoices.NONE.withOrder(List.of(room(toa, "Zebak"))).in(toa);
+		var result = new FightPlanner.Result(toa, null, null, List.of(), 8, List.of(), List.of(), 0, List.of(), List.of());
+		var job = Panels.job(Account.builder().build());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(new HashMap<>(), data);
+			view.setFight(toa, -1);
+			view.raid("toa", null, null, null);
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+			view.showResult(result, job, winner);
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.show(FightSection.SETTINGS, 0);
+			view.showResult(result, job, winner);
+			assertEquals("Settings", text(view, "pageTitle"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertEquals("Layout", text(view, "pageTitle"));
+			view.cleared("Zebak");
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+			view.show(room(toa, "Akkha"), 3);
+			view.showResult(result, job, winner);
+			assertTrue(text(view, "pageTitle").endsWith("Shadows"));
 		});
 	}
 

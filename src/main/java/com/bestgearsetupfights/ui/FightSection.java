@@ -135,7 +135,8 @@ transient PackedPlan packed;
 transient FightSearch.Job job;
 transient FightSearch worker;
 transient OwnedItems.Snapshot kit;
-String raid;
+String raid,lastRoom;
+boolean following;
 String activeBook,spellbook;
 Object npc;
 int observed=-1;
@@ -185,7 +186,8 @@ render();}
 public void setFight(Fights.Fight shown,int room){if(shown==null||fight==null||!shown.key.equals(fight.key))reset();
 if(fight!=shown||focus!=room){packed=null;
  pageGroup=UNSET;
- pageTarget=0;}
+ pageTarget=0;
+ following=shown!=null&&raid!=null&&shown.is(raid);}
 fight=shown;
 focus=room;
 render();}
@@ -446,6 +448,7 @@ if(!hosted){var heading=heading(fight.isRaid()?"Raid plan":"Fight plan");
 body.add(feedback);
 if(result!=null)addWarnings();
 pages=pages(choices);
+if(following)advance(choices,lastRoom);
 pager=clearPanel(new BorderLayout());
 pager.setName("pager");
 pager.setAlignmentX(LEFT_ALIGNMENT);
@@ -582,11 +585,56 @@ recalculate();}
 
 /** A settled inventory and worn kit from the matching raid, never the host's bank snapshot. */
 public void raid(String key,OwnedItems.Snapshot held,FightSearch search,String book){activeBook=book;
+boolean changed=!Objects.equals(raid,key);
 raid=key;
 kit=held;
 worker=search;
-if(key==null||!key.equals(fight==null?null:fight.raid))observed=-1;
+if(changed){
+ observed=-1;
+ lastRoom=null;
+ following=false;
+ if(key!=null&&fight!=null&&fight.is(key)){cleared("");
+  return;}}
 recalculate();}
+
+/** Follow room boundaries independently of the page the player happens to be reading. */
+public void cleared(String room){
+ if(raid==null||room.equals(lastRoom))return;
+ if(fight!=null&&fight.is(raid)){
+  // A non-combat room or the final clear has no next target to remember.
+  if(!advance(effective(),room))return;
+  observed=-1;
+  show(pageGroup,pageTarget);
+  following=true;}
+ lastRoom=room;
+}
+
+/** Reapply the boundary if Auto finishes resolving a new route. A page turn stops this until the next clear. */
+private boolean advance(FightChoices choices,String room){
+ var order=choices.order(fight);
+ int start=0;
+ if(room!=null&&!room.isEmpty()){
+  room=room.replace('\u2019','\'').toLowerCase(Locale.ROOT);
+  // Only Apmeken has a separate puzzle page. Each path clear opens its own boss.
+  var path=Map.of("path of apmeken","Ba-Ba","path of het","Akkha","path of crondis","Zebak","path of scabaras","Kephri").get(room);
+  for(int g:order){
+   var name=group(g).label;
+   if(name.equals(path))break;
+   start++;
+   // Bork's full title varies. Archive alternatives occupy a single stage.
+   if(room.contains(name.startsWith("Bork")?"bork":name.toLowerCase(Locale.ROOT))){
+    var pair=fight.layout.pick(g);
+    if(pair!=null)start=order.indexOf(pair.get(1))+1;
+    break;
+   }
+  }
+ }
+ for(var page:pages)if(page.phase!=null&&order.indexOf(page.group)>=start&&!skipped(page,choices)){
+  pageGroup=page.group;
+  pageTarget=page.target;
+  return true;}
+ return false;
+}
 
 /** Replace just the visible card. A page turn, new plan, inventory change or raid exit invalidates pending work. */
 private void recalculate(){pending=null;
@@ -1413,7 +1461,8 @@ if(outfit!=null)FightPlan.items(outfit).forEach(item->ids.add(item.getId()));
 return ids;}
 
 /** Show a planning page or a particular target in a room. */
-void show(int group,int target){pageGroup=group;
+void show(int group,int target){following=false;
+pageGroup=group;
 pageTarget=target;
 if(content==null||editing){render();
 }else{turn();
@@ -1452,6 +1501,7 @@ return icon;}
  * which a style tab does itself.
  */
 private void choose(UnaryOperator<FightChoices>change,boolean redraw){
+following=false;
 // Read afresh at each change, as other fights' choices are saved with these.
 var all=FightChoices.parse(saved());
 var saved=all.getOrDefault(fight.key,FightChoices.NONE).in(fight);
