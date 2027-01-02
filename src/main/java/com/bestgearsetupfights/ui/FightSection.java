@@ -519,7 +519,7 @@ if(account.shopsUnavailable){summary=tip("shops");
 }else{if(bank)issues.add(tip("bank"));
  if(issues.isEmpty())return;
  var weapon=result.initial.getWeapon();
- summary=fight.isRaid()&&unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
+ summary=fight.isRaid()&&FightSearch.unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
  ?Game.titleCase(weapon.getName())+" locked. Try unlocking."
  :issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 issues.remove(summary);
@@ -536,9 +536,6 @@ body.add(spacer(4));}
 
 /** At most the players the raid allows (Theatre of Blood 5, Tombs of Amascut and The Fractured Archive 8), at least 1. */
 public static int party(Fights.Fight fight,int size){return max(1,min(fight.is("tob")?5:fight.is("toa")||fight.is("tfa")?8:100,size));}
-
-/** Targets nothing the plan may use damages, in its rooms too. */
-private static long unreachable(Result plan){return plan.rows.stream().filter(r->!Double.isFinite(r.seconds)).count()+plan.groups.stream().mapToLong(FightSection::unreachable).sum();}
 
 private static JPanel tick(String key,String text,boolean value,String tip,Consumer<Boolean>onChange){return clear(Sidebar.check(key,text,value,tip,onChange));}
 
@@ -568,7 +565,7 @@ var position=caption(at+1+" of "+pages.size()+time);
 pagePosition=position;
 baseline=position.getText();
 position.setName("pagePosition");
-if(page.group==ENTRY&&result!=null&&unreachable(result)>0){position.setForeground(ERROR_COLOR);
+if(page.group==ENTRY&&result!=null&&FightSearch.unreachable(result)>0){position.setForeground(ERROR_COLOR);
  ownColours(position);}
 var titles=new ArrayList<String>();
 pages.forEach(p->titles.add(p.title));
@@ -781,7 +778,7 @@ if(!fight.isRaid()){
 	options.add(captioned("Max for this fight",fightMax,tip("max")));
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!fight.task&&!hosted)options.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
-	if(result!=null&&result.initial!=null&&unreachable(result)==0)addDuration(options);
+	if(result!=null&&result.initial!=null&&FightSearch.unreachable(result)==0)addDuration(options);
 	return;}
 options.add(heading("Raid options"));
 if(FightChoices.supportsAuto(fight)){options.add(tick("autoLayout","Auto route",choices().automatic(fight),tip("compare"),on->choose(c->on?c.defaultLayout(fight):choices.withManual(true),true)));}
@@ -807,7 +804,7 @@ if(worn==null||view==null)return into;
 var plan=pack(choices,!hosted||actions.bankSections());
 Row against=plan.against;
 if(against==null)return into;
-long unreachable=unreachable(result);
+long unreachable=FightSearch.unreachable(result);
 information.add("Combat: "+combatTime(result)+(unreachable>0?", leaving out "+unreachable+" target"+(unreachable>1?"s":"")+" nothing damages":""));
 var mode=account.mode;
 information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
@@ -1305,6 +1302,7 @@ if(raid){int g=page.group;
  if(ticked(g)){checks.add(inRow);
  }else{into.add(inRow);}
  if(included&&wave)checks.add(tick("wave"+index,target.label,!choices.skipped.contains(index),tip("wave"),on->choose(c->c.withWave(index,on),true)));
+ if(choices.canRequireSalts(fight,g))checks.add(tick("requireSalts"+g,"Require salts",choices.requiredSalts.contains(fight.layout.unit(g).get(0)),tip("salts"),on->choose(c->c.requireSalts(fight,g,on),true)));
  var own=choices.groupMax.get(g);
  var roomMax=maxCombo("roomMax"+g,fallback,own);
  roomMax.addActionListener(e->choose(c->c.withGroupMax(g,picked(roomMax)),true));
@@ -1525,7 +1523,7 @@ return combo(name,values,values.get(chosen==null?0:min(11,max(0,chosen))+1));}
 private static Integer picked(JComboBox<String>combo){return combo.getSelectedIndex()<=0?null:combo.getSelectedIndex()-1;}
 
 static String combatTime(Result plan){double seconds=plan.getTotalSeconds();
-return seconds<=0?"no damage":(unreachable(plan)>0?"partial ":"")+time(seconds);}
+return seconds<=0?"no damage":(FightSearch.unreachable(plan)>0?"partial ":"")+time(seconds);}
 
 /** Total extra seconds for this encounter, independent of gear search and energy regeneration. */
 private void addDuration(JPanel into){var key="downtime_"+fight.key.replaceAll("[^a-z0-9]","_");

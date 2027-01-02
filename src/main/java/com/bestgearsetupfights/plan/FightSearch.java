@@ -380,7 +380,7 @@ submit(new Runnable(){
   var next=result.getValue();
   if(item==null){
    base=next;
-   if(incomplete(base))return List.of(Fights.tip("coverage"));
+   if(base.initial==null||unreachable(base)>0)return List.of(Fights.tip("coverage"));
    kit.removeIf(gear->engine.itemCost(gear)<=0||engine.itemCost(gear)>account.budget);
    items=kit.iterator();
   }else{
@@ -396,14 +396,14 @@ submit(new Runnable(){
 });}
 
 private static boolean stopped(BooleanSupplier stop){return stop.getAsBoolean();}
-private static boolean incomplete(Result r){return r.initial==null||rows(r).anyMatch(row->!Double.isFinite(row.seconds));}
+/** Count targets the plan cannot damage across every room. */
+public static long unreachable(Result plan){return rows(plan).filter(row->!Double.isFinite(row.seconds)).count();}
 
 private static Stream<Row>rows(Result plan){return plan.parts().stream().flatMap(group->group.rows.stream());}
 
 // Total seconds omits impossible targets. Compare spellbooks for the same route by the picks they honour,
 // then compare routes by time for equal coverage unless a pinned weapon needs priority too.
-private static final Comparator<Result>COVERAGE=Comparator.comparingLong(plan->
-rows(plan).filter(row->!Double.isFinite(row.seconds)).count());
+private static final Comparator<Result>COVERAGE=Comparator.comparingLong(FightSearch::unreachable);
 static final Comparator<Result>BY_TIME=COVERAGE.thenComparingDouble(Result::getTotalSeconds);
 private static final Comparator<Result>BY_STYLE=COVERAGE.thenComparing(plan->plan.getRole()==null).thenComparingLong(plan->-rows(plan).filter(row->row.picked!=null&&row.picked==row.tab).count())
 .thenComparingInt(plan->plan.getRole()==null?0:plan.getRole().getSwitches()).thenComparing(plan->plan.rows.stream().noneMatch(row->row.engine().crumble(row.outfit)));

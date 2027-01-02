@@ -77,6 +77,7 @@
   "planning": "The gear, the carried items and the switches show here as soon as the search is done.",
   "starting": "Starting gear, carried items and phase setups appear once the %s is planned.",
   "dragAuto": " Drag to set a manual order.",
+  "salts": "Auto route will put this whole path after the first two paths so you can use smelling salts.",
   "manualBoss": " Pick a boss to switch to manual.",
   "drag": "Drag paths into your raid order.",
   "pairs": "The boss you fight of each pair.",

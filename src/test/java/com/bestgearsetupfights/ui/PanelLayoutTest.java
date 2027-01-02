@@ -460,20 +460,50 @@ public class PanelLayoutTest
 	}
 
 	@Test
-	public void saltsFollowPathOrder() throws Exception
+	public void requireSaltsReservesWholePathsOnlyInAuto() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
 		{
-			FightSection view = Panels.section(new HashMap<>(), data);
-			view.setHosted(true);
 			var toa = Fights.get("tombs of amascut");
-			view.setFight(toa, -1);
-			view.show(0, 0);
-			assertNull(named(view, "requireSalts0"));
-			assertFalse(view.choices().raidPotions(toa, 0));
-			assertFalse(view.choices().raidPotions(toa, 2));
-			assertTrue(view.choices().raidPotions(toa, 3));
+			for (boolean hosted : new boolean[]{true, false})
+			{
+				var saved = new HashMap<String, String>();
+				var view = Panels.section(saved, data);
+				view.setHosted(hosted);
+				view.setFight(toa, -1);
+				assertFalse(view.choices().raidPotions(toa, 0));
+				assertFalse(view.choices().raidPotions(toa, 2));
+				assertTrue(view.choices().raidPotions(toa, 3));
+				salts(view, "Ba-Ba").doClick(0);
+				assertTrue(view.choices().automatic(toa));
+				assertEquals(Set.of(room(toa, "Baboons")), view.choices().getRequiredSalts());
+				assertTrue(salts(view, "Baboons").isSelected());
+				salts(view, "Kephri").doClick(0);
+				assertNull(salts(view, "Zebak"));
+				assertTrue(salts(view, "Ba-Ba").isSelected());
+				salts(view, "Baboons").doClick(0);
+				assertFalse(salts(view, "Ba-Ba").isSelected());
+				assertFalse(salts(view, "Zebak").isSelected());
+				assertNull(salts(view, "Wardens"));
+				view.show(FightSection.SETTINGS, 0);
+				((JCheckBox) named(view, "autoLayout")).doClick(0);
+				assertNull(salts(view, "Kephri"));
+				view.show(FightSection.SETTINGS, 0);
+				((JCheckBox) named(view, "autoLayout")).doClick(0);
+				assertTrue(salts(view, "Kephri").isSelected());
+				((JCheckBox) named(view, "include" + room(toa, "Kephri"))).doClick(0);
+				assertNull(salts(view, "Kephri"));
+				assertTrue(view.choices().getRequiredSalts().isEmpty());
+			}
 		});
+	}
+
+	private static JCheckBox salts(FightSection view, String label)
+	{
+		int group = room(view.getFight(), label);
+		view.render();
+		view.show(group, 0);
+		return (JCheckBox) named(view, "requireSalts" + group);
 	}
 
 	@Test

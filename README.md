@@ -190,7 +190,10 @@ and ignore drains tracked before the reset.
 ### Tombs of Amascut
 
 **Auto route** compares up to 24 path orders, with Baboons and Ba-Ba together and Wardens last. The planner
-assumes smelling salts after the first two included paths. Set your total raid level separately.
+assumes smelling salts after the first two included paths. With **Auto route** on, tick **Require salts**
+on a room page to put its whole path after those two. Baboons and Ba-Ba share one checkbox setting.
+Once only two unreserved paths remain, clear a checked path before choosing another.
+Set your total raid level separately.
 
 - **Prioritize completion** frees up to three more slots for supplies and limits default switches to two.
 - **Adrenaline at core** assumes a dose of [liquid adrenaline](https://oldschool.runescape.wiki/w/Liquid_adrenaline)

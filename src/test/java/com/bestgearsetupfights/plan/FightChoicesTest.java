@@ -54,7 +54,7 @@ public class FightChoicesTest
 		var toa = old.option(Toa.PARTNER, true).option(Toa.SLOW, true).option(Toa.DRAINING, true)
 			.requireSalts(tombs, 0, true).raidPlan(tombs);
 		assertTrue(toa.teamAuto());
-		assertTrue(toa.getRequiredSalts().isEmpty());
+		assertEquals(Set.of(0), toa.getRequiredSalts());
 		assertTrue(toa.raidPotions(tombs, 3));
 		assertEquals(EnumSet.of(Toa.DRAINING, Toa.BOULDERS, Toa.SWARM, Toa.RINGS, Toa.VALUES, Toa.UPGRADES), toa.getToa());
 		var tob = old.withTeam(0, List.of(1, 2, 0, 50)).withFreeze(true).cox("Crabs", 2).cox("Reds", 2).raidPlan(theatre);

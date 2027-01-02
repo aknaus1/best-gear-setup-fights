@@ -83,7 +83,7 @@ public int scale(int players){return Math.min(100,players+cox("Extra players"));
  */
 public FightChoices raidPlan(Fight fight){
 	if(!fight.isRaid())return this;
-	var plan=withBoss(null).withChambers(Map.of()).withPlain(Set.of()).withRequiredSalts(Set.of())
+	var plan=withBoss(null).withChambers(Map.of()).withPlain(Set.of())
 		.withTeam(Map.of()).withTeamMaul(-1).withTeamRalos(-1).withTeamBgs(-1);
 	switch(fight.raid){
 	case "cox":
