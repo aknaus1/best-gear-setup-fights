@@ -6,6 +6,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 ## Unreleased
 
 - Match the Tombs of Amascut **Invocations** heading to **Raid options** and keep its count and expand arrow.
+- Tell the bank layout when a fight or raid recommends prayer or a restore, even if no bottle is packed.
 - Choose Pathseeker, Pathfinder or Pathmaster under **Invocations**. Tombs plans now start at level 0 unless you select one, independent of the old path level settings.
 - Restore **Require salts** on Tombs of Amascut room pages. Auto route keeps selected paths after the first two included paths.
 - Open the first included target on raid entry and advance to the next planned room when the current room is cleared. Keep your place through temporary spectating, connection loss and unplanned room clears.
