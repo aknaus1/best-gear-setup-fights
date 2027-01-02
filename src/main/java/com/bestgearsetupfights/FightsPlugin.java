@@ -8,16 +8,14 @@ import com.bestgearsetupfights.plan.*;
 import com.bestgearsetupfights.ui.*;
 import com.google.common.collect.Iterables;
 import java.util.*;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
 import javax.inject.Inject;
+import static com.bestgearsetupfights.BestGearSetupPlugin.names;
 import static com.bestgearsetupfights.FightsConfig.GROUP;
 import static com.bestgearsetupfights.BgsBridge.HOST;
 import static javax.swing.SwingUtilities.invokeLater;
 import net.runelite.api.*;
 import static net.runelite.api.Skill.*;
-import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InventoryID;
@@ -39,11 +37,8 @@ import net.runelite.client.ui.NavigationButton;
 public class FightsPlugin extends net.runelite.client.plugins.Plugin implements FightSection.Actions{
 /** The skills of {@link Levels} in constructor order, followed by Mining; remembered per profile for logged-out plans. */
 private static final Skill[] SKILLS={ATTACK,STRENGTH,DEFENCE,RANGED,MAGIC,PRAYER,HITPOINTS,SLAYER,MINING};
-private static final String LEVELS_KEY="levels";
 /** Best Gear Setup's raid settings a hosted raid plan is made with. */
 private static final com.google.gson.JsonObject HOST_RAID_KEYS=Names.load("/com/bestgearsetupfights/host-raid-keys.json");
-/** Best Gear Setup's settings that change a shown plan's supplies and cost, not its gear. */
-private static final List<String>HOST_SUPPLY_KEYS=Arrays.asList("killsPerTrip","fillFood");
 
 @Inject Client client;
 @Inject net.runelite.client.callback.ClientThread clientThread;
@@ -55,9 +50,6 @@ private static final List<String>HOST_SUPPLY_KEYS=Arrays.asList("killsPerTrip","
 @Inject FightsConfig config;
 @Inject com.google.gson.Gson gson;
 @Inject OwnedItems ownedItems;
-
-/** Prices are read again after this long. */
-private static final long PRICES_MILLIS=5*60_000;
 
 FightSection section;
 /** The settings card Best Gear Setup shows among its own. */
@@ -96,10 +88,11 @@ section=new FightSection(config,itemManager,spriteManager,this);
 hostedSettings=new FightSettings(config,this,null,true);
 panel=new FightsPanel(config,section,this);
 navButton=NavigationButton.builder().tooltip("Best Gear Setup: Fights").icon(FightsPanel.icon()).priority(9).panel(panel).build();
-clientToolbar.addNavigation(navButton);
-navShown=true;
-bridge=new BgsBridge(eventBus,()->section,()->hostedSettings,Fights.raids().stream().map(Fights.Fight::getName).collect(Collectors.toUnmodifiableList()),
-Fights.raids().stream().collect(Collectors.toUnmodifiableMap(Fights.Fight::getName,Fights.Fight::boss)),this::onHosted,this::onUnhosted,this::onAccount,this::onSelected,event->section.getFight()==targetFight()&&section.encounter(event),held->ownedItems.relevant(held,ammoCount()));
+nav(true);
+var icons=new LinkedHashMap<String,String>();
+for(var raid:Fights.raids())icons.put(raid.name,raid.boss());
+bridge=new BgsBridge(eventBus,()->section,()->hostedSettings,List.copyOf(icons.keySet()),Map.copyOf(icons),
+this::onHosted,this::onUnhosted,this::onAccount,this::onSelected,event->section.getFight()==targetFight()&&section.encounter(event),held->ownedItems.relevant(held,ammoCount()));
 eventBus.register(bridge);
 search.submit(()->{try{Game loaded=WikiData.get(gson).gameData(gson);
   // Ownership rules read the catalogue; built here, off the Swing and client threads.
@@ -149,9 +142,10 @@ hostedSettings=null;
 data=null;
 unnamed=null;}
 
-private void nav(boolean show){if(show!=navShown){if(show){clientToolbar.addNavigation(navButton);
-  }else{clientToolbar.removeNavigation(navButton);}
- navShown=show;}}
+private void nav(boolean show){if(show==navShown)return;
+if(show)clientToolbar.addNavigation(navButton);
+else clientToolbar.removeNavigation(navButton);
+navShown=show;}
 
 /** A plugin enabled at client launch starts before the game cache has loaded. */
 @Subscribe public void onGameStateChanged(GameStateChanged event){var state=event.getGameState();
@@ -209,23 +203,20 @@ nav(true);}
 void onAccount(boolean changed){
 // A replacement search leaves the previous plan visible for the same fight.
 if(section!=null&&(!changed||targetFight()==section.getFight()))section.refreshHeld();
-if(changed){target();
- }else{entry();}}
+if(changed)target();
+else{var fight=targetFight();
+ if(section!=null&&fight!=null&&!fight.isRaid()&&fight==section.getFight())bridge.entry("Full fight");}}
 
 public Map<Integer,Long>held(){var current=shared();
 return current==null?null:current.getOwned();}
-
-/** Swing thread, while hosted: the shown fight's entry, offered again. */
-private void entry(){var fight=targetFight();
-if(section!=null&&fight!=null&&!fight.isRaid()&&fight==section.getFight())bridge.entry("Full fight");}
 
 /**
  * Swing thread: the plan now shows in Best Gear Setup, its entry picked in the Version picker or a raid searched,
  * or no longer.
  */
-void onSelected(){if(section==null||bridge==null||!bridge.isSelected())return;
+void onSelected(){
 // A raid just searched is said to show before its snapshot was followed: target() plans it.
-if(targetFight()!=section.getFight())return;
+if(section==null||bridge==null||!bridge.isSelected()||targetFight()!=section.getFight())return;
 publishLayout();
 // Picked again with nothing changed since its plan (a change plans it again anyway): that plan stays.
 if(!planned||section.getResult()==null){planned=true;
@@ -254,12 +245,9 @@ if(!planned&&bridge.isSelected()){planned=true;
  section.plan();}}
 
 /** Swing thread: Best Gear Setup's theme, so what this plugin colours itself matches what that plugin themes. */
-private void theme(){var custom=host("customTheme");
-Theme.setCustom(custom==null?"":custom);
+private void theme(){Theme.setCustom(host("customTheme"));
 try{Theme.use(Theme.valueOf(host("theme")));
- }catch(RuntimeException e){
- // None saved: its default.
- Theme.use(Theme.CLASSIC);}}
+ }catch(RuntimeException e){Theme.use(Theme.CLASSIC);}}
 
 private BgsBridge.Shared shared(){var hosting=bridge;
 return hosting==null?null:hosting.getAccount();}
@@ -274,6 +262,7 @@ public boolean bankSections(){return bridge!=null&&bridge.isBankSections();}
 private boolean hosted(){return bridge!=null&&bridge.isHosted();}
 
 private boolean loggedIn(){return client.getGameState()==GameState.LOGGED_IN;}
+private boolean levelsReady(){return loggedIn()&&client.getRealSkillLevel(HITPOINTS)>=10;}
 private int bit(int id){return client.getVarbitValue(id);}
 private String saved(String group,String key){return configManager.getRSProfileConfiguration(group,key);}
 
@@ -299,13 +288,10 @@ account.filters(Limits.builder().styles(styles).weaponHands(choice("weaponHands"
 .killSpecials(enabled("killSpecials")).specEnergy(choice("specEnergy",SpecEnergy.values())).drainSpecs(choice("drainSpecs",DrainSpecs.values())).build());
 int override=hostSetting("miningLevel",0);
 account.modifiers(CombatModifiers.builder().miningLevel(override>0&&override<=99?override:mining).charge(flag("charge")).markOfDarkness(!spells.getBlocked().contains("mark of darkness")).sunfireRunes(flag("sunfireRunes")).weaponPoison(choice("weaponPoison",WeaponPoison.values()))
-.currentHitpoints(hostSetting("currentHitpoints",0)).soulreaperStacks(hostSetting("soulreaperStacks",0)).unlocks(unlocks==null?Names.exact("unlock flags").keySet():BestGearSetupPlugin.names(unlocks))
+.currentHitpoints(hostSetting("currentHitpoints",0)).soulreaperStacks(hostSetting("soulreaperStacks",0)).unlocks(unlocks==null?Names.exact("unlock flags").keySet():names(unlocks))
 .kandarinDiary(Boolean.parseBoolean(saved(HOST,"detectedKandarinHard"))).build());}
 
-public void save(String key,String value){var account=profile;
-if("choices".equals(key)&&account!=null){configManager.setConfiguration(GROUP,account,key,value);
- return;}
-configManager.setConfiguration(GROUP,key,value);}
+public void save(String key,String value){configManager.setConfiguration(GROUP,"choices".equals(key)?profile:null,key,value);}
 
 /**
  * The choices of the account in use, which keeps its own whichever RuneLite profile is active. One with none saved
@@ -318,14 +304,14 @@ return account==null?null:configManager.getConfiguration(GROUP,account,"choices"
 public String setting(String key){return configManager.getConfiguration(hosted()&&!key.startsWith("downtime_")?HOST:GROUP,key);}
 
 /** A rule the result's menus changed: Best Gear Setup stores its own, and the plan follows the change. */
-public void set(String key,String value){if(hosted()){bridge.set(key,value);
- }else{save(key,value);}}
+public void set(String key,String value){if(hosted())bridge.set(key,value);
+else save(key,value);}
 
 /** Best Gear Setup's mark while it shows the plan, else this plugin's own; the plan follows the change. */
-public void owned(int itemId,boolean owned){if(hosted()){bridge.owned(itemId,owned);
- }else{clientThread.invokeLater(()->{ownedItems.setManual(itemId,owned);
-  invokeLater(()->{if(section!=null)section.replan();});
-  });}}
+public void owned(int itemId,boolean owned){if(hosted())bridge.owned(itemId,owned);
+else clientThread.invokeLater(()->{ownedItems.setManual(itemId,owned);
+ invokeLater(()->{if(section!=null)section.replan();});
+ });}
 
 public boolean chooseLock(Slot slot){if(!hosted())return false;
 bridge.chooseLock(slot.name());
@@ -345,12 +331,12 @@ public void redrawn(){if(bridge!=null)bridge.restyle();}
  * Swing thread: the account is read on the client thread, then the plan is made on the search thread. While
  * Best Gear Setup shows the plan, a raid's party and scaling are that plugin's raid settings.
  */
-public void plan(){Game game=data;
+public void plan(){var game=data;
 var view=section;
-if(search==null||view==null||view.getFight()==null)return;
+var fight=view==null?null:view.getFight();
+if(search==null||fight==null)return;
 if(game==null){view.showLoading();
  return;}
-var fight=view.getFight();
 var choices=view.choices();
 boolean theirs=fight.isRaid()&&hosted();
 int party=theirs?hostSetting("raidPartySize",1):config.partySize();
@@ -391,7 +377,7 @@ clientThread.invokeLater(()->{if(searching!=search)return;
  * expensive from and the most GP the rest may lose (0 for no cap). Best Gear Setup's Wilderness limit while
  * hosted, with its defaults for what isn't an amount; else this plugin's Wilderness items risked.
  */
-long[] wildernessRisk(){if(!hosted()){return new long[]{config.wildernessItems()>0?1:0,config.wildernessItems(),1_000_000,0};}
+long[] wildernessRisk(){if(!hosted())return new long[]{config.wildernessItems()>0?1:0,config.wildernessItems(),1_000_000,0};
 long threshold=Budget.parse(host("expensiveItemThreshold"));
 long most=Budget.parse(host("maxTotalRisk"));
 return new long[]{flag("limitWildernessRisk")?1:0,Math.max(0,Math.min(11,hostSetting("maxExpensiveItems",3))),threshold<0?1_000_000:threshold,Math.max(0,most)};}
@@ -401,11 +387,11 @@ boolean onTask(){var shared=shared();
 return shared!=null?shared.isOnTask():config.onTask();}
 
 /** The failure's message, else its kind, e.g. OutOfMemoryError, also when wrapped in an ExecutionException. */
-static String reason(Throwable e){var shown=e instanceof ExecutionException&&e.getCause()!=null?e.getCause():e;
-return shown.getMessage()!=null?shown.getMessage():shown.getClass().getSimpleName();}
+static String reason(Throwable e){var shown=e instanceof java.util.concurrent.ExecutionException&&e.getCause()!=null?e.getCause():e;
+return Objects.toString(shown.getMessage(),shown.getClass().getSimpleName());}
 
 /** Swing thread: a plan's news shows only while its fight is the one shown. */
-private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().key.equals(fight.key))action.run();}
+private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(fight.equals(view.getFight()))action.run();}
 
 /**
  * Client thread, once the data and ownership rules have loaded: levels, and Best Gear Setup's items and settings
@@ -424,7 +410,7 @@ if(shared!=null){int count=ammoCount();
  account.shared(true).bankKnown(shared.isBankKnown()).mode(shared.getMode()).budget(shared.getBudget()).tradeableOnly(shared.isTradeableOnly())
  .locks(Lock.parse(shared.getLocks())).excluded(shared.getExcluded()).owned(OwnedItems.Snapshot.of(ownedItems.relevant(shared.getOwned(),count))).held(OwnedItems.Snapshot.of(shared.getOwned()));
  hostRules(account,unlocks,spells);
- }else{if(loggedIn()&&client.getRealSkillLevel(HITPOINTS)>=10){Set<String>known=new TreeSet<>();
+ }else{if(levelsReady()){var known=new TreeSet<String>();
   if(bit(VarbitID.KR_KNIGHTWAVES_STATE)>=8)known.addAll(List.of("chivalry","piety"));
   Names.exact("unlock flags").forEach((name,id)->{if(bit(id)==1)known.add(name);});
   unlocks=String.join(",",known);
@@ -437,8 +423,8 @@ if(shared!=null){int count=ammoCount();
  account.mode(mode).budget(Math.max(0,budget)).owned(ownedItems.capture(mode)).held(ownedItems.withFood(mode)).bankKnown(ownedItems.isBankKnown());
  account.locks(Lock.parse(setting("locks")));
  account.excluded(BestGearSetupPlugin.ids(setting("excluded")));}
-if(unlocks!=null){Set<String>locked=new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
- locked.removeAll(BestGearSetupPlugin.names(unlocks));
+if(unlocks!=null){var locked=new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
+ locked.removeAll(names(unlocks));
  account.lockedPrayers(locked);}
 var key="kingdomDivided";
 boolean completed;
@@ -447,17 +433,17 @@ if(loggedIn()){completed=Quest.A_KINGDOM_DIVIDED.getState(client)==QuestState.FI
  completed=!"false".equals(saved==null?saved(HOST,key):saved);}
 account.kingdomLocked(!completed).thrall(completed&&!"false".equals(setting("thrall")));
 // The prices also cost the plan's gear, whichever mode it was searched in.
-return account.excludedPrayers(BestGearSetupPlugin.names(setting("excludedPrayers"))).excludedSpellbooks(BestGearSetupPlugin.names(setting("excludedSpellbooks"))).prices(prices(game)).build();}
+return account.excludedPrayers(names(setting("excludedPrayers"))).excludedSpellbooks(names(setting("excludedSpellbooks"))).prices(prices(game)).build();}
 
 /**
  * Client thread: each catalogue item's Grand Exchange price, with untradeables priced by their parts; read again
- * after a few minutes, and the same map kept while they are unchanged, so kept searches still match it.
+ * after five minutes, and the same map kept while they are unchanged, so kept searches still match it.
  */
 private Map<Integer,Long>prices(Game game){if(game==null)return Collections.emptyMap();
 long now=System.currentTimeMillis();
-if(prices!=null&&game==pricedGame&&now-pricedAt<PRICES_MILLIS)return prices;
-Map<Integer,Long>read=new HashMap<>();
-for(var item:game.allItems()){read.computeIfAbsent(item.getId(),id->ItemCosts.price(item,itemManager::getItemPrice,i->itemManager.getItemComposition(i).isTradeable()));}
+if(prices!=null&&game==pricedGame&&now-pricedAt<5*60_000)return prices;
+var read=new HashMap<Integer,Long>();
+for(var item:game.allItems())read.computeIfAbsent(item.getId(),id->ItemCosts.price(item,itemManager::getItemPrice,i->itemManager.getItemComposition(i).isTradeable()));
 if(!read.equals(prices)||game!=pricedGame)prices=Collections.unmodifiableMap(read);
 pricedGame=game;
 pricedAt=now;
@@ -468,9 +454,10 @@ return prices;}
  * ones read (logged out there is no profile, so nothing saved can be read), else null.
  */
 private Levels levels(){int[] l=null;
-if(loggedIn()&&client.getRealSkillLevel(HITPOINTS)>=10){l=Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
- configManager.setRSProfileConfiguration(GROUP,LEVELS_KEY,Arrays.toString(l).replaceAll("[\\[\\] ]",""));
- }else{try{l=Arrays.stream(saved(GROUP,LEVELS_KEY).split(",")).mapToInt(Integer::parseInt).toArray();
+var key="levels";
+if(levelsReady()){l=Arrays.stream(SKILLS).mapToInt(client::getRealSkillLevel).toArray();
+ configManager.setRSProfileConfiguration(GROUP,key,Arrays.toString(l).replaceAll("[\\[\\] ]",""));
+ }else{try{l=Arrays.stream(saved(GROUP,key).split(",")).mapToInt(Integer::parseInt).toArray();
   }catch(RuntimeException ignored){
   // None saved or readable: the last ones read stay.
   }}
@@ -521,7 +508,7 @@ private void checkExits(){
  exits.entrySet().removeIf(e->{
   // A lower floor may load before the party descends.
   if(e.getKey().getPlane()!=world.getPlane())return false;
-  var tile=LocalPoint.fromWorld(world,e.getKey());
+  var tile=net.runelite.api.coords.LocalPoint.fromWorld(world,e.getKey());
   if(tile==null)return true;
   int x=tile.getSceneX(),y=tile.getSceneY(),p=world.getPlane();
   var room=InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8]);
@@ -615,6 +602,8 @@ invokeLater(()->{if(panel==null)return;
    section.render();
    }else if(HOST_RAID_KEYS.has(key)||key.startsWith("style")||"noGe".equals(key)&&shared()!=null&&!shared().isShopSettingKnown()){
     section.settingChanged(key);
-   }else if(HOST_SUPPLY_KEYS.contains(key)){section.render();
+   }else if("killsPerTrip".equals(key)||"fillFood".equals(key)){
+   // Supplies and cost change, not gear.
+   section.render();
    publishLayout();}}
  });}}

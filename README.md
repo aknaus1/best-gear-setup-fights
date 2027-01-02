@@ -92,6 +92,10 @@ opens the first included target of the next planned room. You can still browse p
 Fights uses the game's completion messages and, in Chambers, the opening of a room's exit barrier.
 Keep the Chambers layout in scout order and the Tombs paths in the order you plan to run them.
 
+Fights keeps your last complete raid plan in memory. When you leave Tombs, it restores the original plan
+if the gear, levels and settings still match. Live boosts and completed paths stay in the raid.
+The bank layout uses your latest supplies. Changing profiles clears the saved plan.
+
 Prayer estimates assume full prayer on entry and exclude gaps between targets. Check **Plan details** for
 shortages before the first Theatre chest, the Archive quartermaster after room three or the last Helpful
 Spirit before Wardens. The planner estimates supplies and teammate drains. It can't predict incoming

@@ -2,6 +2,7 @@ package com.bestgearsetupfights.ui;
 
 import static java.lang.Math.max;
 import static java.lang.Math.min;
+import static java.lang.Math.round;
 import com.bestgearsetupfights.BestGearSetupPlugin;
 import com.bestgearsetupfights.FightsConfig;
 import com.bestgearsetupfights.account.Account;
@@ -113,8 +114,7 @@ JPanel options;
 boolean editing;
 /** Each page's Search details, which open and close together. */
 final transient List<Consumer<Boolean>>details=new ArrayList<>();
-boolean expanded;
-boolean invocationsOpen,planOpen;
+boolean expanded,invocationsOpen,planOpen;
 static final List<String>RANKING=List.of("Ranking upgrades...");
 JTextArea rankings;
 transient List<String>purchases=List.of();
@@ -126,8 +126,7 @@ private static JPanel stack(){var panel=new JPanel();
 clearColumn(panel);
 return panel;}
 /** The selected page's group and target. */
-int pageGroup=UNSET;
-int pageTarget;
+int pageGroup=UNSET,pageTarget;
 @Getter transient Fights.Fight fight;
 /** The raid room with the searched target, where the pager starts; -1 for none. */
 int focus=-1;
@@ -327,7 +326,7 @@ return null;}
 public void showLoading(){status("Loading game data...",-1,false);}
 
 public void showProgress(double fraction){var text=searching==null?"Searching the targets":searching;
-int progress=(int)Math.round(fraction*100);
+int progress=(int)round(fraction*100);
 if(percent>=0&&text.equals(status)){percent=progress;
  bar.setValue(progress);
  return;}
@@ -571,14 +570,12 @@ baseline=position.getText();
 position.setName("pagePosition");
 if(page.group==ENTRY&&result!=null&&FightSearch.unreachable(result)>0){position.setForeground(ERROR_COLOR);
  ownColours(position);}
-var titles=new ArrayList<String>();
-pages.forEach(p->titles.add(p.title));
-var title=combo("pageTitle",titles,page.title);
+var title=combo("pageTitle",pages.stream().map(Page::getTitle).collect(Collectors.toList()),page.title);
 title.setSelectedIndex(at);
 title.setToolTipText(page.title);
 // Asked for now, so they are drawn by the time the list opens.
 pages.forEach(p->picture(p,true));
-ListCellRenderer<?super String>plain=title.getRenderer();
+var plain=title.getRenderer();
 title.setRenderer((list,value,index,isSelected,cellHasFocus)->{var cell=plain.getListCellRendererComponent(list,value,index,isSelected,cellHasFocus);
  int shown=index<0?title.getSelectedIndex():index;
  if(cell instanceof JLabel)((JLabel)cell).setIcon(picture(shown>=0&&shown<pages.size()?pages.get(shown):null,index>=0));
@@ -623,7 +620,7 @@ if(changed){
   if(fight!=null&&fight.is("toa")){
    recommendation=null;
    refresh();
-   if(search!=null)replan();
+   if(search!=null&&active)actions.plan();
    return;}}
  if(key!=null&&fight!=null&&fight.is(key)){cleared("");
   return;}}
@@ -769,7 +766,7 @@ private Icon picture(Page page,boolean listed){var monster=page==null||page.phas
 if(monster!=null&&!pictures.containsKey(monster)&&actions.picture(monster,image->{pictures.put(monster,new ImageIcon(image));
  pager.repaint();
 })){pictures.putIfAbsent(monster,null);}
-Icon drawn=monster==null?null:pictures.get(monster);
+var drawn=pictures.get(monster);
 return drawn!=null?drawn:listed?PLACEHOLDER:null;}
 
 /** The target's Defence in small text, in the place and colour of Best Gear Setup's line over its result. */
@@ -978,7 +975,6 @@ private void layout(JPanel into,FightChoices choices){var layout=fight.layout;
 var order=choices.order(fight);
 var out=choices.excluded;
 boolean paths=fight.is("toa");
-IntPredicate shown=g->ticked(g)||!out.contains(g);
 boolean auto=choices().automatic(fight);
 boolean cm=challenge();
 into.add(heading("Route"));
@@ -996,7 +992,7 @@ int numbers=widest.getPreferredSize().width+(layout.ordered?9:0);
 for(int g:order){var unit=layout.unit(g);
  var pick=layout.pick(g);
  // Rooms that move together are one row, at the first of them.
- if(unit.get(0)!=g||!shown.test(g))continue;
+ if(unit.get(0)!=g||!ticked(g)&&out.contains(g))continue;
  place++;
  var row=new Tile();
  row.setName("layoutRow"+g);
@@ -1255,7 +1251,7 @@ public void doLayout(){boolean settled=true;
   double y=isShowing()&&row!=moving?at.getOrDefault(rooms.get(row),to):to;
   at.put(rooms.get(row),y);
   settled&=y==to;
-  tiles.get(row).setBounds(0,(int)Math.round(y),getWidth(),height);}
+  tiles.get(row).setBounds(0,(int)round(y),getWidth(),height);}
  if(settled){slide.stop();
  }else if(!slide.isRunning()){slide.start();}}
 
@@ -1309,7 +1305,7 @@ public int getIconHeight(){return 8;}}
 
 /** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
 private Result planned(int g){var group=group(g);
-return!isRaid()?result:result==null?null:result.groups.stream().filter(r->group.equals(r.group)).findFirst().orElse(null);}
+return result==null||!isRaid()?result:result.groups.stream().filter(r->group.equals(r.group)).findFirst().orElse(null);}
 
 private boolean skipped(Page page,FightChoices choices){return isRaid()&&(choices.excluded.contains(page.group)||choices.skipped.contains(page.index));}
 
@@ -1415,9 +1411,9 @@ if(damaged){int place=local==null?planned.rows.indexOf(row):-1;
  */
 private void details(JPanel into,Result planned){var lines=new ArrayList<>(information);
 if(planned!=null){for(var spec:planned.specs){lines.add(Fights.tip(spec.drain?"drainSpec":"damageSpec",spec.uses,spec.special,planned.rows.get(spec.row).label));}
- if(isRaid()&&planned.group!=null&&planned.group.label.equals("Ba-Ba"))lines.add(Math.round(planned.energy)+tip("start"));
+ if(isRaid()&&planned.group!=null&&planned.group.label.equals("Ba-Ba"))lines.add(round(planned.energy)+tip("start"));
  else if(!planned.specs.isEmpty()&&planned.energy<100)
- lines.add(Fights.tip(fight.is("cox")?"entryEnergy":"killEnergy",Math.round(planned.energy)));}
+ lines.add(Fights.tip(fight.is("cox")?"entryEnergy":"killEnergy",round(planned.energy)));}
 if(fight.note!=null)lines.add(fight.note);
 if(lines.isEmpty())return;
 if(isRaid()&&planned==result&&!information.isEmpty()){
@@ -1494,7 +1490,7 @@ if(match!=null){if(finished(match))return true;
 return targets.contains("")||targets.stream().anyMatch(name->Fights.of(name)==fight);}
 
 /** The displayed outfit, including items also worn going in and loaded ammunition. */
-public List<Integer>phaseGear(){if(result==null||pages.isEmpty()){return List.of();}
+public List<Integer>phaseGear(){if(result==null||pages.isEmpty())return List.of();
 Page page=pages.get(at());
 Row row=current!=null?current:row(page,effective());
 Outfit outfit=page.group==ENTRY?result.initial:row==null||!Double.isFinite(row.seconds)?null:row.outfit;
@@ -1568,7 +1564,8 @@ return seconds<=0?"no damage":(FightSearch.unreachable(plan)>0?"partial ":"")+ti
 
 /** Total extra seconds for this encounter, independent of gear search and energy regeneration. */
 private void addDuration(JPanel into){var key="downtime_"+fight.key.replaceAll("[^a-z0-9]","_");
-int extra="kalphite queen".equals(fight.key)?12:0;
+boolean queen="kalphite queen".equals(fight.key);
+int extra=queen?12:0;
 var saved=actions.setting(key);
 if(saved!=null&&saved.matches("[0-9]{1,4}"))extra=Integer.parseInt(saved);
 double combat=result.getTotalSeconds();
@@ -1578,9 +1575,9 @@ IntConsumer update=seconds->total.setText("Combat "+time(combat)+(seconds==0?" o
 update.accept(extra);
 into.add(inline("Downtime (sec)",spinner("downtime",0,9999,extra,seconds->{actions.save(key,String.valueOf(seconds));
  update.accept(seconds);
-}),"Extra seconds per kill"+tip("delay")+("kalphite queen".equals(fight.key)?tip("transition"):" Default: 0.")));
+}),"Extra seconds per kill"+tip("delay")+(queen?tip("transition"):" Default: 0.")));
 into.add(left(total));}
 
 static String time(double seconds){if(!Double.isFinite(seconds))return "no damage";
-long whole=Math.round(seconds);
+long whole=round(seconds);
 return seconds<59.95?String.format(Locale.ROOT,"%.1fs",seconds):whole/60+"m "+String.format(Locale.ROOT,"%02ds",whole%60);}}

@@ -202,6 +202,27 @@ public class OwnedItemsTest
 	}
 
 	@Test
+	public void raidBoostsDoNotChangeHostedOrStandaloneGear() throws Exception
+	{
+		owned.catalogue(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON));
+		var gear = held(WHIP, 2428);
+		var expected = owned.relevant(gear, 100);
+		owned.onContainerChanged(InventoryID.INV, container(WHIP, 1, 2428, 1));
+		owned.publish();
+		var plan = owned.capture(SearchMode.OWNED_ONLY);
+		for (int id : List.of(27345, 27343, 20988, 20992, 20996))
+		{
+			assertEquals("hosted " + id, expected, owned.relevant(held(WHIP, 2428, id), 100));
+			owned.onContainerChanged(InventoryID.INV, container(WHIP, 1, 2428, 1, id, 1));
+			owned.settle();
+			owned.settle();
+			assertEquals("standalone " + id, plan, owned.capture(SearchMode.OWNED_ONLY));
+			assertEquals("carried " + id, plan, owned.capture(SearchMode.INVENTORY_ONLY));
+		}
+		assertTrue("ordinary potions still matter", expected.containsKey(2428));
+	}
+
+	@Test
 	public void anotherDoseOrChargeOfAnItemChangesNothingASearchSees() throws Exception
 	{
 		owned.catalogue(OwnedItems.readable(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON)));

@@ -5,7 +5,6 @@ import com.bestgearsetupfights.data.ShopStock;
 import java.util.*;
 import java.util.concurrent.atomic.*;
 import java.util.function.*;
-import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import lombok.*;
 import net.runelite.client.events.PluginMessage;
@@ -30,16 +29,13 @@ static final String HOST="bestgearsetup";
 static final String TITLE="Fight plan";
 
 private final net.runelite.client.eventbus.EventBus eventBus;
-private final Supplier<JComponent>content;
-private final Supplier<JComponent>settings;
+private final Supplier<javax.swing.JComponent>content,settings;
 /** The names Best Gear Setup's search lists as items of this plugin's own: the raids. */
 private final List<String>targets;
 /** The bundled monster whose picture stands for each of them in that search. */
 private final Map<String,String>icons;
-/** Swing thread: Best Gear Setup now shows the content. */
-private final Runnable onHosted;
-/** Swing thread: the content is back, detached. */
-private final Runnable onUnhosted;
+/** Swing thread: Best Gear Setup shows the content or hands it back detached. */
+private final Runnable onHosted,onUnhosted;
 /**
  * Swing thread, while hosted: an account snapshot arrived, true when a search sees it differently from the one last
  * followed (by this or by being hosted). The same one again can follow Best Gear Setup rebuilding its Version picker,
@@ -52,11 +48,10 @@ private final Predicate<Map<String,Object>>follow;
 /** The owned items a search can see ({@link com.bestgearsetupfights.account.OwnedItems#relevant}). */
 private final UnaryOperator<Map<Integer,Long>>relevant;
 
-@Getter private volatile boolean hosted;
+/** Selected when the host shows the plan for a picked entry or raid. */
+@Getter private volatile boolean hosted,selected;
 /** The host has separate bank rows for pouch runes and pre-pots. */
 @Getter private boolean bankSections,raidSettings;
-/** The plan's entry is picked in Best Gear Setup's Version picker, or a raid is searched, so the plan shows there. */
-@Getter private volatile boolean selected;
 /** The content was offered and not withdrawn or handed back since: only then may it be hosted. */
 private volatile boolean offered;
 /** Best Gear Setup's latest account snapshot for the current offer, kept from any thread; else null. */
@@ -92,7 +87,8 @@ post("extension","title",TITLE,"component",content.get(),"settings",settings.get
 eventBus.post(new PluginMessage(HOST,"account",Map.of("version",1,"reply",ID)));}
 
 /** While hosted: name the plan's entry in the Version picker of the target just searched, or with null remove it. */
-public void entry(String label){if(label==null){send("offer");}else{send("offer","entry",label);}}
+public void entry(String label){if(label==null)send("offer");
+else send("offer","entry",label);}
 
 /**
  * While the entry is picked: what the bank lays out, the item ids worn in the equipment cells and the inventory
@@ -156,12 +152,11 @@ public void restyle(){send("restyle");}
 var data=message.getData();
 if(data==null)return;
 if(HOST.equals(message.getNamespace())&&"ready".equals(name))offer();
-if(!ID.equals(message.getNamespace()))return;
-if(!Integer.valueOf(1).equals(data.get("version")))return;
+if(!ID.equals(message.getNamespace())||!Objects.equals(1,data.get("version")))return;
 if("hosted".equals(name)){swing(()->{
   // A late answer to an offer already withdrawn or handed back is ignored.
-  if(offered){bankSections=Boolean.TRUE.equals(data.get("bankSections"));
-   raidSettings=Boolean.TRUE.equals(data.get("raidSettings"));
+  if(offered){bankSections=flag(data,"bankSections");
+   raidSettings=flag(data,"raidSettings");
    hosted=true;
    // What onHosted plans with; a snapshot that came before this and is followed after it changes nothing.
    followed=account;
@@ -169,7 +164,7 @@ if("hosted".equals(name)){swing(()->{
   });}else if("unhosted".equals(name)){swing(()->{boolean was=hosted;
   drop();
   if(was)onUnhosted.run();
-  });}else if("selected".equals(name)){boolean now=Boolean.TRUE.equals(data.get("selected"));
+  });}else if("selected".equals(name)){boolean now=flag(data,"selected");
  swing(()->{if(hosted&&selected!=now){selected=now;
    onSelected.run();}
   });}
@@ -188,13 +183,16 @@ var last=followed;
 followed=now;
 onAccount.accept(last==null||!seen(now).equals(seen(last)));}
 
-private Shared seen(Shared shared){return shared.withOwned(relevant.apply(shared.getOwned()));}
+private Shared seen(Shared shared){return shared.withOwned(relevant.apply(shared.owned));}
 
-private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread()){r.run();}else{SwingUtilities.invokeLater(r);}}
+private static boolean flag(Map<?,?>data,String key){return Boolean.TRUE.equals(data.get(key));}
+
+private static void swing(Runnable r){if(SwingUtilities.isEventDispatchThread())r.run();
+else SwingUtilities.invokeLater(r);}
 
 /** The snapshot of a message already checked for version 1, or null when any part has the wrong type. */
 static Shared parse(Map<String,Object>data){Object owned=data.get("owned"),mode=data.get("mode"),budget=data.get("budget"),locks=data.get("locks"),excluded=data.get("excluded"),target=data.get("target");
-if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection)){return null;}
+if(!(owned instanceof Map)||!(mode instanceof String)||!(budget instanceof Long)||!(locks instanceof String)||!(excluded instanceof Collection))return null;
 Map<Integer,Long>items=new HashMap<>();
 for(var e:((Map<?,?>)owned).entrySet()){if(!(e.getKey()instanceof Integer)||!(e.getValue()instanceof Long))return null;
  items.put((Integer)e.getKey(),(Long)e.getValue());}
@@ -203,8 +201,8 @@ for(Object id:(Collection<?>)excluded){if(!(id instanceof Integer))return null;
  ids.add((Integer)id);}
 var stock=data.get("shops");
 ShopStock shops=null;
-if(data.containsKey("shops")){if(!(stock instanceof Map)){return null;}
+if(data.containsKey("shops")){if(!(stock instanceof Map))return null;
  @SuppressWarnings("unchecked")var message=(Map<String,Object>)stock;
  if(!message.isEmpty()){shops=ShopStock.fromFieldGuide(message);
-  if(shops==null){return null;}}}
-try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",Boolean.TRUE.equals(data.get("onTask")),shops,stock!=null,Boolean.TRUE.equals(data.get("tradeableOnly")),Boolean.TRUE.equals(data.get("bankKnown")));}catch(IllegalArgumentException e){return null;}}}
+  if(shops==null)return null;}}
+try{return new Shared(Map.copyOf(items),SearchMode.valueOf((String)mode),Math.max(0,(Long)budget),(String)locks,Set.copyOf(ids),target instanceof String?(String)target:"",flag(data,"onTask"),shops,stock!=null,flag(data,"tradeableOnly"),flag(data,"bankKnown"));}catch(IllegalArgumentException e){return null;}}}

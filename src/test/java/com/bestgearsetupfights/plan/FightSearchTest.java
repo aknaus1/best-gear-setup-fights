@@ -241,6 +241,10 @@ public class FightSearchTest
 		assertTrue(Collections.disjoint(main.getTips(), tips));
 		assertTrue("queued work runs before purchase searches", swap.get(5, TimeUnit.SECONDS) < searches.get());
 		int count = searches.get();
+		lastLayout = 0;
+		assertSame(main, plan(ranked));
+		assertEquals(tips, purchases.poll(5, TimeUnit.SECONDS));
+		assertEquals("no new layouts or upgrade trials", 0, lastLayout);
 		plan(job(raid, budget).choices(choices).build());
 		assertEquals("main kit stays cached", count, searches.get());
 		failOwned = true;
@@ -249,6 +253,8 @@ public class FightSearchTest
 		assertFalse(fallback.getTips().contains("Upgrade comparison unavailable."));
 		assertEquals(main.getTotalSeconds(), fallback.getTotalSeconds(), 1e-6);
 		failOwned = false;
+		assertSame(fallback, plan(ranked));
+		assertEquals("retry failed rankings", tips, purchases.poll(60, TimeUnit.SECONDS));
 		plan(job(raid, owned).choices(choices).build());
 		assertTrue("trial results are private", searches.get() > count);
 	}
@@ -742,6 +748,81 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void leavingTombsReusesTheWholePlanAfterAnOutOfOrderClear() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var before = job(toa, FEW).raidLevel(300).build();
+		var original = plan(before);
+		var winner = selected;
+		int zebak = LayoutTest.room(toa, "Zebak");
+		int other = winner.order(toa).get(0) == zebak ? LayoutTest.room(toa, "Kephri") : zebak;
+		var progress = before.toBuilder().choices(before.choices.withStarted(List.of(other))).build();
+		assertNotSame(original, plan(progress));
+		assertEquals(other, (int) selected.order(toa).get(0));
+		assertEquals(6, lastLayout);
+		int count = searches.get();
+		lastLayout = 0;
+		var items = new OwnedItems(null, null);
+		items.catalogue(data);
+		// The published snapshot at the exit can still contain salts for a tick.
+		var held = new HashMap<>(FEW.owned.quantities);
+		held.put(27345, 1L);
+		held.put(13441, 3L);
+		var now = FEW.toBuilder().owned(OwnedItems.Snapshot.of(items.relevant(held, 0)))
+			.held(OwnedItems.Snapshot.of(held)).prices(Map.of(11802, 123456L)).build();
+		assertSame(original, plan(before.toBuilder().account(now).build()));
+		assertEquals(winner, selected);
+		assertEquals("no route comparison", 0, lastLayout);
+		assertEquals("no new searches", count, searches.get());
+		assertEquals(123456L, original.groups.get(0).rows.get(0).engine().itemCost(data.findItem(11802)));
+		search.clear();
+		assertNotSame("profile reset", original, plan(before));
+	}
+
+	@Test
+	public void supplyPlanningUsesHeldIdsButIgnoresStackSizes() throws Exception
+	{
+		var chambers = Fights.get("chambers of xeric");
+		var choices = FightChoices.NONE;
+		for (int group = 0; group < chambers.groups.size() - 1; group++)
+			choices = choices.withIncluded(group, false);
+		var job = job(chambers, FEW).choices(choices).build();
+		var empty = plan(job);
+		var held = FEW.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 1L))).build();
+		var stocked = plan(job.toBuilder().account(held).build());
+		assertNotSame("a filled watering can changes Olm's advice", empty, stocked);
+		var overload = held.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 1L, 20996, 1L))).build();
+		assertSame("Chambers provides overloads", stocked, plan(job.toBuilder().account(overload).build()));
+		var more = held.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 2L))).build();
+		assertSame(stocked, plan(job.toBuilder().account(more).build()));
+	}
+
+	@Test
+	public void raidPlanRequiresMatchingGearLevelsSettingsAndBudgetPrices() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var request = job(toa, FEW).choices(FightChoices.NONE.withManual(true)).build();
+		var budget = FEW.toBuilder().mode(SearchMode.BUDGET).budget(10_000).build();
+		for (var changed : List.of(
+			request.toBuilder().account(owning(4151, 12954, 9185, 9144, 11907)).build(),
+			request.toBuilder().account(FEW.toBuilder().levels(new Levels(95, 99, 99, 99, 99, 99, 99, 99)).build()).build(),
+			request.toBuilder().raidLevel(300).build(), request.toBuilder().party(3).build(),
+			request.toBuilder().switchSlots(2).build(), request.toBuilder().choices(request.choices.option(Toa.WALK, true)).build(),
+			request.toBuilder().account(budget).build()))
+		{
+			var original = plan(request);
+			lastLayout = 0;
+			var result = plan(changed);
+			assertNotSame(original, result);
+			assertTrue(lastLayout > 0);
+			assertSame(result, plan(changed));
+		}
+		var priced = request.toBuilder().account(budget).build();
+		assertNotSame(plan(priced), plan(priced.toBuilder()
+			.account(budget.toBuilder().prices(Map.of(11907, 5000L)).build()).build()));
+	}
+
+	@Test
 	public void autoScalesOnlyMissingTargetsAndKeepsSpellbookAlternativesOutOfTheCache() throws Exception
 	{
 		Fights.Fight toa = Fights.get("tombs of amascut");
@@ -909,6 +990,9 @@ public class FightSearchTest
 			assertTrue(shown.potions.values().stream().allMatch(List::isEmpty));
 			assertEquals(plannedMagic, original.engine().getMagic());
 		}
+		lastLayout = 0;
+		assertSame(plan, plan(request));
+		assertEquals(0, lastLayout);
 	}
 
 	/** Raid scaling leaves the Baboons alone, but the raid's potions boost against them, so the tick searches them apart. */
