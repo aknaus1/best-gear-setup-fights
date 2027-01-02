@@ -349,7 +349,7 @@ public class PanelLayoutTest
 			assertNull(named(view, "layoutClear"));
 			assertNull(named(view, "remove0"));
 			assertTrue(view.choices().getExcluded().isEmpty());
-			assertTrue(view.choices().getOrder().isEmpty());
+			assertTrue(view.choices().getRoute().isEmpty());
 			((AbstractButton) named(view, "pagePrev")).doClick(0);
 			((JComboBox<?>) named(view, "Approach")).setSelectedIndex(1);
 			assertEquals(2, view.choices().maximum(4));
@@ -2110,7 +2110,7 @@ public class PanelLayoutTest
 				assertEquals("Range DPS", view.choices().getRole());
 				assertFalse(view.choices().getStyles().containsKey(1));
 
-				var old = FightChoices.NONE.select("Crabs", 1);
+				var old = FightChoices.NONE.cox("Crabs", 1).withStyle(1, Style.Type.RANGED);
 				saved.put("choices", FightChoices.format(Map.of(raid.getKey(), old)));
 				view.render();
 				var tabs = (Container) named(view, "styleTabs");
@@ -2150,6 +2150,47 @@ public class PanelLayoutTest
 			assertNull(named(view, "teamSpecs"));
 			assertTrue(view.choices().getTeam().isEmpty());
 		});
+	}
+
+	@Test
+	public void northFreezeUpdatesWavesWithoutOverwritingManualSwitchLimits() throws Exception
+	{
+		for (boolean hosted : new boolean[]{false, true})
+		{
+			Map<String, String> saved = new HashMap<>();
+			String size = hosted ? "raidPartySize" : "partySize";
+			saved.put(size, "4");
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var view = Panels.section(saved, data);
+				view.setHosted(hosted);
+				view.setFight(Fights.get("theatre of blood"), -1);
+				((JComboBox<?>) named(view, "tobRole")).setSelectedItem("North freeze");
+				view.render();
+				view.show(2, 0);
+				assertTrue(((AbstractButton) named(view, "wave3")).isSelected());
+				((JComboBox<?>) named(view, "roomMax2")).setSelectedIndex(1);
+				view.show(2, 6);
+				assertEquals(0, ((JComboBox<?>) named(view, "roomMax2")).getSelectedIndex());
+				((JComboBox<?>) named(view, "roomMax2")).setSelectedIndex(5);
+				saved.put(size, "5");
+				view.render();
+				assertEquals(Set.of(3, 4), view.choices().getSkipped());
+				view.show(2, 2);
+				assertEquals(1, ((JComboBox<?>) named(view, "roomMax2")).getSelectedIndex());
+				assertTrue(((AbstractButton) named(view, "wave5")).isSelected());
+				view.show(2, 0);
+				((AbstractButton) named(view, "wave3")).doClick();
+				assertEquals(Set.of(4), view.choices().getSkipped());
+				view.show(2, 1);
+				((AbstractButton) named(view, "wave4")).doClick();
+				assertTrue(view.choices().getSkipped().isEmpty());
+				view.show(FightSection.SETTINGS, 0);
+				((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Range DPS");
+				assertEquals(Set.of(3, 5), view.choices().getSkipped());
+				assertEquals(Integer.valueOf(4), view.choices().getGroupMax().get(2));
+			});
+		}
 	}
 
 	@Test

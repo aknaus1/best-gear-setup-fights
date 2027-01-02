@@ -105,6 +105,7 @@ public class RaidPlannerTest
 
 		var wardens = raid.getGroups().get(5);
 		var core = wardens.getRows().get(3);
+		assertEquals(1, core.engine().getMonster().getSize());
 		var spec = wardens.getSpecs().stream().filter(s -> s.getRow() == 3).findFirst().orElseThrow();
 		for (var other : wardens.getSpecs())
 			if (other.getRow() != 3)
@@ -368,6 +369,11 @@ public class RaidPlannerTest
 	/** The raid's invariants, whatever it planned. */
 	private static void check(FightPlanner.Result raid, int slots, Map<Integer, Integer> groupMax)
 	{
+		check(raid, slots, FightPlanner.DEFAULT_MAX_SWITCHES, groupMax);
+	}
+
+	private static void check(FightPlanner.Result raid, int slots, int raidMax, Map<Integer, Integer> groupMax)
+	{
 		assertTrue(raid.getRows().isEmpty());
 		assertNotNull(raid.getWorn());
 		Set<Gear> have = new HashSet<>(items(raid.getWorn()));
@@ -410,8 +416,12 @@ public class RaidPlannerTest
 				Optional.ofNullable(row.getOutfit().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			}
 			int index = TOB.getGroups().indexOf(group.getGroup());
-			group.getRows().forEach(row -> assertEquals(groupMax.getOrDefault(index, FightPlanner.DEFAULT_MAX_SWITCHES),
-				row.getMaxSwitches(), 0));
+			for (var row : group.getRows())
+			{
+				boolean wave = row.getLabel().endsWith(" waves") || row.getLabel().startsWith("Prinkipas");
+				int expected = wave ? raidMax : groupMax.getOrDefault(index, raidMax);
+				assertEquals(row.getLabel(), expected, row.getMaxSwitches());
+			}
 			for (FightPlanner.SpecUse spec : group.getSpecs())
 			{
 				assertTrue(spec.getSpecial(), have.containsAll(brought(spec.getHeld())));
@@ -454,7 +464,7 @@ public class RaidPlannerTest
 		assertEquals(freeze.changedFrom(rows.get(0).getOutfit()), freeze.getSwitchedIn());
 		assertTrue(freeze.getSeconds() > 0 && freeze.getSeconds() < 300);
 		assertTrue(result.getSlots() <= 12);
-		var solo = plan(job.choices(choices.select("Crabs", 2))).getGroups().get(0).getRows().get(1);
+		var solo = plan(job.choices(FightChoicesTest.crabs(choices, 2))).getGroups().get(0).getRows().get(1);
 		assertEquals(5, solo.getStats().getTargetsHit());
 		var stacked = Maiden.stats(solo.getOutfit(), solo.getSearched().getEngine(), choices.preset("North freeze"), 4);
 		double wave = 5 / stacked.getDps() + 3 / stacked.getPrimaryDps();
@@ -897,7 +907,7 @@ public class RaidPlannerTest
 		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account)
 			.switchSlots(12).maxSwitches(6).choices(choices).party(4);
 		FightPlanner.Result raid = plan(job);
-		check(raid, 12, Map.of(2, 6));
+		check(raid, 12, 6, Map.of());
 		List<FightPlanner.Row> rows = raid.getGroups().get(0).getRows();
 		for (int i = 0; i < 3; i++)
 		{
@@ -1024,7 +1034,7 @@ public class RaidPlannerTest
 			.owned(OwnedItems.Snapshot.of(gear)).build();
 		var raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(4)
 			.switchSlots(10).maxSwitches(6).choices(choices));
-		check(raid, 10, Map.of(2, 6));
+		check(raid, 10, 6, Map.of());
 		// Removing the only ranged weapon loses both ranged targets. Armour is a finite trade-off.
 		assertEquals("No replacement in this kit", raid.getSavings().get(868));
 		var body = raid.getCarried().stream().filter(g -> g.getSlot() == Slot.BODY).findFirst().orElseThrow();
@@ -1057,7 +1067,7 @@ public class RaidPlannerTest
 		FightSearch.Job.JobBuilder job = FightSearch.Job.builder().fight(TOB).account(account).party(4)
 			.switchSlots(16).maxSwitches(6);
 		FightPlanner.Result raid = plan(job);
-		check(raid, 16, Map.of(0, 6, 1, 6, 2, 6, 3, 6, 4, 6, 5, 6));
+		check(raid, 16, 6, Map.of());
 		List<FightPlanner.Row> rows = raid.getGroups().get(2).getRows();
 		for (FightPlanner.Row wave : rows.subList(0, 3))
 		{
@@ -1084,7 +1094,7 @@ public class RaidPlannerTest
 			.levels(new Levels(99, 99, 99, 99, 45, 99, 99, 99)).owned(OwnedItems.Snapshot.of(gear)).build();
 		FightPlanner.Result raid = plan(FightSearch.Job.builder().fight(TOB).account(account).party(1)
 			.switchSlots(16).maxSwitches(8));
-		check(raid, 16, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		check(raid, 16, 8, Map.of());
 		var rows = raid.getGroups().get(2).getRows();
 		var magic = rows.get(2);
 		assertTrue(magic.getSwitchedIn().toString(), magic.getSwitchedIn().size() > 4);
@@ -1184,7 +1194,7 @@ public class RaidPlannerTest
 		var limits = Limits.builder().specEnergy(SpecEnergy.REGENERATION);
 		var regular = plan(job.account(account.filters(limits.killSpecials(false).build()).build()));
 		var specs = plan(job.account(account.filters(limits.killSpecials(true).build()).build()));
-		check(specs, 7, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		check(specs, 7, 8, Map.of());
 		assertEquals(7, regular.getSlots());
 		assertTrue(regular.specItems().isEmpty());
 		assertEquals(7, specs.getSlots());
@@ -1199,7 +1209,7 @@ public class RaidPlannerTest
 
 		// The room supplies Dawnbringer. It should not displace either of the two weapons we bring.
 		var extra = plan(job.switchSlots(9).choices(FAST));
-		check(extra, 9, Map.of(0, 8, 1, 8, 2, 8, 3, 8, 4, 8, 5, 8));
+		check(extra, 9, 8, Map.of());
 		assertTrue(extra.specItems().toString(), extra.specItems().containsAll(List.of(13576, 13652)));
 		assertTrue(extra.getGroups().get(5).getSpecs().stream()
 			.anyMatch(s -> s.getRow() == 0 && FightPlan.given(s.getHeld().getWeapon())));
