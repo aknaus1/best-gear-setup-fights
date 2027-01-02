@@ -1404,7 +1404,7 @@ var ids=new ArrayList<Integer>();
 if(outfit!=null)FightPlan.items(outfit).forEach(item->ids.add(item.getId()));
 return ids;}
 
-/** Turn the pager to a room's target, or with -1 to the going-in gear. */
+/** Show a planning page or a particular target in a room. */
 void show(int group,int target){pageGroup=group;
 pageTarget=target;
 if(content==null||editing){render();

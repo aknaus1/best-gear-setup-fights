@@ -58,8 +58,8 @@ Allow the Standard spellbook and Magic. If manual casting is disabled, a compati
 ## Raids
 
 Choose a raid at the end of the fight list. Set **Party size**, **Max switches** and **Raid switch slots**
-in [Settings](#settings). The planner builds one inventory for the entire route. Each raid has five choices
-on its **Settings** page. Tombs invocations have a separate section on that page.
+in the [shared settings](#settings). The planner builds one inventory for the entire route. Each raid has
+five choices on its own **Settings** page. Tombs invocations have a separate section on that page.
 
 | Raid | Choices |
 | --- | --- |
