@@ -15,6 +15,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Remove unused raid ammunition when the last weapon that needs it drops out of the plan.
 
+- Open plans on Settings, followed by Layout for raids, Going in and the individual targets.
 - Show raid gear first on Going in. Fold supply estimates, strategy and upgrades into Plan details.
 - Flag locked weapons on partial raid plans and shorten each target warning.
 

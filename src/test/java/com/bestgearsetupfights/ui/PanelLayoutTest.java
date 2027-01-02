@@ -264,6 +264,7 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(new HashMap<>(), data);
 			view.setFight(Fights.get("kalphite queen"), -1);
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			((AbstractButton) named(view, "pageNext")).doClick();
 			JCheckBox box = (JCheckBox) named(view, "preventMelee0");
 			assertFalse(box.isSelected());
@@ -309,6 +310,7 @@ public class PanelLayoutTest
 				var prep = new ArrayList<List<Integer>>();
 				var cells = view.inventory(prep);
 				((AbstractButton) named(view, "pageNext")).doClick(0);
+				((AbstractButton) named(view, "pageNext")).doClick(0);
 				assertTrue(cells.size() <= Packing.CELLS);
 				assertEquals(3, prep.stream().filter(cell -> cell.get(0) == FightResult.SPELL).count());
 				for (var supply : plan.getSupplies())
@@ -334,16 +336,20 @@ public class PanelLayoutTest
 			var saved = new HashMap<String, String>();
 			var view = Panels.section(saved, data);
 			view.setFight(cox, -1);
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			((JButton) named(view, "remove0")).doClick();
 			view.render();
 			assertNull(named(view, "Scout A"));
+			((AbstractButton) named(view, "pagePrev")).doClick(0);
 			((JSpinner) named(view, "Extra players")).setValue(4);
 			((AbstractButton) named(view, "challengeMode")).doClick();
 			view.render();
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertNull(named(view, "layoutClear"));
 			assertNull(named(view, "remove0"));
 			assertTrue(view.choices().getExcluded().isEmpty());
 			assertTrue(view.choices().getOrder().isEmpty());
+			((AbstractButton) named(view, "pagePrev")).doClick(0);
 			((JComboBox<?>) named(view, "Approach")).setSelectedIndex(1);
 			assertEquals(2, view.choices().maximum(4));
 			assertEquals(2, view.choices().cox("Supplies"));
@@ -382,7 +388,7 @@ public class PanelLayoutTest
 			assertNull(named(view, "raidPotions2"));
 			assertTrue(view.choices().raidPotions(cox, 2));
 			assertFalse(view.choices().raidPotions(cox, 7));
-			view.show(-3, 0);
+			view.show(FightSection.SETTINGS, 0);
 			((JComboBox<?>) named(view, "No prep")).setSelectedIndex(1);
 			assertEquals(1, view.choices().cox("No prep"));
 			assertTrue(view.choices().raidPotions(cox, 10));
@@ -498,6 +504,7 @@ public class PanelLayoutTest
 			FightSection view = new FightSection(Panels.config(saved), Panels.items(data), sprites, Panels.saving(saved));
 			view.setFight(queen.getFight(), -1);
 			view.showResult(plan, Panels.job(Account.builder().build()));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertEquals(1, count(view, "plannedSpell"));
 			JLabel label = (JLabel) named(view, "plannedSpell");
 			icon[0] = label;
@@ -598,6 +605,7 @@ public class PanelLayoutTest
 					FightSection section = Panels.section(settings, data);
 					section.setFight(plan.getFight(), -1);
 					section.showResult(plan, Panels.job(current));
+					((AbstractButton) named(section, "pageNext")).doClick(0);
 					List<String> brought = new ArrayList<>();
 					tips((Container) named(section, "Bring in"), brought);
 					assertTrue(brought.toString(), brought.contains("Bring in: Anti-venom+"));
@@ -650,6 +658,7 @@ public class PanelLayoutTest
 			FightSection section = Panels.section(saved, data);
 			section.setFight(plan.getFight(), -1);
 			section.showResult(plan, Panels.job(account));
+			((AbstractButton) named(section, "pageNext")).doClick(0);
 			JLabel label = (JLabel) named(section, "plannedThrall");
 			assertTrue(label.getToolTipText().startsWith("Greater "));
 			assertNotNull(named(section, "thrallDps"));
@@ -754,7 +763,7 @@ public class PanelLayoutTest
 			var view = Panels.section(saved, data);
 			view.setFight(tob, -1);
 			view.raid("toa", null, null, null);
-			assertEquals("Going in", text(view, "pageTitle"));
+			assertEquals("Settings", text(view, "pageTitle"));
 			view.raid("tob", null, null, null);
 			assertEquals("Bloat", text(view, "pageTitle"));
 			view.cleared("Bloat");
@@ -970,8 +979,8 @@ public class PanelLayoutTest
 					FightSection section = Panels.section(saved, data);
 					section.setFight(plan.getFight(), -1);
 					section.showResult(plan, Panels.job(account));
-					if ("Layout".equals(text(section, "pageTitle")))
-						((AbstractButton) named(section, "pageNext")).doClick(0);
+					((AbstractButton) named(section, "pageNext")).doClick(0);
+					((AbstractButton) named(section, "pageNext")).doClick(0);
 					if (prayer == RaidPrayer.TOB)
 					{
 						var supplies = plan.getSupplies();
@@ -1126,7 +1135,7 @@ public class PanelLayoutTest
 
 	/**
 	 * Every page of every fight's section, alone and as Best Gear Setup shows it, each as tall as the others; the party
-	 * size shows there with the going-in gear for fights it scales.
+	 * size shows there on Settings for fights it scales.
 	 */
 	@Test
 	public void everyFightsPagesFit() throws Exception
@@ -1140,26 +1149,17 @@ public class PanelLayoutTest
 				view.setHosted(false);
 				view.setFight(fight, -1);
 				assertTrue(view.isVisible());
-				assertNotNull("before a plan, a card says what the plan will show", named(view, "unplanned"));
-				assertTrue("the card says there is no plan while none is searched for", texts(view).contains("No plan yet"));
 				assertNull("the party size is among this plugin's own settings", named(view, "partySize"));
-				// A raid's layout where it has one, the going-in gear, then a page for each target of the rooms in the raid.
+				// Settings, raid layout, entry gear, then the targets in route order.
 				Layout layout = fight.getLayout();
 				Set<Integer> out = layout.excluded(Collections.emptySet());
-				int first = layout.isEditable() ? 2 : 1;
-				int pages = first;
+				int entry = fight.isRaid() ? 3 : 2;
+				int pages = entry;
 				for (int g = 0; g < fight.getGroups().size(); g++)
 				{
 					pages += out.contains(g) ? 0 : fight.getGroups().get(g).getTargets().size();
 				}
-				assertEquals("Going in", text(view, "pageTitle"));
-				assertEquals(fight.getName() + " starts at its going-in gear", first + " of " + pages, text(view, "pagePosition"));
-				if (layout.isEditable())
-				{
-					((AbstractButton) named(view, "pagePrev")).doClick();
-					assertEquals("Layout", text(view, "pageTitle"));
-					assertNotNull(named(view, "layoutRows"));
-				}
+				assertEquals("Settings", text(view, "pageTitle"));
 				assertFalse(fight.getName() + " has no page before", named(view, "pagePrev").isEnabled());
 				int height = -1;
 				int hostedHeight = -1;
@@ -1167,6 +1167,17 @@ public class PanelLayoutTest
 				{
 					String at = fight.getName() + " page " + page;
 					assertEquals(at, page + " of " + pages, text(view, "pagePosition"));
+					if (page == entry)
+					{
+						assertEquals("Going in", text(view, "pageTitle"));
+						assertNotNull("before a plan, a card says what the plan will show", named(view, "unplanned"));
+						assertTrue("the card says there is no plan while none is searched for", texts(view).contains("No plan yet"));
+					}
+					else if (page == 2)
+					{
+						assertEquals("Layout", text(view, "pageTitle"));
+						assertNotNull(named(view, "layoutRows"));
+					}
 					view.setHosted(false);
 					assertEquals(at, Collections.emptyList(), overflow(view, WIDTH));
 					checkRows(view, at);
@@ -1175,9 +1186,9 @@ public class PanelLayoutTest
 					assertEquals(at + " hosted", Collections.emptyList(), overflow(view, HOSTED_WIDTH));
 					checkRows(view, at);
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
-					assertEquals(at, page == first && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
-					assertEquals(at, page == first && !fight.isRaid(), named(view, "fightMax") != null);
-					assertEquals(at, page > first && fight.isRaid(), find(view, "include") != null);
+					assertEquals(at, page == 1 && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
+					assertEquals(at, page == 1 && !fight.isRaid(), named(view, "fightMax") != null);
+					assertEquals(at, page > entry && fight.isRaid(), find(view, "include") != null);
 					if (layout.isRemovable())
 					{
 						// Rooms leave such a raid on its Layout page, not by a tick on their own.
@@ -1216,6 +1227,7 @@ public class PanelLayoutTest
 			for (String raid : Arrays.asList("chambers of xeric", "tombs of amascut", "the fractured archive"))
 			{
 				view.setFight(Fights.get(raid), -1);
+				((AbstractButton) named(view, "pageNext")).doClick(0);
 				int y = rowsTop(view);
 				view.plan();
 				assertEquals(raid, y, rowsTop(view));
@@ -1259,6 +1271,7 @@ public class PanelLayoutTest
 		{
 			view[0] = Panels.section(saved, data);
 			view[0].setFight(cox, -1);
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			((AbstractButton) named(view[0], "layoutClear")).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
@@ -1295,7 +1308,8 @@ public class PanelLayoutTest
 		{
 			view[0] = Panels.section(saved, data);
 			view[0].setFight(cox, -1);
-			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
+			assertEquals("Layout", text(view[0], "pageTitle"));
 			assertEquals(cox.getGroups().size(), count(view[0], "layoutRow") - 1);
 			assertNull(named(view[0], "roomPick" + olm));
 			assertFalse(named(view[0], "layoutReset").isEnabled());
@@ -1315,8 +1329,8 @@ public class PanelLayoutTest
 			assertNull(named(view[0], "layoutRow0"));
 			assertEquals("1.", ((JLabel) ((Container) named(view[0], "layoutRow1")).getComponent(0)).getText());
 			// The room's pages went with it.
-			int pages = 2 + cox.getGroups().stream().skip(1).mapToInt(g -> g.getTargets().size()).sum();
-			assertEquals("1 of " + pages, text(view[0], "pagePosition"));
+			int pages = 3 + cox.getGroups().stream().skip(1).mapToInt(g -> g.getTargets().size()).sum();
+			assertEquals("2 of " + pages, text(view[0], "pagePosition"));
 			AbstractButton add = (AbstractButton) named(view[0], "roomPick0");
 			assertEquals("+ " + tekton, add.getText());
 			add.doClick();
@@ -1353,8 +1367,8 @@ public class PanelLayoutTest
 	}
 
 	/**
-	 * Bosses have switch controls on the first page. Raids use shared settings. The Chambers of Xeric Layout
-	 * page its Challenge Mode: Best Gear Setup's where it shows the plan.
+	 * Bosses have switch controls on the first page. Raids use shared settings. The Chambers of Xeric Settings
+	 * page uses Challenge Mode: Best Gear Setup's where it shows the plan.
 	 */
 	@Test
 	public void theFirstPagesHaveTheSlotsAndChallengeMode() throws Exception
@@ -1373,7 +1387,7 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("theatre of blood"), -1);
 			assertNull(named(view, "challengeMode"));
 			view.setFight(Fights.get("chambers of xeric"), -1);
-			assertEquals("Layout", text(view, "pageTitle"));
+			assertEquals("Settings", text(view, "pageTitle"));
 			((AbstractButton) named(view, "challengeMode")).doClick();
 			assertEquals("true", saved.get("challengeMode"));
 			((AbstractButton) named(view, "pageNext")).doClick();
@@ -1410,9 +1424,11 @@ public class PanelLayoutTest
 			hosted.setFight(Fights.get("chambers of xeric"), -1);
 			// No host override means normal scaling, even with standalone Challenge Mode enabled.
 			assertFalse(((AbstractButton) named(hosted, "challengeMode")).isSelected());
+			((AbstractButton) named(hosted, "pageNext")).doClick(0);
 			assertNotNull(named(hosted, "layoutClear"));
 			theirs.put("coxChallengeMode", "true");
 			hosted.render();
+			((AbstractButton) named(hosted, "pagePrev")).doClick(0);
 			AbstractButton tick = (AbstractButton) named(hosted, "challengeMode");
 			assertTrue(tick.isSelected());
 			tick.doClick();
@@ -1422,7 +1438,7 @@ public class PanelLayoutTest
 
 	/**
 	 * Each account keeps its own layout, one with none saved starting from the RuneLite profile's, and another
-	 * account's raid opens on the Layout page again.
+	 * account's raid opens on the Settings page again.
 	 */
 	@Test
 	public void anAccountKeepsItsOwnLayout() throws Exception
@@ -1457,6 +1473,7 @@ public class PanelLayoutTest
 				});
 			view[0].setFight(cox, -1);
 			assertEquals(Collections.singleton(1), view[0].choices().getExcluded());
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			((AbstractButton) named(view[0], "remove0")).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
@@ -1467,7 +1484,7 @@ public class PanelLayoutTest
 			assertEquals("Going in", text(view[0], "pageTitle"));
 			account[0] = "second";
 			view[0].forget();
-			assertEquals("Layout", text(view[0], "pageTitle"));
+			assertEquals("Settings", text(view[0], "pageTitle"));
 			assertEquals(Collections.singleton(1), view[0].choices().getExcluded());
 			account[0] = "first";
 			view[0].forget();
@@ -1490,6 +1507,11 @@ public class PanelLayoutTest
 			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
 			view.showResult(result, job, winner);
 			assertEquals("Zebak", text(view, "pageTitle"));
+			view.show(FightSection.SETTINGS, 0);
+			view.showResult(result, job, winner);
+			assertEquals("Settings", text(view, "pageTitle"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertEquals("Layout", text(view, "pageTitle"));
 			view.cleared("Zebak");
 			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
 			view.show(room(toa, "Akkha"), 3);
@@ -1510,8 +1532,10 @@ public class PanelLayoutTest
 			view.setFight(toa, -1);
 			view.showResult(new FightPlanner.Result(toa, null, null, List.of(), 8, List.of(), List.of(), 0,
 				List.of(), List.of()), Panels.job(Account.builder().build()), winner);
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertTrue(text(view, "layoutName4").startsWith("Zebak (level 0)"));
 			assertTrue(view.choices().automatic(toa));
+			((AbstractButton) named(view, "pagePrev")).doClick(0);
 			((JCheckBox) named(view, "autoLayout")).doClick();
 			assertEquals(winner.withManual(true).raidPlan(toa), view.choices());
 		});
@@ -1539,6 +1563,7 @@ public class PanelLayoutTest
 				org.mockito.ArgumentMatchers.<Consumer<BufferedImage>>any());
 			var view = section[0] = new FightSection(Panels.config(saved), Panels.items(data), sprites, Panels.saving(saved));
 			view.setFight(Fights.get("the fractured archive"), -1);
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
@@ -1592,17 +1617,20 @@ public class PanelLayoutTest
 		{
 			view[0] = Panels.section(saved, data);
 			view[0].setFight(toa, -1);
-			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertEquals("Settings", text(view[0], "pageTitle"));
 			// Four paths and the Wardens; the puzzle moves with its boss, and nothing leaves.
 			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals("Baboons \u00b7 Ba-Ba (level 2)", text(view[0], "layoutName0"));
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
+			((AbstractButton) named(view[0], "pagePrev")).doClick(0);
 			((JButton) named(view[0], "invocations")).doClick(0);
 			((JCheckBox) named(view[0], "toaWALK")).doClick();
 		});
 		SwingUtilities.invokeAndWait(() ->
 		{
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			assertEquals("Zebak (level 3-5)", text(view[0], "layoutName4"));
 			assertEquals("Wardens", text(view[0], "layoutName5"));
 			// Each row has its boss's icon, the path's puzzle none of its own.
@@ -1622,7 +1650,9 @@ public class PanelLayoutTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			assertEquals(Arrays.asList(4, 2, 3, 0, 1, 5), view[0].choices().order(toa));
+			((AbstractButton) named(view[0], "pagePrev")).doClick(0);
 			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			assertEquals("Zebak (level 2)", text(view[0], "layoutName4"));
 			assertEquals("Baboons \u00b7 Ba-Ba (level 3-5)", text(view[0], "layoutName0"));
 			assertEquals(Collections.emptyList(), overflow(view[0], WIDTH));
@@ -1631,8 +1661,9 @@ public class PanelLayoutTest
 			view[0].setHosted(false);
 
 			view[0].setFight(tfa, -1);
-			assertEquals("a raid with a layout starts there", "Layout", text(view[0], "pageTitle"));
+			assertEquals("Settings", text(view[0], "pageTitle"));
 			assertTrue(((JCheckBox) named(view[0], "autoLayout")).isSelected());
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			assertEquals(5, count(view[0], "layoutRow") - 1);
 			assertEquals(0, named(view[0], "layoutRow0").getMouseMotionListeners().length);
 			assertNull(find(view[0], "remove"));
@@ -1647,10 +1678,13 @@ public class PanelLayoutTest
 		{
 			assertFalse(view[0].choices().getExcluded().contains(dreadnoth));
 			assertTrue(view[0].choices().getExcluded().contains(moia));
+			((AbstractButton) named(view[0], "pagePrev")).doClick(0);
 			assertFalse(((JCheckBox) named(view[0], "autoLayout")).isSelected());
+			((AbstractButton) named(view[0], "pageNext")).doClick(0);
 			assertEquals("Dreadnoth", text(view[0], "pick" + moia));
 			assertEquals(3, view[0].choices().getExcluded().size());
 			assertEquals("Layout", text(view[0], "pageTitle"));
+			((AbstractButton) named(view[0], "pagePrev")).doClick(0);
 			// A picked boss has no tick of its own; a boss always fought does.
 			for (String option : List.of("dagonCaster", "xarthFreezer", "crystals"))
 				((JCheckBox) named(view[0], option)).doClick();
@@ -1694,7 +1728,7 @@ public class PanelLayoutTest
 		return view.getHeight();
 	}
 
-	/** The arrows step from the going-in gear through a fight's phases, one page each with only its own controls, and stop at the ends. */
+	/** The arrows step from Settings and Going in through a fight's phases, one page each with only its own controls, and stop at the ends. */
 	@Test
 	public void theArrowsStepThroughThePhases() throws Exception
 	{
@@ -1704,13 +1738,16 @@ public class PanelLayoutTest
 			Fights.Fight zulrah = Fights.get("zulrah");
 			List<Fights.Target> phases = zulrah.getGroups().get(0).getTargets();
 			view.setFight(zulrah, -1);
-			assertEquals("Going in", text(view, "pageTitle"));
+			assertEquals("Settings", text(view, "pageTitle"));
 			assertNotNull(named(view, "fightMax"));
 			assertNull(named(view, "max0"));
 			assertFalse(named(view, "pagePrev").isEnabled());
 			((AbstractButton) named(view, "pagePrev")).doClick();
-			assertEquals("Going in", text(view, "pageTitle"));
+			assertEquals("Settings", text(view, "pageTitle"));
 			assertNotNull("a mark for each page sits over the pager", named(view, "pageMarks"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertEquals("Going in", text(view, "pageTitle"));
+			assertNull(named(view, "fightMax"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(0).getLabel(), text(view, "pageTitle"));
 			assertNull(named(view, "fightMax"));
@@ -1718,7 +1755,7 @@ public class PanelLayoutTest
 			assertNull(named(view, "max1"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(phases.get(1).getLabel(), text(view, "pageTitle"));
-			assertEquals("3 of " + (phases.size() + 1), text(view, "pagePosition"));
+			assertEquals("4 of " + (phases.size() + 2), text(view, "pagePosition"));
 			assertNull(named(view, "max0"));
 			assertNotNull(named(view, "max1"));
 			assertTrue(named(view, "pagePrev").isEnabled());
@@ -1758,10 +1795,15 @@ public class PanelLayoutTest
 				assertNotNull(named(view, "roomMax2"));
 				assertNull(named(view, "include3"));
 			}
-			// Without a searched target it starts with the going-in gear.
+			// Without a searched target it starts on Settings.
 			view.setFight(raid, -1);
-			assertEquals("Going in", text(view, "pageTitle"));
+			assertEquals("Settings", text(view, "pageTitle"));
 			assertFalse(named(view, "pagePrev").isEnabled());
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertEquals("Layout", text(view, "pageTitle"));
+			assertEquals("Maiden", text(view, "layoutName0"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
+			assertEquals("Going in", text(view, "pageTitle"));
 			((AbstractButton) named(view, "pageNext")).doClick();
 			assertEquals(raid.getGroups().get(0).getLabel(), text(view, "pageTitle"));
 		});
@@ -1785,7 +1827,7 @@ public class PanelLayoutTest
 			assertTrue(text(view, "pageTitle").contains("Red crabs"));
 			assertTrue(view.follow(List.of("nylocas prinkipas (magic)"), 10805));
 			assertTrue(text(view, "pageTitle").contains("Prinkipas magic"));
-			view.show(-1, 0);
+			view.show(FightSection.SETTINGS, 0);
 			((javax.swing.JComboBox<?>) named(view, "Mode")).setSelectedItem("Entry");
 			view.render();
 			view.show(5, 1);
@@ -1808,7 +1850,6 @@ public class PanelLayoutTest
 				var view = Panels.section(saved, data);
 				view.setFight(raid, -1);
 				view.showResult(plan, Panels.job(gear));
-				view.show(-1, 0);
 				((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Range DPS");
 				view.render();
 				view.show(0, 1);
@@ -1839,7 +1880,6 @@ public class PanelLayoutTest
 		{
 			var view = Panels.section(saved, data);
 			view.setFight(Fights.get("theatre of blood"), -1);
-			view.show(-1, 0);
 			var role = (javax.swing.JComboBox<?>) named(view, "tobRole");
 			role.setSelectedItem("Range DPS");
 			assertEquals(Style.Type.RANGED, view.choices().getStyles().get(1));
@@ -1850,7 +1890,7 @@ public class PanelLayoutTest
 			view.render();
 			view.show(0, 1);
 			assertNull(named(view, "freeze"));
-			view.show(-1, 0);
+			view.show(FightSection.SETTINGS, 0);
 			((JComboBox<?>) named(view, "tobRole")).setSelectedItem("Balanced");
 			assertFalse(view.choices().isFreeze());
 			view.show(3, 0);
@@ -1980,6 +2020,7 @@ public class PanelLayoutTest
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertNotNull(named(view, "styleTabs"));
 			assertEquals(Collections.emptyList(), overflow(view, WIDTH));
 			view.setHosted(true);
@@ -2001,6 +2042,7 @@ public class PanelLayoutTest
 			// Best in slot assumes the best potions, so the page has some to show.
 			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder()
 				.account(Account.builder().mode(SearchMode.UNLIMITED).build()).build());
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertEquals("Going in", text(view, "pageTitle"));
 			goingIn(view);
 			((FightResult) of(view, FightResult.class)).refreshSupplies();
@@ -2108,6 +2150,14 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			assertSame(queen, view.getResult());
+			assertTrue(text(view, "durationEstimate").endsWith("Total " + FightSection.time(queen.getTotalSeconds() + 12)));
+			JSpinner downtime = (JSpinner) named(view, "downtime");
+			assertEquals(12, downtime.getValue());
+			downtime.setValue(0);
+			assertTrue(text(view, "durationEstimate").endsWith("only"));
+			view.render();
+			assertEquals(0, ((JSpinner) named(view, "downtime")).getValue());
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertEquals("one style tab for the gear going in", 1, ((Container) named(view, "styleTabs")).getComponentCount());
 			assertNotNull(named(view, "statsToggle"));
 			assertFalse("only Best Gear Setup's own line over the result", String.join("\n", texts(view)).contains("Switch slots: "));
@@ -2116,13 +2166,6 @@ public class PanelLayoutTest
 			assertEquals(!queen.getCarried().isEmpty(), named(view, "carried") != null);
 			assertTrue(text(view, "pagePosition").endsWith(FightSection.time(queen.getTotalSeconds())));
 			assertEquals("Plan: " + FightSection.time(queen.getTotalSeconds()), text(view, "plannedTime"));
-			assertTrue(text(view, "durationEstimate").endsWith("Total " + FightSection.time(queen.getTotalSeconds() + 12)));
-			JSpinner downtime = (JSpinner) named(view, "downtime");
-			assertEquals(12, downtime.getValue());
-			downtime.setValue(0);
-			assertTrue(text(view, "durationEstimate").endsWith("only"));
-			view.render();
-			assertEquals(0, ((JSpinner) named(view, "downtime")).getValue());
 			int height = sameHeight("going in", -1, view, WIDTH);
 			view.setHosted(true);
 			int hostedHeight = sameHeight("going in hosted", -1, view, HOSTED_WIDTH);
@@ -2294,6 +2337,7 @@ public class PanelLayoutTest
 			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
 			view.replan();
 			assertEquals("2", saved.get("plans"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			view.setFight(Fights.get("kalphite queen"), -1);
 			assertNotNull("the same fight keeps its plan", named(view, "styleTabs"));
 			view.setFight(Fights.get("zulrah"), -1);
@@ -2317,6 +2361,7 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.plan();
 			view.showResult(queen, com.bestgearsetupfights.plan.FightSearch.Job.builder().account(Account.builder().build()).build());
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			assertFalse("no status with a plan", named(view, "fightStatus").isVisible());
 			view.showError("x");
 			assertTrue(texts(view).contains("The plan failed: x"));
@@ -2381,7 +2426,7 @@ public class PanelLayoutTest
 			((JComboBox<?>) named(view, "max0")).setSelectedIndex(2);
 			assertEquals(Integer.valueOf(1), view.choices().getMaxSwitches().get(0));
 			assertEquals("2", saved.get("plans"));
-			view.show(-1, 0);
+			view.show(FightSection.SETTINGS, 0);
 			((JComboBox<?>) named(view, "fightMax")).setSelectedIndex(1);
 			assertEquals(Integer.valueOf(0), view.choices().getBoss());
 		});
@@ -2516,6 +2561,7 @@ public class PanelLayoutTest
 			view.setFight(Fights.get("kalphite queen"), -1);
 			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).build()));
 			assertTrue(((JLabel) named(view, "fightWarnings")).getText().contains("Open your bank once"));
+			((AbstractButton) named(view, "pageNext")).doClick(0);
 			String details = ((JLabel) named(view, "searchDetails")).getText();
 			assertTrue(details, details.contains("Mode: Owned items only. Assumes the strongest prayers"));
 			view.showResult(queen, Panels.job(Account.builder().bankKnown(false).mode(SearchMode.UNLIMITED).build()));

@@ -133,6 +133,8 @@ public class PanelRenderTest
 			view.showProgress(0.4);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-planning.png"));
 			view.showResult(zulrah, Panels.job(bis));
+			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-settings.png"));
+			view.show(-1, 0);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah.png"));
 			view.show(0, 0);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page2.png"));
@@ -140,6 +142,7 @@ public class PanelRenderTest
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-zulrah-page3.png"));
 			view.setFight(Fights.get("theatre of blood"), -1);
 			view.showResult(tob, Panels.job(bis));
+			view.show(-1, 0);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob.png"));
 			view.show(2, 1);
 			write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-tob-nylocas.png"));
@@ -151,7 +154,7 @@ public class PanelRenderTest
 			maiden.setHosted(true);
 			maiden.setFight(Fights.get("theatre of blood"), 0);
 			maiden.showResult(freezer, Panels.job(bis).toBuilder().party(4).choices(duties).build());
-			maiden.show(-1, 0);
+			maiden.show(FightSection.SETTINGS, 0);
 			write(maiden, 196, new File(out, "hosted-role.png"));
 			maiden.show(3, 0);
 			write(maiden, 196, new File(out, "hosted-team.png"));
@@ -168,7 +171,7 @@ public class PanelRenderTest
 			tombs.setHosted(true);
 			tombs.setFight(expert.getFight(), -1);
 			tombs.showResult(expert, Panels.job(bis).toBuilder().choices(tactics).build());
-			tombs.show(-3, 0);
+			tombs.show(FightSection.SETTINGS, 0);
 			((javax.swing.JButton) PanelLayoutTest.named(tombs, "invocations")).doClick(0);
 			write(tombs, 196, new File(out, "hosted-toa-options.png"));
 			tombs.show(-1, 0);
@@ -192,8 +195,8 @@ public class PanelRenderTest
 				hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
 				write(hosted, 196, new File(out, "hosted-" + ((String) shot[0]).replace(' ', '-') + ".png"));
 			}
-			// The Layout page of the raids whose rooms are chosen.
-			Object[][] layouts = {{"chambers of xeric", cox}, {"tombs of amascut", toa}, {"the fractured archive", null}};
+			// The Layout page of each raid.
+			Object[][] layouts = {{"theatre of blood", tob}, {"chambers of xeric", cox}, {"tombs of amascut", toa}, {"the fractured archive", null}};
 			for (Object[] shot : layouts)
 			{
 				hosted.setFight(Fights.get((String) shot[0]), -1);
@@ -201,10 +204,10 @@ public class PanelRenderTest
 				{
 					hosted.showResult((FightPlanner.Result) shot[1], Panels.job(bis));
 				}
-				hosted.show(-3, 0);
+				hosted.show(FightSection.LAYOUT, 0);
 				write(hosted, 196, new File(out, "hosted-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
 				view.setFight(Fights.get((String) shot[0]), -1);
-				view.show(-3, 0);
+				view.show(FightSection.LAYOUT, 0);
 				write(panel, PluginPanel.PANEL_WIDTH, new File(out, "standalone-layout-" + ((String) shot[0]).replace(' ', '-') + ".png"));
 			}
 		});
