@@ -441,9 +441,10 @@ if(shared!=null){int count=ammoCount();
   configManager.setRSProfileConfiguration(GROUP,"prayerUnlocks",unlocks);
   }else if(unlocks==null){unlocks=saved(GROUP,"prayerUnlocks");}
  account.modifiers(CombatModifiers.builder().miningLevel(mining).build());
+ var mode=config.mode();
  long budget=Budget.parse(config.budget());
- if(budget<0&&config.mode()==SearchMode.BUDGET)throw new IllegalArgumentException("the budget \""+config.budget()+"\" isn't an amount such as 50m");
- account.mode(config.mode()).budget(Math.max(0,budget)).owned(ownedItems.capture(config.mode())).bankKnown(ownedItems.isBankKnown());
+ if(budget<0&&mode==SearchMode.BUDGET)throw new IllegalArgumentException("the budget \""+config.budget()+"\" isn't an amount such as 50m");
+ account.mode(mode).budget(Math.max(0,budget)).owned(ownedItems.capture(mode)).held(ownedItems.withFood(mode)).bankKnown(ownedItems.isBankKnown());
  account.locks(Lock.parse(setting("locks")));
  account.excluded(BestGearSetupPlugin.ids(setting("excluded")));}
 if(unlocks!=null){Set<String>locked=new HashSet<>(FightSearch.UNLOCKED_PRAYERS);
