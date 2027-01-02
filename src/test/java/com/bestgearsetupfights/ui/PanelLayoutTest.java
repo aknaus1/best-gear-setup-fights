@@ -77,7 +77,7 @@ public class PanelLayoutTest
 					view.setFight(job.fight, -1);
 					view.showResult(plan, job);
 					view.show(-1, 0);
-					var before = view.inventory(null);
+					var before = view.layout(false).getInventory();
 					var summary = String.join(" ", texts(view));
 					assertTrue(summary, summary.contains("Emberlight locked"));
 					assertFalse(summary, summary.contains("no usable setup"));
@@ -96,7 +96,7 @@ public class PanelLayoutTest
 					assertTrue(String.join(" ", texts(view)).contains("Team overload doses"));
 					assertTrue(openDetails(view));
 					assertFalse(String.join(" ", texts(view)).contains("Team overload doses"));
-					assertEquals(before, view.inventory(null));
+					assertEquals(before, view.layout(false).getInventory());
 					assertEquals(Panels.SCOUT, saved.get("choices"));
 					assertNull(saved.get("plans"));
 					assertEquals(List.of(), overflow(view, hosted ? HOSTED_WIDTH : WIDTH));
@@ -307,8 +307,9 @@ public class PanelLayoutTest
 				var view = Panels.section(saved, data);
 				view.setFight(cox, -1);
 				view.showResult(plan, Panels.job(gear).toBuilder().choices(view.choices()).build());
-				var prep = new ArrayList<List<Integer>>();
-				var cells = view.inventory(prep);
+				var packed = view.layout(true);
+				var prep = packed.getPreparation();
+				var cells = packed.getInventory();
 				((AbstractButton) named(view, "pageNext")).doClick(0);
 				((AbstractButton) named(view, "pageNext")).doClick(0);
 				assertTrue(cells.size() <= Packing.CELLS);
@@ -741,8 +742,8 @@ public class PanelLayoutTest
 			List<List<Integer>> inventory = FightResult.inventory(plugin, account, plan, null, List.of(), List.of(), new HashMap<>());
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BOOK_OF_THE_DEAD)));
 			assertTrue(inventory.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
-			List<List<Integer>> preparation = new ArrayList<>();
-			List<List<Integer>> packed = section.inventory(preparation);
+			var preparation = section.layout(true).getPreparation();
+			var packed = section.layout(true).getInventory();
 			assertTrue(preparation.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			assertFalse(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.COSMICRUNE)));
 			assertTrue(packed.stream().anyMatch(cell -> cell.contains(net.runelite.api.gameval.ItemID.BH_RUNE_POUCH)));
@@ -751,6 +752,59 @@ public class PanelLayoutTest
 			assertTrue(legacy.getPreparation().isEmpty());
 			assertEquals(inventory, legacy.getInventory());
 			assertEquals(packed, section.layout(true).getInventory());
+		});
+	}
+
+	@Test
+	public void bankPrayerFollowsOnlyThePlannedStylesAndAllowedOverheads() throws Exception
+	{
+		var blocked = new HashSet<String>();
+		for (Combat style : Combat.values())
+			data.getPrayers(style).forEach(p -> blocked.add(p.getName().toLowerCase(Locale.ROOT)));
+		var protectionOnly = Account.builder().excludedPrayers(blocked)
+			.owned(OwnedItems.Snapshot.of(Map.of(4151, 1L, 9185, 1L, 9144, 1L))).build();
+		var search = Panels.search();
+		try
+		{
+			var plan = Panels.plan(search, data, "kalphite queen", protectionOnly);
+			assertFalse(RaidKit.rows(plan).isEmpty());
+			assertTrue(RaidKit.rows(plan).stream().allMatch(row -> row.engine().getPrayers().isEmpty()));
+			var overheads = Set.of("protect from magic", "protect from missiles", "protect from melee");
+			var all = new HashSet<>(blocked);
+			all.addAll(overheads);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				var section = Panels.section(new HashMap<>(), data);
+				section.setFight(plan.getFight(), -1);
+				section.showResult(plan, Panels.job(protectionOnly));
+				assertTrue(section.layout(true).isPrayer());
+				section.showResult(plan, Panels.job(protectionOnly.toBuilder().excludedPrayers(all).build()));
+				assertFalse(section.layout(true).isPrayer());
+				section.showResult(queen, Panels.job(Account.builder().excludedPrayers(overheads).build()));
+				assertTrue(section.layout(false).isPrayer());
+			});
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
+	public void aRecommendedRestoreCountsEvenWhenNoBottleFits() throws Exception
+	{
+		var raid = new FightPlanner.Result(Fights.get("theatre of blood"), null, queen.getWorn(), List.of(), 0,
+			List.of(), List.of(), 0, List.of(), List.of());
+		raid.setFree(Packing.CELLS);
+		raid.supplies.add(new Supplies.Supply("Saradomin brew", List.of(6685), 3));
+		raid.supplies.add(new Supplies.Supply("Super restore", List.of(3024), 1));
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var section = Panels.section(new HashMap<>(), data);
+			section.setFight(raid.getFight(), -1);
+			section.showResult(raid, Panels.job(Account.builder().build()));
+			assertTrue(section.layout(true).getInventory().isEmpty());
+			assertTrue(section.layout(true).isPrayer());
 		});
 	}
 
@@ -765,9 +819,8 @@ public class PanelLayoutTest
 			Account account = Account.builder().mode(SearchMode.UNLIMITED).build();
 			section.showResult(queen, Panels.job(account));
 			FightSection.PackedPlan first = section.layout(true);
-			List<List<Integer>> preparation = new ArrayList<>();
-			assertSame(first.getInventory(), section.inventory(preparation));
-			assertEquals(first.getPreparation(), preparation);
+			assertSame(first, section.layout(true));
+			assertTrue(first.isPrayer());
 			assertTrue(first.getInventory().stream().anyMatch(cell -> !cell.isEmpty()
 				&& cell.get(0) == FightResult.ANTI && cell.get(1) == ItemID._4DOSE2ANTIPOISON));
 			assertThrows(UnsupportedOperationException.class, () -> first.getInventory().clear());
@@ -797,7 +850,6 @@ public class PanelLayoutTest
 			assertNotSame(sunfire, section.layout(true));
 			section.forget();
 			assertNull(section.layout(true));
-			assertTrue(section.inventory(preparation).isEmpty());
 		});
 	}
 
@@ -1107,7 +1159,7 @@ public class PanelLayoutTest
 					String label = ((JTextArea) named(section, "raidPrayer")).getText();
 					assertTrue(label.contains(Supplies.summary(actual)));
 					assertFalse(label.contains("Free "));
-					assertTrue(section.inventory(null).stream().allMatch(cell -> cell.isEmpty()
+					assertTrue(section.layout(false).getInventory().stream().allMatch(cell -> cell.isEmpty()
 						|| cell.get(0) == FightResult.GEAR || cell.get(0) == FightResult.SPELL
 						|| cell.get(0) == FightResult.ANTI || cell.get(0) == FightResult.BOOST || cell.get(0) == FightResult.RESTORE || cell.get(0) == FightResult.FOOD));
 					List<String> brought = new ArrayList<>();
@@ -1127,7 +1179,7 @@ public class PanelLayoutTest
 						assertTrue("Expected a later-room boost", brought.size() > 2);
 					for (boolean separate : new boolean[]{true, false})
 					{
-						List<List<Integer>> inventory = section.inventory(separate ? new ArrayList<>() : null);
+						List<List<Integer>> inventory = section.layout(separate).getInventory();
 						assertEquals(key, plan.getCarried().size(), plan.getSlots());
 						assertEquals(key, Packing.CELLS - plan.getFree(), inventory.stream().filter(c -> !c.isEmpty()).count());
 						if (prayer == RaidPrayer.TOB)
@@ -1144,7 +1196,7 @@ public class PanelLayoutTest
 						assertEquals(key, brought.size() - (prayer == RaidPrayer.TOB ? 3 : 2), inventory.stream()
 							.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.BOOST).count());
 					}
-					assertEquals(key, actual.get(0).getCount(), section.inventory(new ArrayList<>()).stream()
+					assertEquals(key, actual.get(0).getCount(), section.layout(true).getInventory().stream()
 						.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE && cell.get(1) == 3024).count());
 					assertEquals(Collections.emptyList(), overflow(section, HOSTED_WIDTH));
 					if (prayer == RaidPrayer.TOA)
@@ -1183,6 +1235,10 @@ public class PanelLayoutTest
 			if (!Double.isFinite(seconds) || seconds == 1)
 			{
 				assertTrue(needed.isEmpty());
+				section.showResult(raid, Panels.job(account));
+				var layout = section.layout(true);
+				assertFalse(layout.getInventory().stream().anyMatch(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE));
+				assertEquals("Only a playable room recommends prayer", seconds == 1, layout.isPrayer());
 				continue;
 			}
 			section.showResult(raid, Panels.job(account));
@@ -1191,7 +1247,7 @@ public class PanelLayoutTest
 			if (previous > 0)
 				assertEquals(2 * previous, bottles, 1);
 			previous = bottles;
-			long packed = section.inventory(new ArrayList<>()).stream()
+			long packed = section.layout(true).getInventory().stream()
 				.filter(cell -> !cell.isEmpty() && cell.get(0) == FightResult.RESTORE).count();
 			assertTrue(bottles > packed && packed > 0);
 			String label = ((JTextArea) named(section, "raidPrayer")).getText();
@@ -2245,8 +2301,9 @@ public class PanelLayoutTest
 		List<Potion> drunk = RaidKit.prepots(queen.getRows(), Account.builder().mode(SearchMode.UNLIMITED).build());
 		assertEquals(drunk.size(), drunk.stream().map(Potion::getId).distinct().count());
 		assertTrue(drunk.stream().noneMatch(Potion::isRaidSupply));
-		List<List<Integer>> preparation = new ArrayList<>();
-		List<List<Integer>> packed = ((FightSection) view).inventory(preparation);
+		var plan = ((FightSection) view).layout(true);
+		var preparation = plan.getPreparation();
+		var packed = plan.getInventory();
 		assertEquals(drunk.size(), ((Container) named(view, "Pre pot")).getComponentCount());
 		assertEquals(packed.stream().filter(cell -> !cell.isEmpty() && cell.get(0) >= FightResult.BOOST
 			&& cell.get(0) < FightResult.FOOD).map(cell -> cell.get(1)).distinct().count(),

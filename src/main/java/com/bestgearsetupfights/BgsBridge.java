@@ -99,9 +99,15 @@ public void entry(String label){if(label==null){send("offer");}else{send("offer"
  * beside them by cell, each empty or what it holds (0 gear, 1 spell item, 2 boost, 3 prayer restore, 4 cure or
  * antifire, 5 food) and its item ids, its own first. The optional specItems list identifies
  * special-only gear. Only phaseGear is outlined as ordinary gear in inventory.
+ * The optional prayer flag covers both recommended prayers and restores, even if no bottle fits.
  * Preparation uses the same cell format for pouch runes and items used before entry (pre-pots and loaded darts).
  */
-public void layout(Map<String,Integer>worn,List<List<Integer>>inventory,List<Integer>specItems,List<List<Integer>>preparation,List<Integer>phaseGear){if(hosted&&selected){post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",inventory,"specItems",specItems,"preparation",preparation,"phaseGear",phaseGear);}}
+public void layout(com.bestgearsetupfights.ui.FightSection section){if(!hosted||!selected)return;
+var plan=section==null?null:section.layout(bankSections);
+var worn=plan==null?Map.of():plan.getWorn();
+post("layout","worn",new ArrayList<>(worn.values()),"wornSlots",worn,"inventory",plan==null?List.of():plan.getInventory(),
+ "specItems",plan==null?List.of():plan.getSpecItems(),"preparation",plan==null?List.of():plan.getPreparation(),
+ "phaseGear",plan==null?List.of():section.phaseGear(),"prayer",plan!=null&&plan.isPrayer());}
 
 /** While hosted: ask Best Gear Setup to store a rule setting of its own that the shown result changed. */
 public void set(String key,String value){send("set","key",key,"value",value);}

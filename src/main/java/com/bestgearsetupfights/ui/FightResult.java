@@ -44,7 +44,7 @@ for(var entry:overheads.entrySet()){var phases=String.join(", ",entry.getValue()
 
 /** Where no overhead is needed, Best Gear Setup's Prayer icon crossed out in red. */
 JComponent overheadIcon(Overheads.Advice advice){var icon=super.overheadIcon(advice);
-if(advice.getPrayer()!=null||!advice.getSwitches().isEmpty()||!advice.getExcluded().isEmpty())return icon;
+if(advice.prayer!=null||!advice.switches.isEmpty()||!advice.excluded.isEmpty())return icon;
 var none=new Sprite(SpriteID.Staticons.PRAYER,null,true);
 none.setToolTipText(icon.getToolTipText());
 none.setComponentPopupMenu(icon.getComponentPopupMenu());
@@ -77,12 +77,14 @@ private final class Sprite extends JComponent{
 	 * that need none; none for a raid.
 	 */
 static Map<Overheads.Overhead,List<String>> overheads(Result plan,Account account){var found=new LinkedHashMap<Overheads.Overhead,List<String>>();
-if(plan.groups.isEmpty()){for(Row row:rows(plan)){var advice=Overheads.recommend(row.engine().monster,row.style);
-		var left=advice==null?null:advice.without(account.excludedPrayers);
+if(plan.groups.isEmpty()){for(Row row:rows(plan)){var left=advice(row,account);
 		// A phase that needs none is listed under null; one whose advised overheads are all excluded, nowhere.
-		if(left!=null&&(left.getPrayer()!=null|| left.getSwitches().isEmpty()&& left.getExcluded().isEmpty()))
-			found.computeIfAbsent(left.getPrayer(),p-> new ArrayList<>()).add(row.label);}}
+		if(left!=null&&(left.prayer!=null|| left.switches.isEmpty()&& left.excluded.isEmpty()))
+			found.computeIfAbsent(left.prayer,p-> new ArrayList<>()).add(row.label);}}
 return found;}
+
+static Overheads.Advice advice(Row row,Account account){var a=Overheads.recommend(row.engine().monster,row.style);
+return a==null?null:a.without(account.excludedPrayers);}
 
 /** The fight's gear to cost: what is worn going in with its loaded ammunition, and what is carried; each once. */
 static Collection<Gear> gear(Result plan){var all=new LinkedHashMap<Integer,Gear>();
