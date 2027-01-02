@@ -14,12 +14,11 @@ private static final Slot[] SLOTS=Slot.values();
 
 private EncounterImmunities(){}
 
-static boolean classAllowed(Monster enemy,Combat cls){int id=enemy.getId();
-if(Rules.eclipseClone(enemy)|| Rules.duskOrCyclops(enemy)|| guardian(enemy))return cls==MELEE;
+static boolean classAllowed(Monster enemy,Combat cls){if(Rules.eclipseClone(enemy)|| Rules.duskOrCyclops(enemy)|| guardian(enemy))return cls==MELEE;
 if(tekton(enemy)|| crystal(enemy)){
  // Crystals can take reduced Magic damage even where a broader "melee only" tag says otherwise.
  return cls!=RANGED;}
-if(cls==MELEE&&(AttackReach.isMeleeBlocked(enemy)|| AttackReach.isVespula(enemy)|| AttackReach.isAbyssalPortal(enemy)|| id==12214|| id==12215|| id==12219|| named(enemy,"the leviathan")))return false;
+if(cls==MELEE&&(AttackReach.isMeleeBlocked(enemy)|| AttackReach.isVespula(enemy)|| AttackReach.isAbyssalPortal(enemy)|| target(enemy,"the leviathan")))return false;
 if(cls==MELEE&& enemy.hasAttribute("melee immune")|| cls==RANGED&& enemy.hasAttribute("ranged immune")|| cls==MAGIC&& enemy.hasAttribute("magic immune"))return false;
 return(!enemy.hasAttribute("melee only")|| cls==MELEE)&&(!enemy.hasAttribute("ranged only")|| cls==RANGED)&&(!enemy.hasAttribute("magic only")|| cls==MAGIC);}
 

@@ -16,6 +16,11 @@ private final Names.NameList KARUULM_ONLY=Names.list("karuulm monsters");
 /** One rule per row of name-lists.json's "slayer equipment", each from the monster's OSRS Wiki page. */
 private final List<Rule> RULES=rules();
 
+private final Names.NameTable MINIMUM=Names.table("minimum worn grams");
+
+
+/** Minimum equipped weight for protection, in grams. Zero means no restriction. */
+public int minimum(Monster monster){return MINIMUM.get(monster.getLowerName(),0);}
 
 private List<Rule> rules(){List<Rule> rules=new ArrayList<>();
 for(var element:Names.rows("slayer equipment")){var row=element.getAsJsonObject();

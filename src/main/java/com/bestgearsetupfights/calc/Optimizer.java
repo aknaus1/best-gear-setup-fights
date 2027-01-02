@@ -57,12 +57,12 @@ HAND_CAST_STAVES=Names.list("hand-cast god staves"),VENOM_HELMS=Names.list("veno
 /** Sets whose effect needs every piece, worn whole by the search ({@link #wholeSets}). */
 private static final JsonArray SETS=Names.rows("optimizer sets");
 /** Bonuses a total can read; {@link #ABOVE} plus ten times one attack bonus plus another is how far it leads. */
-private static final int STAB=1, SLASH=2, CRUSH=3, RANGED=4, MAGIC=5, MELEE_STR=6, RANGED_STR=7,MAGIC_STR=8, DEFENCE=9, ABOVE=100;
+private static final int GRAMS=0, STAB=1, SLASH=2, CRUSH=3, RANGED=4, MAGIC=5, MELEE_STR=6, RANGED_STR=7,MAGIC_STR=8, DEFENCE=9, ABOVE=100;
 /** Each total's bonus by code: the defences' sum for {@link #DEFENCE}; after it, each defence and prayer for {@link #noWorseBonuses}. */
-private static final List<ToDoubleFunction<Gear>> STATS=Arrays.asList(null,Gear::getStabBonus,Gear::getSlashBonus,Gear::getCrushBonus,Gear::getRangedBonus,Gear::getMagicBonus,Gear::getMeleeStr,Gear::getRangedStr,Gear::getMagicStr,
+private static final List<ToDoubleFunction<Gear>> STATS=Arrays.asList(Gear::getGrams,Gear::getStabBonus,Gear::getSlashBonus,Gear::getCrushBonus,Gear::getRangedBonus,Gear::getMagicBonus,Gear::getMeleeStr,Gear::getRangedStr,Gear::getMagicStr,
 i-> i.getStabDef()+i.getSlashDef()+i.getCrushDef()+i.getRangedDef(),Gear::getStabDef,Gear::getSlashDef,Gear::getCrushDef,Gear::getRangedDef,Gear::getMagicDef,Gear::getPrayerBonus);
 /** Sets a total's bonus on an imaginary item: the stab defence for {@link #DEFENCE}. */
-private static final List<ObjIntConsumer<Gear>> SETTERS=Arrays.asList(null,Gear::setStabBonus,Gear::setSlashBonus,Gear::setCrushBonus,Gear::setRangedBonus,Gear::setMagicBonus,Gear::setMeleeStr,Gear::setRangedStr,null,Gear::setStabDef);
+private static final List<ObjIntConsumer<Gear>> SETTERS=Arrays.asList(Gear::setGrams,Gear::setStabBonus,Gear::setSlashBonus,Gear::setCrushBonus,Gear::setRangedBonus,Gear::setMagicBonus,Gear::setMeleeStr,Gear::setRangedStr,null,Gear::setStabDef);
 
 private final Game data;
 private final Context ctx;
@@ -90,6 +90,7 @@ private BooleanSupplier cancelled=()-> false;
 private List<Gear> specShields=emptyList();
 private final Levels levels;
 private final Monster monster;
+private final int minimum;
 /** Spells that pass the search-wide gates, before each weapon's autocast restrictions. */
 private final List<Spell> castable;
 /** Targets rewarding an attack bonus above the others ({@link #stats}). */
@@ -119,6 +120,7 @@ locks=settings.locks;
 budgeted=settings.mode==SearchMode.BUDGET;
 levels=ctx.levels;
 monster=ctx.monster;
+minimum=SlayerEquipment.minimum(monster);
 access=new Access(data,settings,levels,monster,owned,ownedQuantity,priceFn);
 castable=settings.spellbooks==null?emptyList():SpellRules.autocastSpells(data,this.ctx.magic,monster,settings);
 slayerEquipmentRequired=SlayerEquipment.applies(monster,settings);
@@ -350,9 +352,9 @@ boolean recovery=recoveryRequired()&& firesRecoverableAmmo(main,cls);
 var free=new ArrayList<Slot>();
 var choices=new Pools();
 for(var slot:SLOTS){Lock lock=locks.get(slot);
- // A fill-locked cape is still searched among the recovery capes the weapon needs.
- boolean open=lock==null|| recovery&& slot==CAPE&& lock.kind==Lock.Kind.FILL;
- if(slot==WEAPON|| slot==AMMO|| slot==SHIELD&& main.isTwoHanded()||!open)continue;
+ // Fill can contribute weight. A mandatory protection slot still needs a compatible lock.
+ boolean open=lock==null||(slot==CAPE?recovery:minimum>0)&& lock.kind==Lock.Kind.FILL;
+ if(slot==WEAPON|| slot==AMMO&&(fires|| minimum==0)|| slot==SHIELD&& main.isTwoHanded()||!open)continue;
  free.add(slot);
  var items=new ArrayList<Gear>();
  items.add(null);
@@ -466,6 +468,7 @@ var main=trial.getWeapon();
 var cls=classOf(style);
 int attack=cls==Combat.MAGIC?MAGIC:cls==Combat.RANGED?RANGED:style.type==Style.Type.STAB?STAB:style.type==Style.Type.SLASH?SLASH:CRUSH;
 var out=new ArrayList<Integer>();
+if(minimum>0)out.add(GRAMS);
 out.add(attack);
 out.add(cls==Combat.MAGIC?MAGIC_STR:cls==Combat.RANGED&&!scalesWithStrength(main)?RANGED_STR:MELEE_STR);
 if(lower(main).contains("bulwark"))out.add(DEFENCE);
@@ -684,13 +687,15 @@ private List<Partial> loadouts(Outfit l,List<Slot> plainSlots,Pools pools,int[] 
 // one kind of effect gear, where a plain slot can also be left empty.
 var top=bounded?l.copy():null;
 // A lead starts from the weapon's and fixed gear's bonuses, so its sign is the worn total's.
-boolean leads=false;
+boolean leads=minimum>0;
 for(int code:stats)leads |=code>ABOVE;
 var start=new double[stats.length];
 if(leads){var worn=Calc.Bonuses.of(l);
  int[] bonus={0,worn.stab,worn.slash,worn.crush,worn.ranged,worn.magic};
  for(int k=0;k<stats.length;k++){int lead=stats[k]-ABOVE;
-  if(lead>0)start[k]=bonus[lead/10]-bonus[lead%10];}}
+  if(lead>0)start[k]=bonus[lead/10]-bonus[lead%10];
+  // Like an attack lead, a positive margin meets the threshold (exactly the minimum counts).
+  if(stats[k]==GRAMS)start[k]=l.grams()-minimum+1;}}
 // Under a total cap, the fixed gear's most valuable items are kept on death, in any number the allowance leaves.
 boolean limited=settings.wildernessRiskLimited;
 long cap=limited?max(0,settings.maxTotalRisk):0;
@@ -713,7 +718,7 @@ for(int i=plainSlots.size()-1;i>=0&&(bounded|| leads|| cap>0);i--){var slot=plai
  if(bounded)top.set(slot,boundItem(slot,pool.contains(null)?null:pool.get(0),pool,stats));
  if(cap>0){for(var item:pool){if(item!=null&&!access.expensive(item))losable[i]=max(losable[i],access.riskValue(item));}
   losable[i]+=losable[i+1];}
- for(int k=0;leads&& k<stats.length;k++){if(stats[k]<=ABOVE)continue;
+ for(int k=0;leads&& k<stats.length;k++){if(stats[k]!=GRAMS&& stats[k]<=ABOVE)continue;
   double least=Double.POSITIVE_INFINITY, most=Double.NEGATIVE_INFINITY;
   for(var item:pool){double value=stat(stats[k],item);
    least=min(least,value);
@@ -725,12 +730,13 @@ for(var slot:plainSlots){filled++;
  var items=pools.get(slot);
  boolean byPrice=false;
  List<Partial> grown=new ArrayList<>();
- for(var p:partials){for(var item:items){long c=p.cost+access.itemCost(item);
+ for(var p:partials){itemLoop:for(var item:items){long c=p.cost+access.itemCost(item);
    if(!access.withinBudget(c)){if(byPrice)break;
     continue;}
    var t=p.stats.clone();
    for(int k=0;k<stats.length;k++){t[k]+=stat(stats[k],item);
-    if(stats[k]>ABOVE&& t[k]+low[filled][k]>=1)t[k]=1-low[filled][k];
+    if(stats[k]==GRAMS&& t[k]+high[filled][k]<1)continue itemLoop;
+    if((stats[k]==GRAMS|| stats[k]>ABOVE)&& t[k]+low[filled][k]>=1)t[k]=1-low[filled][k];
     else if(stats[k]>ABOVE&& t[k]+high[filled][k]<=-1)t[k]=-1-high[filled][k];}
    // The item is kept on death, as an expensive one must be, or under a total cap lost with the rest: both
    // are tried.
@@ -811,7 +817,7 @@ private Dps calculate(Outfit l){return protectedSetup(l)&& access.withinWilderne
 private boolean protectedSetup(Outfit l){return protectedEquipment(l)&&(!recoveryRequired()|| l.getStyle()==null||!firesRecoverableAmmo(l.getWeapon(),classOf(l.getStyle()))|| isAmmoRecoveryCape(l.get(CAPE)));}
 
 /** Special switches must meet the equipment protection rules, but keep the worn cape: no recovery cape is required. */
-private boolean protectedEquipment(Outfit l){return fireProtects(l)&&(!slayerEquipmentRequired|| SlayerEquipment.allowed(monster,settings,l));}
+private boolean protectedEquipment(Outfit l){return(minimum==0|| l.grams()>=minimum)&& fireProtects(l)&&(!slayerEquipmentRequired|| SlayerEquipment.allowed(monster,settings,l));}
 
 private double metric(Dps r){var mode=settings.calcMode;
 if(mode==CalcMode.DPS)return r.dps;
@@ -1017,7 +1023,7 @@ private boolean specDiffers(Outfit worn,Slot slot,Gear item,SpecialPlan plan){va
 if(without.get(slot)!=null|| slot==SHIELD&& plan.weapon.isTwoHanded())return false;
 var with=without.copy();
 with.set(slot,item);
-return differs(Calc.calculate(with,specCtx),Calc.calculate(without,specCtx));}
+return!protectedEquipment(without)|| differs(Calc.calculate(with,specCtx),Calc.calculate(without,specCtx));}
 
 /** The worn setup holding a spec plan's weapon, stance, spell, darts, off-hand and ammunition. */
 private static Outfit heldFor(Outfit worn,SpecialPlan plan){var held=worn.copy();
@@ -1059,8 +1065,10 @@ return i-> w[0]*i.getStabDef()+w[1]*i.getSlashDef()+w[2]*i.getCrushDef()+w[3]*i.
  */
 Pools candidates(Combat cls){var stats=damageStats(cls);
 var out=new Pools();
-for(var slot:SLOTS){if(slot==WEAPON|| slot==AMMO)continue;
+for(var slot:SLOTS){if(slot==WEAPON|| slot==AMMO&& minimum==0)continue;
  var pool=data.getItems(slot).stream().filter(access::usable).collect(toList());
+ // Blessings can supply the last few grams when the weapon leaves the ammo slot free.
+ if(slot==AMMO)pool.removeIf(Weapons::isAmmunition);
  var keep=new LinkedHashSet<>(nondominated(pool,stats));
  for(var item:pool){if(isSpecial(item)|| Dragonfire.isProtectiveShield(item)|| required(item)|| recoveryRequired()&& isAmmoRecoveryCape(item)&&!outranked(item,pool))keep.add(item);}
  out.put(slot,new ArrayList<>(keep));}
@@ -1068,6 +1076,7 @@ return out;}
 
 /** The item bonuses the class's damage reads; damage never falls as one of them rises. */
 private List<ToDoubleFunction<Gear>> damageStats(Combat cls){var m=new ArrayList<ToDoubleFunction<Gear>>();
+if(minimum>0)m.add(Gear::getGrams);
 switch(cls){case MELEE:
   // Defence-derived strength reads the defences' sum.
   m.addAll(STATS.subList(STAB,CRUSH+1));
@@ -1164,19 +1173,15 @@ if(strict)return true;
 // Equal in everything the search scores: keep other bonuses the fill phase may use (Fury vs Glory), and
 // only one of exact duplicates.
 Gear a=pool.get(j), b=pool.get(i);
-return noWorseBonuses(a,b)&&(!noWorseBonuses(b,a)|| preferredDuplicate(a,b));}
+return noWorseBonuses(a,b)&&(!noWorseBonuses(b,a)|| preferred(a,b,true));}
 
 /** Whether another item in the pool is an exact duplicate of this one that is preferred to it. */
 private boolean outranked(Gear item,List<Gear> pool){return pool.stream().anyMatch(other-> other!=item&& noWorseBonuses(other,item)&& noWorseBonuses(item,other)&& access.itemCost(other)==access.itemCost(item)&& access.risk(other)==access.risk(item)
- && isSpecial(other)==isSpecial(item)&& preferredDuplicate(other,item));}
+ && isSpecial(other)==isSpecial(item)&& preferred(other,item,true));}
 
 /**
- * Of two exact duplicates: the one held, then a catalogue item over a cosmetic copy, then the newer catalogue
- * item. Only eligible versions participate, so unowned decorations do not displace their base.
+ * Prefer held items, then catalogue items over cosmetics. Only exact bonus ties prefer newer catalogue ids.
  */
-private boolean preferredDuplicate(Gear a,Gear b){return preferred(a,b,true);}
-
-/** Prefer owned, then catalogue items. Only duplicate bonus ties prefer newer catalogue IDs. */
 private boolean preferred(Gear a,Gear b,boolean newest){boolean owned=access.owns(a);
 if(owned!=access.owns(b))return owned;
 boolean catalogueA=a.getId()==a.getCombatId();
@@ -1217,7 +1222,7 @@ private boolean preferredCopy(Gear a,Gear b){
 // An unknown price is never assumed free: a priced copy wins over an unpriced one.
 long costA=access.unpriced(a)?Long.MAX_VALUE:access.itemCost(a);
 long costB=access.unpriced(b)?Long.MAX_VALUE:access.itemCost(b);
-if(costA>costB|| access.risk(a)>access.risk(b))return false;
+if(minimum>0&& a.getGrams()<b.getGrams()|| costA>costB|| access.risk(a)>access.risk(b))return false;
 if(costA<costB|| access.risk(a)<access.risk(b))return true;
 // Free and untradeable copies tie on cost: the one held is the one to show and highlight.
 return preferred(a,b,false);}
@@ -1254,7 +1259,7 @@ private static boolean matchesLock(Lock lock,Gear item){return lock==null|| lock
 private boolean recoveryRequired(){if(recoveryRequired==null){
  // A cape locked to anything else, or left empty, lifts the rule rather than blocking ranged.
  Lock lock=locks.get(CAPE);
- recoveryRequired=settings.requireAtlatlAmmoRecovery&& data.getItems(CAPE).stream().anyMatch(cape-> isAmmoRecoveryCape(cape)&& access.usable(cape)&& permits(lock,cape));}
+ recoveryRequired=settings.requireAtlatlAmmoRecovery&& data.getItems(CAPE).stream().anyMatch(cape-> isAmmoRecoveryCape(cape)&& access.usable(cape)&& permits(lock,cape)&& access.protectionLockReason(CAPE,cape)==null);}
 return recoveryRequired;}
 
 /** Whether any of the weapon's styles in this class has a damaging special attack. */

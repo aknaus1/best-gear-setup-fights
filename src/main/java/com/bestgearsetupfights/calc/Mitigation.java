@@ -9,9 +9,12 @@ import static com.bestgearsetupfights.data.Combat.*;
 /** Per-hit encounter mitigation, applied after player damage bonuses and before thralls. */
 @lombok.experimental.UtilityClass class Mitigation{
 
-private final JsonObject IDS=Names.load("/com/bestgearsetupfights/monster-ids.json");
+private final Map<String,int[]> IDS=new HashMap<>();
+static{for(var row:Names.load("/com/bestgearsetupfights/monster-ids.json").entrySet()){if(row.getKey().startsWith("_"))continue;
+ var ids=ints(row.getValue().getAsJsonArray());
+ Arrays.sort(ids);
+ IDS.put(row.getKey(),ids);}}
 private final JsonObject NOTES=Names.load("/com/bestgearsetupfights/encounter-notes.json");
-private final int[] TOTEMS=ids("nightmare totems"), VERZIK_P1=ids("verzik phase 1");
 final Names.NameTable DEMONBANE_MELEE=Names.table("demonbane melee weapons");
 private final Names.NameList ABYSSAL_WEAPONS=Names.list("abyssal weapons");
 private final Rule NONE=scaled(1,1,false,null),THIRD=scaled(1,3,false,"divide 3"),HALF=scaled(1,2,false,"divide 2"),QUARTER=scaled(1,4,false,"divide 4"),KRAKEN=scaled(1,7,true,"kraken divide"),TEKTON=scaled(1,5,true,"tekton divide"),TD_SHIELD=scaled(4,5,true,"fire shield"),
@@ -26,11 +29,10 @@ private Rule scaled(int numerator,int divisor,boolean positiveMinimum,String det
 private Rule capped(int limit,int offset,boolean outputMinimum,String detail){return new Rule(1,1,false,limit,offset,false,note(detail),0,outputMinimum,false).tabulated();}
 
 Combat olmPreferredClass(Monster enemy){if(AttackReach.isOlmHead(enemy))return RANGED;
-int id=enemy.getId();
 String name=enemy.getLowerName();
 boolean olm=name.startsWith("great olm");
-if(id==7550|| id==7553|| olm&& name.contains("mage hand"))return MAGIC;
-if(id==7552|| id==7555|| olm&& name.contains("melee hand"))return MELEE;
+if(in("olm mage hand",enemy)|| olm&& name.contains("mage hand"))return MAGIC;
+if(in("olm melee hand",enemy)|| olm&& name.contains("melee hand"))return MELEE;
 return null;}
 
 int divisor(Monster enemy,Combat combatClass){var preferred=olmPreferredClass(enemy);
@@ -38,9 +40,12 @@ if(preferred!=null&& preferred!=combatClass)return 3;
 return combatClass==RANGED&& AttackReach.isKraken(enemy)?7:1;}
 
 /** The NPC ids listed under this name in monster-ids.json, sorted for {@link #in}. */
-int[] ids(String key){var ids=ints(IDS.getAsJsonArray(key));
-Arrays.sort(ids);
-return ids;}
+int[] ids(String key){return IDS.get(key);}
+
+boolean in(String key,Monster m){return in(ids(key),m);}
+
+/** Monsters matched either by one of their ids or by the same name with an optional version. */
+boolean target(Monster m,String name){return in(name,m)|| named(m,name);}
 
 int[] ints(JsonArray values){var out=new int[values.size()];
 for(int i=0;i<out.length;i++)out[i]=values.get(i).getAsInt();
@@ -53,33 +58,28 @@ boolean named(Monster enemy,String target){return versionOf(enemy.getLowerName()
 /** The name equals the base or is the base followed by a parenthesised version, without building strings. */
 boolean versionOf(String name,String base){return name.startsWith(base)&&(name.length()==base.length()|| name.startsWith(" (",base.length()));}
 
-boolean tekton(Monster m){return m.getId()==7540|| between(m,7543,7545)|| named(m,"tekton");}
+boolean tekton(Monster m){return target(m,"tekton");}
 
-boolean crystal(Monster enemy){return enemy.getId()==7568|| named(enemy,"glowing crystal");}
+boolean crystal(Monster m){return target(m,"glowing crystal");}
 
-private boolean between(Monster m,int first,int last){int id=m.getId();
-return id>=first&& id<=last;}
+boolean guardian(Monster m){return in("cox guardian",m);}
 
-boolean guardian(Monster m){return between(m,7569,7572);}
+boolean seren(Monster m){return target(m,"fragment of seren");}
 
-boolean zulrah(Monster m){return between(m,2042,2044)|| named(m,"zulrah");}
+boolean iceDemon(Monster m){return target(m,"ice demon");}
 
-boolean seren(Monster m){return between(m,8917,8920)|| named(m,"fragment of seren");}
+boolean corp(Monster m){return target(m,"corporeal beast");}
 
-boolean iceDemon(Monster m){return between(m,7584,7585)|| named(m,"ice demon");}
-
-boolean corp(Monster enemy){return enemy.getId()==319|| named(enemy,"corporeal beast");}
-
-boolean gemstoneCrab(Monster enemy){return enemy.getId()==14779|| named(enemy,"gemstone crab");}
+boolean gemstoneCrab(Monster m){return target(m,"gemstone crab");}
 
 boolean hueyTail(Monster enemy){return enemy.getId()==14014|| named(enemy,"the hueycoatl")&& enemy.getLowerName().contains("tail");}
 
 /** Leaf-bladed, broad or Magic Dart attacks only: leafy, kurask and turoth. */
 boolean leafy(Monster enemy){return enemy.hasAttribute("leafy")|| named(enemy,"kurask")|| named(enemy,"turoth");}
 
-boolean verzikP1(Monster enemy){return in(VERZIK_P1,enemy)|| named(enemy,"verzik vitur")&& enemy.getLowerName().contains("(phase 1)");}
+boolean verzikP1(Monster enemy){return in("verzik phase 1",enemy)|| named(enemy,"verzik vitur")&& enemy.getLowerName().contains("(phase 1)");}
 
-boolean tormented(Monster enemy){return between(enemy,13599,13606)|| named(enemy,"tormented demon");}
+boolean tormented(Monster enemy){return target(enemy,"tormented demon");}
 
 /** An "(unshielded)" variant, or the Boss phase option on the spawn variants the Wiki lists. */
 boolean unshielded(Monster enemy){return tormented(enemy)&&(enemy.getLowerName().contains("(unshielded)")|| Rules.phase(enemy,Phase.TD_UNSHIELDED));}
@@ -120,8 +120,8 @@ private Rule baseRule(Monster enemy,Outfit kit,Combat cls){String weapon=lower(k
 if(hueyTail(enemy)){var bonuses=Calc.Bonuses.of(kit);
  boolean crush=kit.getStyle().type==Style.Type.CRUSH&& bonuses.crush>bonuses.stab&& bonuses.crush>bonuses.slash;
  return crush?HUEY_CRUSH:SpellRules.element(kit.getSpell()).equals("earth")?HUEY_EARTH:HUEY_OTHER;}
-if(cls==MAGIC&&(in(TOTEMS,enemy)|| named(enemy,"nightmare totem")|| named(enemy,"phosani's nightmare totem")))return TOTEM;
-if(zulrah(enemy))return ZULRAH;
+if(cls==MAGIC&&(in("nightmare totems",enemy)|| named(enemy,"nightmare totem")|| named(enemy,"phosani's nightmare totem")))return TOTEM;
+if(target(enemy,"zulrah"))return ZULRAH;
 if(seren(enemy))return SEREN;
 if(verzikP1(enemy)&&!weapon.equals("dawnbringer"))return cls==MELEE?VERZIK_MELEE:VERZIK_OTHER;
 if(cls==MAGIC&& tekton(enemy))return TEKTON;
