@@ -25,6 +25,18 @@ import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.CollisionData;
+import net.runelite.api.CollisionDataFlag;
+import net.runelite.api.GameObject;
+import net.runelite.api.InstanceTemplates;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.Point;
+import net.runelite.api.WorldView;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.GameState;
 import net.runelite.api.Skill;
 import net.runelite.client.callback.ClientThread;
@@ -241,6 +253,176 @@ public class BgsBridgeTest
 		assertEquals("lunar", FightsPlugin.spellbook(2));
 		assertEquals("arceuus", FightsPlugin.spellbook(3));
 		assertEquals("unknown", FightsPlugin.spellbook(-1));
+	}
+
+	private WorldView enter(String name, int bit) throws Exception
+	{
+		hostRaid(name);
+		var world = mock(WorldView.class);
+		when(plugin.client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(plugin.client.getTopLevelWorldView()).thenReturn(world);
+		when(world.isInstance()).thenReturn(true);
+		when(world.isTopLevel()).thenReturn(true);
+		when(plugin.client.getVarbitValue(bit)).thenReturn(bit == VarbitID.TOB_CLIENT_PARTYSTATUS ? 2 : 1);
+		when(plugin.client.getItemContainer(anyInt())).thenReturn(mock(ItemContainer.class));
+		tick();
+		return world;
+	}
+
+	private void tick() throws Exception
+	{
+		plugin.onGameTick(new GameTick());
+		flush();
+	}
+
+	private void challenge(String room, String target) throws Exception
+	{
+		message("Challenge complete: " + room + ". Duration: <col=ef1020>1:12</col>. Total: 5:00", target);
+	}
+
+	private void message(String text, String target) throws Exception
+	{
+		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", text, null, 0));
+		assertPage(target);
+	}
+
+	@Test
+	public void theatreStartsOnceAndAdvancesFromTheClearedRoom() throws Exception
+	{
+		enter("Theatre of Blood", VarbitID.TOB_CLIENT_PARTYSTATUS);
+		assertPage("Maiden");
+		form(8388, "Sotetseg");
+		when(plugin.client.getVarbitValue(VarbitID.SPELLBOOK)).thenReturn(1);
+		tick();
+		assertPage("Sotetseg");
+		String maiden = "Wave 'The Maiden of Sugadinti' (Normal Mode) complete!<br>Duration: 1:02";
+		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.PUBLICCHAT, "", maiden, null, 0));
+		message("Wave 'The Maiden of Sugadinti' failed!", "Sotetseg");
+		message(maiden, "Bloat");
+		form(8388, "Sotetseg");
+		message(maiden, "Sotetseg");
+		message("Wave 'The Pestilent Bloat' (Entry Mode) complete!", "Melee waves");
+		message("Wave 'The Nylocas' (Hard Mode) complete!", "Sotetseg");
+		message("Wave 'Sotetseg' (Normal Mode) complete!", "Xarpus");
+		message("Wave 'Xarpus' (Normal Mode) complete!", "P1");
+		message("Wave 'The Final Challenge' (Normal Mode) complete!", "P1");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(0);
+		tick();
+		message(maiden, "P1");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(2);
+		tick();
+		assertPage("Maiden");
+		assertEquals(List.of("theatre of blood"), plans);
+	}
+
+	@Test
+	public void theatreClearWhileDeadSurvivesRevivalAndConnectionLoss() throws Exception
+	{
+		enter("Theatre of Blood", VarbitID.TOB_CLIENT_PARTYSTATUS);
+		form(8388, "Sotetseg");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(3);
+		tick();
+		assertPage("Sotetseg");
+		message("Wave 'Sotetseg' (Normal Mode) complete!", "Xarpus");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(2);
+		tick();
+		assertPage("Xarpus");
+		for (var state : List.of(GameState.CONNECTION_LOST, GameState.LOADING, GameState.LOGGED_IN))
+		{
+			var event = new net.runelite.api.events.GameStateChanged();
+			event.setGameState(state);
+			when(plugin.client.getGameState()).thenReturn(state);
+			plugin.onGameStateChanged(event);
+			tick();
+			assertPage("Xarpus");
+		}
+	}
+
+	@Test
+	public void tombsPuzzlesLeadToTheirBossAndBossesLeadToTheNextPath() throws Exception
+	{
+		enter("Tombs of Amascut", VarbitID.TOA_CLIENT_PARTYSTATUS);
+		assertPage("Brawlers");
+		challenge("Path of Apmeken", "Ba-Ba");
+		challenge("Ba-Ba", "Shield");
+		challenge("Path of Scabaras", "Shield");
+		challenge("Kephri", "Praying melee");
+		challenge("Path of Het", "Praying melee");
+		challenge("Akkha", "Zebak");
+		challenge("Path of Crondis", "Zebak");
+		challenge("Zebak", "Obelisk");
+		form(11761, "P3");
+		challenge("The Wardens", "P3");
+	}
+
+	@Test
+	public void archiveAdvancesOneStageEvenWhenTheOtherBossWasFought() throws Exception
+	{
+		enter("The Fractured Archive", VarbitID.TFA_CLIENT_PARTYSTATUS);
+		assertPage("Flying");
+		challenge("The Archive Guardian", "Ezekiel");
+		when(plugin.client.getVarbitValue(VarbitID.TFA_CLIENT_SPECTATE_MODE)).thenReturn(1);
+		tick();
+		challenge("Bork & the Smorks", "Moia");
+		when(plugin.client.getVarbitValue(VarbitID.TFA_CLIENT_SPECTATE_MODE)).thenReturn(0);
+		tick();
+		assertPage("Moia");
+		challenge("Dreadnoth the Jellied", "Dagon'hai");
+		challenge("Dagon'hai Trio", "P1");
+		challenge("Ocellus", "P1");
+	}
+
+	@Test
+	public void chambersWaitsForAnOpenExitAndIgnoresAnUnloadedRoom() throws Exception
+	{
+		var world = enter("Chambers of Xeric", VarbitID.RAIDS_CLIENT_INDUNGEON);
+		assertPage("Tekton");
+		when(world.getSizeX()).thenReturn(104);
+		when(world.getSizeY()).thenReturn(104);
+		var map = mock(CollisionData.class);
+		int[][] flags = new int[104][104];
+		when(map.getFlags()).thenReturn(flags);
+		when(world.getCollisionMaps()).thenReturn(new CollisionData[]{map});
+		int[][][] chunks = new int[1][13][13];
+		var room = InstanceTemplates.RAIDS_TEKTON;
+		chunks[0][1][2] = room.getPlane() << 24 | room.getBaseX() / 8 << 14 | room.getBaseY() / 8 << 3;
+		when(world.getInstanceTemplateChunks()).thenReturn(chunks);
+		var gate = mock(GameObject.class);
+		when(gate.getWorldView()).thenReturn(world);
+		when(gate.getId()).thenReturn(30017);
+		when(gate.getSceneMinLocation()).thenReturn(new Point(8, 16));
+		var event = new GameObjectSpawned();
+		event.setGameObject(gate);
+		// An already passable exit on scene load is not evidence of a clear.
+		flags[8][16] = 0;
+		plugin.onGameObjectSpawned(event);
+		tick();
+		assertPage("Tekton");
+		flags[8][16] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		when(plugin.client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(0);
+		tick();
+		when(world.getPlane()).thenReturn(1);
+		plugin.onGameObjectSpawned(event);
+		tick();
+		when(plugin.client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(1);
+		tick();
+		assertPage("Tekton");
+		when(world.getPlane()).thenReturn(0);
+		tick();
+		assertPage("Tekton");
+		flags[8][16] = 0;
+		tick();
+		assertPage("Ice demon");
+		form(7544, "Enraged");
+		tick();
+		assertPage("Enraged");
+		flags[8][16] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		plugin.onGameObjectSpawned(event);
+		tick();
+		flags[8][16] = 0;
+		chunks[0][1][2] = -1;
+		tick();
+		assertPage("Enraged");
 	}
 
 	@Test

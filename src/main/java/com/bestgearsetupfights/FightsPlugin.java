@@ -17,6 +17,8 @@ import static com.bestgearsetupfights.BgsBridge.HOST;
 import static javax.swing.SwingUtilities.invokeLater;
 import net.runelite.api.*;
 import static net.runelite.api.Skill.*;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
@@ -132,6 +134,7 @@ ownedItems.setHosted(false);
 bridge.withdraw();
 eventBus.unregister(bridge);
 bridge=null;
+exits.clear();
 watching=null;
 carried=null;
 inside=null;
@@ -151,7 +154,9 @@ private void nav(boolean show){if(show!=navShown){if(show){clientToolbar.addNavi
  navShown=show;}}
 
 /** A plugin enabled at client launch starts before the game cache has loaded. */
-@Subscribe public void onGameStateChanged(GameStateChanged event){if(event.getGameState()!=GameState.LOGGED_IN&&event.getGameState()!=GameState.LOADING&&inside!=null)updateRaid(null);
+@Subscribe public void onGameStateChanged(GameStateChanged event){var state=event.getGameState();
+// A temporary connection loss or scene load is not a new raid.
+if(inside!=null&&(state==GameState.LOGIN_SCREEN||state==GameState.HOPPING))updateRaid(null);
 nameVariants();}
 
 /**
@@ -499,10 +504,63 @@ ownedItems.publish();}
 @Subscribe public void onItemContainerChanged(ItemContainerChanged event){ownedItems.onContainerChanged(event.getContainerId(),event.getItemContainer());}
 
 @Subscribe public void onGameTick(GameTick event){ownedItems.settle();
+if(!loggedIn())return;
 var key=raid();
 if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);}
 
-private void updateRaid(String raid){var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
+/** Chambers has no native room splits. Only a blocked exit becoming passable counts. */
+private final Map<WorldPoint,InstanceTemplates>exits=Collections.synchronizedMap(new HashMap<>());
+
+@Subscribe public void onGameObjectSpawned(GameObjectSpawned event){
+ var gate=event.getGameObject();
+ switch(gate.getId()){
+ case 26209:case 29741:case 29749:case 29876:case 30016:case 30017:case 30018:case 30070:
+  var world=gate.getWorldView();
+  if(!world.isTopLevel()||!world.isInstance())return;
+  var tile=gate.getSceneMinLocation();
+  // No room is recorded until we see this tile blocking movement.
+  exits.putIfAbsent(WorldPoint.fromScene(world,tile.getX(),tile.getY(),gate.getPlane()),null);
+ }
+}
+
+private void checkExits(){
+ var world=client.getTopLevelWorldView();
+ if(world==null||!world.isInstance()){exits.clear();
+  return;}
+ if(world.getCollisionMaps()==null)return;
+ exits.entrySet().removeIf(e->{
+  // A lower floor may load before the party descends.
+  if(e.getKey().getPlane()!=world.getPlane())return false;
+  var tile=LocalPoint.fromWorld(world,e.getKey());
+  if(tile==null)return true;
+  int x=tile.getSceneX(),y=tile.getSceneY(),p=world.getPlane();
+  var room=InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8]);
+  if(room==null)return true;
+  if((world.getCollisionMaps()[p].getFlags()[x][y]&CollisionDataFlag.BLOCK_MOVEMENT_OBJECT)!=0){
+   e.setValue(room);
+   return false;}
+  if(room==e.getValue()&&"cox".equals(inside))cleared(room.name().substring(6).replace('_',' '));
+  return true;
+ });
+}
+
+@Subscribe public void onChatMessage(ChatMessage event){
+ if(inside==null||event.getType()!=ChatMessageType.GAMEMESSAGE)return;
+ var text=net.runelite.client.util.Text.removeTags(event.getMessage());
+ if(text.startsWith("Wave '")&&text.contains(" complete!")&&inside.equals("tob"))cleared(text);
+ int end=text.indexOf(". Duration:");
+ if(end>20&&text.startsWith("Challenge complete: "))cleared(text.substring(20,end));
+}
+
+private void cleared(String room){
+ var view=section;
+ if(view!=null)invokeLater(()->{if(view==section)view.cleared(room);});
+}
+
+private void updateRaid(String raid){
+// Keep gates that loaded before the raid flag, but never carry them across an exit.
+if(inside!=null&&raid==null)exits.clear();
+var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
 var book=raid==null?null:spellbook(bit(VarbitID.SPELLBOOK));
 var view=section;
 if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(book,activeBook)||view!=watching)){watching=view;
@@ -510,13 +568,11 @@ if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(boo
  inside=raid;
  activeBook=book;
  invokeLater(()->{if(section==view)view.raid(raid,held,search,book);
-  });}}
+  });}
+if(!exits.isEmpty())checkExits();}
 
-static String spellbook(int id){switch(id){case 0:return "standard";
- case 1:return "ancient";
- case 2:return "lunar";
- case 3:return "arceuus";
- default:return "unknown";}}
+private static final String[] BOOKS={"standard","ancient","lunar","arceuus"};
+static String spellbook(int id){return id<0||id>=BOOKS.length?"unknown":BOOKS[id];}
 
 private String activeBook;
 private String inside;
@@ -528,9 +584,11 @@ String raid(){if(!loggedIn())return null;
 if(bit(VarbitID.RAIDS_CLIENT_INDUNGEON)==1)return "cox";
 var world=client.getTopLevelWorldView();
 if(world==null||!world.isInstance())return null;
-if(bit(VarbitID.TOB_CLIENT_PARTYSTATUS)==2)return "tob";
+// Theatre status 3 is still in the raid, spectating after death.
+if(bit(VarbitID.TOB_CLIENT_PARTYSTATUS)>1)return "tob";
 if(bit(VarbitID.TOA_CLIENT_PARTYSTATUS)>0)return "toa";
-return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&bit(VarbitID.TFA_CLIENT_SPECTATE_MODE)==0?"tfa":null;}
+// Preserve a participant's route during spectating without starting one for an observer.
+return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&("tfa".equals(inside)||bit(VarbitID.TFA_CLIENT_SPECTATE_MODE)==0)?"tfa":null;}
 
 /**
  * Another account's profile: its items and levels, and none of the last one's plans, which a running plan can't
