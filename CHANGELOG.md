@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Sync the shared encounter ID table and equipped weight checks for Shellbane gryphon. Update the mirror checks for the shared helpers.
+
 - Limit each raid plan to five choices. Keep Tombs invocations in a separate collapsible list.
 - Use the route, role, gear settings and account to calculate raid supplies, switch savings and tactics. Ignore retired overrides in saved plans.
 - Show the Tombs gear plan before comparing Budget upgrades, and let gear swaps run between comparisons.

@@ -26,6 +26,16 @@ public boolean isKitted(){return KITS.contains(id);}
 public Integer hilt(){return HILTS.get(String.valueOf(id));}
 
 private int id;
+private transient Integer grams;
+
+private static final class Weights{
+static final com.google.gson.JsonObject DATA=Names.load("/com/bestgearsetupfights/weights.json");}
+
+/** Equipped grams by actual item id, including negative weights. */
+public int getGrams(){if(grams==null){var value=Weights.DATA.get(String.valueOf(id));
+ grams=value==null?0:value.getAsInt();}
+return grams;}
+
 private String name;
 /** Original snapshot identity for stat-identical cosmetics whose display name has a prefix. */
 private String combatName;
@@ -105,6 +115,7 @@ public void setCombatName(String combatName){this.combatName=combatName;
 lowerCombatName=null;}
 
 public void setId(int id){this.id=id;
+grams=null;
 dmmEquipment=null;}
 
 /** {@link #getCombatName()} in lower case; the search matches it for every candidate it scores. */

@@ -489,9 +489,9 @@ def direct_reads(name, text):
 # (javac resolves those before Lombok runs). Leave nested declarations' bodies alone.
 UTILITY = {
     "data/Immunities.java": 9, "data/ItemCosts.java": 10, "data/Names.java": 12,
-    "data/OwnershipRules.java": 14, "calc/AttackReach.java": 16, "calc/Calc.java": 30,
-    "calc/Dragonfire.java": 15, "calc/Effects.java": 24, "calc/Mitigation.java": 40,
-    "calc/Rules.java": 29, "calc/Scaling.java": 19, "calc/SlayerEquipment.java": 10,
+    "data/OwnershipRules.java": 14, "calc/AttackReach.java": 14, "calc/Calc.java": 30,
+    "calc/Dragonfire.java": 15, "calc/Effects.java": 24, "calc/Mitigation.java": 39,
+    "calc/Rules.java": 28, "calc/Scaling.java": 18, "calc/SlayerEquipment.java": 12,
     "calc/SpellRules.java": 12, "calc/StatusEffects.java": 13, "calc/Weapons.java": 22,
     "ui/Controls.java": 46, "ui/PanelParts.java": 16, "account/BoostAccess.java": 14,
     "supplies/Runes.java": 21, "supplies/Supplies.java": 30,
