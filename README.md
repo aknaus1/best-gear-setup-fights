@@ -24,7 +24,7 @@ search each raid's final boss.
 
 Every page is Best Gear Setup's own result view: the style tabs, the equipment, the attack style, potions and
 prayers, the DPS box (click it for max hit, accuracy and the rest), the cost of the fight's gear, worn and carried,
-the other setups found, and a folded **Search details**.
+the other setups found, and a collapsed details section.
 
 - **Going in** shows what to wear and lists switches and special attack weapons under **Carried**.
   Boss fights also have **Max switches** and **Switch slots** here. Search details shows combat time and the
@@ -75,8 +75,13 @@ planning choices. Tombs invocations have a separate section.
 more targets, then compares duties and combat time. Drag a path or pick a boss to switch to manual.
 Turn Auto route off to keep the suggested route or back on to compare routes again.
 
-**Going in** shows gear and supplies. Hover over a carried switch or open **Search details** to see the
-estimated cost in seconds of dropping that item. These savings overlap, so do not add them together.
+**Going in** shows what to wear first, followed by carried gear and supplies. Open **Plan details**
+below the kit for party size, supply estimates, strategy notes and upgrade comparisons. Hover over a
+carried switch or open **Plan details** to see the estimated time lost if you leave it behind. These
+savings overlap, so do not add them together.
+
+If a partial plan flags a locked weapon, try unlocking the weapon slot so the planner can switch weapons.
+Expand the warning to see the affected targets.
 With specials enabled, the planner weighs ordinary gear against reserving slots for up to two special
 weapons, plus Dawnbringer in the Theatre. It can combine a Defence drain and damage specials on one boss.
 
@@ -85,7 +90,7 @@ weapons, plus Dawnbringer in the Theatre. It can combine a Defence drain and dam
 doesn't count against these limits. **Prevent melee** rules out melee on targets that allow this choice.
 Leaving out a room removes its gear requirements.
 
-Prayer estimates assume full prayer on entry and exclude gaps between targets. Check **Going in** for
+Prayer estimates assume full prayer on entry and exclude gaps between targets. Check **Plan details** for
 shortages before the first Theatre chest, the Archive quartermaster after room three or the last Helpful
 Spirit before Wardens. The planner estimates supplies and teammate drains. It can't predict incoming
 damage.
@@ -121,7 +126,7 @@ axe at [Muttadiles](https://oldschool.runescape.wiki/w/Muttadile). The
 Solo [Olm](https://oldschool.runescape.wiki/w/Great_Olm) uses [running cycles](https://oldschool.runescape.wiki/w/Chambers_of_Xeric/Strategies).
 Four-tick weapons keep 4:1 melee and 3:0 magic rates. Five-tick weapons get three melee swings per
 16 ticks or two casts per 12 ticks. Solo and Learner plans cover flame walls with a water or ice spell
-or a filled watering can. **Going in** lists gear to store and supplies to take.
+or a filled watering can. **Plan details** lists gear to store and supplies to take.
 
 In Budget mode, up to three carried switches are ranked by seconds saved per million GP. The comparison
 excludes worn gear and switches without a priced, measurable alternative.
@@ -165,7 +170,7 @@ Auto checks which fits. A manual route uses only the duty for the selected boss.
   defaults to at most two changes per target and includes movement delays on selected attacks.
 - **Dagon'hai caster** checks for all four Standard elements and +75 Magic attack without thralls.
 - **Xarth freezer** checks for a guaranteed corpse freeze and includes damage against three estimated
-  corpse waves. **Going in** shows the gear, spells and accuracy needed for spell duties.
+  corpse waves. **Plan details** shows the gear, spells and accuracy needed for spell duties.
 - **Ocellus void bombs** adds one Rift, Siphon and Augmenter per team.
 
 The planner counts repeated Guardian shields, pairs of Moia's binders and groups of three Dreadnoth
@@ -199,12 +204,12 @@ Expand **Invocations** to match your [raid settings](https://oldschool.runescape
 - **Overly Draining** sets special costs to 100% before adrenaline.
 - **More Overlords** adds a soldier and a spitting scarab. **Medic!** adds eight swarms.
 - **On a Diet** excludes solid food and **Dehydration** excludes healing potions.
-- Choose at most one of **Need Some Help?**, **Need Less Help?** and **No Help Needed**. **Going in**
+- Choose at most one of **Need Some Help?**, **Need Less Help?** and **No Help Needed**. **Plan details**
   recommends Life, Power or Chaos at each [Helpful Spirit](https://oldschool.runescape.wiki/w/Helpful_Spirit)
   using packed supplies and eight minutes of combat per salt dose. Check what the spirit offers.
 
 The planner checks [Ba-Ba boulders](https://oldschool.runescape.wiki/w/Boulder_(Tombs_of_Amascut))
-at the highest possible path level and compares fast ranged attacks for Kephri swarms. **Going in**
+at the highest possible path level and compares fast ranged attacks for Kephri swarms. **Plan details**
 lists puzzle items and [Path of Het](https://oldschool.runescape.wiki/w/Het%27s_Seal) Mining thresholds.
 The planner tries Lightbearer where usable and assumes no energy return from
 [Death Charge](https://oldschool.runescape.wiki/w/Death_Charge). In Budget mode with a known bank,

@@ -108,9 +108,9 @@ boolean editing;
 final transient List<AbstractButton>buttons=new ArrayList<>();
 final transient List<JComponent>details=new ArrayList<>();
 boolean expanded;
-boolean invocationsOpen;
+boolean invocationsOpen,planOpen;
 static final List<String>RANKING=List.of("Ranking upgrades...");
-JPanel rankings;
+JTextArea rankings;
 transient List<String>purchases=List.of();
 /** What the page being built says first in its Search details. */
 final transient List<String>information=new ArrayList<>();
@@ -220,7 +220,7 @@ render();}
 
 /** Drops the plan shown and what was under way for it. */
 private void reset(){pending=null;
-invocationsOpen=false;
+invocationsOpen=planOpen=false;
 observed=-1;
 npc=null;
 current=null;
@@ -344,8 +344,8 @@ render();}
 /** Update Going in without replacing the active controls or recalculating the gear. */
 public void showUpgrades(Result plan,List<String>tips){if(result!=plan)return;
 purchases=tips;
-if(rankings!=null){rankings.removeAll();
- tips.forEach(tip->rankings.add(note(tip)));
+if(rankings!=null){rankings.setText(String.join("\n",tips));
+ rankings.setVisible(!tips.isEmpty());
  rankings.revalidate();
  rankings.repaint();
  actions.redrawn();}}
@@ -461,7 +461,6 @@ for(int i=0;i<(editing?1:pages.size());i++){Page page=pages.get(i);
  information.clear();
  if(page.group==LAYOUT){layout(column,choices);
  }else if(page.group==ENTRY){goingIn(column,choices);
-  details(column,result);
  }else{target(column,page,choices,fallback,null);
   details(column,planned(page.group));}
  // At the top of the room the tallest page takes.
@@ -484,7 +483,10 @@ if(account.shopsUnavailable){summary=tip("shops");
  }else{summary=tip("restricted");}
 }else{if(bank)issues.add(tip("bank"));
  if(issues.isEmpty())return;
- summary=issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
+ var weapon=result.initial.getWeapon();
+ summary=fight.isRaid()&&unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
+ ?Game.titleCase(weapon.getName())+" locked. Try unlocking."
+ :issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 issues.remove(summary);
 var brief=html(escape(summary)+(issues.isEmpty()?"":" Show details"),WIDTH);
 var warning=small(brief,ERROR_COLOR);
@@ -703,55 +705,76 @@ if(!raid){
 	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
 	var max=captioned("Max switches",fightMax,"Max switches for this fight"+tip("max"));
 	into.add(pair(max,captioned("Switch slots",spinner("switchSlots",0,27,config.switchSlots(),v->actions.save("switchSlots",String.valueOf(v))),tip("slots"))));
-}else if(fight.is("tob")){
-	if(hosted)into.add(heading("Raid plan"));
+}
+if(hosted&&!raid&&fight.isPartySized()){into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),tip("players")));}
+// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
+if(!raid&&!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
+if(fight.wilderness&&!hosted){into.add(captioned("Wilderness items risked",spinner("wildernessItems",0,28,config.wildernessItems(),v->actions.save("wildernessItems",String.valueOf(v))),tip("risk")));}
+if(result!=null){
+ var notes=equipment(into,choices);
+ details(notes,result);}
+if(fight.is("tob")){
+	if(hosted||result!=null)into.add(heading("Raid plan"));
 	options(into,choices,"theatre");
 	var role=combo("tobRole",FightChoices.ROLES,choices.role);
 	role.setFocusable(true);
 	role.addItemListener(e->{if(e.getStateChange()==java.awt.event.ItemEvent.SELECTED)choose(c->c.preset((String)e.getItem()),true);});
 	into.add(captioned("Team role",role,tip("role")));
 }
-if(hosted&&!raid&&fight.isPartySized()){into.add(captioned("Party size",spinner("partySize",1,100,config.partySize(),v->actions.save("partySize",String.valueOf(v))),tip("players")));}
-// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
-if(!raid&&!fight.task&&!hosted)into.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
-if(fight.wilderness&&!hosted){into.add(captioned("Wilderness items risked",spinner("wildernessItems",0,28,config.wildernessItems(),v->actions.save("wildernessItems",String.valueOf(v))),tip("risk")));}
-into.add(spacer(4));
-if(result==null){into.add(spacer(4));
- into.add(unplanned());
- return;}
+if(result==null){into.add(unplanned());
+ details(into,null);}}
+
+/** Draw the kit first. Return the container for further details. */
+private JPanel equipment(JPanel into,FightChoices choices){boolean raid=fight.isRaid();
 var worn=result.initial;
-if(worn==null||view==null)return;
+if(worn==null||view==null)return into;
 var plan=pack(choices,!hosted||actions.bankSections());
 Row against=plan.against;
-if(against==null)return;
+if(against==null)return into;
 long unreachable=unreachable(result);
-if(unreachable==0){if(raid)into.add(left(small("Combat "+combatTime(result),Color.WHITE)));
- else addDuration(into);}
+if(!raid&&unreachable==0)addDuration(into);
 information.add("Combat: "+combatTime(result)+(unreachable>0?", leaving out "+unreachable+" target"+(unreachable>1?"s":"")+" nothing damages":""));
-if(job!=null){var mode=account.mode;
- information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
- :account.lockedPrayers.isEmpty()?"allow":"and unlocks allow",mode.isHeldOnly()?" you have":""));}
-if(!fight.is("tfa"))result.tips.forEach(tip->into.add(note(tip)));
-if(!purchases.isEmpty()){rankings=new JPanel();
- clearColumn(rankings);
- rankings.setAlignmentX(LEFT_ALIGNMENT);
- purchases.forEach(tip->rankings.add(note(tip)));
- into.add(rankings);}
+var mode=account.mode;
+information.add(Fights.tip("assumptions",mode,fight.task||job.onTask?"; on a Slayer task":"",!job.unlockedPrayers?"allow without unlocks"
+ :account.lockedPrayers.isEmpty()?"allow":"and unlocks allow",mode.isHeldOnly()?" you have":""));
 information.add("Switch slots: "+result.getSlots()+" of "+result.slotLimit);
 information.add("Figures against "+against.label+".");
 var engine=against.engine();
-defence(into,engine);
+if(!raid)defence(into,engine);
 var prepots=plan.prepots;
 into.add(left(new FightResult(RaidKit.results(against.searched,Collections.singletonMap(EngineAccess.tabType(worn),Collections.singletonList(FightResult.worn(engine,worn))),account,prepots),
 view,items,sprites,skills,null,(type,id)->{},FightResult.gear(result),"Plan: "+combatTime(result),FightResult.overheads(result,account))));
+if(raid)carried(into);
 var before=new LinkedHashMap<Integer,String>();
 prepots.forEach(p->before.put(p.getId(),Game.titleCase(p.getName())));
 potionRow(into,"Pre pot",before);
 potionRow(into,"Bring in",plan.bring);
+var spells=FightResult.spells(result);
+var summons=FightResult.summons(result);
+if(!spells.isEmpty()||!summons.isEmpty()){if(spellbook!=null)into.add(note(Game.titleCase(spellbook)+" spellbook"));
+ var strip=iconRow(into,"Spells");
+ summons.forEach((name,type)->strip.add(spellCell("plannedThrall",name,type==Thrall.Type.GHOSTLY?SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
+ :type==Thrall.Type.SKELETAL?SpriteID.MagicNecroOn.RESURRECT_SUPERIOR_SKELETON:SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE,spellMenu("Turn off thralls",()->actions.set("thrall","false"),"arceuus"))));
+ spells.forEach((spell,targets)->strip.add(spellCell("plannedSpell",spell+": "+String.join(", ",targets),Runes.sprite(spell.getName()),spellMenu("Exclude "+spell,()->view.setSpellRule(spell.getLowerName(),SpellRule.BLOCK),spell.getSpellbook()))));}
+Gear quiver=result.quiverAmmo();
+if(quiver!=null)into.add(note("In quiver: "+Game.titleCase(quiver.getName())));
+if(!raid)carried(into);
+else{
+ var panel=new JPanel();
+ clearColumn(panel);
+ panel.setAlignmentX(LEFT_ALIGNMENT);
+ fold(into,"Plan details",panel,planOpen,on->planOpen=on);
+ into=panel;
+ into.add(note("Party size: "+job.party));
+ defence(into,engine);}
+if(!purchases.isEmpty()){
+ rankings=text(String.join("\n",purchases),MUTED);
+ into.add(left(rankings));}
+for(var tip:result.tips)into.add(note(tip));
 if(!result.supplies.isEmpty()){into.add(note(result.supplies.stream().map(s->s.getCount()+" x "+s.getName()).collect(Collectors.joining(", "))));
  if(fight.is("cox")&&!result.utilityRunes.isEmpty())into.add(note(tip("barrage")));
  if(result.groups.stream().anyMatch(r->r.group.label.equals("Muttadiles"))&&choices.mutt(fight)==0)into.add(note(tip("chop")));}
-if(!result.savings.isEmpty())into.add(note(tip("value")));
+
 var prayer=RaidPrayer.forPlan(result);
 if(prayer!=null){var amount=recovery.isEmpty()?tip("points"):Supplies.summary(recovery);
  if(!recovery.isEmpty()){long bottles=plan.inventory.stream().filter(cell->!cell.isEmpty()&&cell.get(0)==FightResult.RESTORE).count();
@@ -764,16 +787,9 @@ if(prayer!=null){var amount=recovery.isEmpty()?tip("points"):Supplies.summary(re
   if(choices.includes(fight,"Akkha"))into.add(note(het(account)));
   into.add(note(tip("puzzles")));}}
 if(result.getRole()!=null)into.add(note(result.getRole().summary));
-var spells=FightResult.spells(result);
-var summons=FightResult.summons(result);
-if(!spells.isEmpty()||!summons.isEmpty()){if(spellbook!=null)into.add(note(Game.titleCase(spellbook)+" spellbook"));
- var strip=iconRow(into,"Spells");
- summons.forEach((name,type)->strip.add(spellCell("plannedThrall",name,type==Thrall.Type.GHOSTLY?SpriteID.MagicNecroOn.RESURRECT_LESSER_GHOST
- :type==Thrall.Type.SKELETAL?SpriteID.MagicNecroOn.RESURRECT_SUPERIOR_SKELETON:SpriteID.MagicNecroOn.RESURRECT_GREATER_ZOMBIE,spellMenu("Turn off thralls",()->actions.set("thrall","false"),"arceuus"))));
- spells.forEach((spell,targets)->strip.add(spellCell("plannedSpell",spell+": "+String.join(", ",targets),Runes.sprite(spell.getName()),spellMenu("Exclude "+spell,()->view.setSpellRule(spell.getLowerName(),SpellRule.BLOCK),spell.getSpellbook()))));}
-Gear quiver=result.quiverAmmo();
-if(quiver!=null)into.add(note("In quiver: "+Game.titleCase(quiver.getName())));
-var carried=result.carried;
+return into;}
+
+private void carried(JPanel into){var carried=result.carried;
 if(!carried.isEmpty()){var heading=heading("Carried");
  var used=small(result.getSlots()+" of "+result.slotLimit+" slots",MUTED);
  used.setName("carriedSlots");
@@ -781,6 +797,7 @@ if(!carried.isEmpty()){var heading=heading("Carried");
  used.setBorder(new EmptyBorder(8,4,2,0));
  heading.add(used,BorderLayout.EAST);
  into.add(heading);
+ if(!result.savings.isEmpty())information.add("Switch savings can overlap.");
  var strip=iconStrip("carried");
  for(var item:carried){
   // Best Gear Setup's item options, as on the equipment grid: there is no slot to lock.
@@ -793,8 +810,7 @@ if(!carried.isEmpty()){var heading=heading("Carried");
  for(int i=carried.size();i%COLUMNS!=0;i++)strip.add(new JLabel());
  var wrap=clear(strip);
  wrap.setBorder(new EmptyBorder(1,0,3,0));
- into.add(wrap);}
-if(fight.is("tfa"))result.tips.forEach(tip->into.add(note(tip)));}
+ into.add(wrap);}}
 
 private void potionRow(JPanel into,String title,Map<Integer,String>potions){if(potions.isEmpty())return;
 var strip=iconRow(into,title);
@@ -965,23 +981,29 @@ private void tombs(JPanel into,FightChoices choices){
 	into.add(captioned("Sun keris heals",keris,"Reserve the keris, special energy and 50 Prayer per heal."));
 
 	long count=choices.toa.stream().filter(Toa.INVOCATIONS::contains).count();
-	var toggle=new JButton("Invocations ("+count+")",Chevron.fold(invocationsOpen));
-	toggle.setName("invocations");
-	ghost(toggle);
-	toggle.setToolTipText("Set the total raid level separately in raid settings.");
 	var list=new JPanel();
 	clearColumn(list);
 	for(var option:Toa.INVOCATIONS)toaOption(list,choices,option);
-	list.setVisible(invocationsOpen);
+	var toggle=fold(into,"Invocations ("+count+")",list,invocationsOpen,on->invocationsOpen=on);
+	toggle.setName("invocations");
+	toggle.setToolTipText("Set the total raid level separately in raid settings.");
+}
+
+private JButton fold(JPanel into,String title,JPanel list,boolean open,Consumer<Boolean>changed){
+	var toggle=new JButton(title,Chevron.fold(open));
+	ghost(toggle);
+	list.setVisible(open);
 	toggle.addActionListener(e->{
-		invocationsOpen=!invocationsOpen;
-		toggle.setIcon(Chevron.fold(invocationsOpen));
-		list.setVisible(invocationsOpen);
+		boolean show=!list.isVisible();
+		changed.accept(show);
+		toggle.setIcon(Chevron.fold(show));
+		list.setVisible(show);
 		revalidate();
 		repaint();
 	});
 	into.add(left(toggle));
 	into.add(list);
+	return toggle;
 }
 
 private void toaOption(JPanel into,FightChoices choices,Toa option){
@@ -1301,26 +1323,26 @@ if(planned!=null){for(var spec:planned.specs){lines.add(Fights.tip(spec.drain?"d
  lines.add(Fights.tip(fight.is("cox")?"entryEnergy":"killEnergy",Math.round(planned.energy)));}
 if(fight.note!=null)lines.add(fight.note);
 if(lines.isEmpty())return;
-var box=darkPanel(new BorderLayout());
-box.setAlignmentX(LEFT_ALIGNMENT);
+if(fight.isRaid()&&planned==result&&!information.isEmpty()){
+ for(var line:lines)into.add(note(line));
+ return;}
 var toggle=new JButton("Search details");
-toggle.setFocusable(false);
 ghost(toggle);
 toggle.setIcon(Chevron.fold(expanded));
 toggle.setIconTextGap(6);
 var notes=small(html(lines(lines),WIDTH),MUTED);
 notes.setName("searchDetails");
-notes.setVisible(expanded);
+var body=left(notes);
+body.setVisible(expanded);
 toggle.addActionListener(e->{expanded=!expanded;
  details.forEach(d->d.setVisible(expanded));
  buttons.forEach(t->t.setIcon(Chevron.fold(expanded)));
  revalidate();
  repaint();});
-details.add(notes);
+details.add(body);
 buttons.add(toggle);
-box.add(toggle,BorderLayout.NORTH);
-box.add(notes);
-into.add(box);}
+into.add(left(toggle));
+into.add(body);}
 
 /** An arrow of the pager, which stops at either end. */
 private JButton arrow(String name,int direction,Page to){Icon chevron=new Chevron(direction,to!=null?"accent":"chevron");
@@ -1440,11 +1462,6 @@ if(redraw){
  // Later, so the control that changed finishes its event before it is replaced.
  SwingUtilities.invokeLater(this::render);}
 replan();}
-
-/** A target's style choices: Auto, then each result tab it may be attacked with. */
-static List<Style.Type>styles(Fights.Target target){var allowed=new ArrayList<Style.Type>(Collections.singletonList(null));
-Arrays.stream(Style.Type.values()).filter(target::allows).forEach(allowed::add);
-return allowed;}
 
 /** A Max switches choice: the inherited value as the default, then 0 to 11. */
 private static JComboBox<String>maxCombo(String name,int inherited,Integer chosen){var values=new ArrayList<String>();

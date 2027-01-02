@@ -14,24 +14,90 @@ import javax.swing.SwingUtilities;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import net.runelite.http.api.RuneLiteAPI;
+import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Test;
 
 /**
  * Pictures for review, at twice their size: this plugin's own panel before, while and after planning, and the fight
  * plan section at the width Best Gear Setup shows it, with Best in slot plans of Zulrah, the Alchemical Hydra and the
- * three raids (party of four, raid level 300). Runs only with {@code -Dbgsf.shots=<directory>}.
+ * raids, including a partial Chambers kit. Runs only with {@code -Dbgsf.shots=<directory>}.
  */
 public class PanelRenderTest
 {
-	@Test
-	public void render() throws Exception
+	private static File directory() throws Exception
 	{
 		String dir = System.getProperty("bgsf.shots");
 		Assume.assumeTrue("set -Dbgsf.shots=<directory> to render", dir != null);
 		File out = new File(dir);
 		out.mkdirs();
 		OwnershipRules.init(RuneLiteAPI.GSON);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			RuneLiteLAF.setup();
+			Theme.use(Theme.valueOf(System.getProperty("bgsf.theme", "CLASSIC")));
+		});
+		return out;
+	}
+
+	/** Compare the same Chambers kit with and without a weapon lock, including a partial plan's warnings. */
+	@Test
+	public void chambersGoingIn() throws Exception
+	{
+		File out = directory();
+		Game data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		var search = Panels.search();
+		try
+		{
+			for (boolean locked : new boolean[]{true, false})
+			{
+				var job = Panels.chambers(data, locked);
+				var result = Panels.plan(search, job);
+				Assert.assertNotNull(result.initial);
+				SwingUtilities.invokeAndWait(() -> chambers(out, job, result, Panels.SCOUT, locked));
+			}
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	private static void chambers(File out, FightSearch.Job job, FightPlanner.Result result, String scout, boolean locked)
+	{
+		for (boolean hosted : new boolean[]{true, false})
+		{
+			var saved = new HashMap<>(Map.of("fight", job.fight.key, "choices", scout, "partySize", String.valueOf(job.party),
+				"raidSwitchSlots", String.valueOf(job.switchSlots), "maxSwitches", String.valueOf(job.maxSwitches),
+				"mode", job.account.mode.name()));
+			var view = Panels.section(saved, job.data);
+			JComponent panel = view;
+			if (hosted)
+			{
+				view.setHosted(true);
+				view.setFight(job.fight, -1);
+			}
+			else
+			{
+				var standalone = new FightsPanel(Panels.config(saved), view, Panels.saving(saved));
+				standalone.setLoaded();
+				panel = standalone;
+			}
+			view.showResult(result, job);
+			view.show(-1, 0);
+			if (locked) Assert.assertNotNull(PanelLayoutTest.named(view, "fightWarnings"));
+			int width = hosted ? 196 : PluginPanel.PANEL_WIDTH;
+			String name = (hosted ? "hosted" : "standalone") + "-cox-" + (locked ? "locked" : "unlocked");
+			write(panel, width, new File(out, name + ".png"));
+			Assert.assertTrue(PanelLayoutTest.openDetails(view));
+			write(panel, width, new File(out, name + "-details.png"));
+		}
+	}
+
+	@Test
+	public void render() throws Exception
+	{
+		File out = directory();
 		Game data = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
 		Account bis = Account.builder().mode(SearchMode.UNLIMITED).levelsKnown(true).build();
 		FightSearch search = Panels.search();
@@ -55,8 +121,6 @@ public class PanelRenderTest
 
 		SwingUtilities.invokeAndWait(() ->
 		{
-			RuneLiteLAF.setup();
-			Theme.use(Theme.valueOf(System.getProperty("bgsf.theme", "CLASSIC")));
 			// This plugin's own panel.
 			Map<String, String> saved = new HashMap<>();
 			saved.put("mode", SearchMode.BUDGET.name());

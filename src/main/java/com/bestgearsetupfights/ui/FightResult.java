@@ -109,8 +109,6 @@ private static void add(Map<Integer,Gear> all,Gear item){if(item!=null)all.putIf
 	 * A planned target's setups per result tab: those its search found for the tabs it may be attacked with, and the
 	 * plan's own setup first in its tab, with the special attacks planned on it.
 	 */
-static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlanner.SpecUse spec){return setups(row,target,spec,null);}
-
 static Map<Style.Type,List<Setup>> setups(Row row,Fights.Target target,FightPlanner.SpecUse spec,String book){var engine=row.engine();
 var initial=row.outfit;
 var byType=new LinkedHashMap<Style.Type,List<Setup>>();
