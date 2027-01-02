@@ -1001,13 +1001,19 @@ public class FightSearchTest
 		{
 			var saved = FightChoices.format(Map.of(raid.getKey(), selected));
 			var choices = FightChoices.parse(saved).get(raid.getKey()).raidPlan(raid);
-			var rows = plan(job.choices(choices).build()).getGroups().get(0).getRows();
+			var request = job.choices(choices).build();
+			var plan = plan(request);
+			var rows = plan.getGroups().get(0).getRows();
 			int count = 3 - selected.getSkipped().size();
 			assertEquals(count + 3, rows.size());
 			for (var wave : rows.subList(0, count))
 			{
 				assertEquals(63.0 / count, wave.getSeconds() * wave.getStats().getDps()
 					/ wave.engine().getTargetHitpoints(), 1e-6);
+				int index = List.of("Melee waves", "Ranged waves", "Magic waves").indexOf(wave.getLabel()) + 3;
+				var live = FightSearch.current(request, wave, 2, index, plan.initial, Specials.NONE, "standard", () -> false);
+				assertEquals(63.0 / count, live.getSeconds() * live.getStats().getDps()
+					/ live.engine().getTargetHitpoints(), 1e-6);
 			}
 		}
 	}

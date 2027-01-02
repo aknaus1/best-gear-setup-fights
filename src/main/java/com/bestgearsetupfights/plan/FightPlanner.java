@@ -291,7 +291,8 @@ Result result(FightPlan.Plan plan,double[] adjusted,FightPlan.Specs timing){var 
   if(model.crumble&&i==1&&damaged)seconds=work[i]/stats.primaryDps;
   if(damaged&&target.monster.equals("glowing crystal (normal)")&&seconds>=40)notes.add(Fights.tip("crystals"));
   if(!damaged)notes.add(target.label+": no usable setup.");
-  rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i),adjusted==null?0:adjusted[i],i==1&&timing!=null?timing.repair:0));}
+  // Live searches hide the other colours. Keep the share determined by the whole room.
+  rows.add(new Row(target.label,target.monster,honoured.get(i),maxSwitches[i],used,damaged?EngineAccess.classOf(used):null,damaged?EngineAccess.tabType(used):null,used==null?List.of():plan.switches(i),seconds,stats,model.searched.get(i),FightSearch.wave(target.monster)?work[i]:adjusted==null?0:adjusted[i],i==1&&timing!=null?timing.repair:0));}
  if(plan==null){return new Result(request.fight,group,null,List.of(),request.switchSlots,rows,List.of(),0,notes,List.of());}
  var specs=plan.specs.stream().map(spec->new SpecUse(spec.held,model.special(spec.held).getName()+(model.sote(spec.phase)?" (P"+(spec.third+1)+")":""),spec.phase,spec.uses,spec.isDrain(),timing==null?null:timing.costs.get(spec))).collect(toList());
  return new Result(request.fight,group,plan.initial,plan.carried,request.switchSlots,rows,specs,plan.energy,notes,List.of());}}

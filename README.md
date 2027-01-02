@@ -203,7 +203,7 @@ Set your total raid level separately.
 - **Adrenaline at core** assumes a dose of [liquid adrenaline](https://oldschool.runescape.wiki/w/Liquid_adrenaline)
   at the first ejection. Specials cost half for 150 seconds, including eligible P3 openers.
 - **Sun keris heals** reserves the [yellow keris](https://oldschool.runescape.wiki/w/Keris_partisan_of_the_sun),
-  50 Prayer and special energy per heal. Choose None, Wardens or Akkha + Wardens.
+  50 Prayer and special energy per heal. Choose None, Wardens or Akkha+Wardens.
 - **Butterfly Akkha** assumes the opening melee prayer phase lasts until Last stand. Both strategies
   count four shadows before Last stand.
 
