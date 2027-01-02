@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Select Nylocas waves by team role and party size. Set separate wave and Vasilias switch limits and show changes from room gear.
+- Count one scythe hit on the one-tile exposed Warden core in Tombs of Amascut.
 - Match the Tombs of Amascut **Invocations** heading to **Raid options** and keep its count and expand arrow.
 - Tell the bank layout when a fight or raid recommends prayer or a restore, even if no bottle is packed.
 - Choose Pathseeker, Pathfinder or Pathmaster under **Invocations**. Tombs plans now start at level 0 unless you select one, independent of the old path level settings.

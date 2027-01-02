@@ -64,6 +64,9 @@ return args.length==0?text:String.format(Locale.ROOT,text,args);}
 
 /** One phase or target of a fight; work = count × share, the times its hitpoints (or hp) are dealt per kill. */
 @Value public static class Target{
+	/** Prinkipas appears during Hard Mode waves but has all three styles regardless of role. */
+	public boolean wave(){return FightSearch.wave(monster)||label.startsWith("Prinkipas");}
+
 	public String label;
 	/** The bundled monster's name. */
 	public String monster;

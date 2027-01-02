@@ -303,7 +303,7 @@ try{var best=solve(job,listener,stop);
  if(job.ranks(result))upgrades(job,choices,result,listener,stop);}catch(Throwable e){if(!stopped(stop)){log.warn("Fight plan failed",e);
   listener.failed(e);}}}
 
-private Map.Entry<FightChoices,Result>solve(Job job,Listener listener,BooleanSupplier stop)throws IOException{var baseChoices=job.choices.in(job.fight);
+private Map.Entry<FightChoices,Result>solve(Job job,Listener listener,BooleanSupplier stop)throws IOException{var baseChoices=job.choices.in(job.fight).waves(job.fight,job.party);
 if(job.party<2&&baseChoices.toa.contains(Toa.PARTNER))baseChoices=baseChoices.option(Toa.PARTNER,false);
 boolean safe=baseChoices.toa.contains(Toa.SAFE);
 var batch=new Batch(job);

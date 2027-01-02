@@ -8,6 +8,14 @@ import org.junit.Test;
 
 public class FightChoicesTest
 {
+	/** Build profiles from the retired Maiden assignment picker. */
+	static FightChoices crabs(FightChoices choices, int duty)
+	{
+		if (duty == 0) return choices.preset(choices.role);
+		return choices.cox("Crabs", duty).withFreeze(duty == 2 || duty == 3)
+			.withStyle(1, duty == 1 ? Style.Type.RANGED : null);
+	}
+
 	@Test
 	public void theatreSavedLimitsMatchThePlan()
 	{
@@ -20,6 +28,9 @@ public class FightChoicesTest
 			assertEquals(key, values.size() - 4, limits.get(key).getAsInt());
 			legacy.remove(key);
 		}
+		assertEquals(12, limits.get("Waves").getAsInt());
+		assertEquals(1, limits.get("Custom waves").getAsInt());
+		legacy.removeAll(Set.of("Waves", "Custom waves"));
 		assertEquals(Set.of("Crabs", "Verzik", "Xarpus", "Reds", "Delay"), legacy);
 	}
 
@@ -27,7 +38,7 @@ public class FightChoicesTest
 	public void oldChinnerDefaultDoesNotEraseAnExplicitStyleOrWeapon()
 	{
 		var raid = Fights.get("theatre of blood");
-		var legacy = FightChoices.NONE.select("Crabs", 1);
+		var legacy = FightChoicesTest.crabs(FightChoices.NONE, 1);
 		assertFalse(legacy.raidPlan(raid).getStyles().containsKey(1));
 		assertEquals(Style.Type.MAGIC, legacy.withStyle(1, Style.Type.MAGIC).raidPlan(raid).getStyles().get(1));
 		var pinned = legacy.withWeapon(1, Style.Type.RANGED, 9185).raidPlan(raid);
@@ -316,7 +327,7 @@ public class FightChoicesTest
 		Fights.Fight toa = Fights.get("tombs of amascut");
 		int zebak = LayoutTest.room(toa, "Zebak");
 		FightChoices choices = FightChoices.NONE.withOrder(Arrays.asList(zebak, LayoutTest.room(toa, "Ba-Ba"))).in(toa);
-		assertEquals(Arrays.asList(zebak, 0, 1, 2, 3, 5), choices.getOrder());
+		assertEquals(Arrays.asList(zebak, 0, 1, 2, 3, 5), choices.getRoute());
 		String text = FightChoices.format(Collections.singletonMap(toa.getKey(), choices));
 		assertEquals("tombs of amascut:|||zebak,baboons,baba,kephri,akkha,wardens", text);
 		assertEquals(Collections.singletonMap(toa.getKey(), choices), FightChoices.parse(text));

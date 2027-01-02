@@ -971,18 +971,20 @@ public class FightSearchTest
 		var saved = Map.of(key, choices);
 		assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
 		assertFalse(FightChoices.parse(key + ":|maiden=f/1/2/9999/0|").get(key).getTeam().containsKey(0));
-		for (String role : FightChoices.ROLES)
-		{
-			var duty = choices.withRole(role);
-			var waves = Fights.get(key).getGroups().get(2).getTargets().subList(0, 3);
-			assertEquals(3, waves.stream().mapToDouble(w -> duty.weight(w.getMonster(), 4)).sum(), 0);
-			assertEquals(1, duty.weight(waves.get(1).getMonster(), 1), 0);
-			if (!role.equals("Balanced"))
-			{
-				int main = role.equals("Range DPS") ? 1 : role.equals("South freeze") ? 2 : 0;
-				assertEquals(1.5, duty.weight(waves.get(main).getMonster(), 4), 0);
-			}
-		}
+	}
+
+	@Test
+	public void theatreWaveDefaultsFollowPartySizeAndAllowOverrides()
+	{
+		var raid = Fights.get("theatre of blood");
+		var north = FightChoices.NONE.preset("North freeze");
+		assertEquals(Set.of(4, 5), north.waves(raid, 4).getSkipped());
+		assertEquals(Set.of(3, 4), north.waves(raid, 5).getSkipped());
+		assertEquals(Set.of(3, 4), north.preset("South freeze").waves(raid, 4).getSkipped());
+		assertEquals(Set.of(3, 5), north.preset("Range DPS").waves(raid, 5).getSkipped());
+		assertEquals(Set.of(4, 5), north.preset("Melee DPS").waves(raid, 5).getSkipped());
+		assertTrue(north.preset("Balanced").waves(raid, 4).getSkipped().isEmpty());
+		assertTrue(north.waves(raid, 1).getSkipped().isEmpty());
 	}
 
 	@Test
@@ -1044,8 +1046,8 @@ public class FightSearchTest
 			double hp = row.engine().getTargetHitpoints();
 			assertEquals(role, 3 * hp * wave, row.getSeconds(), 1e-6);
 			assertEquals(role, 30 * hp, row.getSeconds() * row.getStats().getDps(), 1e-6);
-			assertEquals(7, duty.select("Crabs", 1).assignments(1), 0);
-			assertEquals(5, duty.select("Crabs", 3).assignments(1), 0);
+			assertEquals(7, FightChoicesTest.crabs(duty, 1).assignments(1), 0);
+			assertEquals(5, FightChoicesTest.crabs(duty, 3).assignments(1), 0);
 			assertEquals(7, duty.assignments(3), 0);
 		}
 	}
@@ -1087,16 +1089,30 @@ public class FightSearchTest
 		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
 		for (String role : FightChoices.ROLES)
 		{
-			var choices = FightChoices.NONE.preset(role).withTeam(3, List.of(1, 2, 30, 60));
+			var choices = FightChoices.NONE.preset(role).withTeam(3, List.of(1, 2, 30, 60))
+				.cox("Waves", 3).withGroupMax(2, 4).withMaxSwitches(10, 3);
 			var plan = plan(job(raid, gear).choices(choices).party(4).switchSlots(12).build());
 			assertEquals(6, plan.getGroups().size());
 			assertTrue(plan.getSlots() <= 12);
 			assertEquals(plan.getCarried().stream().map(item -> item.getId()).collect(java.util.stream.Collectors.toSet()), plan.getSavings().keySet());
-			for (var wave : plan.getGroups().get(2).getRows().subList(0, 3))
+			var rows = plan.getGroups().get(2).getRows();
+			int waves = role.equals("Balanced") ? 3 : 1;
+			assertEquals(waves + 3, rows.size());
+			if (waves == 1)
 			{
-				double work = 21 * choices.weight(wave.getMonster(), 4) * wave.getSearched().getEngine().getTargetHitpoints();
-				assertEquals(role + " " + wave.getLabel(), work, wave.getSeconds() * wave.getStats().getDps(), 1e-6);
+				String colour = role.equals("Range DPS") ? "Ranged" : role.equals("South freeze") ? "Magic" : "Melee";
+				assertEquals(colour + " waves", rows.get(0).getLabel());
 			}
+			for (var wave : rows.subList(0, waves))
+			{
+				double work = 63.0 / waves * wave.engine().getTargetHitpoints();
+				assertEquals(role + " " + wave.getLabel(), work, wave.getSeconds() * wave.getStats().getDps(), 1e-6);
+				assertEquals(2, wave.getMaxSwitches());
+			}
+			assertEquals(4, rows.get(waves).getMaxSwitches());
+			assertEquals(3, rows.get(waves + 1).getMaxSwitches());
+			assertEquals(4, rows.get(waves + 2).getMaxSwitches());
+			for (var row : rows) assertTrue(row.getSwitchedIn().size() <= row.getMaxSwitches());
 		}
 	}
 
@@ -1104,13 +1120,13 @@ public class FightSearchTest
 	public void theatreDifficultiesScaleAndKeepSavedRolesAcrossCachedSearches() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
-		var route = FightChoices.NONE.preset("North freeze").select("Crabs", 1).cox("Reds", 2)
+		var route = FightChoicesTest.crabs(FightChoices.NONE.preset("North freeze"), 1).cox("Reds", 2)
 			.cox("Delay", 1).cox("Purple", 2).cox("Dawn", 6).cox("Supplies", 1);
 		var gear = owning(4151, 12954, 9185, 9144, 11959, 4675, 4091, 4093, 4089, 6889, 21006, 22323);
 		var job = job(raid, gear).party(3).switchSlots(12);
 		for (int mode : new int[]{0, 1, 2, 0})
 		{
-			var c = route.cox("Mode", mode);
+			var c = route.cox("Mode", mode).cox("Waves", 3).withGroupMax(2, 4);
 			var saved = Map.of(raid.getKey(), c);
 			assertEquals(saved, FightChoices.parse(FightChoices.format(saved)));
 			var rooms = plan(job.choices(c).build()).getGroups();
@@ -1118,8 +1134,14 @@ public class FightSearchTest
 			assertEquals(mode == 1 ? 1350 : 2625, maiden.get(0).getSearched().getEngine().getTargetHitpoints());
 			assertEquals(mode == 2 ? 7 : 3, maiden.get(1).getStats().getTargetsHit());
 			var nylo = rooms.get(2).getRows();
-			assertEquals(mode == 2 ? 9 : 6, nylo.size());
-			if (mode == 2) assertEquals(300, nylo.get(3).getSearched().getEngine().getTargetHitpoints());
+			assertEquals(mode == 2 ? 7 : 4, nylo.size());
+			assertEquals("Melee waves", nylo.get(0).getLabel());
+			if (mode == 2)
+			{
+				assertEquals(300, nylo.get(3).getSearched().getEngine().getTargetHitpoints());
+				for (var row : nylo.subList(1, 4)) assertEquals(2, row.getMaxSwitches());
+			}
+			assertEquals(4, nylo.get(nylo.size() - 1).getMaxSwitches());
 			var xarpus = rooms.get(4).getRows().get(0);
 			assertEquals(new int[]{3750, 2295, 4500}[mode], xarpus.getSearched().getEngine().getTargetHitpoints());
 			var verzik = rooms.get(5);
@@ -1138,17 +1160,17 @@ public class FightSearchTest
 	public void theatreCrabAssignmentsCanOverrideTheRoleAndFallBackWithoutChins() throws Exception
 	{
 		var c = FightChoices.NONE.preset("Melee DPS");
-		var solo = c.select("Crabs", 2);
+		var solo = FightChoicesTest.crabs(c, 2);
 		assertTrue(solo.isFreeze());
 		assertEquals(8, solo.assignments(4), 0);
 		assertEquals(5, solo.stack(4));
-		var shared = solo.select("Crabs", 3);
+		var shared = FightChoicesTest.crabs(solo, 3);
 		assertTrue(shared.isFreeze());
 		assertEquals(4, shared.stack(4));
 		assertEquals(4, shared.assignments(4), 0);
-		assertEquals(1, shared.select("Crabs", 4).stack(4));
-		assertEquals(c, shared.select("Crabs", 0));
-		var only = c.select("Crabs", 1);
+		assertEquals(1, FightChoicesTest.crabs(shared, 4).stack(4));
+		assertEquals(c, FightChoicesTest.crabs(shared, 0));
+		var only = FightChoicesTest.crabs(c, 1);
 		for (int i = 1; i < 6; i++) only = only.withIncluded(i, false);
 		var raid = Fights.get("theatre of blood");
 		var fallback = plan(job(raid, FEW.toBuilder().filters(Limits.builder().killSpecials(false).build()).build()).party(4).choices(only).build()).getGroups().get(0).getRows().get(1);

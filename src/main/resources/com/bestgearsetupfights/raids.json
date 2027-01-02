@@ -107,7 +107,7 @@
 		{"label": "P2 core", "forms": [11755, 11758, 11770, 11771], "target": "elidinis' warden (core-ejected)", "share": "1/5", "split": true},
 		{"label": "P3", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "share": 0.95, "bar": "p3 warden", "split": true},
 		{"label": "P4", "forms": [11761, 11762, 11763, 11764], "target": "tumeken's warden (phase 3)", "bar": "p4 warden", "split": true}]}]},
-"theatre of blood": {"raid": "tob", "note": "Pick your mode and role on Settings. Team role sets Maiden duties. Allow one red crab wave outside Entry. Times estimate attacks, excluding travel. Balanced shares 252 small Nylocas equivalents. Other roles weight one colour twice as heavily. Vasilias and Hard Mode's three Prinkipas split damage equally across styles. Teammates are assumed to use matching drains. Sotetseg resets Defence after each maze. Bloat assumes on-time downs.",
+"theatre of blood": {"raid": "tob", "note": "Pick your mode and role on Settings. Team role sets Maiden duties. Allow one red crab wave outside Entry. Times estimate attacks, excluding travel. Balanced shares 252 small Nylocas equivalents. Team roles assign your share to one colour. Change it on the wave pages. Vasilias and Hard Mode's three Prinkipas split damage equally across styles. Teammates are assumed to use matching drains. Sotetseg resets Defence after each maze. Bloat assumes on-time downs.",
 	"variants": {
 		"the maiden of sugadinti (normal)": ["the maiden of sugadinti (entry mode)", "the maiden of sugadinti (hard mode)"],
 		"nylocas matomenos (normal mode maiden)": ["nylocas matomenos (entry mode maiden)", "nylocas matomenos (hard mode maiden)"],

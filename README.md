@@ -142,10 +142,14 @@ excludes worn gear and switches without a priced, measurable alternative.
   (minimum one), Extra adds two and Off keeps your usual food and prayer settings. The plan reserves
   space for gear changes and suggests when to restock at the [chests](https://oldschool.runescape.wiki/w/Chest_%28Theatre_of_Blood%29)
   after Bloat and Sotetseg.
-- **Team role** sets Maiden duties and Nylocas wave priorities. Balanced splits colours evenly.
-  Melee DPS and North freeze favour melee waves, Range DPS favours ranged and South freeze favours
-  magic. The main colour gets half your group workload and each other colour a quarter. Solo covers all waves
-  by default. Untick a wave on its page to leave it to teammates.
+- **Team role** sets Maiden duties and selects your Nylocas waves. Melee DPS covers melee, Range DPS
+  covers ranged and South freeze covers magic. North freeze covers magic in five-player teams and melee
+  in smaller teams. Balanced and solo cover all three colours. The planner assigns your share of 252
+  small Nylocas equivalents to your colour. Edit the wave checkboxes to override the selection until
+  you change roles.
+- **Wave max** covers small Nylocas and Hard Mode Prinkipas. **Boss max** covers Vasilias.
+  Each limits changes from the room outfit and defaults to the raid limit. **Target max** overrides
+  that limit for one form. All forms draw from the same raid inventory.
 - **Dawnbringer** sets your position in Verzik's rotation. Auto assumes first. Skip leaves the staff
   to teammates. Each special costs 35% energy. The estimate allows two on the first pass and one per return.
 - **Purple crab** assigns [poison duty](https://oldschool.runescape.wiki/w/Nylocas_Athanatos).

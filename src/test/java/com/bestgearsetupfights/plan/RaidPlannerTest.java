@@ -105,6 +105,7 @@ public class RaidPlannerTest
 
 		var wardens = raid.getGroups().get(5);
 		var core = wardens.getRows().get(3);
+		assertEquals(1, core.engine().getMonster().getSize());
 		var spec = wardens.getSpecs().stream().filter(s -> s.getRow() == 3).findFirst().orElseThrow();
 		for (var other : wardens.getSpecs())
 			if (other.getRow() != 3)
@@ -410,8 +411,12 @@ public class RaidPlannerTest
 				Optional.ofNullable(row.getOutfit().getSpell()).ifPresent(s -> books.add(s.getSpellbook()));
 			}
 			int index = TOB.getGroups().indexOf(group.getGroup());
-			group.getRows().forEach(row -> assertEquals(groupMax.getOrDefault(index, FightPlanner.DEFAULT_MAX_SWITCHES),
-				row.getMaxSwitches(), 0));
+			for (var row : group.getRows())
+			{
+				boolean wave = row.getLabel().endsWith(" waves") || row.getLabel().startsWith("Prinkipas");
+				int expected = wave ? FightPlanner.DEFAULT_MAX_SWITCHES : groupMax.getOrDefault(index, FightPlanner.DEFAULT_MAX_SWITCHES);
+				assertEquals(row.getLabel(), expected, row.getMaxSwitches());
+			}
 			for (FightPlanner.SpecUse spec : group.getSpecs())
 			{
 				assertTrue(spec.getSpecial(), have.containsAll(brought(spec.getHeld())));
@@ -454,7 +459,7 @@ public class RaidPlannerTest
 		assertEquals(freeze.changedFrom(rows.get(0).getOutfit()), freeze.getSwitchedIn());
 		assertTrue(freeze.getSeconds() > 0 && freeze.getSeconds() < 300);
 		assertTrue(result.getSlots() <= 12);
-		var solo = plan(job.choices(choices.select("Crabs", 2))).getGroups().get(0).getRows().get(1);
+		var solo = plan(job.choices(FightChoicesTest.crabs(choices, 2))).getGroups().get(0).getRows().get(1);
 		assertEquals(5, solo.getStats().getTargetsHit());
 		var stacked = Maiden.stats(solo.getOutfit(), solo.getSearched().getEngine(), choices.preset("North freeze"), 4);
 		double wave = 5 / stacked.getDps() + 3 / stacked.getPrimaryDps();

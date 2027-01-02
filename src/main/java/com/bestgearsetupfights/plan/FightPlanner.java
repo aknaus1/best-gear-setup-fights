@@ -61,7 +61,7 @@ public Limits limits;
 @Builder.Default public List<Integer>order=List.of();
 
 /** Its own override, else its group's, else the boss's or raid's, else the default. */
-int maxSwitches(int target,int group){var shared=choices.groupMax.getOrDefault(group,choices.boss);
+int maxSwitches(int target,int group,boolean wave){var shared=choices.limit(group,wave);
  return max(0,choices.maxSwitches.getOrDefault(target,shared==null?maxSwitches:shared));}}
 
 /** A planned group, ready to show. */
@@ -222,7 +222,7 @@ Prepared(Request request,int index,BooleanSupplier stop){this.request=request;
   if(tactics.contains(Toa.OVERLORDS)&&(label.equals("Soldier scarab")||label.equals("Spitting scarab"))){work[i]*=2;
    bar[i]=null;}
   cap[i]=target.cap(scale,hp);
-  maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid()?index:-1);
+  maxSwitches[i]=request.maxSwitches(catalog.get(i),request.fight.isRaid()?index:-1,target.wave());
   if(target.monster.equals("great olm (head)")&&choices.cox("Head")==1&&!choices.maxSwitches.containsKey(catalog.get(i)))maxSwitches[i]=8;
   one.setups.forEach((cls,setups)->{if(target.allows(cls))setups.forEach(setup->candidates.add(setup.loadout));});
   var pick=request.choices.styles.get(catalog.get(i));

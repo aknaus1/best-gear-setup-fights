@@ -206,7 +206,7 @@ private boolean challenge(){return fight.is("cox")&&(hosted?Boolean.parseBoolean
 /** The saved choices with the current Challenge Mode layout applied. */
 public FightChoices choices(){if(fight==null)return FightChoices.NONE;
 var c=FightChoices.parse(saved()).getOrDefault(fight.key,FightChoices.NONE).in(fight).raidPlan(fight);
-return challenge()?allRooms(c,true):c;}
+return challenge()?allRooms(c,true):c.waves(fight,hosted?actions.hostSetting("raidPartySize",1):config.partySize());}
 
 private FightChoices effective(){var saved=choices();
 return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.choices.in(fight).raidPlan(fight))?recommendation.raidPlan(fight):saved;}
@@ -771,8 +771,7 @@ return pair;}
 
 private void settings(FightChoices choices){
 if(!fight.isRaid()){
-	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
-	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
+	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss,FightChoices::withBoss);
 	options.add(captioned("Max for this fight",fightMax,tip("max")));
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
 	if(!fight.task&&!hosted)options.add(tick("onTask","On a Slayer task",config.onTask(),tip("task"),on->actions.save("onTask",on.toString())));
@@ -1293,21 +1292,20 @@ var planned=included?planned(page.group):null;
 Row row=local==null?row(page,choices):current;
 int index=page.index;
 int inherited=fallback;
-boolean maiden=Maiden.TARGET.equals(target.monster);
+boolean maiden=Maiden.TARGET.equals(target.monster),nylo=group.label.equals("Nylocas");
 var checks=new ArrayList<JPanel>();
 JPanel roomRow=null;
 if(raid){int g=page.group;
- boolean wave=target.label.endsWith(" waves");
+ boolean wave=target.wave();
  var inRow=tick("include"+g,wave?"Include room":"In the plan",included,"Plan "+group.label+tip("leave"),on->choose(c->c.withIncluded(g,on),true));
  inRow.getComponent(0).setVisible(ticked(g));
  if(ticked(g)){checks.add(inRow);
  }else{into.add(inRow);}
- if(included&&wave)checks.add(tick("wave"+index,target.label,!choices.skipped.contains(index),tip("wave"),on->choose(c->c.withWave(index,on),true)));
+ if(included&&target.label.endsWith(" waves"))checks.add(tick("wave"+index,target.label,!choices.skipped.contains(index),tip("wave"),on->choose(c->choices().withWave(index,on).cox("Custom waves",1),true)));
  if(choices.canRequireSalts(fight,g))checks.add(tick("requireSalts"+g,"Require salts",choices.requiredSalts.contains(fight.layout.unit(g).get(0)),tip("salts"),on->choose(c->c.requireSalts(fight,g,on),true)));
- var own=choices.groupMax.get(g);
- var roomMax=maxCombo("roomMax"+g,fallback,own);
- roomMax.addActionListener(e->choose(c->c.withGroupMax(g,picked(roomMax)),true));
- roomRow=captioned("Room max",roomMax,"Max switches for "+group.label+"; Default is the raid's");
+ var own=choices.limit(g,wave);
+ var roomMax=maxCombo("roomMax"+g,fallback,own,(c,v)->wave?c.cox("Waves",v==null?0:v+1):c.withGroupMax(g,v));
+ roomRow=captioned(wave?"Wave max":nylo?"Boss max":"Room max",roomMax,tip(wave?"waveMax":nylo?"bossMax":"roomMax"));
  inherited=own!=null?own:fallback;}
 boolean prevent=choices.noMelee.contains(index);
 if(included&&target.canPreventMelee()){checks.add(tick("preventMelee"+index,"Prevent melee",prevent,tip("exclude")+target.label,on->choose(c->c.withPreventMelee(index,on),true)));}
@@ -1319,8 +1317,7 @@ if(!included){into.add(note(group.label+tip("omitted")));
  return;}
 if(choices.skipped.contains(index)){into.add(note(target.label+tip("skipped")));
  return;}
-var max=maxCombo("max"+index,inherited,choices.maxSwitches.get(index));
-max.addActionListener(e->choose(c->c.withMaxSwitches(index,picked(max)),true));
+var max=maxCombo("max"+index,inherited,choices.maxSwitches.get(index),(c,v)->c.withMaxSwitches(index,v));
 var maxRow=captioned(raid?"Target max":"Max switches",max,tip("changes"));
 into.add(roomRow!=null?pair(roomRow,maxRow):maxRow);
 into.add(spacer(4));
@@ -1338,12 +1335,13 @@ if(local!=null&&!damaged)into.add(note(tip("unavailable")));
 if(damaged){
  // In a raid the room's gear is changed into too; in a fight these are the phase's switches.
  var switched=row.switchedIn;
- if(raid&&!freezing&&result.initial!=null){switched=row.changedFrom(result.initial);
+ if(raid&&!nylo&&!freezing&&result.initial!=null){switched=row.changedFrom(result.initial);
   switched.remove(result.quiverAmmo());}
  var names=switched.stream().map(item->Game.titleCase(item.getName())).collect(Collectors.joining(", "));
  var engine=row.engine();
  var from=freezing?"Maiden":"going in";
- information.add(switched.isEmpty()?"As worn "+(freezing?"at Maiden.":"going in."):(raid?switched.size()+" changed from "+from+": ":switched.size()+" of "+row.maxSwitches+" switches: ")+names+".");
+ if(nylo&&local==null)information.add(Fights.tip("nyloSwitches",switched.size(),row.maxSwitches,names.isEmpty()?"":": "+names));
+ else information.add(switched.isEmpty()?"As worn "+(freezing?"at Maiden.":"going in."):(raid?switched.size()+" changed from "+from+": ":switched.size()+" of "+row.maxSwitches+" switches: ")+names+".");
  defence(into,engine);}
 if(forced!=null){
  // As Best Gear Setup's row over a swap that is tried on, with its way back.
@@ -1516,12 +1514,12 @@ if(redraw){
 replan();}
 
 /** A Max switches choice: the inherited value as the default, then 0 to 11. */
-private static JComboBox<String>maxCombo(String name,int inherited,Integer chosen){var values=new ArrayList<String>();
+private JComboBox<String>maxCombo(String name,int inherited,Integer chosen,BiFunction<FightChoices,Integer,FightChoices>set){var values=new ArrayList<String>();
 values.add("Default ("+inherited+")");
 for(int i=0;i<=11;i++)values.add(String.valueOf(i));
-return combo(name,values,values.get(chosen==null?0:min(11,max(0,chosen))+1));}
-
-private static Integer picked(JComboBox<String>combo){return combo.getSelectedIndex()<=0?null:combo.getSelectedIndex()-1;}
+var box=combo(name,values,values.get(chosen==null?0:min(11,max(0,chosen))+1));
+box.addActionListener(e->choose(c->set.apply(c,box.getSelectedIndex()<=0?null:box.getSelectedIndex()-1),true));
+return box;}
 
 static String combatTime(Result plan){double seconds=plan.getTotalSeconds();
 return seconds<=0?"no damage":(FightSearch.unreachable(plan)>0?"partial ":"")+time(seconds);}
