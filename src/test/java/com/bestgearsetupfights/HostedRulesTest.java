@@ -141,8 +141,57 @@ public class HostedRulesTest
 
 	private FightPlanner.Result plan(Game game, FightSearch search) throws Exception
 	{
+		return plan(game, search, "zulrah");
+	}
+
+	@Test
+	public void yamaUsesTheSavedHitOnlyOnHisOwnHealthBar() throws Exception
+	{
+		OwnershipRules.init(RuneLiteAPI.GSON);
+		Game game = WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON);
+		FightSearch search = new FightSearch(RuneLiteAPI.GSON);
+		try
+		{
+			saved.put("killSpecials", "false");
+			saved.put("styleMagic", "false");
+			saved.put("styleAtlatl", "false");
+			saved.put("styleRanged", "false");
+			var before = plan(game, search, "yama").rows;
+			saved.put("specElderMaul", "1");
+			var after = plan(game, search, "yama").rows;
+			assertEquals(5, after.size());
+			for (int i = 0; i < after.size(); i++)
+			{
+				var original = before.get(i);
+				var changed = after.get(i);
+				if (i == 0 || i == 4)
+				{
+					int defence = original.engine().monster.getDefenceLevel();
+					assertTrue(defence > 145);
+					assertEquals(Math.max(145, defence - defence * 35 / 100),
+						changed.engine().monster.getDefenceLevel());
+					assertTrue(changed.seconds < original.seconds);
+				}
+				else
+				{
+					assertSame(original.label, original.searched, changed.searched);
+				}
+			}
+			saved.put("specElderMaul", "0");
+			var restored = plan(game, search, "yama").rows;
+			for (int i = 0; i < before.size(); i++)
+				assertSame(before.get(i).searched, restored.get(i).searched);
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	private FightPlanner.Result plan(Game game, FightSearch search, String fight) throws Exception
+	{
 		CompletableFuture<FightPlanner.Result> done = new CompletableFuture<>();
-		search.start(FightSearch.Job.builder().fight(Fights.get("zulrah")).account(snapshot()).data(game).build(),
+		search.start(FightSearch.Job.builder().fight(Fights.get(fight)).account(snapshot()).data(game).build(),
 			generation -> new FightSearch.Listener()
 			{
 				public void progress(double fraction) {}

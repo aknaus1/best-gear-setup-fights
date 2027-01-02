@@ -290,6 +290,7 @@ return values[0];}
 /** Capture host constraints on the client thread. The planner still ranks complete routes by combat time. */
 void hostRules(Account.AccountBuilder account,String unlocks,SpellFilter spells){var styles=EnumSet.allOf(Style.Type.class);
 styles.removeIf(type->!enabled("style"+Game.titleCase(type.name().toLowerCase(Locale.ROOT))));
+account.mauls(Math.max(0,Math.min(10,hostSetting("specElderMaul",0))));
 account.filters(Limits.builder().styles(styles).weaponHands(choice("weaponHands",WeaponHands.values())).attackXp(enabled("attackXp")).strengthXp(enabled("strengthXp")).defenceXp(enabled("defenceXp")).membersItems(enabled("membersItems")).dmmItems(flag("dmmItems"))
 .betaItems(flag("betaItems")).bountyHunterItems(flag("bountyHunterItems")).requireAtlatlAmmoRecovery(enabled("requireAtlatlAmmoRecovery")).preventManualCast(flag("preventManualCast"))
 .killSpecials(enabled("killSpecials")).specEnergy(choice("specEnergy",SpecEnergy.values())).drainSpecs(choice("drainSpecs",DrainSpecs.values())).build());
@@ -368,22 +369,26 @@ clientThread.invokeLater(()->{if(searching!=search)return;
   }catch(IllegalArgumentException e){searching.cancel();
   invokeLater(()->shown(view,fight,()->view.showError(e.getMessage())));
   return;}
- FightSearch.Job job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
+ var job=FightSearch.Job.builder().data(game).account(account).fight(fight).party(FightSection.party(fight,party)).switchSlots(fight.isRaid()?config.raidSwitchSlots():config.switchSlots())
  .maxSwitches(config.maxSwitches()).choices(choices).raidLevel(raidLevel).pathLevel(pathLevel).looseRunes(theirs&&!bankSections()).challengeMode(challengeMode).onTask(!fight.isRaid()&&onTask()).ancientMagicks(config.ancientMagicks())
  .arceuusSpells(config.arceuusSpells()).unlockedPrayers(account.shared||config.unlockedPrayers()).wildernessItems(risk[0]>0?(int)risk[1]:0).wildernessLimited(risk[0]>0).wildernessThreshold(risk[2]).wildernessMaxRisk(risk[3]).build();
- searching.start(job,generation->new FightSearch.Listener(){public void progress(double fraction){onView(generation,()->shown(view,fight,()->view.showProgress(fraction)));}
+ searching.start(job,generation->new FightSearch.Listener(){
+  private void update(Runnable action){invokeLater(()->{if(searching==search&&searching.isCurrent(generation))shown(view,fight,action);
+   });}
 
-  public void searching(int search,int searches){onView(generation,()->shown(view,fight,()->view.showSearching(search,searches)));}
+  public void progress(double fraction){update(()->view.showProgress(fraction));}
 
-  public void planning(int layout,int layouts,double fraction){onView(generation,()->shown(view,fight,()->view.showPlanning(layout,layouts,fraction)));}
+  public void searching(int search,int searches){update(()->view.showSearching(search,searches));}
 
-  public void done(FightPlanner.Result result,FightChoices resolved){onView(generation,()->{view.showResult(result,job,resolved);
+  public void planning(int layout,int layouts,double fraction){update(()->view.showPlanning(layout,layouts,fraction));}
+
+  public void done(FightPlanner.Result result,FightChoices resolved){update(()->{view.showResult(result,job,resolved);
     publishLayout();
     });}
 
-  public void upgrades(FightPlanner.Result result,List<String>tips){onView(generation,()->view.showUpgrades(result,tips));}
+  public void upgrades(FightPlanner.Result result,List<String>tips){update(()->view.showUpgrades(result,tips));}
 
-  public void failed(Throwable e){onView(generation,()->shown(view,fight,()->view.showError(reason(e))));}});
+  public void failed(Throwable e){update(()->view.showError(reason(e)));}});
  });}
 
 /**
@@ -407,11 +412,6 @@ return shown.getMessage()!=null?shown.getMessage():shown.getClass().getSimpleNam
 /** Swing thread: a plan's news shows only while its fight is the one shown. */
 private static void shown(FightSection view,Fights.Fight fight,Runnable action){if(view.getFight()!=null&&view.getFight().key.equals(fight.key))action.run();}
 
-/** Swing thread, later, while that plan is the latest. */
-private void onView(int generation,Runnable action){var searching=search;
-invokeLater(()->{if(searching!=null&&searching==search&&searching.isCurrent(generation))action.run();
- });}
-
 /**
  * Client thread, once the data and ownership rules have loaded: levels, and Best Gear Setup's items and settings
  * while hosted, else this plugin's own. Throws IllegalArgumentException, with the message to show, for a budget
@@ -420,7 +420,7 @@ invokeLater(()->{if(searching!=null&&searching==search&&searching.isCurrent(gene
 Account account(Game game){var levels=levels();
 var shared=shared();
 var spells=SpellFilter.parse(setting("blockedSpells"),setting("forcedSpells"));
-Account.AccountBuilder account=Account.builder().levels(levels!=null?levels:Levels.maxed()).levelsKnown(levels!=null).spells(spells);
+var account=Account.builder().levels(levels!=null?levels:Levels.maxed()).levelsKnown(levels!=null).spells(spells);
 var unlocks=saved(HOST,"prayerUnlocks");
 if(shared!=null){int count=ammoCount();
  // An older host cannot tell us what shops sell. Never assume GE purchases under No GE.

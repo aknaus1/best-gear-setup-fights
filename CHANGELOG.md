@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Apply the Elder maul hits set in Best Gear Setup's Assumptions to Yama's full fight.
+
 - Remove unused raid ammunition when the last weapon that needs it drops out of the plan.
 
 - Show raid gear first on Going in. Fold supply estimates, strategy and upgrades into Plan details.

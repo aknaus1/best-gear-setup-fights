@@ -1377,9 +1377,13 @@ public class BgsBridgeTest
 		plugin.onConfigChanged(changed("someoneelse", "switchSlots"));
 		flush();
 		assertEquals(3, plans.size());
+		plugin.onConfigChanged(changed("bestgearsetup", "specElderMaul"));
+		flush();
+		assertEquals(4, plans.size());
 
 		receive("bestgearsetupfights", "unhosted", "version", 1);
 		plans.clear();
+		plugin.onConfigChanged(changed("bestgearsetup", "specElderMaul"));
 		plugin.onConfigChanged(changed("bestgearsetup", "raidPartySize"));
 		flush();
 		assertEquals("Best Gear Setup's settings are no longer the plan's", 0, plans.size());
