@@ -318,7 +318,7 @@ private static int switchLimit(String key){var limit=Fights.HELP.getAsJsonObject
 return limit==null?0:limit.getAsInt();}
 
 public static String format(Map<String,FightChoices> all){var out=new StringJoiner(";");
-all.forEach((fight,c)->{if(!c.equals(NONE))out.add(c.format(fight));});
+all.forEach((fight,c)->{if(!c.withStarted(List.of()).equals(NONE))out.add(c.format(fight));});
 return out.toString();}
 
 private String format(String fight){
