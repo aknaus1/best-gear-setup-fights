@@ -762,8 +762,14 @@ public class FightSearchTest
 		assertEquals(6, lastLayout);
 		int count = searches.get();
 		lastLayout = 0;
-		var now = owning(4151, 12954, 9185, 9144).toBuilder()
-			.held(OwnedItems.Snapshot.of(Map.of(4151, 1L, 13441, 3L))).prices(Map.of(11802, 123456L)).build();
+		var items = new OwnedItems(null, null);
+		items.catalogue(data);
+		// The published snapshot at the exit can still contain salts for a tick.
+		var held = new HashMap<>(FEW.owned.quantities);
+		held.put(27345, 1L);
+		held.put(13441, 3L);
+		var now = FEW.toBuilder().owned(OwnedItems.Snapshot.of(items.relevant(held, 0)))
+			.held(OwnedItems.Snapshot.of(held)).prices(Map.of(11802, 123456L)).build();
 		assertSame(original, plan(before.toBuilder().account(now).build()));
 		assertEquals(winner, selected);
 		assertEquals("no route comparison", 0, lastLayout);
@@ -785,6 +791,8 @@ public class FightSearchTest
 		var held = FEW.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 1L))).build();
 		var stocked = plan(job.toBuilder().account(held).build());
 		assertNotSame("a filled watering can changes Olm's advice", empty, stocked);
+		var overload = held.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 1L, 20996, 1L))).build();
+		assertSame("Chambers provides overloads", stocked, plan(job.toBuilder().account(overload).build()));
 		var more = held.toBuilder().held(OwnedItems.Snapshot.of(Map.of(5340, 2L))).build();
 		assertSame(stocked, plan(job.toBuilder().account(more).build()));
 	}

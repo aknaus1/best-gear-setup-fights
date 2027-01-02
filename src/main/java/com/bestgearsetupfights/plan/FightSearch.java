@@ -57,7 +57,10 @@ long wildernessMaxRisk;
 /** Only Chambers and Theatre use held supplies to plan slots. Other supplies are packed on display. */
 private Job raidKey(){var a=account;
  if(!fight.isRaid()||!choices.started.isEmpty()||a.live!=null)return null;
- var held=packsSupplies()?new OwnedItems.Snapshot(a.getHeld().ids,Map.of()):null;
+ // Only the rope and flame-wall advice reads held items in Chambers.
+ var ids=a.getHeld().ids;
+ var held=packsSupplies()?new OwnedItems.Snapshot(fight.is("cox")?
+  com.google.common.collect.Sets.intersection(Set.of(11090,5340),ids):ids,Map.of()):null;
  return toBuilder().account(a.toBuilder().held(held).prices(a.mode==SearchMode.BUDGET?a.prices:Map.of()).build()).build();}
 
 private boolean packsSupplies(){return fight.is("cox")||fight.is("tob");}
@@ -455,8 +458,9 @@ return BY_STYLE.thenComparingInt(p->choices.freeze?rows(p).filter(r->Maiden.TARG
 
 /** The combat classes any of the fight's targets with this one's monster and phase allows; empty for all. */
 private static Set<Combat>classes(Fights.Fight fight,Fights.Target target){var classes=EnumSet.noneOf(Combat.class);
-for(var group:fight.groups){for(var t:group.targets){if(t.monster.equals(target.monster)&&t.phase==target.phase){if(t.styles.isEmpty())return Set.of();
-   classes.addAll(t.styles);}}}
+for(var group:fight.groups)for(var t:group.targets)if(t.monster.equals(target.monster)&&t.phase==target.phase){
+ if(t.styles.isEmpty())return Set.of();
+ classes.addAll(t.styles);}
 return classes.size()==Combat.values().length?Set.of():classes;}
 
 public static Limits limits(Account account){return limits(Job.builder().account(account).build());}

@@ -6,7 +6,6 @@ import com.bestgearsetupfights.calc.SearchMode;
 import com.bestgearsetupfights.data.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.game.ItemVariationMapping;
 
@@ -30,7 +29,7 @@ private final net.runelite.client.game.ItemManager itemManager;
 
 /** Owned ids with their reviewed equivalent charge states, and the stacks held per canonical id. */
 @lombok.Value public static class Snapshot{
-public static final Snapshot EMPTY=new Snapshot(Set.of(),Map.of());
+public static final Snapshot EMPTY=of(Map.of());
 public Set<Integer> ids;
 public Map<Integer,Long> quantities;
 
@@ -59,8 +58,11 @@ private volatile Map<Integer,Set<Integer>> verdicts=new ConcurrentHashMap<>();
 public static Set<Integer> readable(Game game){var ids=new HashSet<>(OwnershipRules.upgradeBaseIds());
 for(var item:game.allItems()){ids.add(item.getId());
  ids.addAll(item.getVariants());}
-for(var skill:List.of("attack","strength","defence","ranged","magic")){game.getPotions(skill).forEach(p->ids.add(p.getId()));}
-for(Antifire potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.itemId);
+// Check ownership only for boosts usable anywhere. Chambers overloads also map to
+// the Nightmare Zone overload, so dropping just the raid ids would still change a plan.
+for(var skill:List.of("attack","strength","defence","ranged","magic"))
+ for(var p:game.getPotions(skill))if(p.getAttributes().isEmpty())ids.add(p.getId());
+for(var potion:List.of(Antifire.REGULAR,Antifire.SUPER)){ids.add(potion.itemId);
  ids.add(potion.extendedId);}
 return ids;}
 
@@ -68,8 +70,8 @@ private volatile Set<Integer> ammo=Set.of(),foods=Set.of();
 
 /** Remember the actual stack ids that a hosted search may need to price. */
 public void catalogue(Game game){var stacks=new HashSet<Integer>();
-for(var item:game.allItems()){if(com.bestgearsetupfights.calc.Weapons.consumedPerAttack(item)){stacks.add(item.getId());
-  stacks.addAll(item.getOwnershipVariants());}}
+for(var item:game.allItems())if(com.bestgearsetupfights.calc.Weapons.consumedPerAttack(item)){stacks.add(item.getId());
+ stacks.addAll(item.getOwnershipVariants());}
 ammo=stacks;
 var food=new HashSet<Integer>();
 Names.rows("trip foods").forEach(row->food.add(row.getAsJsonArray().get(1).getAsInt()));
@@ -93,11 +95,10 @@ return seen;}
 public Map<Integer,Long> relevant(Map<Integer,Long> held,int count){var ids=readable;
 var known=verdicts;
 var out=new HashMap<Integer,Long>();
-for(int id:held.keySet()){if(count>0&&(ids==null||ammo.contains(id))){out.put(id,Math.min(count,held.get(id)));
-  continue;}
- if(ids==null){out.put(id,1L);
-  continue;}
- known.computeIfAbsent(id,i->expand(Set.of(i)).stream().filter(ids::contains).collect(Collectors.toSet())).forEach(seen->out.put(seen,1L));}
+for(int id:held.keySet()){
+ if(count>0&&(ids==null||ammo.contains(id)))out.put(id,Math.min(count,held.get(id)));
+ else if(ids==null)out.put(id,1L);
+ else known.computeIfAbsent(id,i->com.google.common.collect.Sets.intersection(expand(Set.of(i)),ids).immutableCopy()).forEach(seen->out.put(seen,1L));}
 return out;}
 
 private void addFood(Map<Integer,Long> out,Map<Integer,Long> items){for(int id:foods)if(items.containsKey(id))out.put(id,1L);}
@@ -163,13 +164,8 @@ pendingCarried=held;
 return known!=bankKnown||before!=owned||carriedBefore!=carried;}
 
 /** Where an item is held, in the order a result names the places. */
-private static final Map<Integer,String> PLACES=new LinkedHashMap<>();
-static{
-PLACES.put(InventoryID.WORN,"Equipment");
-PLACES.put(InventoryID.INV,"Inventory");
-PLACES.put(InventoryID.BANK,"Bank");
-PLACES.put(InventoryID.LOOTING_BAG,"Looting bag");
-}
+private static final Map<Integer,String> PLACES=com.google.common.collect.ImmutableMap.of(
+ InventoryID.WORN,"Equipment",InventoryID.INV,"Inventory",InventoryID.BANK,"Bank",InventoryID.LOOTING_BAG,"Looting bag");
 
 /** Whether the item is marked as owned by hand in this plugin; never while Best Gear Setup's marks are in use. */
 public synchronized boolean isManual(int itemId){return!hosted&&containers.getOrDefault(MARKED,Map.of()).containsKey(itemId);}
@@ -184,7 +180,7 @@ if(owned?marks.put(itemId,1L)==null:marks.remove(itemId)!=null){containers.put(M
  publish();}}
 
 /** The places the item, or one of these variants of it, is held. */
-public synchronized Set<String> locations(int itemId,Collection<Integer> variants){Set<String> out=new LinkedHashSet<>();
+public synchronized Set<String> locations(int itemId,Collection<Integer> variants){var out=new LinkedHashSet<String>();
 PLACES.forEach((container,name)->{var held=containers.getOrDefault(container,Map.of());
  if(held.containsKey(itemId)||variants.stream().anyMatch(held::containsKey))out.add(name);});
 return out;}
@@ -208,7 +204,8 @@ return sum<0?Long.MAX_VALUE:sum;}
 
 /** Exact holdings plus the reviewed charge states that count as the same item. */
 public static Set<Integer> expand(Set<Integer> held){var all=new HashSet<>(held);
-for(int id:held){for(int variant:ItemVariationMapping.getVariations(ItemVariationMapping.map(id))){if(OwnershipRules.equivalent(id,variant)&&ItemCosts.equivalent(id,variant))all.add(variant);}}
+for(int id:held)for(int variant:ItemVariationMapping.getVariations(ItemVariationMapping.map(id)))
+ if(OwnershipRules.equivalent(id,variant)&&ItemCosts.equivalent(id,variant))all.add(variant);
 return Collections.unmodifiableSet(all);}
 
 /** In item id order, so the same contents always give the same string. */
