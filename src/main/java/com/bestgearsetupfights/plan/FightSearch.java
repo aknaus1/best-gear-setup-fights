@@ -144,7 +144,7 @@ List<Searched>targets(Map<List<Object>,Searched>found){var targets=new ArrayList
 Monster base;
 Fights.Target target;
 Scaling.Settings settings;
-int earlier;
+int earlier,mauls;
 Set<Combat>styles;
 Account account;
 Limits limits;
@@ -210,13 +210,15 @@ private List<Object>lookup(Fights.Target target,int paths,boolean handed,Account
  if(!job.choices.toa.contains(Toa.WALK)||!Scaling.toaPath(monster))paths=0;
  Set<Combat>allowed=rocks?Set.of(Combat.RANGED):styles.computeIfAbsent(target,t->classes(job.fight,t));
  // Scaling and phase changes leave the raid classification intact. Potions can still boost unscaled targets.
- List<Object>key=Arrays.asList(job.data,monster.getLowerName(),paths,rocks,"p4 warden".equals(target.bar),target.phase,target.finalQuadrant(),allowed,freeze,cluster(job,name),Scaling.raid(monster)==Scaling.Raid.NONE?0:scaling,account.levels,
+ // Only Yama's two phases share this bar. His Judge and flares keep their own stats and cache entries.
+ int mauls="yama".equals(target.bar)?account.mauls:0;
+ List<Object>key=Arrays.asList(job.data,monster.getLowerName(),mauls,paths,rocks,"p4 warden".equals(target.bar),target.phase,target.finalQuadrant(),allowed,freeze,cluster(job,name),Scaling.raid(monster)==Scaling.Raid.NONE?0:scaling,account.levels,
  limits,account.modifiers,account.owned,priced(limits)?account.prices:null,account.excludedPrayers,account.lockedPrayers,onTask,job.unlockedPrayers,handed,account.thrall);
  // Touch every occurrence for LRU order, but queue each miss only on its first appearance.
  Searched cached;
  synchronized(cache){cached=cache.get(key);}
  if(cached!=null){cached.engine.prices(account.prices);
-  found.put(key,cached);}else if(!pending.containsKey(key)){pending.put(key,new Evaluation(monster,target,scaling,paths,freeze?Set.of(Combat.MAGIC):allowed,account,limits,handed));}
+  found.put(key,cached);}else if(!pending.containsKey(key)){pending.put(key,new Evaluation(monster,target,scaling,paths,mauls,freeze?Set.of(Combat.MAGIC):allowed,account,limits,handed));}
  return key;}
 
 void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
@@ -225,6 +227,7 @@ void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
   double step=completed;
   if(listener!=null)listener.searching(++completed,pending.size());
   var monster=scaled(task.base,task.target,task.settings);
+  if(task.mauls>0)monster=Specials.NONE.withElderMaul(task.mauls).apply(monster);
   if(task.target.label.equals("Boulders")){
    // Only the raid attributes are shared with Ba-Ba. No boss defence, magic or ruby HP.
    monster=new Monster();
@@ -544,9 +547,10 @@ for(int i=0;i<types.size()&&!stopped(stop);i++){double step=i;
   all.sort(Comparator.comparingDouble((Setup s)->-s.dps.dps));
   all.subList(Math.min(most,all.size()),all.size()).clear();}}
 // Keep the normal choices for pins and tight kits. Add fast weapons after the class DPS cut.
-boolean baboon=EngineAccess.baboon(monster.getLowerName())||engine.utility();
-boolean hand=monster.getLowerName().startsWith("great olm (")&&monster.getLowerName().endsWith(" hand)");
-if(wave(monster.getLowerName())||baboon||hand){typed.forEach((type,list)->{if(baboon&&!engine.utility()&&!engine.maxes(type)||hand&&EngineAccess.classOf(type)!=(monster.getLowerName().contains("mage")?Combat.MAGIC:Combat.MELEE))return;
+var name=monster.getLowerName();
+boolean baboon=EngineAccess.baboon(name)||engine.utility();
+boolean hand=name.startsWith("great olm (")&&name.endsWith(" hand)");
+if(wave(name)||baboon||hand){typed.forEach((type,list)->{if(baboon&&!engine.utility()&&!engine.maxes(type)||hand&&EngineAccess.classOf(type)!=(name.contains("mage")?Combat.MAGIC:Combat.MELEE))return;
   for(int ticks=hand?4:baboon&&type==Style.Type.RANGED?2:3;ticks<=4;ticks++){if(stopped(stop))return;
    for(var fast:engine.wave(type,ticks,stop)){for(var pool:List.of(list,setups.get(EngineAccess.classOf(type))))if(pool.stream().noneMatch(s->s.loadout.equals(fast.loadout)))pool.add(fast);}}
  });}

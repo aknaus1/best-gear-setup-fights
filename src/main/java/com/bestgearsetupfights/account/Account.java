@@ -21,6 +21,8 @@ public class Account{
 	@Builder.Default public SearchMode mode=SearchMode.OWNED_ONLY;
 	public long budget;
 	public int ammoCount;
+	/** Successful Elder maul hits assumed before Yama in a hosted plan. */
+	public int mauls;
 	public ShopStock shops;
 	public boolean shopsUnavailable;
 	/**

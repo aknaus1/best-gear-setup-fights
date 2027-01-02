@@ -279,6 +279,9 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   raid's party size, ToA raid and path levels and CoX Challenge Mode (its **Raid scaling** card).
   **Challenge Mode** on the Chambers Layout page updates that setting too. For bosses such as The
   Nightmare, change Party size on Going in.
+- **Yama.** For **Full fight**, set **Assumptions > Pre-fight preparation > Elder maul hits** to **1** to
+  assume one successful special before combat. Both Yama phases use the reduced Defence. The Judge and
+  void flares are unaffected. This assumption costs no special attack energy in the plan.
 - **Search restrictions.** Plans respect Best Gear Setup's attack styles, XP filters, weapon hands, item availability,
   ammo recovery, manual casting and special attack settings. Weapon poison, Charge and sunfire runes also affect
   the damage calculation. Plans still compare routes by combat time.

@@ -25,6 +25,7 @@
   "preventManualCast": true,
   "killSpecials": true,
   "specEnergy": true,
+  "specElderMaul": true,
   "drainSpecs": true,
   "weaponPoison": true,
   "charge": true,
