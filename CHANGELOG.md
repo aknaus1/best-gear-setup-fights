@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Reuse the last complete raid plan when gear, levels and planning settings still match. Live boosts and room progress stay separate.
+
 - Lock Tombs of Amascut paths in play order so Auto never sends you back to a defeated boss.
 
 - Use current Attack, Strength, Ranged and Magic for in-raid recalculations, including pre-pots, salts and stat drains.

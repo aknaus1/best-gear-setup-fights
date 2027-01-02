@@ -1784,6 +1784,51 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void tombsExitAsksForTheOriginalPlanWithoutShowingAnotherSearch() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		var saved = new HashMap<String, String>();
+		var owned = OwnedItems.Snapshot.of(Map.of(4151, 1L, 12954, 1L, 9185, 1L, 9144, 1L));
+		var job = FightSearch.Job.builder().data(data).account(Account.builder().owned(owned).build()).fight(toa).build();
+		var search = Panels.search();
+		var view = new FightSection[1];
+		var requests = new ArrayList<FightSearch.Job>();
+		try
+		{
+			SwingUtilities.invokeAndWait(() ->
+			{
+				view[0] = Panels.section(saved, data);
+				view[0].setFight(toa, -1);
+				view[0].plan();
+				requests.add(job.toBuilder().choices(view[0].choices()).build());
+			});
+			var first = Panels.plan(search, requests.get(0));
+			SwingUtilities.invokeAndWait(() ->
+			{
+				view[0].showResult(first, requests.get(0));
+				view[0].raid("toa", null, search);
+				view[0].cleared("Zebak");
+				requests.add(job.toBuilder().choices(view[0].choices()).build());
+			});
+			var during = Panels.plan(search, requests.get(1));
+			assertNotSame(first, during);
+			SwingUtilities.invokeAndWait(() ->
+			{
+				view[0].showResult(during, requests.get(1));
+				view[0].raid(null, null, search);
+				assertEquals("3", saved.get("plans"));
+				assertFalse(named(view[0], "fightProgress").isVisible());
+				requests.add(job.toBuilder().choices(view[0].choices()).build());
+			});
+			assertSame(first, Panels.plan(search, requests.get(2)));
+		}
+		finally
+		{
+			search.stop();
+		}
+	}
+
+	@Test
 	public void tombsKeepsActualPathOrderAcrossLateResultsAndPanelChanges() throws Exception
 	{
 		var toa = Fights.get("tombs of amascut");
