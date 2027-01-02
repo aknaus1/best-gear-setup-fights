@@ -427,7 +427,8 @@ public class PanelLayoutTest
 				var heading = (JLabel) Sidebar.heading("Raid options").getComponent(0);
 				assertEquals(heading.getFont(), toggle.getFont());
 				assertEquals(heading.getForeground(), toggle.getForeground());
-				assertEquals(heading.getInsets(), toggle.getInsets());
+				assertEquals(heading.getInsets(), toggle.getMargin());
+				assertEquals(new JButton().getBorder().getClass(), toggle.getBorder().getClass());
 				assertEquals(SwingConstants.LEFT, toggle.getHorizontalTextPosition());
 				assertTrue(toggle.isFocusable());
 				assertNotNull(toggle.getIcon());

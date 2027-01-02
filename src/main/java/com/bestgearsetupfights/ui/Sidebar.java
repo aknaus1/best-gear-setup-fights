@@ -26,7 +26,8 @@ JComponent heading(JComponent header){Controls.ownColours(header);
 JComponent bold(JComponent header,Color color,int top,int bottom){
 	header.setFont(FontManager.getRunescapeBoldFont());
 	header.setForeground(color);
-	header.setBorder(new EmptyBorder(top,0,bottom,0));
+	if(header instanceof JButton)((JButton)header).setMargin(new Insets(top,0,bottom,0));
+	else header.setBorder(new EmptyBorder(top,0,bottom,0));
 	return header;}
 
 /** Small grey text that wraps to the width it is given. */
