@@ -423,6 +423,14 @@ public class PanelLayoutTest
 				}
 				view.setFight(Fights.get("tombs of amascut"), -1);
 				var toggle = (JButton) named(view, "invocations");
+				Controls.restyle(view);
+				var heading = (JLabel) Sidebar.heading("Raid options").getComponent(0);
+				assertEquals(heading.getFont(), toggle.getFont());
+				assertEquals(heading.getForeground(), toggle.getForeground());
+				assertEquals(heading.getInsets(), toggle.getInsets());
+				assertEquals(SwingConstants.LEFT, toggle.getHorizontalTextPosition());
+				assertTrue(toggle.isFocusable());
+				assertNotNull(toggle.getIcon());
 				assertEquals("Invocations (0)", toggle.getText());
 				toggle.doClick(0);
 				assertNull(settings.get("choices"));

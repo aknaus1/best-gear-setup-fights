@@ -1048,6 +1048,8 @@ private void tombs(FightChoices choices){
 	var list=stack();
 	for(var option:Toa.INVOCATIONS)toaOption(list,choices,option);
 	var toggle=fold(options,"Invocations ("+count+")",list,invocationsOpen,on->invocationsOpen=on);
+	heading(toggle);
+	toggle.setHorizontalTextPosition(SwingConstants.LEFT);
 	toggle.setName("invocations");
 	toggle.setToolTipText(tip("invocations"));
 }
