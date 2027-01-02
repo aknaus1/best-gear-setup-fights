@@ -93,7 +93,7 @@ search=new FightSearch(gson);
 // Before the panels: they draw the account's saved choices as they are built.
 profile=configManager.getRSProfileKey();
 section=new FightSection(config,itemManager,spriteManager,this);
-hostedSettings=new FightSettings(config,this,false);
+hostedSettings=new FightSettings(config,this,null,true);
 panel=new FightsPanel(config,section,this);
 navButton=NavigationButton.builder().tooltip("Best Gear Setup: Fights").icon(FightsPanel.icon()).priority(9).panel(panel).build();
 clientToolbar.addNavigation(navButton);
@@ -198,7 +198,7 @@ void onUnhosted(){if(panel==null)return;
 Theme.setCustom("");
 Theme.use(Theme.CLASSIC);
 ownedItems.setHosted(false);
-hostedSettings=new FightSettings(config,this,false);
+hostedSettings=new FightSettings(config,this,null,true);
 panel.takeBack();
 nav(true);}
 

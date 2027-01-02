@@ -276,8 +276,9 @@ If you also run Best Gear Setup, the two work as one plugin and this plugin's ow
   **Going in** sit below the worn gear. Darts to load before entry appear beside the pre-pots, including darts for a carried blowpipe.
   The pouch, any loose runes, Book of the dead, carried boosts,
   restores and food fill the free inventory slots. Older hosts show the runes in inventory.
-- **One set of settings.** On the **Settings** page, **Fight plan** shares Max switches, Switch slots and
-  Raid switch slots with Best Gear Setup's **Assumptions**. Use **Max for this fight** to override the default
+- **One set of settings.** On **Settings**, **Fight plan** shows Max switches and the slot limit for the plan.
+  Bosses use **Switch slots** and raids use **Raid switch slots**. Both defaults are in Best Gear
+  Setup's **Assumptions**. Use **Max for this fight** to override the default
   for one boss. For bosses such as The Nightmare, Party size stays separate from raid party size.
   **Raid scaling** shows the settings for the selected raid. Change party size for any raid, raid and path levels
   for Tombs, Challenge Mode for Chambers, and Mining for Chambers or Tombs. These changes also update

@@ -413,6 +413,9 @@ public class PanelLayoutTest
 				for (var entry : controls.entrySet())
 				{
 					view.setFight(Fights.get(entry.getKey()), -1);
+					assertNotNull(named(view, "maxSwitches"));
+					assertNotNull(named(view, "raidSwitchSlots"));
+					assertNull(named(view, "switchSlots"));
 					var found = new HashSet<String>();
 					collectPlanOptions((Container) named(view, "pageContent"), found);
 					assertEquals(entry.getKey(), entry.getValue(), found);
@@ -1227,6 +1230,8 @@ public class PanelLayoutTest
 					hostedHeight = sameHeight(at + " hosted", hostedHeight, view, HOSTED_WIDTH);
 					assertEquals(at, page == 1 && !fight.isRaid() && fight.isPartySized(), named(view, "partySize") != null);
 					assertEquals(at, page == 1 && !fight.isRaid(), named(view, "fightMax") != null);
+					assertEquals(at, page == 1 && !fight.isRaid(), named(view, "switchSlots") != null);
+					assertEquals(at, page == 1 && fight.isRaid(), named(view, "raidSwitchSlots") != null);
 					assertEquals(at, page > entry && fight.isRaid(), find(view, "include") != null);
 					if (layout.isRemovable())
 					{
@@ -1418,7 +1423,7 @@ public class PanelLayoutTest
 		{
 			FightSection view = Panels.section(saved, data);
 			view.setFight(Fights.get("zulrah"), -1);
-			assertNotNull(named(view, "raidSwitchSlots"));
+			assertNull(named(view, "raidSwitchSlots"));
 			((JSpinner) named(view, "switchSlots")).setValue(5);
 			assertEquals("5", saved.get("switchSlots"));
 			assertEquals(Collections.emptyList(), overflow(view, HOSTED_WIDTH - 12));
@@ -2488,7 +2493,8 @@ public class PanelLayoutTest
 		Map<String, String> saved = new HashMap<>();
 		SwingUtilities.invokeAndWait(() ->
 		{
-			FightSettings hosted = new FightSettings(Panels.config(saved), Panels.saving(saved), false);
+			FightSettings hosted = new FightSettings(Panels.config(saved), Panels.saving(saved), null, true);
+			assertNotNull(named(hosted, "switchSlots"));
 			assertNull(named(hosted, "partySize"));
 			assertNull(named(hosted, "challengeMode"));
 			assertEquals(0, hosted.changed());
@@ -2497,7 +2503,7 @@ public class PanelLayoutTest
 			assertEquals(1, hosted.changed());
 			assertEquals(Collections.emptyList(), overflow(hosted, HOSTED_WIDTH - 12));
 
-			FightSettings own = new FightSettings(Panels.config(saved), Panels.saving(saved), true);
+			FightSettings own = new FightSettings(Panels.config(saved), Panels.saving(saved), null, false);
 			assertEquals(12, ((JSpinner) named(own, "raidSwitchSlots")).getValue());
 			assertNotNull(named(own, "partySize"));
 			saved.put("maxSwitches", "3");

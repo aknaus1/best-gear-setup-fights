@@ -78,7 +78,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	content.add(budgetRow);
 	content.add(spacer(4));
 
-	settings=new FightSettings(config,actions,true);
+	settings=new FightSettings(config,actions,null,false);
 	card.setAlignmentX(LEFT_ALIGNMENT);
 	card.getContent().add(settings);
 	content.add(card);

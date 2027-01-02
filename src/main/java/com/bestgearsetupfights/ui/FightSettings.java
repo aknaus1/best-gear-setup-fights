@@ -14,25 +14,26 @@ import javax.swing.*;
  * otherwise supplies. A change is saved, and the plugin plans again on hearing it.
  */
 public class FightSettings extends JPanel{
-private final FightsConfig config;
 private final FightSection.Actions actions;
 private final Collection<Runnable> saved=new ArrayList<>();
 private final List<IntSupplier> changes=new ArrayList<>();
 private boolean syncing;
 
-/** @param own whether to add the party size and raid settings, for the panel shown without Best Gear Setup */
-public FightSettings(FightsConfig config,FightSection.Actions actions,boolean own){this.config=config;
+/**
+ * @param fight the plan whose Settings page is shown, or null for the general defaults
+ * @param hosted whether Best Gear Setup supplies raid scaling in its Assumptions
+ */
+public FightSettings(FightsConfig config,FightSection.Actions actions,Fight fight,boolean hosted){
 	this.actions=actions;
 	setName("fightSettings");
 	PanelParts.clearColumn(this);
 	add("maxSwitches","Max switches",0,11,config::maxSwitches,DEFAULT_MAX_SWITCHES,"switches");
-	add("switchSlots","Switch slots",0,27,config::switchSlots,DEFAULT_SWITCH_SLOTS,"bossSlots");
-	add("raidSwitchSlots","Raid switch slots",0,27,config::raidSwitchSlots,DEFAULT_RAID_SLOTS,"allSlots");
-	if(own)scaling(null,false);}
-
-/** Standalone defaults use all rows. A plan shows the controls it uses. */
-void scaling(Fight fight,boolean host){
-	if(fight!=null&&fight.isRaid())add(heading("Raid scaling"));
+	boolean raid=fight!=null&&fight.isRaid();
+	if(!raid)add("switchSlots","Switch slots",0,27,config::switchSlots,DEFAULT_SWITCH_SLOTS,"bossSlots");
+	if(fight==null||raid)add("raidSwitchSlots","Raid switch slots",0,27,config::raidSwitchSlots,DEFAULT_RAID_SLOTS,"allSlots");
+	if(fight==null?hosted:!fight.isPartySized())return;
+	if(raid)add(heading("Raid scaling"));
+	boolean host=raid&&hosted;
 	if(host)raid("raidPartySize","Raid party size",1,100,"players");
 	else add("partySize","Party size",1,100,config::partySize,1,"players");
 	if(fight==null||fight.is("toa")){

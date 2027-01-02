@@ -758,9 +758,8 @@ return pair;}
 
 private void settings(JPanel into,FightChoices choices){
 if(hosted||fight.isRaid())into.add(heading("Fight plan"));
-var shared=new FightSettings(config,actions,false);
+var shared=new FightSettings(config,actions,fight,hosted);
 into.add(shared);
-if(fight.isPartySized())shared.scaling(fight,hosted&&fight.isRaid());
 if(!fight.isRaid()){
 	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss);
 	fightMax.addActionListener(e->choose(c->c.withBoss(picked(fightMax)),true));
