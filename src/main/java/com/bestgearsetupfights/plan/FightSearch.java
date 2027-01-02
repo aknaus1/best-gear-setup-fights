@@ -145,7 +145,6 @@ List<Searched>targets(Map<List<Object>,Searched>found){var targets=new ArrayList
 @Value private static class Evaluation{
 Monster base;
 Fights.Target target;
-Scaling.Settings settings;
 int earlier,mauls;
 Set<Combat>styles;
 Account account;
@@ -170,13 +169,13 @@ Batch(Job job){this.job=job;
 List<Route>routes(FightChoices choices)throws IOException{var layouts=choices.automatic(job.fight)?job.fight.layout.alternatives(job.fight,choices):List.of(choices);
  var account=job.account;
  var normal=limits(job);
- if((choices.freeze&&!choices.excluded.contains(0)||choices.mutt(job.fight)==1)&&normal.spellbooks.contains("ancient"))normal=normal.toBuilder().spellbooks(Set.of("ancient")).build();
+ if((choices.freeze&&!choices.excluded.contains(0)||choices.mutt(job.fight)==1)&&normal.spellbooks.contains("ancient"))normal=withBook(normal,"ancient");
  boolean summon=account.thrall&&normal.spellbooks.contains("arceuus")&&!normal.excluded.contains(ItemID.BOOK_OF_THE_DEAD)&&(normal.mode==SearchMode.UNLIMITED||account.owned.ids.contains(ItemID.BOOK_OF_THE_DEAD))&&Thrall.forLevel(account.levels.magic)!=null;
  // A role uses one legal book throughout, even if no damage setup needs a spell.
  var routes=new ArrayList<Route>();
  var plain=account.thrall?account.toBuilder().thrall(false).build():account;
  var charges=new ArrayList<Route>();
- for(var layout:layouts){if(layout.toa.contains(Toa.DEATH)){if(!account.kingdomLocked&&normal.killSpecials&&normal.spellbooks.contains("arceuus")&&account.levels.magic>=80&&!account.spells.getBlocked().contains("death charge")){var book=normal.toBuilder().spellbooks(Set.of("arceuus")).build();
+ for(var layout:layouts){if(layout.toa.contains(Toa.DEATH)){if(!account.kingdomLocked&&normal.killSpecials&&normal.spellbooks.contains("arceuus")&&account.levels.magic>=80&&!account.spells.getBlocked().contains("death charge")){var book=withBook(normal,"arceuus");
     // Compare after the ordinary routes, so a tie does not cost rune space.
     charges.add(prepare(layout,summon?account:plain,book,null));}
    layout=layout.option(Toa.DEATH,false);}
@@ -184,12 +183,12 @@ List<Route>routes(FightChoices choices)throws IOException{var layouts=choices.au
   boolean swords=layout.cox("Swords")>0&&layout.includes(job.fight,"Ezekiel");
   boolean standard=(swords||"Dagon'hai".equals(role))&&normal.spellbooks.contains("standard");
   if((role!=null||swords||layout.cox("Books")>0)&&!normal.spellbooks.isEmpty()){for(var book:SPELLBOOKS)
-   if(normal.spellbooks.contains(book)&&(!standard||book.equals("standard")))routes.add(prepare(layout,summon&&book.equals("arceuus")?account:plain,normal.toBuilder().spellbooks(Set.of(book)).build(),null));
+   if(normal.spellbooks.contains(book)&&(!standard||book.equals("standard")))routes.add(prepare(layout,summon&&book.equals("arceuus")?account:plain,withBook(normal,book),null));
    continue;}
   Route all=null;
   if(!summon||normal.spellbooks.size()>1){all=prepare(layout,plain,normal,null);
    routes.add(all);}
-  if(summon)routes.add(prepare(layout,account,normal.toBuilder().spellbooks(Set.of("arceuus")).build(),all));}
+  if(summon)routes.add(prepare(layout,account,withBook(normal,"arceuus"),all));}
  routes.addAll(charges);
  return routes;}
 
@@ -220,7 +219,7 @@ private List<Object>lookup(Fights.Target target,int paths,boolean handed,Account
  Searched cached;
  synchronized(cache){cached=cache.get(key);}
  if(cached!=null){cached.engine.prices(account.prices);
-  found.put(key,cached);}else if(!pending.containsKey(key)){pending.put(key,new Evaluation(monster,target,scaling,paths,mauls,freeze?Set.of(Combat.MAGIC):allowed,account,limits,handed));}
+  found.put(key,cached);}else if(!pending.containsKey(key)){pending.put(key,new Evaluation(monster,target,paths,mauls,freeze?Set.of(Combat.MAGIC):allowed,account,limits,handed));}
  return key;}
 
 void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
@@ -228,7 +227,7 @@ void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
   var task=entry.getValue();
   double step=completed;
   if(listener!=null)listener.searching(++completed,pending.size());
-  var monster=scaled(task.base,task.target,task.settings);
+  var monster=scaled(task.base,task.target,scaling);
   if(task.mauls>0)monster=Specials.NONE.withElderMaul(task.mauls).apply(monster);
   if(task.target.label.equals("Boulders")){
    // Only the raid attributes are shared with Ba-Ba. No boss defence, magic or ruby HP.
@@ -246,13 +245,15 @@ void evaluate(int steps,Listener listener,BooleanSupplier stop){int completed=0;
   found.put(entry.getKey(),searched);
   if(listener!=null)synchronized(cache){cache.put(entry.getKey(),searched);}}}}
 
+private static Limits withBook(Limits limits,String book){return limits.toBuilder().spellbooks(Set.of(book)).build();}
+
 static int cluster(Job job,String name){if(Maiden.TARGET.equals(name))return job.choices.stack(job.party);
 int n=name.equals("undead binder")?job.choices.cox("Binders"):name.equals("jelly (dreadnoth)")?job.choices.cox("Jellies"):0;
 return n>0?n:CLUSTERS.getOrDefault(name,1);}
 
 private static Searched freeze(Job job,Fights.Target target,Searched searched,Limits limits,BooleanSupplier stop){if(!job.choices.freeze||!Maiden.TARGET.equals(target.monster))return searched;
 var ice=limits.styles.contains(Style.Type.MAGIC)?Maiden.search(searched.engine,limits,stop):List.<Setup>of();
-return new Searched(searched.engine,Map.of(Combat.MAGIC,ice),Map.of(Style.Type.MAGIC,ice),searched.isRaidPotions());}
+return new Searched(searched.engine,Map.of(Combat.MAGIC,ice),Map.of(Style.Type.MAGIC,ice),searched.raidPotions);}
 
 /** One displayed target, using its already scaled stats. Never put a transient drain or kit in the raid cache. */
 public static Row current(Job job,Row original,int group,int index,Outfit entry,Specials drains,String book,BooleanSupplier stop){var choices=job.choices.withTeam(Map.of());
@@ -268,7 +269,7 @@ var prior=original.searched;
 var monster=(phase.reset()?Specials.NONE:drains).apply(prior.engine.monster);
 var allowed=limits(job);
 var limits=allowed.toBuilder().spellbooks(allowed.spellbooks.contains(book)?Set.of(book):Set.of()).killSpecials(false).build();
-var searched=searchTarget(job.data,monster,phase.styles,job.account,limits,false,job.unlockedPrayers,prior.isRaidPotions(),cluster(job,phase.monster),stop,f->{});
+var searched=searchTarget(job.data,monster,phase.styles,job.account,limits,false,job.unlockedPrayers,prior.raidPotions,cluster(job,phase.monster),stop,f->{});
 if(stopped(stop))return null;
 var rows=new ArrayList<Searched>(Collections.nCopies(count,null));
 rows.set(index,freeze(job,phase,searched,limits,stop));
@@ -482,8 +483,8 @@ static Searched searchTarget(Game data,Monster scaled,Set<Combat>styles,Account 
 var monster=MonsterStates.atHealth(scaled,0);
 var owned=account.owned.ids;
 var quantities=account.owned.quantities;
-var boosts=boosts(account,limits,raidPotions);
-int[] boosted=BoostAccess.boostedLevels(data,levels,monster,boosts);
+// Live levels already include every boost and drain, regardless of held potions or planned salts.
+var boosted=account.live!=null?account.live:BoostAccess.boostedLevels(data,levels,monster,boosts(account,limits,raidPotions));
 var ctx=new Context(monster,levels,onTask,boosted[0],boosted[1],boosted[2],boosted[3],prayers(data,account,unlockedPrayers),account.thrall&&limits.spellbooks.contains("arceuus")).withModifiers(account.modifiers).withHealthStates(hp->MonsterStates.atHealth(scaled,hp));
 if(cluster>1)ctx=ctx.withFightOptions(cluster,limits.targetDistance);
 // Include the relevant room pickups. The kept engine starts afresh: a search's optimizer holds every
@@ -535,4 +536,4 @@ static synchronized Set<Integer>givenItems(Game data){return GIVEN.computeIfAbse
 
 /** The stat boosts a plan of this account may assume, as its searches do. */
 public static Predicate<Potion>boosts(Account account,Limits limits,boolean raidPotions){var owned=account.owned.ids;
-return p->!limits.excluded.contains(p.getId())&&(raidPotions||!p.isRaidSupply())&&(!account.mode.isHeldOnly()||p.isRaidSupply()||owned.contains(p.getId()));}}
+return p->account.live==null&&!limits.excluded.contains(p.getId())&&(raidPotions||!p.isRaidSupply())&&(!account.mode.isHeldOnly()||p.isRaidSupply()||owned.contains(p.getId()));}}

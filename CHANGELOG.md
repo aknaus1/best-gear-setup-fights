@@ -5,6 +5,8 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
+- Use current Attack, Strength, Ranged and Magic for in-raid recalculations, including pre-pots, salts and stat drains.
+
 - Select Nylocas waves by team role and party size. Set separate wave and Vasilias switch limits and show changes from room gear.
 - Count one scythe hit on the one-tile exposed Warden core in Tombs of Amascut.
 - Match the Tombs of Amascut **Invocations** heading to **Raid options** and keep its count and expand arrow.

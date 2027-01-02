@@ -136,9 +136,9 @@ eventBus.unregister(bridge);
 bridge=null;
 exits.clear();
 watching=null;
-carried=null;
+snapshot=null;
 inside=null;
-section.raid(null,null,null,null);
+section.raid(null,null,null);
 search.stop();
 search=null;
 nav(false);
@@ -550,23 +550,22 @@ private void cleared(String room){
 private void updateRaid(String raid){
 // Keep gates that loaded before the raid flag, but never carry them across an exit.
 if(inside!=null&&raid==null)exits.clear();
-var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
-var book=raid==null?null:spellbook(bit(VarbitID.SPELLBOOK));
+// Snapshot in Context order on the client thread. A pre-pot can outlast its bottle.
+var now=raid==null?null:new FightSection.Raid(ownedItems.capture(SearchMode.INVENTORY_ONLY),spellbook(bit(VarbitID.SPELLBOOK)),
+ java.util.stream.Stream.of(ATTACK,STRENGTH,RANGED,MAGIC).mapToInt(client::getBoostedSkillLevel).toArray());
 var view=section;
-if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(book,activeBook)||view!=watching)){watching=view;
- carried=held;
+if(view!=null&&(!Objects.equals(now,snapshot)||!Objects.equals(raid,inside)||view!=watching)){watching=view;
+ snapshot=now;
  inside=raid;
- activeBook=book;
- invokeLater(()->{if(section==view)view.raid(raid,held,search,book);
+ invokeLater(()->{if(section==view)view.raid(raid,now,search);
   });}
 if(!exits.isEmpty())checkExits();}
 
 private static final String[] BOOKS={"standard","ancient","lunar","arceuus"};
 static String spellbook(int id){return id<0||id>=BOOKS.length?"unknown":BOOKS[id];}
 
-private String activeBook;
+private FightSection.Raid snapshot;
 private String inside;
-private OwnedItems.Snapshot carried;
 private FightSection watching;
 
 /** Client thread. Party membership in a raid lobby is not enough. */

@@ -15,6 +15,8 @@ public class Account{
 	/** The account's base levels; 99s when not logged in. */
 	@Builder.Default public Levels levels=Levels.maxed();
 	public boolean levelsKnown;
+	/** Only for the uncached in-raid phase. Current Attack, Strength, Ranged and Magic, including drains. */
+	public int[] live;
 	/** Enabled and A Kingdom Divided is not known to be incomplete. */
 	public boolean thrall;
 	public boolean kingdomLocked;

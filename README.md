@@ -330,7 +330,11 @@ ammunition. Raids are planned as before.
   max hits count as whole attacks per enemy. A faster weapon can win even with lower DPS. The plan uses the smaller
   brawlers, throwers and mages as representatives. For melee specials on the exposed Warden core, the planner also tries the core's gear
   within the same switch limits.
-- Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Potions are the best you own (any
+- Inside a raid, the phase you open uses your equipped and carried gear, current spellbook and live
+  Attack, Strength, Ranged and Magic. It updates as boosts wear off or stats drain. Pre-pots count
+  even if you left the bottle in the bank. Planned salts only affect this view once you take them.
+  **Going in** and the bank layout keep the original plan.
+- Offensive prayers are the strongest your levels and the **Unlocked prayers** setting allow. Before entry the plan assumes the best potions you own (any
   potion in Budget and Best in slot). Logged out, the items and levels of the account last loaded stay in use
   until another account logs in; with none loaded since the plugin started, 99s are assumed and no items are known.
 - Raid estimates share work across the party using each target's Wiki stats and scaling. They approximate
