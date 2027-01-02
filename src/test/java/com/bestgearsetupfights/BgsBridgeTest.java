@@ -381,7 +381,6 @@ public class BgsBridgeTest
 		when(world.getSizeY()).thenReturn(104);
 		var map = mock(CollisionData.class);
 		int[][] flags = new int[104][104];
-		flags[8][16] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
 		when(map.getFlags()).thenReturn(flags);
 		when(world.getCollisionMaps()).thenReturn(new CollisionData[]{map});
 		int[][][] chunks = new int[1][13][13];
@@ -394,8 +393,18 @@ public class BgsBridgeTest
 		when(gate.getSceneMinLocation()).thenReturn(new Point(8, 16));
 		var event = new GameObjectSpawned();
 		event.setGameObject(gate);
+		// An already passable exit on scene load is not evidence of a clear.
+		flags[8][16] = 0;
+		plugin.onGameObjectSpawned(event);
+		tick();
+		assertPage("Tekton");
+		flags[8][16] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		when(plugin.client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(0);
+		tick();
 		when(world.getPlane()).thenReturn(1);
 		plugin.onGameObjectSpawned(event);
+		tick();
+		when(plugin.client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(1);
 		tick();
 		assertPage("Tekton");
 		when(world.getPlane()).thenReturn(0);
@@ -407,7 +416,10 @@ public class BgsBridgeTest
 		form(7544, "Enraged");
 		tick();
 		assertPage("Enraged");
+		flags[8][16] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
 		plugin.onGameObjectSpawned(event);
+		tick();
+		flags[8][16] = 0;
 		chunks[0][1][2] = -1;
 		tick();
 		assertPage("Enraged");

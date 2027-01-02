@@ -509,7 +509,7 @@ var key=raid();
 if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);}
 
 /** Chambers has no native room splits. Only a blocked exit becoming passable counts. */
-private final Map<WorldPoint,InstanceTemplates>exits=new HashMap<>();
+private final Map<WorldPoint,InstanceTemplates>exits=Collections.synchronizedMap(new HashMap<>());
 
 @Subscribe public void onGameObjectSpawned(GameObjectSpawned event){
  var gate=event.getGameObject();
@@ -518,24 +518,28 @@ private final Map<WorldPoint,InstanceTemplates>exits=new HashMap<>();
   var world=gate.getWorldView();
   if(!world.isTopLevel()||!world.isInstance())return;
   var tile=gate.getSceneMinLocation();
-  int x=tile.getX(),y=tile.getY(),p=gate.getPlane();
-  var room=InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8]);
-  if(room!=null)exits.put(WorldPoint.fromScene(world,x,y,p),room);
+  // No room is recorded until we see this tile blocking movement.
+  exits.putIfAbsent(WorldPoint.fromScene(world,tile.getX(),tile.getY(),gate.getPlane()),null);
  }
 }
 
 private void checkExits(){
  var world=client.getTopLevelWorldView();
- if(world==null||world.getCollisionMaps()==null)return;
+ if(world==null||!world.isInstance()){exits.clear();
+  return;}
+ if(world.getCollisionMaps()==null)return;
  exits.entrySet().removeIf(e->{
   // A lower floor may load before the party descends.
   if(e.getKey().getPlane()!=world.getPlane())return false;
   var tile=LocalPoint.fromWorld(world,e.getKey());
   if(tile==null)return true;
   int x=tile.getSceneX(),y=tile.getSceneY(),p=world.getPlane();
-  if(InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8])!=e.getValue())return true;
-  if((world.getCollisionMaps()[p].getFlags()[x][y]&CollisionDataFlag.BLOCK_MOVEMENT_OBJECT)!=0)return false;
-  cleared(e.getValue().name().substring(6).replace('_',' '));
+  var room=InstanceTemplates.findMatch(world.getInstanceTemplateChunks()[p][x/8][y/8]);
+  if(room==null)return true;
+  if((world.getCollisionMaps()[p].getFlags()[x][y]&CollisionDataFlag.BLOCK_MOVEMENT_OBJECT)!=0){
+   e.setValue(room);
+   return false;}
+  if(room==e.getValue()&&"cox".equals(inside))cleared(room.name().substring(6).replace('_',' '));
   return true;
  });
 }
@@ -553,7 +557,10 @@ private void cleared(String room){
  if(view!=null)invokeLater(()->{if(view==section)view.cleared(room);});
 }
 
-private void updateRaid(String raid){var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
+private void updateRaid(String raid){
+// Keep gates that loaded before the raid flag, but never carry them across an exit.
+if(inside!=null&&raid==null)exits.clear();
+var held=raid==null?null:ownedItems.capture(SearchMode.INVENTORY_ONLY);
 var book=raid==null?null:spellbook(bit(VarbitID.SPELLBOOK));
 var view=section;
 if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(book,activeBook)||view!=watching)){watching=view;
@@ -562,14 +569,10 @@ if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(boo
  activeBook=book;
  invokeLater(()->{if(section==view)view.raid(raid,held,search,book);
   });}
-if("cox".equals(raid))checkExits();
-else exits.clear();}
+if(!exits.isEmpty())checkExits();}
 
-static String spellbook(int id){switch(id){case 0:return "standard";
- case 1:return "ancient";
- case 2:return "lunar";
- case 3:return "arceuus";
- default:return "unknown";}}
+private static final String[] BOOKS={"standard","ancient","lunar","arceuus"};
+static String spellbook(int id){return id<0||id>=BOOKS.length?"unknown":BOOKS[id];}
 
 private String activeBook;
 private String inside;

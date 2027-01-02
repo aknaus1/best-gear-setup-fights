@@ -1491,6 +1491,7 @@ return icon;}
  * which a style tab does itself.
  */
 private void choose(UnaryOperator<FightChoices>change,boolean redraw){
+following=false;
 // Read afresh at each change, as other fights' choices are saved with these.
 var all=FightChoices.parse(saved());
 var saved=all.getOrDefault(fight.key,FightChoices.NONE).in(fight);

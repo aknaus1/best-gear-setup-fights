@@ -750,6 +750,27 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void excludingTheAutoSelectedRoomKeepsItsCheckboxAvailable() throws Exception
+	{
+		var view = new FightSection[1];
+		SwingUtilities.invokeAndWait(() ->
+		{
+			view[0] = Panels.section(new HashMap<>(), data);
+			view[0].setFight(Fights.get("theatre of blood"), -1);
+			view[0].raid("tob", null, null, null);
+			assertEquals("Maiden", text(view[0], "pageTitle"));
+			((AbstractButton) named(view[0], "include0")).doClick(0);
+		});
+		SwingUtilities.invokeAndWait(() ->
+		{
+			assertEquals("Maiden", text(view[0], "pageTitle"));
+			assertFalse(((AbstractButton) named(view[0], "include0")).isSelected());
+			view[0].cleared("Maiden");
+			assertEquals("Bloat", text(view[0], "pageTitle"));
+		});
+	}
+
+	@Test
 	public void standaloneRaidFollowsOnlyPlayablePagesAndRespectsManualNavigation() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() ->
