@@ -17,8 +17,7 @@ public class FightSettings extends JPanel{
 private final FightsConfig config;
 private final FightSection.Actions actions;
 private final Collection<Runnable> saved=new ArrayList<>();
-private final Map<JSpinner,Integer> defaults=new LinkedHashMap<>();
-private JCheckBox challengeMode;
+private final List<IntSupplier> changes=new ArrayList<>();
 private boolean syncing;
 
 /** @param own whether to add the party size and raid settings, for the panel shown without Best Gear Setup */
@@ -45,8 +44,11 @@ void scaling(Fight fight,boolean host){
 			add("pathLevel","ToA path level",0,6,config::pathLevel,0,"pathLevel");}}
 	if(host&&(fight.is("cox")||fight.is("toa")))raid("miningLevel","Mining (0 = yours)",0,99,"mining");
 	if(fight==null||fight.is("cox")){
-		challengeMode=check("challengeMode","CoX Challenge Mode",host?Boolean.parseBoolean(actions.setting("coxChallengeMode")):config.challengeMode(),tip("scaling"),on->actions.set(host?"coxChallengeMode":"challengeMode",on.toString()));
-		add(clear(challengeMode));}}
+		var key=host?"coxChallengeMode":"challengeMode";
+		var box=check("challengeMode","CoX Challenge Mode",host?Boolean.parseBoolean(actions.host(key)):config.challengeMode(),tip("scaling"),on->actions.set(key,on.toString()));
+		if(!host)saved.add(()->box.setSelected(config.challengeMode()));
+		changes.add(()->box.isSelected()?1:0);
+		add(clear(box));}}
 
 private void raid(String key,String label,int min,int max,String help){
 	var field=spinner(key,min,max,actions.hostSetting(key,min),v->actions.set(key,String.valueOf(v)));
@@ -54,19 +56,16 @@ private void raid(String key,String label,int min,int max,String help){
 	add(inline(label,field,tip(field.isEnabled()?help:"olderHost")));}
 
 void add(String key,String label,int min,int max,IntSupplier value,int normal,String help){var spinner=spinner(key,min,max,value.getAsInt(),v->{
-		if(!syncing){actions.save(key,String.valueOf(v));}
+		if(!syncing)actions.save(key,String.valueOf(v));
 	});
 	saved.add(()-> spinner.setValue(Math.max(min,Math.min(max,value.getAsInt()))));
-	defaults.put(spinner,normal);
+	changes.add(()->spinner.getValue().equals(normal)?0:1);
 	add(inline(label,spinner,tip(help)));}
 
 /** How many settings are not at their defaults. */
-public int changed(){int changed=challengeMode!=null&&challengeMode.isSelected()?1:0;
-	for(var e:defaults.entrySet())if(!e.getValue().equals(e.getKey().getValue()))changed++;
-	return changed;}
+public int changed(){return changes.stream().mapToInt(IntSupplier::getAsInt).sum();}
 
 /** Settings saved elsewhere (RuneLite's config panel): show them without saving them again. */
 public void reload(){syncing=true;
 	try{saved.forEach(Runnable::run);
-		if(challengeMode!=null){challengeMode.setSelected(config.challengeMode());}
 	}finally{syncing=false;}}}
