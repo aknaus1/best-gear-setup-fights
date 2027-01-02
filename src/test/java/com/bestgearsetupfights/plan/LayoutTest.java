@@ -84,6 +84,46 @@ public class LayoutTest
 	}
 
 	@Test
+	public void autoOnlyPermutesUnplayedPathsAndHonoursRemainingSaltRequests()
+	{
+		int zebak = room(TOA, "Zebak");
+		int puzzle = room(TOA, "Baboons");
+		int baba = room(TOA, "Ba-Ba");
+		int kephri = room(TOA, "Kephri");
+		int akkha = room(TOA, "Akkha");
+		int wardens = room(TOA, "Wardens");
+		var live = FightChoices.NONE.withStarted(List.of(zebak));
+		assertEquals(6, TOA.layout.alternatives(TOA, live).size());
+		assertEquals(zebak, (int) live.withManual(true).withOrder(List.of(akkha)).order(TOA).get(0));
+		var salted = live.requireSalts(TOA, zebak, true).requireSalts(TOA, akkha, true);
+		var choices = TOA.layout.alternatives(TOA, salted.in(TOA));
+		assertEquals(4, choices.size());
+		for (var option : choices)
+		{
+			assertEquals(zebak, (int) option.order(TOA).get(0));
+			assertFalse(option.raidPotions(TOA, zebak));
+			assertTrue(option.raidPotions(TOA, akkha));
+		}
+		var remaining = TOA.layout.alternatives(TOA, live.withStarted(List.of(zebak, puzzle)));
+		assertEquals(2, remaining.size());
+		for (var option : remaining)
+		{
+			var order = option.order(TOA);
+			assertEquals(List.of(zebak, puzzle, baba), order.subList(0, 3));
+			assertEquals(Set.of(kephri, akkha), Set.copyOf(order.subList(3, 5)));
+			assertEquals(wardens, (int) order.get(5));
+			assertFalse(option.raidPotions(TOA, baba));
+			assertTrue(option.raidPotions(TOA, kephri));
+		}
+		var complete = live.withStarted(List.of(zebak, puzzle, akkha, kephri));
+		var last = TOA.layout.alternatives(TOA, complete);
+		assertEquals(1, last.size());
+		assertEquals(List.of(zebak, puzzle, baba, akkha, kephri, wardens), last.get(0).order(TOA));
+		assertEquals(FightChoices.format(Map.of(TOA.key, FightChoices.NONE)),
+			FightChoices.format(Map.of(TOA.key, complete)));
+	}
+
+	@Test
 	public void theRaidsHaveTheirLayouts()
 	{
 		Layout cox = COX.getLayout();

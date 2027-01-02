@@ -362,6 +362,24 @@ public class BgsBridgeTest
 	}
 
 	@Test
+	public void tombsClearingZebakFirstLeavesAllOtherPathsAndSkipsRepeats() throws Exception
+	{
+		enter("Tombs of Amascut", VarbitID.TOA_CLIENT_PARTYSTATUS);
+		challenge("Path of Crondis", "Zebak");
+		challenge("Zebak", "Brawlers");
+		challenge("Path of Apmeken", "Ba-Ba");
+		challenge("Ba-Ba", "Shield");
+		challenge("Zebak", "Shield");
+		challenge("Kephri", "Praying melee");
+		challenge("Akkha", "Obelisk");
+		when(plugin.client.getVarbitValue(VarbitID.TOA_CLIENT_PARTYSTATUS)).thenReturn(0);
+		tick();
+		when(plugin.client.getVarbitValue(VarbitID.TOA_CLIENT_PARTYSTATUS)).thenReturn(1);
+		tick();
+		assertPage("Brawlers");
+	}
+
+	@Test
 	public void archiveAdvancesOneStageEvenWhenTheOtherBossWasFought() throws Exception
 	{
 		enter("The Fractured Archive", VarbitID.TFA_CLIENT_PARTYSTATUS);

@@ -199,6 +199,10 @@ on a room page to put its whole path after those two. Baboons and Ba-Ba share on
 Once only two unreserved paths remain, clear a checked path before choosing another.
 Set your total raid level separately.
 
+Once the plugin sees a puzzle or boss clear in Tombs, **Layout** locks that path in the order you played it.
+A puzzle clear takes you to its boss. Auto compares only the remaining paths and skips bosses you've beaten.
+You can still open a completed room manually. The locks clear when you leave the raid.
+
 - **Prioritize completion** frees up to three more slots for supplies and limits default switches to two.
 - **Adrenaline at core** assumes a dose of [liquid adrenaline](https://oldschool.runescape.wiki/w/Liquid_adrenaline)
   at the first ejection. Specials cost half for 150 seconds, including eligible P3 openers.

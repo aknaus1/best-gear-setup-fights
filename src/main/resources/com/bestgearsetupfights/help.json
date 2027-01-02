@@ -1,4 +1,5 @@
 {
+  "toaPuzzles": {"path of apmeken": "Ba-Ba", "path of het": "Akkha", "path of crondis": "Zebak", "path of scabaras": "Kephri"},
   "afterBloat": "top up restores if needed. Save points for Sotetseg.",
   "afterSote": "restock brews and restores (3 points each).",
   "assumptions": "Mode: %s%s. Assumes the strongest prayers your levels %s, and the best potions%s.",
