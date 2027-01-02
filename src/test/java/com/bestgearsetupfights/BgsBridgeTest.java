@@ -1137,6 +1137,12 @@ public class BgsBridgeTest
 		{
 			plugin.section.showResult(result, job);
 			assertTrue(plugin.section.layout(false).getInventory().contains(List.of(5, 13441)));
+			plugin.publishLayout();
+			assertEquals(Boolean.TRUE, last().getData().get("prayer"));
+			plugin.section.forget();
+			plugin.publishLayout();
+			assertEquals(Boolean.FALSE, last().getData().get("prayer"));
+			plugin.section.showResult(result, job);
 		});
 		posted.clear();
 		receive("bestgearsetupfights", "account", snapshot(1));
@@ -1381,7 +1387,7 @@ public class BgsBridgeTest
 		receive("bestgearsetupfights", "selected", "version", 1, "selected", true);
 		assertEquals("said again", 1, plans.size());
 		assertEquals("no gear to lay out before the plan", Map.of("version", 1, "id", "bestgearsetupfights", "worn", List.of(), "wornSlots", Map.of(),
-			"inventory", List.of(), "specItems", List.of(), "preparation", List.of(), "phaseGear", List.of()), last().getData());
+			"inventory", List.of(), "specItems", List.of(), "preparation", List.of(), "phaseGear", List.of(), "prayer", false), last().getData());
 
 		// The plan arrives: the bank gets the whole fight, worn and carried.
 		com.bestgearsetupfights.calc.Outfit worn = new com.bestgearsetupfights.calc.Outfit();
@@ -1413,7 +1419,7 @@ public class BgsBridgeTest
 		assertEquals(Map.of("version", 1, "id", "bestgearsetupfights", "worn", Arrays.asList(10828, 12926),
 			"wornSlots", Map.of("HEAD", 10828, "WEAPON", 12926),
 			"inventory", List.of(List.of(0, 11785), List.of(0, 22323)), "specItems", List.of(11785), "preparation", List.of(),
-			"phaseGear", List.of()), last().getData());
+			"phaseGear", List.of(), "prayer", false), last().getData());
 		Object bank = last().getData().get("inventory");
 		SwingUtilities.invokeAndWait(() -> ((javax.swing.AbstractButton) find(plugin.section, "pageNext")).doClick(0));
 		assertEquals("Going in shows the starting outfit", List.of(10828, 12926), last().getData().get("phaseGear"));
@@ -1443,7 +1449,7 @@ public class BgsBridgeTest
 		assertFalse("handed back, it is picked nowhere", plugin.bridge.isSelected());
 		int before = posted.size();
 		plugin.bridge.entry("Full fight");
-		plugin.bridge.layout(Map.of("HEAD", 1), List.of(), List.of(), List.of(), List.of());
+		plugin.bridge.layout(plugin.section);
 		assertEquals("neither is said unless hosted", before, posted.size());
 	}
 

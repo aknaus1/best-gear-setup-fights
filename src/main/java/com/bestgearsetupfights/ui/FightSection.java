@@ -272,17 +272,11 @@ private final List<Potion>prepots;
 private final Map<Integer,String>bring;
 @Getter private final Map<String,Integer>worn;
 @Getter private final List<Integer>specItems;
-@Getter private final List<List<Integer>>preparation;
-@Getter private final List<List<Integer>>inventory;}
+@Getter private final List<List<Integer>>preparation,inventory;
+@Getter private final boolean prayer;}
 
 /** What to send to the host, or null to clear the previous layout. */
 public PackedPlan layout(boolean sections){return result==null||result.initial==null?null:pack(effective(),sections);}
-
-/** The bank inventory, with separate preparation cells when the host supports them. */
-public List<List<Integer>>inventory(List<List<Integer>>preparation){if(result==null)return List.of();
-var plan=pack(effective(),preparation!=null);
-if(preparation!=null)preparation.addAll(plan.preparation);
-return plan.inventory;}
 
 private PackedPlan pack(FightChoices choices,boolean sections){var order=fight.isRaid()?choices.order(fight):List.<Integer>of();
 var options=new PackingOptions(sections,order,view==null?Set.of():view.getExcluded(),view!=null&&view.fillFood(),view==null?0:view.getKillsPerTrip(),view!=null&&view.isSunfireRunes());
@@ -296,9 +290,14 @@ if(sections)prepots.forEach(p->preparation.add(FightResult.bankCell(FightResult.
 var bring=new LinkedHashMap<Integer,String>();
 var inventory=FightResult.inventory(view,account,result,sections?preparation:null,recovery,laterBoosts(drunk),bring);
 var worn=new LinkedHashMap<String,Integer>();
-if(result.initial!=null){for(var slot:Slot.values()){var item=result.initial.get(slot);
-  if(item!=null)worn.put(slot.name(),item.getId());}}
-packed=new PackedPlan(options,against,List.copyOf(prepots),Collections.unmodifiableMap(bring),Collections.unmodifiableMap(worn),List.copyOf(result.specItems()),List.copyOf(preparation),inventory);
+for(var slot:Slot.values()){var item=result.initial.get(slot);
+ if(item!=null)worn.put(slot.name(),item.getId());}
+// Bring in keeps raid restores even when they do not fit. A short fight can use prayer with no bottles.
+boolean prayer=!Collections.disjoint(RESTORES,bring.keySet())||RaidKit.rows(result).stream().anyMatch(row->{
+ if(row.engine().getPrayers().get(row.style)!=null)return true;
+ var advice=FightResult.advice(row,account);
+ return advice!=null&&advice.prayer!=null;});
+packed=new PackedPlan(options,against,List.copyOf(prepots),Collections.unmodifiableMap(bring),Collections.unmodifiableMap(worn),List.copyOf(result.specItems()),List.copyOf(preparation),inventory,prayer);
 return packed;}
 
 /** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
@@ -308,8 +307,7 @@ later.removeAll(drunk);
 return RaidKit.prepots(later,account);}
 
 /** Pre-pot for every phase of the first playable room, including a puzzle on the same path. */
-private Row opening(List<Integer>order,List<Row>drunk){if(result==null||result.initial==null)return null;
-if(!fight.isRaid()){drunk.addAll(RaidKit.rows(result));
+private Row opening(List<Integer>order,List<Row>drunk){if(!fight.isRaid()){drunk.addAll(RaidKit.rows(result));
  return drunk.isEmpty()?null:drunk.get(0);}
 for(int g:order){var room=planned(g);
  if(room==null)continue;
@@ -886,11 +884,13 @@ if(!carried.isEmpty()){var heading=heading("Carried");
  wrap.setBorder(new EmptyBorder(1,0,3,0));
  into.add(wrap);}}
 
+static final Set<Integer> RESTORES=Set.of(ItemID._4DOSEPRAYERRESTORE,ItemID._4DOSE2RESTORE,ItemID.SANFEW_SALVE_4_DOSE);
+
 private void potionRow(JPanel into,String title,Map<Integer,String>potions){if(potions.isEmpty())return;
 var strip=iconRow(into,title);
 potions.forEach((id,name)->{var icon=icon(id,title+": "+name);
  // Restores and brews are chosen from ownership, without an exclusion setting.
- if(result.supplies.stream().noneMatch(s->s.getIds().contains(id))&&id!=ItemID._4DOSEPRAYERRESTORE&&id!=ItemID._4DOSE2RESTORE&&id!=ItemID.SANFEW_SALVE_4_DOSE&&id!=ItemID._4DOSEPOTIONOFSARADOMIN){icon.setComponentPopupMenu(ItemMenus.of("Exclude "+name,()->view.setExcluded(id,true)));}
+ if(result.supplies.stream().noneMatch(s->s.getIds().contains(id))&&!RESTORES.contains(id)&&id!=ItemID._4DOSEPOTIONOFSARADOMIN){icon.setComponentPopupMenu(ItemMenus.of("Exclude "+name,()->view.setExcluded(id,true)));}
  strip.add(icon);
 });}
 

@@ -236,11 +236,7 @@ if(!planned||section.getResult()==null){planned=true;
  * inventory with every switch and special attack weapon where it is clicked and the runes, boosts and food its
  * targets need.
  */
-public void publishLayout(){if(!hosted()||!bridge.isSelected())return;
-var plan=section==null?null:section.layout(bankSections());
-if(plan==null)bridge.layout(Map.of(),List.of(),List.of(),List.of(),List.of());
-else
-bridge.layout(plan.getWorn(),plan.getInventory(),plan.getSpecItems(),plan.getPreparation(),section.phaseGear());}
+public void publishLayout(){if(bridge!=null)bridge.layout(section);}
 
 /**
  * Swing thread, while hosted: offer the boss fight of Best Gear Setup's target as its Version picker's entry, and
