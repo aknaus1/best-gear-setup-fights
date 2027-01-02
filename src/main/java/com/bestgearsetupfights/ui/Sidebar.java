@@ -18,14 +18,16 @@ String tip(String key){return com.bestgearsetupfights.plan.Fights.tip(key);}
 JPanel spacer(int height){return strut(clearPanel(new FlowLayout()),height);}
 
 /** A section heading: bold, in the theme's accent. */
-JPanel heading(String text){var header=bold(text,Theme.color("accent"),8,2);
-	Controls.ownColours(header);
-	return left(header);}
+JPanel heading(String text){return left(heading(new JLabel(text)));}
 
-JLabel bold(String text,Color color,int top,int bottom){var header=new JLabel(text);
+JComponent heading(JComponent header){Controls.ownColours(header);
+	return bold(header,Theme.color("accent"),8,2);}
+
+JComponent bold(JComponent header,Color color,int top,int bottom){
 	header.setFont(FontManager.getRunescapeBoldFont());
 	header.setForeground(color);
-	header.setBorder(new EmptyBorder(top,0,bottom,0));
+	if(header instanceof JButton)((JButton)header).setMargin(new Insets(top,0,bottom,0));
+	else header.setBorder(new EmptyBorder(top,0,bottom,0));
 	return header;}
 
 /** Small grey text that wraps to the width it is given. */

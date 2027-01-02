@@ -40,7 +40,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	var content=new JPanel();
 	column(content);
 
-	content.add(left(bold("Best Gear Setup: Fights",ColorScheme.BRAND_ORANGE,0,4)));
+	content.add(left(bold(new JLabel("Best Gear Setup: Fights"),ColorScheme.BRAND_ORANGE,0,4)));
 
 	var names=new ArrayList<String>();
 	fights.forEach(fight-> names.add(fight.name));
@@ -100,7 +100,7 @@ public FightsPanel(FightsConfig config,FightSection section,FightSection.Actions
 	var kicker=small("COMPANION PLUGIN",Theme.color("accent"));
 	Controls.ownColours(kicker);
 	tip.add(clear(kicker));
-	tip.add(clear(bold("Best Gear Setup",Color.WHITE,3,0)));
+	tip.add(clear(bold(new JLabel("Best Gear Setup"),Color.WHITE,3,0)));
 	tip.add(clear(text(Sidebar.tip("search"),ColorScheme.LIGHT_GRAY_COLOR)));
 	for(var point:List.of("Uses your bank and storage","Item locks and gear rules","One panel for both")){var line=small(point,Color.WHITE);
 		line.setIcon(new Tick());
