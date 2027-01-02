@@ -1784,6 +1784,56 @@ public class PanelLayoutTest
 	}
 
 	@Test
+	public void tombsKeepsActualPathOrderAcrossLateResultsAndPanelChanges() throws Exception
+	{
+		var toa = Fights.get("tombs of amascut");
+		int zebak = room(toa, "Zebak");
+		int kephri = room(toa, "Kephri");
+		int akkha = room(toa, "Akkha");
+		var saved = new HashMap<String, String>();
+		var job = Panels.job(Account.builder().build());
+		var result = new FightPlanner.Result(toa, null, null, List.of(), 8, List.of(), List.of(), 0, List.of(), List.of());
+		SwingUtilities.invokeAndWait(() ->
+		{
+			var view = Panels.section(saved, data);
+			view.setFight(toa, -1);
+			view.raid("toa", null, null);
+			view.cleared("Path of Crondis");
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.showResult(result, job, FightChoices.NONE.withOrder(List.of(kephri, zebak)));
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.cleared("Zebak");
+			assertTrue(text(view, "pageTitle").endsWith("Shield"));
+			assertTrue(view.follow(List.of("zebak (normal)"), null));
+			assertTrue(text(view, "pageTitle").endsWith("Shield"));
+			view.cleared("Kephri");
+			view.showResult(result, job, FightChoices.NONE.withOrder(List.of(kephri, zebak, akkha)));
+			assertTrue(text(view, "pageTitle").endsWith("Praying melee"));
+			view.cleared("Zebak");
+			view.cleared("Path of Crondis");
+			assertTrue(text(view, "pageTitle").endsWith("Praying melee"));
+			view.show(FightSection.LAYOUT, 0);
+			assertTrue(text(view, "layoutName" + zebak).contains("done"));
+			view.setFight(Fights.get("theatre of blood"), -1);
+			view.cleared("Path of Apmeken");
+			view.setFight(toa, -1);
+			assertEquals("Ba-Ba", text(view, "pageTitle"));
+			view.cleared("Ba-Ba");
+			assertTrue(text(view, "pageTitle").endsWith("Praying melee"));
+			view.cleared("Akkha");
+			assertTrue(text(view, "pageTitle").endsWith("Obelisk"));
+			assertEquals(List.of(zebak, kephri, room(toa, "Baboons"), akkha), view.choices().started);
+			view.show(zebak, 0);
+			assertEquals("Zebak", text(view, "pageTitle"));
+			view.raid(null, null, null);
+			assertTrue(view.choices().started.isEmpty());
+			view.raid("toa", null, null);
+			assertTrue(text(view, "pageTitle").endsWith("Brawlers"));
+			assertNull(saved.get("choices"));
+		});
+	}
+
+	@Test
 	public void autoShowsTheWinningOrderWithoutSavingItUntilPinned() throws Exception
 	{
 		Map<String, String> saved = new HashMap<>();

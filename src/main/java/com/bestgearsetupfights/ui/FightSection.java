@@ -143,6 +143,8 @@ transient FightSearch.Job job;
 transient FightSearch worker;
 transient Raid snapshot;
 String raid,lastRoom;
+/** Tombs paths in play order. A puzzle starts a path, only the boss finishes it. */
+final Map<Integer,Boolean> progress=new LinkedHashMap<>();
 boolean following;
 String spellbook;
 Object npc;
@@ -202,15 +204,18 @@ fight=shown;
 focus=room;
 render();}
 
+private boolean isRaid(){return fight!=null&&fight.isRaid();}
+
 private boolean challenge(){return fight.is("cox")&&(hosted?Boolean.parseBoolean(actions.setting("coxChallengeMode")):config.challengeMode());}
 
 /** The saved choices with the current Challenge Mode layout applied. */
 public FightChoices choices(){if(fight==null)return FightChoices.NONE;
 var c=FightChoices.parse(saved()).getOrDefault(fight.key,FightChoices.NONE).in(fight).raidPlan(fight);
+if(fight.is("toa"))return c.withStarted(List.copyOf(progress.keySet()));
 return challenge()?allRooms(c,true):c.waves(fight,hosted?actions.hostSetting("raidPartySize",1):config.partySize());}
 
 private FightChoices effective(){var saved=choices();
-return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.choices.in(fight).raidPlan(fight))?recommendation.raidPlan(fight):saved;}
+return result!=null&&recommendation!=null&&saved.automatic(fight)&&saved.equals(job.choices.withStarted(saved.started).in(fight).raidPlan(fight))?recommendation.withStarted(saved.started).raidPlan(fight):saved;}
 
 private String saved(){var saved=actions.choices();
 return saved!=null?saved:config.choices();}
@@ -266,20 +271,20 @@ int kills;
 boolean sunfire;}
 
 /** An immutable bank layout for the whole plan, shared with Going in. Only the phase outlines change per page. */
-@RequiredArgsConstructor(access=AccessLevel.PRIVATE) public static final class PackedPlan{
-private final PackingOptions options;
-private final Row against;
-private final List<Potion>prepots;
-private final Map<Integer,String>bring;
-@Getter private final Map<String,Integer>worn;
-@Getter private final List<Integer>specItems;
-@Getter private final List<List<Integer>>preparation,inventory;
-@Getter private final boolean prayer;}
+@Value public static class PackedPlan{
+PackingOptions options;
+Row against;
+List<Potion>prepots;
+Map<Integer,String>bring;
+Map<String,Integer>worn;
+List<Integer>specItems;
+List<List<Integer>>preparation,inventory;
+boolean prayer;}
 
 /** What to send to the host, or null to clear the previous layout. */
 public PackedPlan layout(boolean sections){return result==null||result.initial==null?null:pack(effective(),sections);}
 
-private PackedPlan pack(FightChoices choices,boolean sections){var order=fight.isRaid()?choices.order(fight):List.<Integer>of();
+private PackedPlan pack(FightChoices choices,boolean sections){var order=isRaid()?choices.order(fight):List.<Integer>of();
 var options=new PackingOptions(sections,order,view==null?Set.of():view.getExcluded(),view!=null&&view.fillFood(),view==null?0:view.getKillsPerTrip(),view!=null&&view.isSunfireRunes());
 if(packed!=null&&packed.options.equals(options))return packed;
 
@@ -302,13 +307,13 @@ packed=new PackedPlan(options,against,List.copyOf(prepots),Collections.unmodifia
 return packed;}
 
 /** Outside potions for rooms after the opening unit, shared by Going in and the bank. */
-private List<Potion>laterBoosts(List<Row>drunk){if(view==null||!fight.isRaid())return List.of();
+private List<Potion>laterBoosts(List<Row>drunk){if(view==null||!isRaid())return List.of();
 var later=RaidKit.rows(result);
 later.removeAll(drunk);
 return RaidKit.prepots(later,account);}
 
 /** Pre-pot for every phase of the first playable room, including a puzzle on the same path. */
-private Row opening(List<Integer>order,List<Row>drunk){if(!fight.isRaid()){drunk.addAll(RaidKit.rows(result));
+private Row opening(List<Integer>order,List<Row>drunk){if(!isRaid()){drunk.addAll(RaidKit.rows(result));
  return drunk.isEmpty()?null:drunk.get(0);}
 for(int g:order){var room=planned(g);
  if(room==null)continue;
@@ -346,12 +351,12 @@ public void showResult(Result planned,FightSearch.Job plannedWith){showResult(pl
 public void showResult(Result planned,FightSearch.Job plannedWith,FightChoices resolved){if(fight==null||!planned.fight.key.equals(fight.key))return;
 result=planned;
 purchases=plannedWith.ranks(planned)?RANKING:List.of();
-spellbook=fight.isRaid()?FightResult.book(planned):null;
+spellbook=isRaid()?FightResult.book(planned):null;
 recommendation=resolved;
 job=plannedWith;
 view=null;
 for(Row row:RaidKit.rows(planned)){view=new BestGearSetupPlugin(row.engine().data,actions);
- view.setRaid(fight.isRaid());
+ view.setRaid(isRaid());
  break;}
 stock(latest(plannedWith.account));
 searching=null;
@@ -414,7 +419,7 @@ repaint();}
 /** The cards in a plan's place say what the plan will show, or while one is searched for, that it is on its way. */
 private void awaited(){boolean busy=percent>=0&&!failed;
 for(JLabel[] card:waiting){card[0].setText(busy?"Planning...":"No plan yet");
- card[1].setText(Fights.tip("waitCard",busy?tip("planning"):Fights.tip("starting",fight!=null&&fight.isRaid()?"raid":"fight")));}}
+ card[1].setText(Fights.tip("waitCard",busy?tip("planning"):Fights.tip("starting",isRaid()?"raid":"fight")));}}
 
 /** Rebuild everything from the saved settings and the plan; new components also carry no theme's colours. */
 public void render(){options=null;
@@ -450,7 +455,7 @@ actions.redrawn();}
 
 private void build(){var choices=effective();
 // Where Best Gear Setup shows the plan, its Version picker names it.
-if(!hosted){var heading=heading(fight.isRaid()?"Raid plan":"Fight plan");
+if(!hosted){var heading=heading(isRaid()?"Raid plan":"Fight plan");
  var name=small(fight.name,MUTED);
  name.setBorder(new EmptyBorder(8,4,2,0));
  name.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -511,14 +516,14 @@ boolean bank=!account.bankKnown&&(mode==SearchMode.OWNED_ONLY||mode==SearchMode.
 var issues=new LinkedHashSet<>(result.notes);
 String summary;
 if(account.shopsUnavailable){summary=tip("shops");
-}else if(fight.isRaid()&&result.groups.isEmpty()){summary=tip("empty");
+}else if(isRaid()&&result.groups.isEmpty()){summary=tip("empty");
 }else if(result.initial==null||view==null||mode.isHeldOnly()&&account.owned.ids.isEmpty()&&!issues.isEmpty()){if(mode==SearchMode.INVENTORY_ONLY){summary=tip("inventory");
  }else if(bank||mode==SearchMode.OWNED_ONLY&&account.owned.ids.isEmpty()){summary=tip("missing");
  }else{summary=tip("restricted");}
 }else{if(bank)issues.add(tip("bank"));
  if(issues.isEmpty())return;
  var weapon=result.initial.getWeapon();
- summary=fight.isRaid()&&FightSearch.unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
+ summary=isRaid()&&FightSearch.unreachable(result)>0&&weapon!=null&&Lock.item(weapon.getId()).equals(account.locks.get(Slot.WEAPON))
  ?Game.titleCase(weapon.getName())+" locked. Try unlocking."
  :issues.size()==1?issues.iterator().next():issues.size()+" issues with this plan.";}
 issues.remove(summary);
@@ -613,6 +618,13 @@ if(changed){
  observed=-1;
  lastRoom=null;
  following=false;
+ if(!progress.isEmpty()){
+  progress.clear();
+  if(fight!=null&&fight.is("toa")){
+   recommendation=null;
+   refresh();
+   if(search!=null)replan();
+   return;}}
  if(key!=null&&fight!=null&&fight.is(key)){cleared("");
   return;}}
 recalculate();}
@@ -620,6 +632,23 @@ recalculate();}
 /** Follow room boundaries independently of the page the player happens to be reading. */
 public void cleared(String room){
  if(raid==null||room.equals(lastRoom))return;
+ if("toa".equals(raid)&&!room.isEmpty()){
+  var toa=Fights.get("tombs of amascut");
+  var boss=Fights.HELP.getAsJsonObject("toaPuzzles").get(room.toLowerCase(Locale.ROOT));
+  for(int g=0;g<toa.groups.size();g++){
+   if(!toa.groups.get(g).label.equalsIgnoreCase(boss==null?room:boss.getAsString())||toa.layout.fixed.contains(g))continue;
+   int path=toa.layout.unit(g).get(0);
+   var previous=progress.get(path);
+   if(previous!=null&&(previous||boss!=null))return;
+   progress.put(path,boss==null);
+   if(fight==toa){
+    observed=-1;
+    following=true;
+    refresh();
+    actions.publishLayout();
+    if(previous==null)replan();}
+   return;}
+  return;}
  if(fight!=null&&fight.is(raid)){
   // A non-combat room or the final clear has no next target to remember.
   if(!advance(effective(),room))return;
@@ -629,17 +658,20 @@ public void cleared(String room){
  lastRoom=room;
 }
 
+private boolean finished(Page page){
+ if(progress.isEmpty()||!fight.is("toa"))return false;
+ var unit=fight.layout.unit(page.group);
+ var done=progress.get(unit.get(0));
+ return done!=null&&(done||page.group!=unit.get(unit.size()-1));}
+
 /** Reapply the boundary if Auto finishes resolving a new route. A page turn stops this until the next clear. */
 private boolean advance(FightChoices choices,String room){
  var order=choices.order(fight);
  int start=0;
  if(room!=null&&!room.isEmpty()){
   room=room.replace('\u2019','\'').toLowerCase(Locale.ROOT);
-  // Only Apmeken has a separate puzzle page. Each path clear opens its own boss.
-  var path=Map.of("path of apmeken","Ba-Ba","path of het","Akkha","path of crondis","Zebak","path of scabaras","Kephri").get(room);
   for(int g:order){
    var name=group(g).label;
-   if(name.equals(path))break;
    start++;
    // Bork's full title varies. Archive alternatives occupy a single stage.
    if(room.contains(name.startsWith("Bork")?"bork":name.toLowerCase(Locale.ROOT))){
@@ -649,7 +681,7 @@ private boolean advance(FightChoices choices,String room){
    }
   }
  }
- for(var page:pages)if(page.phase!=null&&order.indexOf(page.group)>=start&&!skipped(page,choices)){
+ for(var page:pages)if(page.phase!=null&&order.indexOf(page.group)>=start&&!finished(page)&&!skipped(page,choices)){
   pageGroup=page.group;
   pageTarget=page.target;
   return true;}
@@ -776,7 +808,7 @@ pair.add(second);
 return pair;}
 
 private void settings(FightChoices choices){
-if(!fight.isRaid()){
+if(!isRaid()){
 	var fightMax=maxCombo("fightMax",choices.defaults(config.maxSwitches()),choices.boss,FightChoices::withBoss);
 	options.add(captioned("Max for this fight",fightMax,tip("max")));
 	// A boss fought only on a task always has the task bonus; hosted, Best Gear Setup's Slayer task setting decides.
@@ -801,7 +833,7 @@ else if(fight.is("tfa")){
 }}
 
 /** Draw the kit first. Return the container for further details. */
-private JPanel equipment(JPanel into,FightChoices choices){boolean raid=fight.isRaid();
+private JPanel equipment(JPanel into,FightChoices choices){boolean raid=isRaid();
 var worn=result.initial;
 if(worn==null||view==null)return into;
 var plan=pack(choices,!hosted||actions.bankSections());
@@ -921,18 +953,18 @@ private Fights.Group group(int index){return fight.groups.get(index);}
 private List<Page>pages(FightChoices choices){var all=new ArrayList<Page>();
 if(job!=null&&job.party==1)choices=choices.option(Toa.PARTNER,false);
 all.add(new Page(SETTINGS,0,null,-1,"Settings"));
-if(fight.isRaid())all.add(new Page(LAYOUT,0,null,-1,"Layout"));
+if(isRaid())all.add(new Page(LAYOUT,0,null,-1,"Layout"));
 all.add(new Page(ENTRY,0,null,-1,"Going in"));
 int[] offsets=new int[fight.groups.size()];
 for(int g=1;g<offsets.length;g++)offsets[g]=offsets[g-1]+group(g-1).targets.size();
 for(int g:choices.order(fight)){var group=group(g);
  var targets=group.targets;
- boolean skipped=fight.isRaid()&&choices.excluded.contains(g);
+ boolean skipped=isRaid()&&choices.excluded.contains(g);
  if(skipped&&!ticked(g)||choices.cox("Rope")==1&&group.label.equals("Tightrope"))continue;
  // A skipped room is one page, whatever it holds.
  for(int i=0;i<(skipped?1:targets.size());i++){if(!skipped&&choices.omit(targets.get(i)))continue;
   String label=targets.get(i).label;
-  all.add(new Page(g,i,targets.get(i),offsets[g]+i,!fight.isRaid()?label:skipped||label.equals(group.label)?group.label:group.label+" · "+label));}}
+  all.add(new Page(g,i,targets.get(i),offsets[g]+i,!isRaid()?label:skipped||label.equals(group.label)?group.label:group.label+" · "+label));}}
 return all;}
 
 /** Whether a room is left out and put back with the tick on its own page; the others on the Layout page, with no page while left out. */
@@ -969,7 +1001,8 @@ for(int g:order){var unit=layout.unit(g);
  var row=new Tile();
  row.setName("layoutRow"+g);
  var number=small(place+".",color("muted"));
- boolean moves=!cm&&layout.ordered&&!layout.fixed.contains(g);
+ boolean locked=choices.started.contains(g);
+ boolean moves=!locked&&!cm&&layout.ordered&&!layout.fixed.contains(g);
  if(layout.ordered)number.setIcon(new Grip(moves));
  // The icons start in line, whatever the rows have for numbers.
  number.setPreferredSize(new Dimension(numbers,number.getPreferredSize().height));
@@ -994,6 +1027,7 @@ for(int g:order){var unit=layout.unit(g);
  var names=new StringJoiner(" · ");
  unit.forEach(room->names.add(group(room).label));
  var name=small(names+(out.contains(g)?" (skipped)":""),Color.WHITE);
+ if(locked)name.setText(names+(progress.get(g)?" (done)":" (started)"));
  name.setName("layoutName"+g);
  // A path's row has its boss's icon, the puzzle having none.
  unit.stream().map(this::group).filter(room->room.icon>0||room.sprite>0).findFirst().ifPresent(room->roomIcon(name,room));
@@ -1275,12 +1309,12 @@ public int getIconHeight(){return 8;}}
 
 /** The plan of a page's room: the fight's, or in a raid its room's; null before a plan. */
 private Result planned(int g){var group=group(g);
-return!fight.isRaid()?result:result==null?null:result.groups.stream().filter(r->group.equals(r.group)).findFirst().orElse(null);}
+return!isRaid()?result:result==null?null:result.groups.stream().filter(r->group.equals(r.group)).findFirst().orElse(null);}
 
-private boolean skipped(Page page,FightChoices choices){return fight.isRaid()&&(choices.excluded.contains(page.group)||choices.skipped.contains(page.index));}
+private boolean skipped(Page page,FightChoices choices){return isRaid()&&(choices.excluded.contains(page.group)||choices.skipped.contains(page.index));}
 
 /** A page's target as planned, or null before a plan and for a room or wave left out. */
-private Row row(Page page,FightChoices choices){boolean raid=fight.isRaid();
+private Row row(Page page,FightChoices choices){boolean raid=isRaid();
 var planned=page.group<0||skipped(page,choices)?null:planned(page.group);
 // Nylocas pages stay available to re-enable a wave. The plan contains only selected rows.
 if(planned!=null&&raid&&planned.rows.size()!=group(page.group).targets.size())return planned.rows.stream().filter(r->r.label.equals(page.phase.label)).findFirst().orElse(null);
@@ -1293,7 +1327,7 @@ return planned==null||index>=planned.rows.size()?null:planned.rows.get(index);}
  */
 private void target(JPanel into,Page page,FightChoices choices,int fallback,Account local){var group=group(page.group);
 var target=page.phase;
-boolean raid=fight.isRaid();
+boolean raid=isRaid();
 boolean included=!raid||!choices.excluded.contains(page.group);
 var planned=included?planned(page.group):null;
 Row row=local==null?row(page,choices):current;
@@ -1381,12 +1415,12 @@ if(damaged){int place=local==null?planned.rows.indexOf(row):-1;
  */
 private void details(JPanel into,Result planned){var lines=new ArrayList<>(information);
 if(planned!=null){for(var spec:planned.specs){lines.add(Fights.tip(spec.drain?"drainSpec":"damageSpec",spec.uses,spec.special,planned.rows.get(spec.row).label));}
- if(fight.isRaid()&&planned.group!=null&&planned.group.label.equals("Ba-Ba"))lines.add(Math.round(planned.energy)+tip("start"));
+ if(isRaid()&&planned.group!=null&&planned.group.label.equals("Ba-Ba"))lines.add(Math.round(planned.energy)+tip("start"));
  else if(!planned.specs.isEmpty()&&planned.energy<100)
  lines.add(Fights.tip(fight.is("cox")?"entryEnergy":"killEnergy",Math.round(planned.energy)));}
 if(fight.note!=null)lines.add(fight.note);
 if(lines.isEmpty())return;
-if(fight.isRaid()&&planned==result&&!information.isEmpty()){
+if(isRaid()&&planned==result&&!information.isEmpty()){
  for(var line:lines)into.add(note(line));
  return;}
 var notes=small(html(lines(lines),WIDTH),MUTED);
@@ -1445,11 +1479,12 @@ for(Object name:monsters){if(name instanceof String)targets.add(fight.encounter(
 Page current=pages.get(at());
 Page match=null;
 Set<Integer>skipped=fight.is("tob")?effective().skipped:Set.of();
-for(Page page:pages){if(page.phase==null||page.phase.label.equals("Boulders")||skipped.contains(page.index)){continue;}
+for(Page page:pages){if(page.phase==null||page.phase.label.equals("Boulders")||skipped.contains(page.index))continue;
  if(id instanceof Integer&&page.phase.forms.contains(id)){match=current.phase!=null&&current.phase.forms.contains(id)?current:page;
   break;}
  if((match==null||page==current)&&targets.contains(page.phase.monster))match=page;}
-if(match!=null){npc=id;
+if(match!=null){if(finished(match))return true;
+ npc=id;
  var previous=observed==match.index?drains:Specials.NONE;
  observed=match.index;
  drains=tracked(data);
