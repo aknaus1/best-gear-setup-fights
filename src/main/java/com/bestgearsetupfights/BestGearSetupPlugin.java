@@ -15,6 +15,7 @@ import lombok.Setter;
  * Adapts the shared setup controls to a fight plan. Prices and ownership come from its account.
  * While hosted, changes to rules and supplies are sent to the host through its message protocol.
  */
+@lombok.RequiredArgsConstructor
 public class BestGearSetupPlugin{
 /** What the stand-in needs from the real plugin; every call is on the Swing thread unless it says otherwise. */
 public interface Host{
@@ -38,7 +39,7 @@ public interface Host{
 
 private static final OwnedItems NONE=new OwnedItems(null,null);
 
-private final Game data;
+@lombok.Getter private final Game gameData;
 private final Host host;
 /** The whole plan determines supply rules, including raid enemies without raid scaling. */
 @Setter private boolean raid;
@@ -47,13 +48,7 @@ private final Host host;
 /** Swing thread: rule settings asked for by key, as the value asked and the value stored when it was asked. */
 private final Map<String,String[]> asked=new HashMap<>();
 
-public BestGearSetupPlugin(Game data,Host host){this.data=data;
-	this.host=host;}
-
-public Game getGameData(){return data;}
-
-public OwnedItems getOwnedItems(){var held=host.ownedItems();
-	return held==null?NONE:held;}
+public OwnedItems getOwnedItems(){return Objects.requireNonNullElse(host.ownedItems(),NONE);}
 
 public void offThread(Runnable work,Runnable dropped){host.offThread(work);}
 
@@ -66,13 +61,11 @@ public boolean fillFood(){return!"false".equals(host.setting("fillFood"));}
 
 public boolean isSunfireRunes(){return "true".equals(host.setting("sunfireRunes"));}
 
-public int getKillsPerTrip(){return number("killsPerTrip",1);}
+public int getKillsPerTrip(){var value=host.setting("killsPerTrip");
+	try{return value==null?1:Integer.parseInt(value.trim());}catch(NumberFormatException e){return 1;}}
 
 /** Arrows or darts a setup is costed with, as Best Gear Setup's Ammo count. */
 public int getAmmoCount(){return account.ammoCount;}
-
-private int number(String key,int fallback){try{String value=host.setting(key);
-		return value==null?fallback:Integer.parseInt(value.trim());}catch(NumberFormatException e){return fallback;}}
 
 public void setSpellRule(String name,SpellRule rule){var changed=SpellFilter.parse(host.setting("blockedSpells"),host.setting("forcedSpells")).withRule(name,rule);
 	host.set("blockedSpells",SpellFilter.format(changed.getBlocked()));
@@ -83,11 +76,12 @@ public void excludeSpellbook(String book){var books=names(host.setting("excluded
 	if(books.add(book))host.set("excludedSpellbooks",String.join(",",books));}
 
 public void setPrayerExcluded(String name,boolean excluded){var names=names(host.setting("excludedPrayers"));
-	if(excluded?names.add(name.toLowerCase(Locale.ROOT)):names.remove(name.toLowerCase(Locale.ROOT))){host.set("excludedPrayers",String.join(",",names));}}
+	name=name.toLowerCase(Locale.ROOT);
+	if(excluded?names.add(name):names.remove(name)){host.set("excludedPrayers",String.join(",",names));}}
 
 /** Lower-case names of a comma-separated list, in its order. */
 public static Set<String> names(String csv){Set<String> names=new LinkedHashSet<>();
-	for(String part:csv==null?new String[0]:csv.split(",")){if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));}
+	if(csv!=null)for(var part:csv.split(","))if(!part.trim().isEmpty())names.add(part.trim().toLowerCase(Locale.ROOT));
 	return names;}
 
 /** The result's thrall icon can turn off thralls. */
@@ -115,7 +109,7 @@ public void setLock(Slot slot,Lock lock){var locks=Lock.parse(latest("locks"));
 /** Best Gear Setup's item search, else a list of the slot's items. */
 public void chooseLockItem(Slot slot){if(host.chooseLock(slot)){return;}
 	Map<String,Integer> items=new TreeMap<>();
-	data.getItems(slot).forEach(item-> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
+	gameData.getItems(slot).forEach(item-> items.putIfAbsent(Game.titleCase(item.getName()),item.getId()));
 	JComboBox<String> box=new JComboBox<>(items.keySet().toArray(new String[0]));
 	if(JOptionPane.showConfirmDialog(null,box,"Lock "+slot.getDisplayName().toLowerCase(Locale.ROOT)+" slot to",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&box.getSelectedItem()!=null){setLock(slot,Lock.item(items.get(box.getSelectedItem())));}}
 
@@ -125,7 +119,7 @@ public Set<Integer> getExcluded(){return ids(latest("excluded"));}
 /** The item ids of a comma-separated list, leaving out what isn't one. */
 public static Set<Integer> ids(String csv){return Names.ids(names(csv),new TreeSet<>());}
 
-public void setExcluded(int itemId,boolean excluded){setExcluded(Collections.singleton(itemId),excluded);}
+public void setExcluded(int itemId,boolean excluded){setExcluded(Set.of(itemId),excluded);}
 
 public void setExcluded(Collection<Integer> itemIds,boolean excluded){var ids=getExcluded();
 	if(excluded?ids.addAll(itemIds):ids.removeAll(itemIds)){ask("excluded",ids.stream().map(String::valueOf).collect(Collectors.joining(",")));}}
@@ -142,7 +136,7 @@ public boolean shopPriced(Gear item){return account.shops!=null&& account.shops.
 public boolean owns(Gear item){var owned=account.getHeld().ids;
 	return owned.contains(item.getId())||item.getOwnershipVariants().stream().anyMatch(owned::contains);}
 
-public boolean wears(Gear item){return getOwnedItems().isWorn(item.getId(),item.getOwnershipVariants());}
+public boolean wears(Gear item){return itemLocations(item).contains("Equipment");}
 
 public Set<String> itemLocations(Gear item){return getOwnedItems().locations(item.getId(),item.getOwnershipVariants());}
 

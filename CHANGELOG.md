@@ -5,12 +5,14 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 ## Unreleased
 
-- Open plans on Settings, followed by Layout for raids, Going in and the individual targets.
+- Include cooked Hunter meats when filling fight and raid inventories with food.
+- Remember trip food in standalone plans without changing gear searches. Simplify container tracking and the settings adapter.
 
 - Apply the Elder maul hits set in Best Gear Setup's Assumptions to Yama's full fight.
 
 - Remove unused raid ammunition when the last weapon that needs it drops out of the plan.
 
+- Open plans on Settings, followed by Layout for raids, Going in and the individual targets.
 - Show raid gear first on Going in. Fold supply estimates, strategy and upgrades into Plan details.
 - Flag locked weapons on partial raid plans and shorten each target warning.
 
@@ -105,7 +107,7 @@ which is what the Plugin Hub shows. Changes are listed under Unreleased until th
 
 - Wear ammunition on entry and load a compatible second stack into Dizana's quiver, even when only a special attack needs it. A third stack counts as a switch.
 - Count only carried gear against the switch slot limit.
-- Prefer Crumble Undead for Vorkathâ€™s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
+- Prefer Crumble Undead for Vorkath’s spawn when available. A successful cast kills it in one hit. Timers account for misses even after a weapon pick falls back to Auto.
 - Add an optional Maiden freeze setup and separate controls for melee, ranged and magic Nylocas waves.
 - Standalone plans check which prayers your account has unlocked and keep saved unlocks until levels load.
 

@@ -13,6 +13,7 @@ import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
 import net.runelite.http.api.RuneLiteAPI;
@@ -162,6 +163,30 @@ public class OwnedItemsTest
 		assertEquals("nothing new to save", saved, profile);
 		assertFalse("nothing moved", owned.settle());
 		assertFalse(owned.settle());
+	}
+
+	@Test
+	public void standaloneFoodFollowsContainersWithoutChangingGearSearches() throws Exception
+	{
+		owned.catalogue(WikiData.get(RuneLiteAPI.GSON).gameData(RuneLiteAPI.GSON));
+		int meat = ItemID.ANTELOPEMOON_COOKED;
+		owned.onContainerChanged(InventoryID.BANK, container(WHIP, 1, meat, 20, ItemID.BURNT_ANTELOPE, 3));
+		owned.publish();
+		var gear = owned.capture(SearchMode.OWNED_ONLY);
+		assertEquals(Set.of(WHIP), gear.getQuantities().keySet());
+		assertEquals(Set.of(WHIP, meat), owned.withFood(SearchMode.OWNED_ONLY).getQuantities().keySet());
+		assertFalse(owned.withFood(SearchMode.INVENTORY_ONLY).getIds().contains(meat));
+		assertTrue(owned.relevant(held(meat, SHARK), 100).isEmpty());
+
+		owned.onContainerChanged(InventoryID.BANK, container(WHIP, 1, SHARK, 4));
+		owned.onContainerChanged(InventoryID.INV, container(meat, 2));
+		owned.settle();
+		owned.settle();
+		assertSame(gear, owned.capture(SearchMode.OWNED_ONLY));
+		assertEquals(Set.of(meat), owned.withFood(SearchMode.INVENTORY_ONLY).getQuantities().keySet());
+		owned.onContainerChanged(InventoryID.INV, container());
+		owned.load();
+		assertEquals(Set.of(WHIP, SHARK), owned.withFood(SearchMode.OWNED_ONLY).getQuantities().keySet());
 	}
 
 	@Test
