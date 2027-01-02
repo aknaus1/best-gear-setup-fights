@@ -144,9 +144,9 @@ excludes worn gear and switches without a priced, measurable alternative.
   after Bloat and Sotetseg.
 - **Team role** sets Maiden duties and selects your Nylocas waves. Melee DPS covers melee, Range DPS
   covers ranged and South freeze covers magic. North freeze covers magic in five-player teams and melee
-  in smaller teams. Balanced and solo cover all three colours. The planner assigns your share of 252
-  small Nylocas equivalents to your colour. Edit the wave checkboxes to override the selection until
-  you change roles.
+  in smaller teams. Balanced and solo cover all three colours. For a team role, the planner splits your share of 252
+  small Nylocas equivalents evenly across your selected colours. Edit the wave checkboxes to override
+  the selection until you change roles.
 - **Wave max** covers small Nylocas and Hard Mode Prinkipas. **Boss max** covers Vasilias.
   Each limits changes from the room outfit and defaults to the raid limit. **Target max** overrides
   that limit for one form. All forms draw from the same raid inventory.

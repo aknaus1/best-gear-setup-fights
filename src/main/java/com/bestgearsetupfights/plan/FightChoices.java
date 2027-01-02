@@ -100,7 +100,8 @@ public FightChoices raidPlan(Fight fight){
 		return plan.cox("Learner",Math.min(1,cox("Learner"))).cox("Savings",1).cox("Corpses",xarthFreezer?1:0);
 	case "toa":
 		var flags=EnumSet.of(Toa.VALUES,Toa.RINGS,Toa.UPGRADES,Toa.BOULDERS,Toa.SWARM);
-		for(var option:toa)if(Toa.INVOCATIONS.contains(option)||Set.of(Toa.SAFE,Toa.ADRENALINE,Toa.HEAL,Toa.EXTRA,Toa.BUTTERFLY).contains(option))flags.add(option);
+		flags.addAll(toa);
+		flags.removeAll(List.of(Toa.SLOW,Toa.DEATH,Toa.PARTNER));
 		return plan.withDagonCaster(false).withXarthFreezer(false).withCrystals(false).withToa(Collections.unmodifiableSet(flags));
 	default:return this;
 	}
@@ -122,7 +123,7 @@ public FightChoices withTeam(int room,List<Integer> hits){return withTeam(put(te
 
 /** Derive wave pages afresh so a party-size change never leaves a saved role on the wrong colour. */
 public FightChoices waves(Fight fight,int party){
-	if(!fight.is("tob")||!assigned(party)||!skipped.isEmpty())return this;
+	if(!assigned(party)||cox("Custom waves")>0||!skipped.isEmpty()||!fight.is("tob"))return this;
 	String colour=role.startsWith("Range")?"Ranged":role.startsWith("South")||party>=5&&role.startsWith("North")?"Magic":"Melee";
 	var omit=new HashSet<Integer>();
 	int i=0;
@@ -131,9 +132,9 @@ public FightChoices waves(Fight fight,int party){
 		i++;}
 	return withSkipped(Set.copyOf(omit));}
 
-/** Concentrate a specialist's share of the 252 small Nylocas on their assigned colour. */
-private boolean assigned(int party){return party>1&&!role.equals("Balanced")&&cox("Custom waves")==0;}
-int weight(String monster,int party){return assigned(party)&&skipped.size()==2&&FightSearch.wave(monster)?3:1;}
+private boolean assigned(int party){return party>1&&!role.equals("Balanced");}
+/** Divide a specialist's share of the 252 small Nylocas over the enabled colours. */
+double weight(String monster,int party){return assigned(party)&&FightSearch.wave(monster)?3.0/Math.max(1,3-skipped.size()):1;}
 
 /** Waves use a separate limit. Zero inherits the raid maximum, 1..12 select 0..11 switches. */
 public Integer limit(int group,boolean wave){if(!wave)return groupMax.getOrDefault(group,boss);

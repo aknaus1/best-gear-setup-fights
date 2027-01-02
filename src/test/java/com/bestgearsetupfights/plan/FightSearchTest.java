@@ -988,6 +988,31 @@ public class FightSearchTest
 	}
 
 	@Test
+	public void manualWaveOverridesKeepTheSpecialistsShare() throws Exception
+	{
+		var raid = Fights.get("theatre of blood");
+		var duty = FightChoices.NONE.preset("North freeze").waves(raid, 4).cox("Custom waves", 1);
+		for (int g = 0; g < raid.getGroups().size(); g++)
+			if (g != 2) duty = duty.withIncluded(g, false);
+		var gear = owning(4151, 12954, 9185, 9144, 11907, 22323);
+		var job = job(raid, gear).party(4).switchSlots(12);
+		var both = duty.withWave(5, true);
+		for (var selected : List.of(duty.withWave(3, false).withWave(3, true), both.withWave(3, false), both, both.withWave(4, true)))
+		{
+			var saved = FightChoices.format(Map.of(raid.getKey(), selected));
+			var choices = FightChoices.parse(saved).get(raid.getKey()).raidPlan(raid);
+			var rows = plan(job.choices(choices).build()).getGroups().get(0).getRows();
+			int count = 3 - selected.getSkipped().size();
+			assertEquals(count + 3, rows.size());
+			for (var wave : rows.subList(0, count))
+			{
+				assertEquals(63.0 / count, wave.getSeconds() * wave.getStats().getDps()
+					/ wave.engine().getTargetHitpoints(), 1e-6);
+			}
+		}
+	}
+
+	@Test
 	public void theatreChangingRolesRepricesCrabsWithoutLeakingTeamDrains() throws Exception
 	{
 		var raid = Fights.get("theatre of blood");
