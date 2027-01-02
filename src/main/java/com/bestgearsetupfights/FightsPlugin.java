@@ -154,7 +154,9 @@ private void nav(boolean show){if(show!=navShown){if(show){clientToolbar.addNavi
  navShown=show;}}
 
 /** A plugin enabled at client launch starts before the game cache has loaded. */
-@Subscribe public void onGameStateChanged(GameStateChanged event){if(event.getGameState()!=GameState.LOGGED_IN&&event.getGameState()!=GameState.LOADING&&inside!=null)updateRaid(null);
+@Subscribe public void onGameStateChanged(GameStateChanged event){var state=event.getGameState();
+// A temporary connection loss or scene load is not a new raid.
+if(inside!=null&&(state==GameState.LOGIN_SCREEN||state==GameState.HOPPING))updateRaid(null);
 nameVariants();}
 
 /**
@@ -501,11 +503,9 @@ ownedItems.publish();}
 @Subscribe public void onItemContainerChanged(ItemContainerChanged event){ownedItems.onContainerChanged(event.getContainerId(),event.getItemContainer());}
 
 @Subscribe public void onGameTick(GameTick event){ownedItems.settle();
-if(client.getGameState()==GameState.LOADING)return;
+if(!loggedIn())return;
 var key=raid();
-if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);
-if("cox".equals(key))checkExits();
-else exits.clear();}
+if(key==null||client.getItemContainer(InventoryID.INV)!=null&&client.getItemContainer(InventoryID.WORN)!=null)updateRaid(key);}
 
 /** Chambers has no native room splits. Only a blocked exit becoming passable counts. */
 private final Map<WorldPoint,InstanceTemplates>exits=new HashMap<>();
@@ -527,6 +527,8 @@ private void checkExits(){
  var world=client.getTopLevelWorldView();
  if(world==null||world.getCollisionMaps()==null)return;
  exits.entrySet().removeIf(e->{
+  // A lower floor may load before the party descends.
+  if(e.getKey().getPlane()!=world.getPlane())return false;
   var tile=LocalPoint.fromWorld(world,e.getKey());
   if(tile==null)return true;
   int x=tile.getSceneX(),y=tile.getSceneY(),p=world.getPlane();
@@ -558,7 +560,9 @@ if(view!=null&&(held!=carried||!Objects.equals(raid,inside)||!Objects.equals(boo
  inside=raid;
  activeBook=book;
  invokeLater(()->{if(section==view)view.raid(raid,held,search,book);
-  });}}
+  });}
+if("cox".equals(raid))checkExits();
+else exits.clear();}
 
 static String spellbook(int id){switch(id){case 0:return "standard";
  case 1:return "ancient";
@@ -576,9 +580,11 @@ String raid(){if(!loggedIn())return null;
 if(bit(VarbitID.RAIDS_CLIENT_INDUNGEON)==1)return "cox";
 var world=client.getTopLevelWorldView();
 if(world==null||!world.isInstance())return null;
-if(bit(VarbitID.TOB_CLIENT_PARTYSTATUS)==2)return "tob";
+// Theatre status 3 is still in the raid, spectating after death.
+if(bit(VarbitID.TOB_CLIENT_PARTYSTATUS)>1)return "tob";
 if(bit(VarbitID.TOA_CLIENT_PARTYSTATUS)>0)return "toa";
-return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&bit(VarbitID.TFA_CLIENT_SPECTATE_MODE)==0?"tfa":null;}
+// Preserve a participant's route during spectating without starting one for an observer.
+return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&("tfa".equals(inside)||bit(VarbitID.TFA_CLIENT_SPECTATE_MODE)==0)?"tfa":null;}
 
 /**
  * Another account's profile: its items and levels, and none of the last one's plans, which a running plan can't
@@ -587,7 +593,6 @@ return bit(VarbitID.TFA_CLIENT_PARTYSTATUS)>0&&bit(VarbitID.TFA_CLIENT_SPECTATE_
 @Subscribe public void onRuneScapeProfileChanged(RuneScapeProfileChanged event){var key=event.getNewProfile();
 if(key==null||key.equals(profile))return;
 profile=key;
-exits.clear();
 updateRaid(null);
 remembered=null;
 mining=99;

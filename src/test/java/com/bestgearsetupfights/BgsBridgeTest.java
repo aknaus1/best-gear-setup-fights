@@ -316,6 +316,29 @@ public class BgsBridgeTest
 	}
 
 	@Test
+	public void theatreClearWhileDeadSurvivesRevivalAndConnectionLoss() throws Exception
+	{
+		enter("Theatre of Blood", VarbitID.TOB_CLIENT_PARTYSTATUS);
+		form(8388, "Sotetseg");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(3);
+		tick();
+		assertPage("Sotetseg");
+		message("Wave 'Sotetseg' (Normal Mode) complete!", "Xarpus");
+		when(plugin.client.getVarbitValue(VarbitID.TOB_CLIENT_PARTYSTATUS)).thenReturn(2);
+		tick();
+		assertPage("Xarpus");
+		for (var state : List.of(GameState.CONNECTION_LOST, GameState.LOADING, GameState.LOGGED_IN))
+		{
+			var event = new net.runelite.api.events.GameStateChanged();
+			event.setGameState(state);
+			when(plugin.client.getGameState()).thenReturn(state);
+			plugin.onGameStateChanged(event);
+			tick();
+			assertPage("Xarpus");
+		}
+	}
+
+	@Test
 	public void tombsPuzzlesLeadToTheirBossAndBossesLeadToTheNextPath() throws Exception
 	{
 		enter("Tombs of Amascut", VarbitID.TOA_CLIENT_PARTYSTATUS);
@@ -338,7 +361,12 @@ public class BgsBridgeTest
 		enter("The Fractured Archive", VarbitID.TFA_CLIENT_PARTYSTATUS);
 		assertPage("Flying");
 		challenge("The Archive Guardian", "Ezekiel");
+		when(plugin.client.getVarbitValue(VarbitID.TFA_CLIENT_SPECTATE_MODE)).thenReturn(1);
+		tick();
 		challenge("Bork & the Smorks", "Moia");
+		when(plugin.client.getVarbitValue(VarbitID.TFA_CLIENT_SPECTATE_MODE)).thenReturn(0);
+		tick();
+		assertPage("Moia");
 		challenge("Dreadnoth the Jellied", "Dagon'hai");
 		challenge("Dagon'hai Trio", "P1");
 		challenge("Ocellus", "P1");
@@ -366,7 +394,11 @@ public class BgsBridgeTest
 		when(gate.getSceneMinLocation()).thenReturn(new Point(8, 16));
 		var event = new GameObjectSpawned();
 		event.setGameObject(gate);
+		when(world.getPlane()).thenReturn(1);
 		plugin.onGameObjectSpawned(event);
+		tick();
+		assertPage("Tekton");
+		when(world.getPlane()).thenReturn(0);
 		tick();
 		assertPage("Tekton");
 		flags[8][16] = 0;
